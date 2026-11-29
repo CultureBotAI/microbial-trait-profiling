@@ -297,9 +297,11 @@ def test_oxygen_switch_set_is_labelled_as_its_own_construct(
         ((1, 0, 0), "aerobic_only"),
         ((0, 2, 0), "anaerobic_only"),
         ((0, 0, 1), "facultative_only"),
-        ((1, 0, 1), "mixed_oxygen_annotation"),
-        ((0, 1, 1), "mixed_oxygen_annotation"),
+        # The facultative annotation decides only without an aerobic or anaerobic one (#2462)
+        ((1, 0, 1), "aerobic_only"),
+        ((0, 1, 1), "anaerobic_only"),
         ((1, 1, 0), "mixed_oxygen_annotation"),
+        ((1, 1, 1), "mixed_oxygen_annotation"),
         ((0, 0, 0), "unannotated"),
     ],
 )

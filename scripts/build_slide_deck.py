@@ -1420,6 +1420,42 @@ def crc_oxygen_text(rows: list[dict[str, str]]) -> str:
     )
 
 
+CRC_NON_FECAL_GI_STRATA = ("Lower GI tract", "Intestinal / GI mucosa")
+
+
+def plate_five_caveat(metrics: dict[str, Any]) -> str:
+    """Plate V's caveat. It says the oxygen-switch table splits the non-fecal CRC GI samples
+    only when the table holds both strata (#2463)."""
+    rows = metrics["oxygen_switch"]
+    sites = {r["body_site_display"] for r in rows if r["condition"] == "Colorectal cancer"}
+    if set(CRC_NON_FECAL_GI_STRATA) <= sites:
+        pooling = (
+            "pooling the colon and intestinal mucosa sites that the oxygen-switch table splits "
+            f"into Lower GI tract and Intestinal / GI mucosa ({crc_mucosa_shown(metrics)})"
+        )
+    else:
+        pooling = (
+            "which the oxygen-switch table does not score as both Lower GI tract and "
+            "Intestinal / GI mucosa strata on this run"
+        )
+    return (
+        crc_oxygen_text(rows)
+        + f"The cellulose deep-dive slides compare CRC stool with non-fecal GI samples, {pooling}; "
+        "most of those mucosal contrasts are not patients against controls."
+    )
+
+
+def plate_five_selection_reason(rows: list[dict[str, str]]) -> str:
+    """Why Plate V is in the deck; it names the CRC polarity inversion only when the table
+    shows it (#2463)."""
+    if crc_oxygen_text(rows):
+        return (
+            "Tufte synthesis plate of the lumenal-vs-mucosal/oral oxygen polarity inversion "
+            "and genus switchers."
+        )
+    return "Tufte synthesis plate of oxygen-switch scores by body site and genus switchers."
+
+
 def crc_mucosa_shown(metrics: dict[str, Any]) -> str:
     """Whether Plate V shows the CRC Intestinal / GI mucosa stratum (#641)."""
     shown = any(
@@ -2131,19 +2167,14 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
             "code_path": "scripts/generate_tufte_plates.py",
             "takeaway": oxygen_switch_text(metrics),
-            "caveat": crc_oxygen_text(metrics["oxygen_switch"])
-            + "The cellulose deep-dive slides compare CRC stool with non-fecal GI samples, "
-            "pooling the colon and intestinal mucosa sites that the oxygen-switch table splits "
-            f"into Lower GI tract and Intestinal / GI mucosa ({crc_mucosa_shown(metrics)}); "
-            "most of those mucosal contrasts are not patients against controls.",
+            "caveat": plate_five_caveat(metrics),
             "methods_path": "trait-visualization/trait-profile-investigation/taxa-oxygen-switches/"
             "README.md",
             "evidence_path": "trait-visualization/trait-profile-investigation/taxa-oxygen-switches/"
             "condition_oxygen_switch_scores.tsv",
             "deck_section": "Main",
             "analysis": "tufte_plate_5",
-            "selection_reason": "Tufte synthesis plate of the lumenal-vs-mucosal/oral oxygen "
-            "polarity inversion and genus switchers.",
+            "selection_reason": plate_five_selection_reason(metrics["oxygen_switch"]),
         },
         {
             "owner": "Marcin / Ilyas / Noel",

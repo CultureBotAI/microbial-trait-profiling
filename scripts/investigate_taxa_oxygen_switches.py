@@ -66,9 +66,10 @@ OXYGEN_SWITCH_CONSTRUCT_NOTE = (
     "(`METPO:1000606`) assertions by design. The facultative column (`METPO:1000608`) is "
     "its own class, `facultative_only`, on neither side: under the `facultative_union_v1` "
     "trait-key policy it also holds facultative anaerobes (`METPO:1000605`, "
-    "`METPO:1000612`) (#2437). A taxon annotated on more than one of the three sides is "
-    "`mixed_oxygen_annotation`. The condition switch scores compare `aerobic_only` "
-    "with `anaerobic_only` taxa only."
+    "`METPO:1000612`) (#2437). The facultative annotation counts only for a taxon with no "
+    "aerobic or anaerobic annotation; a taxon with both aerobic and anaerobic annotations "
+    "is `mixed_oxygen_annotation` (#2462). The condition switch scores compare "
+    "`aerobic_only` with `anaerobic_only` taxa only."
 )
 
 DISPLAY_RANKS = {"genus", "species"}
@@ -243,17 +244,22 @@ def load_profile_metadata() -> pd.DataFrame:
 def classify_oxygen(row: pd.Series) -> str:
     """Classify a taxon by direct oxygen-tolerance trait annotations.
 
-    A taxon annotated on exactly one side (aerobic, anaerobic or facultative) takes that
-    side's ``*_only`` class; on two or more sides it is ``mixed_oxygen_annotation`` (#2437).
+    Aerobic and anaerobic annotations decide the class: one of them gives ``aerobic_only``
+    or ``anaerobic_only``, both give ``mixed_oxygen_annotation``. The merged facultative
+    column (METPO:1000608, on neither side) decides only for a taxon with neither, which
+    is ``facultative_only`` (owner decision, #2437, #2462).
     """
-    sides = [
-        side for side, _terms in OXYGEN_SWITCH_TERM_SIDES if int(row[f"{side}_trait_signal"]) > 0
-    ]
-    if not sides:
-        return "unannotated"
-    if len(sides) > 1:
+    aerobic = int(row["aerobic_trait_signal"]) > 0
+    anaerobic = int(row["anaerobic_trait_signal"]) > 0
+    if aerobic and anaerobic:
         return "mixed_oxygen_annotation"
-    return f"{sides[0]}_only"
+    if aerobic:
+        return "aerobic_only"
+    if anaerobic:
+        return "anaerobic_only"
+    if int(row["facultative_trait_signal"]) > 0:
+        return "facultative_only"
+    return "unannotated"
 
 
 def oxygen_term_labels(columns_path: Path | None = None) -> dict[str, str]:

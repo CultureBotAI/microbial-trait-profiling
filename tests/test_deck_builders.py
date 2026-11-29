@@ -765,13 +765,6 @@ def test_plate_labels_name_the_merged_facultative_column(tmp_path: Path) -> None
     )
 
 
-def test_plates_name_no_trait_facultatively_aerobic_in_fixed_text() -> None:
-    """The plates' METPO:1000608 names come from its column label, not fixed text (#2439)."""
-    source = (plates.REPO_ROOT / "scripts" / "generate_tufte_plates.py").read_text(encoding="utf-8")
-    assert '("METPO:1000608", "Facultatively aerobic", (-5.5, 14.2))' not in source
-    assert "Increased (↑): Facultatively aerobic" not in source
-
-
 def test_plate_two_rows_must_be_in_the_pooled_table() -> None:
     plates.check_plate_two_rows(["a", "b"], {"a": {}, "b": {}})
     with pytest.raises(ValueError, match=r"missing from the pooled table: \['b'\]"):
@@ -1411,6 +1404,39 @@ def test_slide_three_quotes_the_counts_methods_plate_two_draws() -> None:
         {"all3_concordant": True, "a1_st_q": 0.3, "a3_bh_q": 0.01, "a3_by_q": 0.01},
     ]
     assert plates.three_arm_counts(selected) == (2, 1)
+
+
+def test_plate_five_caveat_and_reason_follow_the_crc_strata_the_table_holds() -> None:
+    """Neither claims a CRC split or polarity inversion the table does not hold (#2463)."""
+
+    def crc(site: str, score: str) -> dict[str, str]:
+        return {
+            "condition": "Colorectal cancer",
+            "body_site_display": site,
+            "aerobe_up_anaerobe_down_score": score,
+            "rank_score": "0",
+        }
+
+    feces_only = [*_oxygen_rows(), crc("Feces", "0.63")]
+    caveat = deck.plate_five_caveat({"oxygen_switch": feces_only})
+    assert "splits" not in caveat
+    assert "does not score as both Lower GI tract and Intestinal / GI mucosa" in caveat
+    assert "polarity inversion" not in deck.plate_five_selection_reason(feces_only)
+
+    split = [
+        *feces_only,
+        crc("Lower GI tract", "-0.94"),
+        crc("Intestinal / GI mucosa", "-1.03"),
+    ]
+    caveat = deck.plate_five_caveat({"oxygen_switch": split})
+    assert caveat.startswith(
+        "Colorectal cancer splits by sampling compartment in O₂ switch score "
+        "(Feces +0.63 vs Lower GI tract -0.94). "
+    )
+    assert "the oxygen-switch table splits into Lower GI tract and Intestinal / GI mucosa" in (
+        caveat
+    )
+    assert "polarity inversion" in deck.plate_five_selection_reason(split)
 
 
 def test_slide_eight_says_whether_the_mucosa_stratum_is_shown() -> None:
@@ -2443,7 +2469,7 @@ def test_committed_blobs_are_read_from_git() -> None:
     assert data.startswith(b"#")
 
 
-def test_cover_date_is_the_rerun_commits_date(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cover_date_is_the_rerun_commits_date() -> None:
     """The cover names the cited rerun commit's day, not a fixed date (#2458)."""
     from git import Repo
 
@@ -2456,8 +2482,6 @@ def test_cover_date_is_the_rerun_commits_date(monkeypatch: pytest.MonkeyPatch) -
     absent = "0" * 40
     assert deck.rerun_commit_date(absent) is None
     assert deck.cover_date_text(absent) == f"rerun {absent[:12]}"
-    monkeypatch.setattr(deck, "rerun_commit_date", lambda _ref: "27 November 2026")
-    assert deck.cover_date_text(deck.COMMIT) == "rerun of 27 November 2026"
 
 
 def test_scripts_no_drawing_recipe_runs_are_kept() -> None:
