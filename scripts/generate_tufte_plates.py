@@ -4308,8 +4308,9 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
     }
 
     t1_ids = set(t1_metric_map.keys())
+    labels = trait_labels(repo)
     selected_traits = three_arm_traits(
-        arm1_rows, arm2_rows, arm3_screen_rows, t1_ids, labels=trait_labels(repo)
+        arm1_rows, arm2_rows, arm3_screen_rows, t1_ids, labels=labels
     )
 
     # Sort: 1) Original 6 Table 1 traits (by share_up desc), 2) Additional 3-Arm Concordant
@@ -4422,7 +4423,7 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
     ax_scat.axvline(0, color=MID_RULE, lw=0.9, ls="--")
 
     # Where each label sits; its badge, arrow and note come from the tables (#685)
-    facultative = table1_display("METPO:1000608", trait_labels(repo)["METPO:1000608"])
+    facultative = table1_display("METPO:1000608", labels["METPO:1000608"])
     annot_specs = [
         ("METPO:2000103|GO:0046274", "Lignin catabolism", (-5.5, 18.2)),
         ("METPO:1000608", facultative, (-5.5, 14.2)),

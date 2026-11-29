@@ -1438,6 +1438,13 @@ def test_plate_five_caveat_and_reason_follow_the_crc_strata_the_table_holds() ->
     )
     assert "polarity inversion" in deck.plate_five_selection_reason(split)
 
+    # Both strata present but with the same sign: no split and no inversion (#2467)
+    same_sign = [*feces_only, crc("Lower GI tract", "0.40"), crc("Intestinal / GI mucosa", "0.2")]
+    caveat = deck.plate_five_caveat({"oxygen_switch": same_sign})
+    assert not caveat.startswith("Colorectal cancer splits")
+    assert deck.crc_oxygen_text(same_sign) == ""
+    assert "polarity inversion" not in deck.plate_five_selection_reason(same_sign)
+
 
 def test_slide_eight_says_whether_the_mucosa_stratum_is_shown() -> None:
     rows = _oxygen_rows()

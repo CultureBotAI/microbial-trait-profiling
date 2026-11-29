@@ -1406,13 +1406,16 @@ def plate_six_text(metrics: Mapping[str, Any]) -> tuple[str, str]:
 
 def crc_oxygen_text(rows: list[dict[str, str]]) -> str:
     """'Colorectal cancer splits ... (Feces +0.68 vs Lower GI tract -0.79). ', from the
-    oxygen-switch table, or '' when either stratum is missing (#641)."""
+    oxygen-switch table, or '' when either stratum is missing (#641) or the two scores do
+    not have opposite signs, which is no split (#2467)."""
     scores = {
         r["body_site_display"]: float(r["aerobe_up_anaerobe_down_score"])
         for r in rows
         if r["condition"] == "Colorectal cancer"
     }
     if "Feces" not in scores or "Lower GI tract" not in scores:
+        return ""
+    if scores["Feces"] * scores["Lower GI tract"] >= 0:
         return ""
     return (
         "Colorectal cancer splits by sampling compartment in O₂ switch score (Feces "
@@ -1447,7 +1450,7 @@ def plate_five_caveat(metrics: dict[str, Any]) -> str:
 
 def plate_five_selection_reason(rows: list[dict[str, str]]) -> str:
     """Why Plate V is in the deck; it names the CRC polarity inversion only when the table
-    shows it (#2463)."""
+    shows one, Feces and Lower GI tract scores of opposite sign (#2463, #2467)."""
     if crc_oxygen_text(rows):
         return (
             "Tufte synthesis plate of the lumenal-vs-mucosal/oral oxygen polarity inversion "
