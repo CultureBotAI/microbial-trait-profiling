@@ -811,12 +811,15 @@ def direction_shift_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
     oriented_population = metrics["table1"][ORIENTED]
     oriented = oriented_population.fractions[CELLULOSE]
     n_tests = _table1_sign_test_count(oriented_population)
+    # METPO:1000608's name as the table labels it, without its "(METPO:1000608)" suffix:
+    # "facultative (aerobe or anaerobe)" when the column is merged (#2439)
+    facultative = re.sub(r"\s*\([A-Z]+:[^()]*\)$", "", aerobic["trait_label"])
     title = (
         f"{passing} of the 6 Table 1 traits shift in one direction across paired studies "
         "(study sign test, BH q ≤ 0.05)"
     )
     takeaway = (
-        "The facultatively aerobic share is larger in the increased signature in "
+        f"The {facultative} share is larger in the increased signature in "
         f"{aerobic['studies_up']}/{aerobic['studies_scored']} scored studies "
         f"({float(aerobic['share_up']):.1%}, BH q = {p_text(float(aerobic['bh_q']))}) and the "
         f"cellulose catabolic process share in the decreased signature in {down}/{scored} "
@@ -1403,7 +1406,8 @@ def plate_six_text(metrics: Mapping[str, Any]) -> tuple[str, str]:
 
 def crc_oxygen_text(rows: list[dict[str, str]]) -> str:
     """'Colorectal cancer splits ... (Feces +0.68 vs Lower GI tract -0.79). ', from the
-    oxygen-switch table, or '' when either stratum is missing (#641)."""
+    oxygen-switch table, or '' when either stratum is missing (#641) or the two scores do
+    not have opposite signs, which is no split (#2467)."""
     scores = {
         r["body_site_display"]: float(r["aerobe_up_anaerobe_down_score"])
         for r in rows
@@ -1411,10 +1415,48 @@ def crc_oxygen_text(rows: list[dict[str, str]]) -> str:
     }
     if "Feces" not in scores or "Lower GI tract" not in scores:
         return ""
+    if scores["Feces"] * scores["Lower GI tract"] >= 0:
+        return ""
     return (
         "Colorectal cancer splits by sampling compartment in O₂ switch score (Feces "
         f"{scores['Feces']:+.2f} vs Lower GI tract {scores['Lower GI tract']:+.2f}). "
     )
+
+
+CRC_NON_FECAL_GI_STRATA = ("Lower GI tract", "Intestinal / GI mucosa")
+
+
+def plate_five_caveat(metrics: dict[str, Any]) -> str:
+    """Plate V's caveat. It says the oxygen-switch table splits the non-fecal CRC GI samples
+    only when the table holds both strata (#2463)."""
+    rows = metrics["oxygen_switch"]
+    sites = {r["body_site_display"] for r in rows if r["condition"] == "Colorectal cancer"}
+    if set(CRC_NON_FECAL_GI_STRATA) <= sites:
+        pooling = (
+            "pooling the colon and intestinal mucosa sites that the oxygen-switch table splits "
+            f"into Lower GI tract and Intestinal / GI mucosa ({crc_mucosa_shown(metrics)})"
+        )
+    else:
+        pooling = (
+            "which the oxygen-switch table does not score as both Lower GI tract and "
+            "Intestinal / GI mucosa strata on this run"
+        )
+    return (
+        crc_oxygen_text(rows)
+        + f"The cellulose deep-dive slides compare CRC stool with non-fecal GI samples, {pooling}; "
+        "most of those mucosal contrasts are not patients against controls."
+    )
+
+
+def plate_five_selection_reason(rows: list[dict[str, str]]) -> str:
+    """Why Plate V is in the deck; it names the CRC polarity inversion only when the table
+    shows one, Feces and Lower GI tract scores of opposite sign (#2463, #2467)."""
+    if crc_oxygen_text(rows):
+        return (
+            "Tufte synthesis plate of the lumenal-vs-mucosal/oral oxygen polarity inversion "
+            "and genus switchers."
+        )
+    return "Tufte synthesis plate of oxygen-switch scores by body site and genus switchers."
 
 
 def crc_mucosa_shown(metrics: dict[str, Any]) -> str:
@@ -2128,19 +2170,14 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
             "code_path": "scripts/generate_tufte_plates.py",
             "takeaway": oxygen_switch_text(metrics),
-            "caveat": crc_oxygen_text(metrics["oxygen_switch"])
-            + "The cellulose deep-dive slides compare CRC stool with non-fecal GI samples, "
-            "pooling the colon and intestinal mucosa sites that the oxygen-switch table splits "
-            f"into Lower GI tract and Intestinal / GI mucosa ({crc_mucosa_shown(metrics)}); "
-            "most of those mucosal contrasts are not patients against controls.",
+            "caveat": plate_five_caveat(metrics),
             "methods_path": "trait-visualization/trait-profile-investigation/taxa-oxygen-switches/"
             "README.md",
             "evidence_path": "trait-visualization/trait-profile-investigation/taxa-oxygen-switches/"
             "condition_oxygen_switch_scores.tsv",
             "deck_section": "Main",
             "analysis": "tufte_plate_5",
-            "selection_reason": "Tufte synthesis plate of the lumenal-vs-mucosal/oral oxygen "
-            "polarity inversion and genus switchers.",
+            "selection_reason": plate_five_selection_reason(metrics["oxygen_switch"]),
         },
         {
             "owner": "Marcin / Ilyas / Noel",
@@ -3738,6 +3775,25 @@ def committed_blob(ref: str, rel: str) -> bytes:
         return data
 
 
+def rerun_commit_date(ref: str) -> str | None:
+    """The committer date of ``ref`` as the cover prints it ("27 November 2026"), or None
+    when this clone lacks the commit (a shallow CI checkout) (#2458)."""
+    try:
+        with Repo(str(REPO_ROOT), search_parent_directories=False, expand_vars=False) as repository:
+            repository.git.cat_file("-e", f"{ref}^{{commit}}")
+            committed = repository.commit(ref).committed_datetime
+    except GitError:
+        return None
+    return f"{committed.day} {committed:%B %Y}"
+
+
+def cover_date_text(ref: str) -> str:
+    """The cover's date: the day the rerun commit the deck cites was made, named as such,
+    so a rebuild never carries a stale fixed date (#2458)."""
+    date = rerun_commit_date(ref)
+    return f"rerun of {date}" if date else f"rerun {ref[:12]}"
+
+
 def extract_committed_figures(folder: Path) -> None:
     """Write PR #173's maps from its head commit into ``folder``, where the build reads them
     (#677, #704). `just figure-review-deck` fetches the commit when the clone lacks it."""
@@ -4844,8 +4900,8 @@ def build_deck(
         "print{html,body{background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}.slide{margin:0}}",
         "</style></head><body>",
         f'<section class="slide cover"><header>{review_html}<div class="tag">Version 6 · '
-        "Deduplicated Rerun Deck · Marcin / Jed / Noel / Ilyas · 17 October "
-        "2026</div>"
+        "Deduplicated Rerun Deck · Marcin / Jed / Noel / Ilyas · "
+        f"{html.escape(cover_date_text(COMMIT))}</div>"
         f"<h1>Three-arm microbial trait profiling deck ({len(manifest_rows)} figures across "
         f"{total_slides} slides)</h1></header>"
         '<main class="cover-body"><p class="deck-subtitle">Opens with '

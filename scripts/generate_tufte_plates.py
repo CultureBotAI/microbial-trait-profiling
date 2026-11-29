@@ -61,7 +61,11 @@ from mtp.table1_directions import (
     populations,
 )
 from mtp.trait_guilds import OXYGEN_GUILDS
-from mtp.trait_key_policy import TRAIT_KEY_POLICIES, expected_trait_display_label
+from mtp.trait_key_policy import (
+    TRAIT_KEY_POLICIES,
+    display_trait_label,
+    expected_trait_display_label,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLATES_DIR = Path("data/derived/tufte_plates")
@@ -368,14 +372,18 @@ def trait_labels(repo: Path) -> dict[str, str]:
     """Each trait column's label as the plates show it (#556, #591, #607).
 
     The label is the column's object_name. A compound the taxon uses as a carbon source
-    adds "(carbon source)", since its object_name alone ("raffinose") names no trait.
+    adds "(carbon source)", since its object_name alone ("raffinose") names no trait. A
+    column whose recorded members merge facultative anaerobes into METPO:1000608 takes
+    the merged label, "facultative (aerobe or anaerobe)" (`display_trait_label`, #2439).
     """
     labels = {}
     for row in read_tsv(repo / TRAIT_COLUMNS):
         name = row["object_name"].replace("_", " ")
         if row.get("predicate_name") == "uses as carbon source":
             name = f"{name} (carbon source)"
-        labels[row["column_id"]] = name
+        labels[row["column_id"]] = display_trait_label(
+            row["column_id"], name, row.get("trait_member_ids_json") or None
+        )
     return labels
 
 
@@ -484,6 +492,25 @@ def despine(
 # ==============================================================================
 # METHODS PLATE 1: High-Level Data & Taxonomic Integration Architecture
 # ==============================================================================
+def methods_table1_text(labels: Mapping[str, str]) -> str:
+    """The methods plate's list of the six Table 1 traits.
+
+    METPO:1000608 is named by the label its column carries, so a merged column reads
+    "Facultative (aerobe or anaerobe)" here as on Plates 1, 2, 4 and 7 (#2439).
+    """
+    facultative = table1_display("METPO:1000608", labels["METPO:1000608"])
+    increased = textwrap.fill(
+        f"• 5 Increased (↑): {facultative}, Moderately halophilic, Arsenate reduction, "
+        "Coccus, Sphere shaped",
+        width=54,
+        subsequent_indent="  ",
+    )
+    return (
+        f"{increased}\n• 1 Decreased (↓): Cellulose catabolic process\n  (plus Ecological "
+        "Composite = meanInc(5) \N{MINUS SIGN} Cellulose)"
+    )
+
+
 def guild_text(labels: dict[str, str]) -> str:
     """The aerobe and anaerobe guild terms of mtp.trait_guilds, by canonical label."""
     lines = []
@@ -1133,9 +1160,7 @@ def build_methods_plate1(repo: Path, out_dir: Path) -> Path:
     ax.text(
         72.6,
         15.8,
-        "• 5 Increased (↑): Facultatively aerobic, Moderately\n  halophilic, Arsenate reduction, "
-        "Coccus, Sphere shaped\n• 1 Decreased (↓): Cellulose catabolic process\n  (plus Ecological "
-        "Composite = meanInc(5) \N{MINUS SIGN} Cellulose)",
+        methods_table1_text(trait_labels(repo)),
         fontsize=7.5,
         color=INK,
         ha="left",
@@ -1797,6 +1822,11 @@ def table1_short(tid: str, label: str) -> str:
     if tid not in TRAIT_SHORT:
         return label
     return TRAIT_SHORT[tid] if label == TABLE1_RAW_LABELS[tid] else label
+
+
+def facultative_is_merged(labels: Mapping[str, str]) -> bool:
+    """Whether METPO:1000608's column also holds facultative anaerobes (#2439)."""
+    return labels["METPO:1000608"] != TABLE1_RAW_LABELS["METPO:1000608"]
 
 
 def table1_display(tid: str, label: str) -> str:
@@ -2510,8 +2540,11 @@ def build_plate3(repo: Path, out_dir: Path) -> Path:
             orient_lr[(r["numerator"], r["reference"])] = (r, 1.0)
             orient_lr[(r["reference"], r["numerator"])] = (r, -1.0)
 
+    # The slugs key the tables' rows; METPO:1000608's name follows its column's label, and
+    # its code stays FA, the code mtp.table1_directions.CODES prints in the ratio labels (#2439)
+    merged = facultative_is_merged(trait_labels(repo))
     short_names = {
-        "facultatively_aerobic": "Fac. aerobic (FA)",
+        "facultatively_aerobic": "Facultative (FA)" if merged else "Fac. aerobic (FA)",
         "cellulose_catabolic_process": "Cellulose cat. (CEL)",
         "coccus_shaped": "Coccus shaped (COC)",
         "sphere_shaped": "Sphere shaped (SPH)",
@@ -4102,9 +4135,14 @@ def three_arm_traits(
     arm2_rows: Mapping[str, dict[str, str]],
     arm3_screen_rows: Mapping[str, dict[str, str]],
     t1_ids: set[str],
+    labels: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """The traits Plate VII draws, and Methods Plate II counts (#640): the Table 1 traits
-    plus every trait passing Arm 1 study BH and Arm 3 BH, with each arm's direction."""
+    plus every trait passing Arm 1 study BH and Arm 3 BH, with each arm's direction.
+
+    The Arm 1 table records METPO:1000608 by its raw label; given the trait columns'
+    ``labels`` (`trait_labels`), a merged column is named by its merged label (#2439).
+    """
     # The traits passing both Arm 1 Study FDR <= 0.05 and Arm 3 Study BH FDR <= 0.05, which
     # include traits whose arms disagree (paired-down / ORA-inverted), plus the Table 1 traits
     selected_traits = []
@@ -4142,6 +4180,8 @@ def three_arm_traits(
                 .replace("enzyme activity: ", "Enzyme: ")
                 .replace("process: ", "")
             )
+            if tid == "METPO:1000608" and labels is not None and facultative_is_merged(labels):
+                lbl = labels[tid]
             a2 = arm2_rows.get(tid) or arm2_rows.get(s_row.get("term_id", ""), {})
             inc_h = int(a2.get("inc_hits", 0)) if a2 else 0
             dec_h = int(a2.get("dec_hits", 0)) if a2 else 0
@@ -4268,7 +4308,10 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
     }
 
     t1_ids = set(t1_metric_map.keys())
-    selected_traits = three_arm_traits(arm1_rows, arm2_rows, arm3_screen_rows, t1_ids)
+    labels = trait_labels(repo)
+    selected_traits = three_arm_traits(
+        arm1_rows, arm2_rows, arm3_screen_rows, t1_ids, labels=labels
+    )
 
     # Sort: 1) Original 6 Table 1 traits (by share_up desc), 2) Additional 3-Arm Concordant
     # traits (by share_up desc), 3) ORA-inverted traits
@@ -4380,9 +4423,10 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
     ax_scat.axvline(0, color=MID_RULE, lw=0.9, ls="--")
 
     # Where each label sits; its badge, arrow and note come from the tables (#685)
+    facultative = table1_display("METPO:1000608", labels["METPO:1000608"])
     annot_specs = [
         ("METPO:2000103|GO:0046274", "Lignin catabolism", (-5.5, 18.2)),
-        ("METPO:1000608", "Facultatively aerobic", (-5.5, 14.2)),
+        ("METPO:1000608", facultative, (-5.5, 14.2)),
         ("METPO:1000623", "Moderately halophilic", (-5.5, 10.6)),
         ("METPO:2000103|pathways:arsenate_reduction", "Arsenate reduction", (-5.5, 7.0)),
         ("METPO:1000683", "Sphere shaped", (-5.5, 3.6)),
@@ -4548,7 +4592,8 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
 
         prefix = PREFIXES[tr["group"]] or "• "
         arrow = "↑" if tr["paired_dir"] == "inc" else "↓"
-        y_labels_for.append(f"{prefix}{arrow} {tr['label'][:28]}")
+        # 32 characters holds the merged "facultative (aerobe or anaerobe)" whole (#2439)
+        y_labels_for.append(f"{prefix}{arrow} {tr['label'][:32]}")
 
         by_badge = "BY✓" if tr["a3_by_q"] <= 0.05 else "BH✓"
         ora_badge = f"ORA:{tr['inc_h']}↑/{tr['dec_h']}↓"

@@ -696,6 +696,10 @@ def test_plate_four_callout_names_definition_dependence_and_fits(tmp_path: Path)
     )
 
 
+# The one trait label the plates look up by id: METPO:1000608 unmerged (#2439)
+RAW_FACULTATIVE_LABEL = {"METPO:1000608": "facultatively aerobic"}
+
+
 def test_plate_four_callout_without_definition_dependence(tmp_path: Path) -> None:
     callout = plates.cellulose_decr_notes(_cellulose_repo(tmp_path, ""))["plate4_callout"]
     assert "deep-dive" not in callout
@@ -717,6 +721,48 @@ def test_plate_labels_name_carbon_sources(tmp_path: Path) -> None:
         "METPO:2000103|pathways:nitrate_reduction": "nitrate reduction",
         "METPO:1000606": "obligately aerobic",
     }
+
+
+def _facultative_columns(tmp_path: Path, members: str) -> Path:
+    columns = tmp_path / plates.TRAIT_COLUMNS
+    columns.parent.mkdir(parents=True, exist_ok=True)
+    columns.write_text(
+        "column_id\tobject_name\tpredicate_name\ttrait_member_ids_json\n"
+        f"METPO:1000608\tfacultatively aerobic\t\t{members}\n"
+        'METPO:1000606\tobligately aerobic\t\t["METPO:1000606"]\n'
+    )
+    return tmp_path
+
+
+def test_plate_labels_name_the_merged_facultative_column(tmp_path: Path) -> None:
+    """Plates name METPO:1000608 by its merged meaning, as Plates 1 and 4 do (#2439)."""
+    merged = _facultative_columns(
+        tmp_path / "merged", '["METPO:1000605","METPO:1000608","METPO:1000612"]'
+    )
+    raw = _facultative_columns(tmp_path / "raw", '["METPO:1000608"]')
+    merged_labels = plates.trait_labels(merged)
+    raw_labels = plates.trait_labels(raw)
+    assert merged_labels["METPO:1000608"] == "facultative (aerobe or anaerobe)"
+    assert merged_labels["METPO:1000606"] == "obligately aerobic"
+    assert raw_labels["METPO:1000608"] == "facultatively aerobic"
+    assert plates.facultative_is_merged(merged_labels)
+    assert not plates.facultative_is_merged(raw_labels)
+
+    assert plates.methods_table1_text(merged_labels) == (
+        "• 5 Increased (↑): Facultative (aerobe or anaerobe),\n"
+        "  Moderately halophilic, Arsenate reduction, Coccus,\n"
+        "  Sphere shaped\n"
+        "• 1 Decreased (↓): Cellulose catabolic process\n"
+        "  (plus Ecological Composite = meanInc(5) \N{MINUS SIGN} Cellulose)"
+    )
+    assert plates.methods_table1_text(raw_labels).startswith(
+        "• 5 Increased (↑): Facultatively aerobic, Moderately\n"
+    )
+    # Plate 2 relabels its fixed row text with the column label at draw time
+    assert (
+        plates.canonical_display("[O₂]  Facultatively aerobic ★", merged_labels["METPO:1000608"])
+        == "[O₂]  Facultative (aerobe or anaerobe) ★"
+    )
 
 
 def test_plate_two_rows_must_be_in_the_pooled_table() -> None:
@@ -1360,6 +1406,46 @@ def test_slide_three_quotes_the_counts_methods_plate_two_draws() -> None:
     assert plates.three_arm_counts(selected) == (2, 1)
 
 
+def test_plate_five_caveat_and_reason_follow_the_crc_strata_the_table_holds() -> None:
+    """Neither claims a CRC split or polarity inversion the table does not hold (#2463)."""
+
+    def crc(site: str, score: str) -> dict[str, str]:
+        return {
+            "condition": "Colorectal cancer",
+            "body_site_display": site,
+            "aerobe_up_anaerobe_down_score": score,
+            "rank_score": "0",
+        }
+
+    feces_only = [*_oxygen_rows(), crc("Feces", "0.63")]
+    caveat = deck.plate_five_caveat({"oxygen_switch": feces_only})
+    assert "splits" not in caveat
+    assert "does not score as both Lower GI tract and Intestinal / GI mucosa" in caveat
+    assert "polarity inversion" not in deck.plate_five_selection_reason(feces_only)
+
+    split = [
+        *feces_only,
+        crc("Lower GI tract", "-0.94"),
+        crc("Intestinal / GI mucosa", "-1.03"),
+    ]
+    caveat = deck.plate_five_caveat({"oxygen_switch": split})
+    assert caveat.startswith(
+        "Colorectal cancer splits by sampling compartment in O₂ switch score "
+        "(Feces +0.63 vs Lower GI tract -0.94). "
+    )
+    assert "the oxygen-switch table splits into Lower GI tract and Intestinal / GI mucosa" in (
+        caveat
+    )
+    assert "polarity inversion" in deck.plate_five_selection_reason(split)
+
+    # Both strata present but with the same sign: no split and no inversion (#2467)
+    same_sign = [*feces_only, crc("Lower GI tract", "0.40"), crc("Intestinal / GI mucosa", "0.2")]
+    caveat = deck.plate_five_caveat({"oxygen_switch": same_sign})
+    assert not caveat.startswith("Colorectal cancer splits")
+    assert deck.crc_oxygen_text(same_sign) == ""
+    assert "polarity inversion" not in deck.plate_five_selection_reason(same_sign)
+
+
 def test_slide_eight_says_whether_the_mucosa_stratum_is_shown() -> None:
     rows = _oxygen_rows()
     assert deck.crc_mucosa_shown({"oxygen_switch": rows}) == (
@@ -1732,6 +1818,11 @@ def test_direction_shift_slide_quotes_its_map_and_the_oriented_subset() -> None:
     shift = {
         trait: {
             "trait": trait,
+            "trait_label": (
+                "facultative (aerobe or anaerobe) (METPO:1000608)"
+                if trait == "facultatively_aerobic"
+                else f"{trait.replace('_', ' ')} (X:1)"
+            ),
             "studies_up": "532" if trait == "facultatively_aerobic" else "333",
             "studies_down": "383" if trait == "facultatively_aerobic" else "441",
             "studies_scored": "915" if trait == "facultatively_aerobic" else "774",
@@ -1748,7 +1839,10 @@ def test_direction_shift_slide_quotes_its_map_and_the_oriented_subset() -> None:
     }
     title, takeaway, caveat = deck.direction_shift_text(metrics)
     assert title.startswith("6 of the 6 Table 1 traits shift in one direction")
-    assert "532/915 scored studies (58.1%, BH q = 5.7e-06)" in takeaway
+    assert takeaway.startswith(
+        "The facultative (aerobe or anaerobe) share is larger in the increased signature in "
+        "532/915 scored studies (58.1%, BH q = 5.7e-06)"
+    )
     assert "decreased signature in 441/774 (43.0%↑ / 57.0%↓" in takeaway
     oriented = (
         "572 disease-vs-healthy oriented studies with a nonzero annotation total, not drawn "
@@ -2382,6 +2476,21 @@ def test_committed_blobs_are_read_from_git() -> None:
     assert data.startswith(b"#")
 
 
+def test_cover_date_is_the_rerun_commits_date() -> None:
+    """The cover names the cited rerun commit's day, not a fixed date (#2458)."""
+    from git import Repo
+
+    with Repo(str(deck.REPO_ROOT), search_parent_directories=False) as repository:
+        head = repository.head.commit
+        expected = f"{head.committed_datetime.day} {head.committed_datetime:%B %Y}"
+        sha = head.hexsha
+    assert deck.rerun_commit_date(sha) == expected
+    assert deck.cover_date_text(sha) == f"rerun of {expected}"
+    absent = "0" * 40
+    assert deck.rerun_commit_date(absent) is None
+    assert deck.cover_date_text(absent) == f"rerun {absent[:12]}"
+
+
 def test_scripts_no_drawing_recipe_runs_are_kept() -> None:
     """Only the drawing recipe's own scripts go; another script may be a prerequisite (#716)."""
     recipes = _recipes()
@@ -2463,6 +2572,37 @@ def test_plate_seven_uses_study_mean_for_arm_one_direction() -> None:
     assert trait["a1_diff"] == pytest.approx(-0.12)
     assert trait["paired_dir"] == "dec"
     assert trait["all3_concordant"] is True
+
+
+def test_plate_seven_names_the_merged_facultative_trait() -> None:
+    """The Arm 1 table keeps the raw label; the plate shows the merged one (#2439)."""
+    tid = "METPO:1000608"
+    arm1 = {
+        tid: {
+            "trait_label": "facultatively aerobic METPO:1000608",
+            "study_q_value": "0.01",
+            "study_mean_increased_minus_decreased": "0.2",
+        }
+    }
+    arm2 = {tid: {"inc_hits": "9", "dec_hits": "2", "hit_rows": "11"}}
+    arm3 = {
+        tid: {
+            "bh_q_nominal": "0.01",
+            "by_q_nominal": "0.02",
+            "studies_up": "30",
+            "studies_down": "10",
+            "share_up": "0.75",
+        }
+    }
+    merged = {tid: "facultative (aerobe or anaerobe)"}
+    raw = {tid: "facultatively aerobic"}
+    names = {
+        key: plates.three_arm_traits(arm1, arm2, arm3, {tid}, labels=labels)[0]
+        for key, labels in (("merged", merged), ("raw", raw), ("none", None))
+    }
+    assert names["merged"]["label"] == "facultative (aerobe or anaerobe)"
+    assert names["raw"]["label"] == "facultatively aerobic"
+    assert names["none"]["label"] == "facultatively aerobic"
 
 
 # --------------------------------------------------------------- Plate 6 & deck coverage (#864)
@@ -3201,7 +3341,7 @@ def test_plate_six_text_and_remediation_labels_read_the_coverage_tsvs(
     real_close = plates.plt.close
     closed: list[Any] = []
     monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
-    monkeypatch.setattr(plates, "trait_labels", lambda _repo: {})
+    monkeypatch.setattr(plates, "trait_labels", lambda _repo: RAW_FACULTATIVE_LABEL)
     monkeypatch.setattr(plates, "guild_text", lambda _labels: "• Aerobes vs Anaerobes")
 
     mp1_out = tmp_path / "methods_plate1_data_architecture_funnel.png"
@@ -4369,6 +4509,11 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     closed: list[Any] = []
     monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
     monkeypatch.setattr(plates, "guild_text", lambda _labels: "• Aerobes vs Anaerobes")
+    real_trait_labels = plates.trait_labels
+    # The synthetic columns table has no METPO:1000608; the real reads stay recorded
+    monkeypatch.setattr(
+        plates, "trait_labels", lambda repo: {**real_trait_labels(repo), **RAW_FACULTATIVE_LABEL}
+    )
     monkeypatch.setattr(
         plates,
         "ora_calls",
@@ -5070,7 +5215,7 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
     monkeypatch.setattr(
         plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
     )
-    monkeypatch.setattr(plates, "trait_labels", lambda _repo: {})
+    monkeypatch.setattr(plates, "trait_labels", lambda _repo: RAW_FACULTATIVE_LABEL)
     monkeypatch.setattr(
         plates, "REPO_ROOT", _cellulose_repo(tmp_path / "cell_root", "HIV definition-dependent")
     )
