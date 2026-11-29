@@ -131,8 +131,10 @@ def test_taxa_oxygen_switches_merge_profiles_with_either_header(
             "oxygen_class": ["anaerobic_only", "aerobic_only"],
             "aerobic_traits": ["", "aerobic"],
             "anaerobic_traits": ["anaerobic", ""],
+            "facultative_traits": ["", ""],
             "aerobic_trait_signal": [0, 1],
             "anaerobic_trait_signal": [1, 0],
+            "facultative_trait_signal": [0, 0],
         }
     )
     monkeypatch.setattr(oxygen_switches, "PROFILE_METADATA_PATH", metadata_path)

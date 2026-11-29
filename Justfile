@@ -260,6 +260,12 @@ format:
 trait-profile-investigation:
 	uv run python scripts/regenerate_trait_profile_investigation.py
 
+# The taxa-oxygen-switches folder alone (trait-profile-investigation also runs it). Reads
+# data/derived/{bugsigdb_taxa,taxa_trait_matrix,taxa_trait_matrix_columns}.tsv and the
+# committed study metadata; METPO:1000608 is its own facultative class (#2437).
+taxa-oxygen-switches:
+	uv run python scripts/investigate_taxa_oxygen_switches.py
+
 # Native pooled statistics only, with explicit zero-total eligibility (#551).
 [positional-arguments]
 trait-profile-pooled-stats *ARGS:

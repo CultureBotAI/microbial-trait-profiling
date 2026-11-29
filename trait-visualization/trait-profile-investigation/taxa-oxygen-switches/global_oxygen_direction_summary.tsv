@@ -1,5 +1,6 @@
 oxygen_class	taxon_profile_count	study_count	taxon_count	increased_taxon_profile_count	decreased_taxon_profile_count	direction_balance
 anaerobic_only	11500	747	905	5862	5638	0.019478260869565216
-mixed_oxygen_annotation	8937	783	443	4856	4081	0.08671813807765469
-aerobic_only	3487	444	1024	1852	1635	0.062231144250071695
+mixed_oxygen_annotation	10555	787	771	5731	4824	0.08593083846518237
 unannotated	3133	435	1445	1616	1517	0.03159910628790297
+aerobic_only	1730	307	626	887	843	0.025433526011560695
+facultative_only	139	60	70	90	49	0.2949640287769784

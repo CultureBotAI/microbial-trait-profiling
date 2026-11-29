@@ -811,12 +811,15 @@ def direction_shift_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
     oriented_population = metrics["table1"][ORIENTED]
     oriented = oriented_population.fractions[CELLULOSE]
     n_tests = _table1_sign_test_count(oriented_population)
+    # METPO:1000608's name as the table labels it, without its "(METPO:1000608)" suffix:
+    # "facultative (aerobe or anaerobe)" when the column is merged (#2439)
+    facultative = re.sub(r"\s*\([A-Z]+:[^()]*\)$", "", aerobic["trait_label"])
     title = (
         f"{passing} of the 6 Table 1 traits shift in one direction across paired studies "
         "(study sign test, BH q ≤ 0.05)"
     )
     takeaway = (
-        "The facultatively aerobic share is larger in the increased signature in "
+        f"The {facultative} share is larger in the increased signature in "
         f"{aerobic['studies_up']}/{aerobic['studies_scored']} scored studies "
         f"({float(aerobic['share_up']):.1%}, BH q = {p_text(float(aerobic['bh_q']))}) and the "
         f"cellulose catabolic process share in the decreased signature in {down}/{scored} "
@@ -3738,6 +3741,25 @@ def committed_blob(ref: str, rel: str) -> bytes:
         return data
 
 
+def rerun_commit_date(ref: str) -> str | None:
+    """The committer date of ``ref`` as the cover prints it ("27 November 2026"), or None
+    when this clone lacks the commit (a shallow CI checkout) (#2458)."""
+    try:
+        with Repo(str(REPO_ROOT), search_parent_directories=False, expand_vars=False) as repository:
+            repository.git.cat_file("-e", f"{ref}^{{commit}}")
+            committed = repository.commit(ref).committed_datetime
+    except GitError:
+        return None
+    return f"{committed.day} {committed:%B %Y}"
+
+
+def cover_date_text(ref: str) -> str:
+    """The cover's date: the day the rerun commit the deck cites was made, named as such,
+    so a rebuild never carries a stale fixed date (#2458)."""
+    date = rerun_commit_date(ref)
+    return f"rerun of {date}" if date else f"rerun {ref[:12]}"
+
+
 def extract_committed_figures(folder: Path) -> None:
     """Write PR #173's maps from its head commit into ``folder``, where the build reads them
     (#677, #704). `just figure-review-deck` fetches the commit when the clone lacks it."""
@@ -4844,8 +4866,8 @@ def build_deck(
         "print{html,body{background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}.slide{margin:0}}",
         "</style></head><body>",
         f'<section class="slide cover"><header>{review_html}<div class="tag">Version 6 · '
-        "Deduplicated Rerun Deck · Marcin / Jed / Noel / Ilyas · 17 October "
-        "2026</div>"
+        "Deduplicated Rerun Deck · Marcin / Jed / Noel / Ilyas · "
+        f"{html.escape(cover_date_text(COMMIT))}</div>"
         f"<h1>Three-arm microbial trait profiling deck ({len(manifest_rows)} figures across "
         f"{total_slides} slides)</h1></header>"
         '<main class="cover-body"><p class="deck-subtitle">Opens with '

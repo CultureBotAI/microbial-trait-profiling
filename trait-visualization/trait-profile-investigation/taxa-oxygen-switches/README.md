@@ -4,8 +4,8 @@
 
 - Human-host disease-like profile universe: 4,102 profiles, 860 studies.
 - Genus/species taxon-profile occurrences after metadata join: 27,057.
-- Oxygen classes are based on direct KG-Microbe trait columns: aerobic side = aerobic, microaerophilic, obligately aerobic, facultatively aerobic; anaerobic side = anaerobic, obligately anaerobic, strictly anaerobic.
-- Note: this taxon oxygen-switch classification (`OXYGEN_SWITCH_AEROBIC_TERMS`) is its own construct and is not the shared oxygen guild (`OXYGEN_GUILDS`); its aerobic side includes facultative (`METPO:1000608`), microaerophilic (`METPO:1000604`), and obligately aerobic (`METPO:1000606`) assertions by design.
+- Oxygen classes are based on direct KG-Microbe trait columns: aerobic = aerobic, microaerophilic, obligately aerobic; anaerobic = anaerobic, obligately anaerobic, strictly anaerobic; facultative = facultative (aerobe or anaerobe).
+- Note: this taxon oxygen-switch classification (`OXYGEN_SWITCH_AEROBIC_TERMS`) is its own construct and is not the shared oxygen guild (`OXYGEN_GUILDS`); its aerobic side includes microaerophilic (`METPO:1000604`) and obligately aerobic (`METPO:1000606`) assertions by design. The facultative column (`METPO:1000608`) is its own class, `facultative_only`, on neither side: under the `facultative_union_v1` trait-key policy it also holds facultative anaerobes (`METPO:1000605`, `METPO:1000612`) (#2437). A taxon annotated on more than one of the three sides is `mixed_oxygen_annotation`. The condition switch scores compare `aerobic_only` with `anaerobic_only` taxa only.
 - Disease-like filtering excludes Healthy/reference rows, broad cohort/design labels, measurements, exposures, diet/intervention response labels, and other non-disease metadata labels.
 
 ## Global Direction Balance by Oxygen Class
@@ -13,9 +13,10 @@
 | oxygen_class | taxon_profile_count | taxon_count | study_count | increased_taxon_profile_count | decreased_taxon_profile_count | direction_balance |
 | --- | --- | --- | --- | --- | --- | --- |
 | anaerobic_only | 11500 | 905 | 747 | 5862 | 5638 | 0.019 |
-| mixed_oxygen_annotation | 8937 | 443 | 783 | 4856 | 4081 | 0.087 |
-| aerobic_only | 3487 | 1024 | 444 | 1852 | 1635 | 0.062 |
+| mixed_oxygen_annotation | 10555 | 771 | 787 | 5731 | 4824 | 0.086 |
 | unannotated | 3133 | 1445 | 435 | 1616 | 1517 | 0.032 |
+| aerobic_only | 1730 | 626 | 307 | 887 | 843 | 0.025 |
+| facultative_only | 139 | 70 | 60 | 90 | 49 | 0.295 |
 
 ## Strongest Condition-Level Oxygen Switches
 
@@ -23,27 +24,27 @@ Positive scores mean aerobic-only taxa skew increased while anaerobic-only taxa 
 
 | condition | body_site_display | aerobe_up_anaerobe_down_score | aerobic_only_direction_balance | anaerobic_only_direction_balance | aerobic_only_taxon_profile_count | anaerobic_only_taxon_profile_count |
 | --- | --- | --- | --- | --- | --- | --- |
-| Polycystic ovary syndrome | Feces | 0.993 | 0.886 | -0.108 | 35.0 | 195.0 |
-| Irritable bowel syndrome | Feces | 0.981 | 0.810 | -0.171 | 21.0 | 333.0 |
-| COVID-19 | Lower airway / lung | 0.946 | 0.946 | 0.000 | 37.0 | 26.0 |
-| Crohn's disease | Feces | 0.933 | 0.600 | -0.333 | 30.0 | 117.0 |
-| COVID-19 | Feces | 0.619 | 0.280 | -0.339 | 50.0 | 336.0 |
-| Breast cancer | Feces | 0.598 | 0.538 | -0.060 | 13.0 | 117.0 |
-| Colorectal cancer | Feces | 0.592 | 0.625 | 0.033 | 32.0 | 523.0 |
-| HIV infection | Feces | 0.422 | 0.545 | 0.124 | 22.0 | 226.0 |
+| COVID-19 | Lower airway / lung | 1.000 | 1.000 | 0.000 | 15.0 | 26.0 |
+| Colorectal cancer | Feces | 0.634 | 0.667 | 0.033 | 12.0 | 523.0 |
+| Atopic asthma | Bronchial / tracheal | 0.185 | 0.385 | 0.200 | 13.0 | 25.0 |
+| COVID-19 | Feces | 0.109 | -0.231 | -0.339 | 13.0 | 336.0 |
+| Parkinson's disease | Feces | 0.107 | 0.125 | 0.018 | 16.0 | 654.0 |
+| Dry eye syndrome | Ocular / eye | 0.041 | -0.135 | -0.176 | 74.0 | 17.0 |
+| Obesity | Feces | -0.026 | -0.048 | -0.022 | 21.0 | 511.0 |
+| Gastric cancer | Stomach / esophagus | -0.034 | -0.062 | -0.029 | 32.0 | 70.0 |
 
 Negative scores mean the reciprocal pattern: anaerobic-only taxa skew increased while aerobic-only taxa skew decreased.
 
 | condition | body_site_display | aerobe_up_anaerobe_down_score | aerobic_only_direction_balance | anaerobic_only_direction_balance | aerobic_only_taxon_profile_count | anaerobic_only_taxon_profile_count |
 | --- | --- | --- | --- | --- | --- | --- |
-| Colorectal cancer | Intestinal / GI mucosa | -1.033 | -0.700 | 0.333 | 20.0 | 12.0 |
-| Colorectal cancer | Lower GI tract | -0.884 | -0.407 | 0.476 | 27.0 | 168.0 |
-| Rheumatoid arthritis | Oral cavity / dental | -0.861 | -0.476 | 0.385 | 42.0 | 117.0 |
-| Human immunodeficiency virus | Feces | -0.796 | -0.833 | -0.037 | 12.0 | 108.0 |
-| Gestational diabetes | Feces | -0.759 | -0.778 | -0.019 | 72.0 | 267.0 |
-| Periodontitis | Oral cavity / dental | -0.731 | -0.259 | 0.472 | 27.0 | 72.0 |
-| Type II diabetes mellitus | Oral cavity / dental | -0.672 | -0.619 | 0.053 | 21.0 | 19.0 |
-| Glaucoma | Ocular / eye | -0.667 | 0.000 | 0.667 | 60.0 | 108.0 |
+| Periodontitis | Oral cavity / dental | -1.119 | -0.647 | 0.472 | 17.0 | 72.0 |
+| Rheumatoid arthritis | Oral cavity / dental | -0.923 | -0.538 | 0.385 | 26.0 | 117.0 |
+| Type II diabetes mellitus | Oral cavity / dental | -0.899 | -0.846 | 0.053 | 13.0 | 19.0 |
+| Gestational diabetes | Feces | -0.842 | -0.860 | -0.019 | 43.0 | 267.0 |
+| Glaucoma | Ocular / eye | -0.729 | -0.062 | 0.667 | 32.0 | 108.0 |
+| Glaucoma | Oral cavity / dental | -0.650 | -0.824 | -0.174 | 34.0 | 46.0 |
+| Chronic obstructive pulmonary disease | Lower airway / lung | -0.280 | 0.000 | 0.280 | 14.0 | 50.0 |
+| COVID-19 | Upper airway / nasal | -0.164 | -0.333 | -0.169 | 60.0 | 142.0 |
 
 ## Top Cross-Disease Taxon Switches
 

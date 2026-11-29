@@ -17,35 +17,58 @@ from create_condition_body_site_guild_maps import (
     v3_fully_grouped_condition_display_label,
 )
 from mtp.profile_metadata import with_profile_id_column
+from mtp.trait_lists import trait_labels
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROFILE_METADATA_PATH = REPO_ROOT / "trait-visualization/study_trait_profile_study_metadata.tsv"
 TAXA_PATH = REPO_ROOT / "data/derived/bugsigdb_taxa.tsv"
 TAXA_TRAIT_MATRIX_PATH = REPO_ROOT / "data/derived/taxa_trait_matrix.tsv"
+TRAIT_COLUMNS_PATH = REPO_ROOT / "data/derived/taxa_trait_matrix_columns.tsv"
 OUTPUT_DIR = REPO_ROOT / "trait-visualization/trait-profile-investigation/taxa-oxygen-switches"
 
 # Taxon oxygen-switch classification is its own construct, not the shared
-# OXYGEN_GUILDS["aerobe"] oxygen guild (#1237, #1346): it includes facultative
-# (METPO:1000608), microaerophilic (METPO:1000604), and obligately aerobic
-# (METPO:1000606) assertions alongside aerobic (METPO:1000602) by design.
+# OXYGEN_GUILDS["aerobe"] oxygen guild (#1237, #1346): its aerobic side includes
+# microaerophilic (METPO:1000604) and obligately aerobic (METPO:1000606) assertions
+# alongside aerobic (METPO:1000602) by design.
 OXYGEN_SWITCH_AEROBIC_TERMS = {
     "METPO:1000602": "aerobic",
     "METPO:1000604": "microaerophilic",
     "METPO:1000606": "obligately aerobic",
-    "METPO:1000608": "facultatively aerobic",
 }
 OXYGEN_SWITCH_ANAEROBIC_TERMS = {
     "METPO:1000603": "anaerobic",
     "METPO:1000607": "obligately anaerobic",
     "METPO:1000611": "strictly anaerobic",
 }
+# METPO:1000608 is a class of its own, on neither side (#2437). Under the default
+# trait-key policy facultative_union_v1 the column also holds METPO:1000605 and
+# METPO:1000612 (facultative anaerobes), so counting it as aerobic would put
+# facultative anaerobes on the aerobic side. The values here are the raw KG-Microbe
+# names; reports use the labels the trait columns table resolves (`oxygen_term_labels`).
+OXYGEN_SWITCH_FACULTATIVE_TERMS = {
+    "METPO:1000608": "facultatively aerobic",
+}
 AEROBIC_TRAITS = OXYGEN_SWITCH_AEROBIC_TERMS
 ANAEROBIC_TRAITS = OXYGEN_SWITCH_ANAEROBIC_TERMS
+FACULTATIVE_TRAITS = OXYGEN_SWITCH_FACULTATIVE_TERMS
+OXYGEN_SWITCH_TERM_SIDES = (
+    ("aerobic", OXYGEN_SWITCH_AEROBIC_TERMS),
+    ("anaerobic", OXYGEN_SWITCH_ANAEROBIC_TERMS),
+    ("facultative", OXYGEN_SWITCH_FACULTATIVE_TERMS),
+)
+TRAIT_SIGNAL_COLUMNS = [f"{side}_trait_signal" for side, _terms in OXYGEN_SWITCH_TERM_SIDES]
+TRAIT_NAME_COLUMNS = [f"{side}_traits" for side, _terms in OXYGEN_SWITCH_TERM_SIDES]
+SINGLE_SIDE_CLASSES = {f"{side}_only" for side, _terms in OXYGEN_SWITCH_TERM_SIDES}
 OXYGEN_SWITCH_CONSTRUCT_NOTE = (
     "Note: this taxon oxygen-switch classification (`OXYGEN_SWITCH_AEROBIC_TERMS`) "
     "is its own construct and is not the shared oxygen guild (`OXYGEN_GUILDS`); "
-    "its aerobic side includes facultative (`METPO:1000608`), microaerophilic "
-    "(`METPO:1000604`), and obligately aerobic (`METPO:1000606`) assertions by design."
+    "its aerobic side includes microaerophilic (`METPO:1000604`) and obligately aerobic "
+    "(`METPO:1000606`) assertions by design. The facultative column (`METPO:1000608`) is "
+    "its own class, `facultative_only`, on neither side: under the `facultative_union_v1` "
+    "trait-key policy it also holds facultative anaerobes (`METPO:1000605`, "
+    "`METPO:1000612`) (#2437). A taxon annotated on more than one of the three sides is "
+    "`mixed_oxygen_annotation`. The condition switch scores compare `aerobic_only` "
+    "with `anaerobic_only` taxa only."
 )
 
 DISPLAY_RANKS = {"genus", "species"}
@@ -218,16 +241,30 @@ def load_profile_metadata() -> pd.DataFrame:
 
 
 def classify_oxygen(row: pd.Series) -> str:
-    """Classify a taxon by direct oxygen-tolerance trait annotations."""
-    aerobic_signal = int(row["aerobic_trait_signal"])
-    anaerobic_signal = int(row["anaerobic_trait_signal"])
-    if aerobic_signal > 0 and anaerobic_signal == 0:
-        return "aerobic_only"
-    if anaerobic_signal > 0 and aerobic_signal == 0:
-        return "anaerobic_only"
-    if aerobic_signal > 0 and anaerobic_signal > 0:
+    """Classify a taxon by direct oxygen-tolerance trait annotations.
+
+    A taxon annotated on exactly one side (aerobic, anaerobic or facultative) takes that
+    side's ``*_only`` class; on two or more sides it is ``mixed_oxygen_annotation`` (#2437).
+    """
+    sides = [
+        side for side, _terms in OXYGEN_SWITCH_TERM_SIDES if int(row[f"{side}_trait_signal"]) > 0
+    ]
+    if not sides:
+        return "unannotated"
+    if len(sides) > 1:
         return "mixed_oxygen_annotation"
-    return "unannotated"
+    return f"{sides[0]}_only"
+
+
+def oxygen_term_labels(columns_path: Path | None = None) -> dict[str, str]:
+    """Display labels of the oxygen terms, resolved from the trait columns table.
+
+    The merged METPO:1000608 column reads "facultative (aerobe or anaerobe)" when its
+    recorded members include facultative anaerobes (`display_trait_label`, #2437).
+    """
+    columns = pd.read_csv(columns_path or TRAIT_COLUMNS_PATH, sep="\t", dtype=str)
+    trait_ids = [trait_id for _side, terms in OXYGEN_SWITCH_TERM_SIDES for trait_id in terms]
+    return trait_labels(columns, trait_ids)
 
 
 def trait_names_for_row(row: pd.Series, traits: dict[str, str]) -> str:
@@ -236,9 +273,12 @@ def trait_names_for_row(row: pd.Series, traits: dict[str, str]) -> str:
     return "; ".join(names)
 
 
-def load_oxygen_annotations() -> pd.DataFrame:
-    """Load taxon oxygen-tolerance annotations from the taxa trait matrix."""
-    trait_ids = [*OXYGEN_SWITCH_AEROBIC_TERMS, *OXYGEN_SWITCH_ANAEROBIC_TERMS]
+def load_oxygen_annotations(labels: dict[str, str]) -> pd.DataFrame:
+    """Load taxon oxygen-tolerance annotations from the taxa trait matrix.
+
+    ``labels`` names each oxygen term in the ``*_traits`` columns (`oxygen_term_labels`).
+    """
+    trait_ids = [trait_id for _side, terms in OXYGEN_SWITCH_TERM_SIDES for trait_id in terms]
     annotations = pd.read_csv(
         TAXA_TRAIT_MATRIX_PATH,
         sep="\t",
@@ -253,29 +293,23 @@ def load_oxygen_annotations() -> pd.DataFrame:
             .fillna(0)
             .astype(int)
         )
-    annotations["aerobic_trait_signal"] = annotations[list(OXYGEN_SWITCH_AEROBIC_TERMS)].sum(axis=1)
-    annotations["anaerobic_trait_signal"] = annotations[list(OXYGEN_SWITCH_ANAEROBIC_TERMS)].sum(
-        axis=1
-    )
+    for side, terms in OXYGEN_SWITCH_TERM_SIDES:
+        annotations[f"{side}_trait_signal"] = annotations[list(terms)].sum(axis=1)
     annotations["oxygen_class"] = annotations.apply(classify_oxygen, axis=1)
-    annotations["aerobic_traits"] = annotations.apply(
-        lambda row: trait_names_for_row(row, OXYGEN_SWITCH_AEROBIC_TERMS),
-        axis=1,
-    )
-    annotations["anaerobic_traits"] = annotations.apply(
-        lambda row: trait_names_for_row(row, OXYGEN_SWITCH_ANAEROBIC_TERMS),
-        axis=1,
-    )
+    for side, terms in OXYGEN_SWITCH_TERM_SIDES:
+        side_labels = {trait_id: labels[trait_id] for trait_id in terms}
+        annotations[f"{side}_traits"] = annotations.apply(
+            lambda row, side_labels=side_labels: trait_names_for_row(row, side_labels),
+            axis=1,
+        )
     return annotations[
         [
             "taxon_id",
             "taxon_name",
             "taxonomic_rank",
             "oxygen_class",
-            "aerobic_trait_signal",
-            "anaerobic_trait_signal",
-            "aerobic_traits",
-            "anaerobic_traits",
+            *TRAIT_SIGNAL_COLUMNS,
+            *TRAIT_NAME_COLUMNS,
         ]
     ]
 
@@ -332,9 +366,9 @@ def load_taxa_occurrences(metadata: pd.DataFrame, annotations: pd.DataFrame) -> 
         how="left",
     )
     occurrences["oxygen_class"] = occurrences["oxygen_class"].fillna("unannotated")
-    for column in ["aerobic_traits", "anaerobic_traits"]:
+    for column in TRAIT_NAME_COLUMNS:
         occurrences[column] = occurrences[column].fillna("")
-    for column in ["aerobic_trait_signal", "anaerobic_trait_signal"]:
+    for column in TRAIT_SIGNAL_COLUMNS:
         occurrences[column] = (
             pd.to_numeric(
                 occurrences[column],
@@ -357,10 +391,12 @@ def direction_study_count(group: pd.DataFrame, direction: str) -> int:
 
 
 def summarize_condition_oxygen(occurrences: pd.DataFrame) -> pd.DataFrame:
-    """Summarize oxygen-class direction balances by disease condition and body site."""
-    annotated = occurrences[
-        occurrences["oxygen_class"].isin({"aerobic_only", "anaerobic_only"})
-    ].copy()
+    """Summarize oxygen-class direction balances by disease condition and body site.
+
+    Rows cover the single-side classes (aerobic, anaerobic, facultative); the switch
+    scores then read only the aerobic and anaerobic rows.
+    """
+    annotated = occurrences[occurrences["oxygen_class"].isin(SINGLE_SIDE_CLASSES)].copy()
     grouped = (
         annotated.groupby(
             [
@@ -526,8 +562,7 @@ def summarize_taxon_condition_direction(occurrences: pd.DataFrame) -> pd.DataFra
                 "body_site_displays": join_unique(group["body_site_display"]),
                 "raw_body_sites": join_unique(group["body_site"]),
                 "example_titles": join_unique(group["title"].head(3)),
-                "aerobic_traits": join_unique(group["aerobic_traits"]),
-                "anaerobic_traits": join_unique(group["anaerobic_traits"]),
+                **{column: join_unique(group[column]) for column in TRAIT_NAME_COLUMNS},
             }
         )
     summary = pd.DataFrame(rows)
@@ -575,9 +610,7 @@ def summarize_taxon_switches(taxon_condition: pd.DataFrame) -> pd.DataFrame:
     if taxon_condition.empty:
         return taxon_condition
     annotated = taxon_condition[
-        taxon_condition["oxygen_class"].isin(
-            {"aerobic_only", "anaerobic_only", "mixed_oxygen_annotation"}
-        )
+        taxon_condition["oxygen_class"].isin({*SINGLE_SIDE_CLASSES, "mixed_oxygen_annotation"})
     ].copy()
     strong = annotated[
         (
@@ -641,8 +674,7 @@ def summarize_taxon_switches(taxon_condition: pd.DataFrame) -> pd.DataFrame:
                     "decreased_profile_count",
                     "decreased_study_count",
                 ),
-                "aerobic_traits": join_unique(group["aerobic_traits"]),
-                "anaerobic_traits": join_unique(group["anaerobic_traits"]),
+                **{column: join_unique(group[column]) for column in TRAIT_NAME_COLUMNS},
                 "body_site_displays": join_unique(group["body_site_displays"]),
             }
         )
@@ -777,8 +809,10 @@ def write_report(
     condition_scores: pd.DataFrame,
     switch_summary: pd.DataFrame,
     conflicts: pd.DataFrame,
+    *,
+    labels: dict[str, str],
 ) -> None:
-    """Write the investigation README."""
+    """Write the investigation README; ``labels`` names the oxygen terms (`oxygen_term_labels`)."""
     top_aerobe_up = condition_scores.nlargest(TOP_ROWS, "aerobe_up_anaerobe_down_score").copy()
     top_anaerobe_up = condition_scores.nsmallest(TOP_ROWS, "aerobe_up_anaerobe_down_score").copy()
     for frame in [top_aerobe_up, top_anaerobe_up]:
@@ -811,8 +845,11 @@ def write_report(
         (f"- Genus/species taxon-profile occurrences after metadata join: {len(occurrences):,}."),
         (
             "- Oxygen classes are based on direct KG-Microbe trait columns: "
-            f"aerobic side = {', '.join(OXYGEN_SWITCH_AEROBIC_TERMS.values())}; "
-            f"anaerobic side = {', '.join(OXYGEN_SWITCH_ANAEROBIC_TERMS.values())}."
+            + "; ".join(
+                f"{side} = {', '.join(labels[trait_id] for trait_id in terms)}"
+                for side, terms in OXYGEN_SWITCH_TERM_SIDES
+            )
+            + "."
         ),
         f"- {OXYGEN_SWITCH_CONSTRUCT_NOTE}",
         (
@@ -930,7 +967,8 @@ def main() -> None:
     """Run the investigation."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     metadata = load_profile_metadata()
-    annotations = load_oxygen_annotations()
+    labels = oxygen_term_labels()
+    annotations = load_oxygen_annotations(labels)
     occurrences = load_taxa_occurrences(metadata, annotations)
 
     global_oxygen = summarize_global_oxygen(occurrences)
@@ -967,7 +1005,15 @@ def main() -> None:
         index=False,
     )
     write_top_switch_plot(condition_scores)
-    write_report(metadata, occurrences, global_oxygen, condition_scores, switch_summary, conflicts)
+    write_report(
+        metadata,
+        occurrences,
+        global_oxygen,
+        condition_scores,
+        switch_summary,
+        conflicts,
+        labels=labels,
+    )
 
     print(f"Wrote investigation: {OUTPUT_DIR}")
     print(f"Profiles: {len(metadata):,}")
