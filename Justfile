@@ -950,6 +950,15 @@ table1-log-ratio-sensitivity *ARGS:
 guild-sankeys enrichment *ARGS:
 	uv run python -m mtp.guild_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
 
+# Test whether three-group oxygen co-enrichment in the oxygen-group Sankeys tracks annotation
+# depth (#2506): association with depth and hit count, a conditional null that redraws each
+# profile's significant traits (--permutations, default 1000), and depth quartiles. Reads the
+# ranked ORA table and, beside it, study_trait_profiles_ora_wide.tsv, experiments.tsv and
+# taxa_trait_matrix_columns.tsv; writes data/derived/oxygen_coenrichment/ (gitignored).
+[positional-arguments]
+oxygen-coenrichment enrichment *ARGS:
+	uv run python -m mtp.oxygen_coenrichment --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
 # PNG export (guild-maps, table1-trait-maps) runs through kaleido 1.x, which
 # drives a headless Chrome. This downloads (~170 MB) the version-pinned Chrome
 # for Testing build into choreographer's data directory; kaleido prefers that
