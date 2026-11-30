@@ -4292,6 +4292,17 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
     oxygen = by_analysis["oxygen_guild_sankey_combined"]
     assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
+    # The slide quotes only its figure's provenance (#2492)
+    assert oxygen["quoted_tables"] == [deck.GUILD_SANKEYS_PROVENANCE]
+    # The six-trait slides are the redrawn figures, credited to both (#2471)
+    for direction, word in (("inc", "increased"), ("dec", "decreased")):
+        six = by_analysis[f"six_trait_sankey_{word}"]
+        assert six["figure_file_path"] == deck.SIX_SANKEYS[direction]
+        assert six["code_path"] == "src/mtp/six_trait_sankeys.py"
+        assert six["owner"] == "Ilyas / Marcin"
+        assert six["tag"].startswith("Ilyas (design) · Six-trait ORA Sankey")
+        assert six["quoted_tables"] == [deck.SIX_SANKEYS_PROVENANCE]
+        assert deck.unmerged_source(six["code_path"], six["figure_file_path"]) is None
     # A redrawn Ilyas figure credits both (#2495)
     assert oxygen["owner"] == "Ilyas / Marcin"
     assert oxygen["tag"] == (
@@ -5685,7 +5696,8 @@ def test_guild_sankey_stamp_names_the_drawing_commit() -> None:
 def test_retired_september_sankey_record_leaves_its_results(tmp_path: Path) -> None:
     """The redrawn Sankey does not inherit the September slide's results; results that also
     cite other slides keep those, and one left citing nothing stops the build (#2474)."""
-    (old,) = deck.RETIRED_FIGURES
+    old = "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png"
+    assert old in deck.RETIRED_FIGURES
     assert old not in deck.RENAMED_FIGURES
     doc: dict[str, Any] = {
         "figures": [
@@ -5772,3 +5784,92 @@ def test_guild_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
 def test_share_text_never_misrounds_or_divides_by_zero(part: int, whole: int, text: str) -> None:
     """The slide's overlap share (#2511)."""
     assert deck.share_text(part, whole) == text
+
+
+def _six_record() -> dict[str, Any]:
+    figure = {
+        "links_passing": 234,
+        "conditions_passing": 70,
+        "links": 153,
+        "conditions": 25,
+        "display_sites": 8,
+        "memberships": 542,
+        "fecal_memberships": 360,
+        "by_trait": {},
+    }
+    return {
+        "code_commit": COMMIT,
+        "inputs": {},
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "support": {"min_profiles": 2, "min_studies": 1, "max_conditions": 25},
+        "traits": [{"column": "METPO:1000608", "label": "facultative (aerobe or anaerobe)"}],
+        "counts": {
+            "figures": {
+                "six_trait_sankey_increased": figure,
+                "six_trait_sankey_decreased": {**figure, "memberships": 0, "fecal_memberships": 0},
+            }
+        },
+        "outputs": {},
+    }
+
+
+def test_six_sankey_text_quotes_the_provenance() -> None:
+    """The six-trait slides quote their counts and the merged label (#2471)."""
+    text = deck.six_sankey_text(_six_record(), "inc")
+    assert (
+        "153 of 234 supported condition → body-site links drawn (25 of 70 conditions)"
+        in (text["takeaway"])
+    )
+    assert "542 enriched-profile memberships, 66% fecal" in text["takeaway"]
+    assert "'facultative (aerobe or anaerobe)'" in text["caveat"]
+    assert "facultatively aerobic" not in text["takeaway"] + text["caveat"]
+    assert "no profiles to compare fecal" in deck.six_sankey_text(_six_record(), "dec")["takeaway"]
+    assert deck.six_sankey_text(None, "inc")["takeaway"].startswith("Not drawn")
+
+
+def test_six_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="just six-trait-sankeys"):
+        deck.six_sankey_record(tmp_path)
+    path = tmp_path / deck.SIX_SANKEYS_PROVENANCE
+    path.parent.mkdir(parents=True)
+    older = _six_record()
+    del older["counts"]["figures"]["six_trait_sankey_decreased"]
+    path.write_text(json.dumps(older), encoding="utf-8")
+    with pytest.raises(ValueError, match="six_trait_sankey_decreased"):
+        deck.six_sankey_record(tmp_path)
+
+
+def test_six_sankeys_are_checkout_drawn_and_september_ones_retired(tmp_path: Path) -> None:
+    """The redrawn figures come from this checkout and are stamped with their drawing commit;
+    PR #315's never return as slides (#2471)."""
+    assert deck.figure_root(tmp_path, deck.SIX_SANKEYS["inc"]) == deck.REPO_ROOT
+    row = {"figure_file_path": deck.SIX_SANKEYS["dec"], "commit": COMMIT, "code_commit": "e" * 40}
+    assert deck.base_revision_stamp(row).endswith(f"drawn at {'e' * 12}")
+    note = deck.drawn_source_note("e" * 40, "just six-trait-sankeys", deck.SIX_SANKEYS_PROVENANCE)
+    assert note.startswith(f"Drawn at {'e' * 12} by `just six-trait-sankeys`")
+    for word in ("increased", "decreased"):
+        assert f"data/derived/Sankey_Diagrams/six_trait_sankey_{word}.png" in deck.RETIRED_FIGURES
+    assert "scripts/generate_six_trait_sankey.py" not in deck.UNMERGED_CODE
+    september = tmp_path / "data/derived/Sankey_Diagrams"
+    september.mkdir(parents=True)
+    for word in ("increased", "decreased"):
+        (september / f"six_trait_sankey_{word}.png").write_bytes(word.encode())
+    redrawn = tmp_path / deck.SIX_SANKEYS_DIR
+    redrawn.mkdir(parents=True)
+    (redrawn / "six_trait_sankey_increased.png").write_bytes(b"new")
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_plate_two_and_trait_sankey_text_use_the_merged_label() -> None:
+    """Plate II's trait list and the facultative six-shared Sankey titles name METPO:1000608
+    as the tables do (#2525, #2471)."""
+    rows = [
+        {"trait": "METPO:1000608", "trait_label": "facultatively aerobic METPO:1000608"},
+        {"trait": "METPO:1000623", "trait_label": "moderately halophilic METPO:1000623"},
+    ]
+    members = {"METPO:1000608": ("METPO:1000605", "METPO:1000608", "METPO:1000612")}
+    assert deck.trait_names(rows, members) == (
+        "facultative (aerobe or anaerobe) and moderately halophilic"
+    )
+    # Without recorded members the column is not known to be merged
+    assert deck.trait_names(rows) == "facultatively aerobic and moderately halophilic"

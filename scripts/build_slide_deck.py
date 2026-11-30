@@ -70,6 +70,7 @@ from mtp.table1_directions import (
     SignTest,
     populations,
 )
+from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DECK_DIR = Path("data/derived/figure_review_2026-09-21")
@@ -87,6 +88,14 @@ GUILD_SANKEYS_DIR = "data/derived/guild_sankeys/"
 GUILD_SANKEYS_PROVENANCE = f"{GUILD_SANKEYS_DIR}guild_sankeys_provenance.json"
 GUILD_SANKEY_COMBINED = f"{GUILD_SANKEYS_DIR}oxygen_guild_sankey_combined.png"
 GUILD_SANKEY_INPUT = "data/derived/trait_enrichment_trait_study_pairs_ranked.tsv"
+# The six-trait ORA Sankeys, PR #315's design redrawn in this checkout by `just six-trait-sankeys`
+# from the same ORA table, with the merged facultative label (#2471)
+SIX_SANKEYS_DIR = "data/derived/six_trait_sankeys/"
+SIX_SANKEYS_PROVENANCE = f"{SIX_SANKEYS_DIR}six_trait_sankeys_provenance.json"
+SIX_SANKEYS = {
+    "inc": f"{SIX_SANKEYS_DIR}six_trait_sankey_increased.png",
+    "dec": f"{SIX_SANKEYS_DIR}six_trait_sankey_decreased.png",
+}
 PROVENANCE_NAME = "figure_provenance_and_results.yaml"
 COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
 SHORT_COMMIT = COMMIT[:12]
@@ -112,7 +121,6 @@ UNMERGED_CODE = {
     "scripts/generate_cytoscape_diagram.py": UNMERGED_ORA_FIGURES,
     "scripts/generate_depletion_summary.py": UNMERGED_ORA_FIGURES,
     "scripts/generate_enrichment_summary.py": UNMERGED_ORA_FIGURES,
-    "scripts/generate_six_trait_sankey.py": UNMERGED_ORA_FIGURES,
     "scripts/plot_enrichment_histograms.py": UNMERGED_ORA_FIGURES,
     "src/bsdbng/gram_sankey.py": UNMERGED_GRAM_SANKEY,
 }
@@ -182,7 +190,14 @@ RENAMED_FIGURES = {
 # and the results that cite it keep their other slides. The redrawn oxygen-group Sankey is
 # another analysis, so it does not inherit the September combined guild Sankey's results
 # (#2464, #2474).
-RETIRED_FIGURES = frozenset({"data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png"})
+RETIRED_FIGURES = frozenset(
+    {
+        "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png",
+        # PR #315's six-trait Sankeys, redrawn in SIX_SANKEYS_DIR (#2471)
+        "data/derived/Sankey_Diagrams/six_trait_sankey_increased.png",
+        "data/derived/Sankey_Diagrams/six_trait_sankey_decreased.png",
+    }
+)
 # What `just guild-sankeys` reads, by its provenance's input name: by default beside the
 # ORA table (#2464, #2476)
 GUILD_SANKEY_INPUT_FILES = {
@@ -324,6 +339,7 @@ def cited_refs() -> list[str]:
         cellulose_revision(REPO_ROOT),
         plate_revision(REPO_ROOT),
         guild_sankey_revision(REPO_ROOT),
+        six_sankey_revision(REPO_ROOT),
     )
     for ref in (*drawn, *unmerged):
         if ref and ref not in refs:
@@ -531,6 +547,8 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
     columns_path = repo / TRAIT_COLUMNS
     m_counts = read_matrix_counts(matrix_path, columns_path)
     TABLES_READ.update({matrix_path, columns_path})
+    # Recorded members decide each trait's display label, as on the plates (#2525)
+    metrics["trait_member_ids"] = read_recorded_member_ids(columns_path)
     metrics["matrix_taxa"] = m_counts.matrix_taxa
     metrics["trait_bearing_taxa"] = m_counts.trait_bearing_taxa
     metrics["raw_trait_count"] = m_counts.raw_trait_count
@@ -984,12 +1002,18 @@ def mean_dz(row: dict[str, str]) -> float:
     return float(row["study_mean_increased_minus_decreased"])
 
 
-def trait_names(rows: list[dict[str, str]]) -> str:
-    """Trait names as Plate II shows them, e.g. "raffinose (carbon source)" (#607, #617)."""
+def trait_names(
+    rows: list[dict[str, str]], member_ids: Mapping[str, Sequence[str]] | None = None
+) -> str:
+    """Trait names as Plate II shows them, e.g. "raffinose (carbon source)" (#607, #617), with
+    METPO:1000608 named from its recorded members, as the plates name it (#2525)."""
 
     def name(row: dict[str, str]) -> str:
         # trait_label ends with the trait's ID, e.g. "xylan catabolic process GO:0045493"
         label = row["trait_label"].rsplit(" ", 1)[0]
+        # The merged METPO:1000608 column reads as the plates and tables label it (#2525)
+        trait = row.get("trait", "")
+        label = display_trait_label(trait, label, (member_ids or {}).get(trait))
         carbon_source = row.get("trait", "").startswith("METPO:2000006|")
         return f"{label} (carbon source)" if carbon_source else label
 
@@ -1018,12 +1042,12 @@ def paired_contrast_text(metrics: dict[str, Any]) -> str:
     if lower:
         sides.append(
             f"in {len(lower)} {subject} is higher in decreased signatures "
-            f"(mean Δz < 0: {trait_names(lower)})"
+            f"(mean Δz < 0: {trait_names(lower, metrics.get('trait_member_ids'))})"
         )
     if higher:
         sides.append(
             f"in {len(higher)} {'it' if lower else subject} is higher in increased signatures "
-            f"(Δz > 0), led by {trait_names(higher[:3])}"
+            f"(Δz > 0), led by {trait_names(higher[:3], metrics.get('trait_member_ids'))}"
         )
     if level:
         sides.append(f"in {len(level)} the mean Δz is 0")
@@ -1599,7 +1623,12 @@ def update_previous_slide_text(
             else:
                 # Single-trait sankeys
                 trait_short_map = {
-                    "facultatively_aerobic": "facultative-aerobe",
+                    # The merged METPO:1000608 label, as elsewhere in the deck (#2471)
+                    "facultatively_aerobic": display_trait_label(
+                        "METPO:1000608",
+                        "facultatively aerobic",
+                        metrics.get("trait_member_ids", {}).get("METPO:1000608"),
+                    ),
                     "cellulose_catabolic_process": "cellulose",
                     "coccus_shaped": "coccus",
                     "sphere_shaped": "sphere-shaped",
@@ -2355,39 +2384,32 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "facultative and anaerobe panels (#2464); replaces the September combined guild "
             "Sankey, which pooled the facultative column with the aerobe guild.",
             "code_ref": guild_sankey_commit(metrics.get("guild_sankey_record")),
+            # The slide text quotes only the figure's provenance, which guild_sankey_problems
+            # checks; the shared default would list every table the deck reads (#2492)
+            "quoted_tables": [GUILD_SANKEYS_PROVENANCE],
         },
-        {
-            "owner": "Ilyas",
-            "title": "Six-trait ORA Sankey across increased microbial signatures",
-            "tag": "Ilyas · Six-trait ORA Sankey · increased",
-            "figure_file_path": "data/derived/Sankey_Diagrams/six_trait_sankey_increased.png",
-            "code_path": "scripts/generate_six_trait_sankey.py",
-            "takeaway": "Maps condition → body site → six-shared-trait ORA enrichments within "
-            "increased signatures, drawn in the September rerun by PR #315's code.",
-            "caveat": "Uses Arm 2 profile ORA calls (BH q ≤ 0.001, fold ≥ 1.5) rather than Arm 1 "
-            "positive-z profile shares.",
-            "methods_path": "",
-            "evidence_path": "data/derived/trait_enrichment_results.tsv",
-            "deck_section": "Main",
-            "analysis": "six_trait_sankey_increased",
-            "selection_reason": "Six-trait ORA Sankey from Ilyas's visualization suite.",
-        },
-        {
-            "owner": "Ilyas",
-            "title": "Six-trait ORA Sankey across decreased microbial signatures",
-            "tag": "Ilyas · Six-trait ORA Sankey · decreased",
-            "figure_file_path": "data/derived/Sankey_Diagrams/six_trait_sankey_decreased.png",
-            "code_path": "scripts/generate_six_trait_sankey.py",
-            "takeaway": "Maps condition → body site → six-shared-trait ORA enrichments within "
-            "decreased signatures, drawn in the September rerun by PR #315's code.",
-            "caveat": "Uses Arm 2 profile ORA calls (BH q ≤ 0.001, fold ≥ 1.5) rather than Arm 1 "
-            "positive-z profile shares.",
-            "methods_path": "",
-            "evidence_path": "data/derived/trait_enrichment_results.tsv",
-            "deck_section": "Main",
-            "analysis": "six_trait_sankey_decreased",
-            "selection_reason": "Six-trait ORA Sankey from Ilyas's visualization suite.",
-        },
+        *(
+            {
+                # A redrawn Ilyas figure credits both: his design, main's redraw (#2495, #2471)
+                "owner": "Ilyas / Marcin",
+                "title": f"Six-trait ORA Sankey across {word} microbial signatures",
+                "tag": f"Ilyas (design) · Six-trait ORA Sankey · {word}, redrawn from the final "
+                "rerun",
+                "figure_file_path": SIX_SANKEYS[direction],
+                "code_path": "src/mtp/six_trait_sankeys.py",
+                **six_sankey_text(metrics.get("six_sankey_record"), direction),
+                "methods_path": "",
+                "evidence_path": GUILD_SANKEY_INPUT,
+                "deck_section": "Main",
+                "analysis": f"six_trait_sankey_{word}",
+                "selection_reason": "Redrawn from the rerun's ORA table with the merged "
+                "facultative label (#2471); replaces PR #315's September six-trait Sankey.",
+                "code_ref": guild_sankey_commit(metrics.get("six_sankey_record")),
+                # The slide text quotes only the figures' provenance (#2492)
+                "quoted_tables": [SIX_SANKEYS_PROVENANCE],
+            }
+            for direction, word in (("inc", "increased"), ("dec", "decreased"))
+        ),
         {
             "owner": "Ilyas",
             "title": "Multipartite ORA network for six shared traits (increased signatures)",
@@ -2800,6 +2822,7 @@ def get_remaining_appendix_slides(
         # The single-group panels; the deck shows the combined figure, as it showed only
         # the September combined guild Sankey (#2464)
         GUILD_SANKEYS_DIR,
+        SIX_SANKEYS_DIR,  # shown as Main slides (#2471)
     )
     excluded_exact = {
         "trait-visualization/trait-profile-investigation/six-shared-traits/"
@@ -2813,6 +2836,9 @@ def get_remaining_appendix_slides(
         "data/derived/Sankey_Diagrams/facultative-aerobe_sankey_inc.png",
         "data/derived/Sankey_Diagrams/anaerobe_sankey_dec.png",
         "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png",
+        # PR #315's six-trait Sankeys; SIX_SANKEYS replaces them (#2471)
+        "data/derived/Sankey_Diagrams/six_trait_sankey_increased.png",
+        "data/derived/Sankey_Diagrams/six_trait_sankey_decreased.png",
         # Pruned redundant Main figures (consolidated into composite figures or Tufte plates)
         "data/derived/deck_figures/figure1_condition_anatomy_ora_heatmap.png",
         "data/derived/deck_figures/figure2_taxon_calibrated_ora_infographic.png",
@@ -3690,6 +3716,15 @@ def drawn_provenance(
             f"{rel}:{drawn_from.get(name, {}).get('sha256', '')}"
             for name, rel in GUILD_SANKEY_INPUT_FILES.items()
         ]
+    elif row["figure_file_path"].startswith(SIX_SANKEYS_DIR):
+        rec["command_series"] = list(SIX_SANKEY_COMMANDS)
+        rec["just_recipe"] = SIX_SANKEY_COMMANDS[-1]
+        drawn_from = six_sankey_record().get("inputs", {})
+        rec["input_data_files"] = list(GUILD_SANKEY_INPUTS)
+        rec["input_data_sha256s"] = [
+            f"{rel}:{drawn_from.get(name, {}).get('sha256', '')}"
+            for name, rel in GUILD_SANKEY_INPUT_FILES.items()
+        ]
     elif code in SIX_SHARED_SUMMARY_READERS:
         inputs = list(rec.get("input_data_files", []))
         if SIX_SHARED_SUMMARY not in inputs:
@@ -3829,6 +3864,83 @@ def guild_sankey_source_note(drawn: str) -> str:
     )
 
 
+# What the six-trait slides' text and checks read from their provenance (#2471)
+SIX_SANKEY_RECORD_KEYS = (
+    "code_commit",
+    "inputs",
+    "ora_thresholds",
+    "support",
+    "traits",
+    "counts",
+    "outputs",
+)
+SIX_SANKEY_COMMANDS = ["just analyze", f"just six-trait-sankeys {GUILD_SANKEY_INPUT} --overwrite"]
+
+
+def six_sankey_record(repo: Path | None = None) -> dict[str, Any]:
+    """The six-trait Sankeys' provenance in ``repo`` (default: this checkout) (#2471)."""
+    path = (REPO_ROOT if repo is None else repo) / SIX_SANKEYS_PROVENANCE
+    if not path.exists():
+        raise FileNotFoundError(
+            f"missing {path}: draw the figures with `just six-trait-sankeys <ORA table>` (#2471)"
+        )
+    record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    figures = record.get("counts", {}).get("figures", {})
+    missing = [key for key in SIX_SANKEY_RECORD_KEYS if key not in record] + [
+        f"counts.figures.{Path(rel).stem}"
+        for rel in SIX_SANKEYS.values()
+        if Path(rel).stem not in figures
+    ]
+    if missing:
+        raise ValueError(
+            f"{path} lacks {missing}: redraw with `just six-trait-sankeys <ORA table> "
+            "--overwrite` (#2471)"
+        )
+    return record
+
+
+def six_sankey_text(record: Mapping[str, Any] | None, direction: str) -> dict[str, str]:
+    """A six-trait slide's takeaway and caveat from its provenance, or a note that the figure
+    is not drawn; a build without the figures stops at the missing provenance (#2471)."""
+    if record is None:
+        missing = "Not drawn: run `just six-trait-sankeys` (#2471)."
+        return {"takeaway": missing, "caveat": missing}
+    word = {"inc": "increased", "dec": "decreased"}[direction]
+    figure = record["counts"]["figures"][Path(SIX_SANKEYS[direction]).stem]
+    thresholds = record["ora_thresholds"]
+    support = record["support"]
+    facultative = next(t["label"] for t in record["traits"] if t["column"] == "METPO:1000608")
+    fecal = share_text(figure["fecal_memberships"], figure["memberships"])
+    takeaway = (
+        f"ORA enrichments of the six Table 1 traits among {word} signatures: "
+        f"{figure['links']} of {figure['links_passing']} supported condition → body-site links "
+        f"drawn ({figure['conditions']} of {figure['conditions_passing']} conditions), "
+        f"{figure['memberships']:,} enriched-profile memberships, {fecal} fecal."
+    )
+    caveat = (
+        f"Profile-level ORA calls (BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}) on "
+        "reported taxon signatures, not a paired condition test; links need "
+        f"≥ {support['min_profiles']} enriched profiles, and node counts are profile-trait "
+        f"memberships. PR #315's design, redrawn with METPO:1000608 labelled '{facultative}'."
+    )
+    return {"takeaway": takeaway, "caveat": caveat}
+
+
+def six_sankey_revision(repo: Path) -> str | None:
+    """The commit that drew the six-trait Sankeys, where their code is linked (#2471)."""
+    return recorded_commit(repo / SIX_SANKEYS_PROVENANCE)
+
+
+def drawn_source_note(drawn: str, recipe: str, provenance: str) -> str:
+    """A verified checkout-drawn Sankey slide's source note: what drew it and what the build
+    checked (#2464, #2471)."""
+    return (
+        f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
+        f"`{recipe}` from the rerun's {GUILD_SANKEY_INPUT} and the tables beside it; the "
+        f"figure and those tables match the SHA-256s in {provenance} (#2464, #2476)."
+    )
+
+
 def guild_sankey_commit(record: Mapping[str, Any] | None) -> str | None:
     """The clean commit that drew the oxygen-group Sankeys, where their code is linked."""
     commit = str((record or {}).get("code_commit") or "")
@@ -3891,10 +4003,14 @@ def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
 
 
 def guild_sankey_problems(
-    repo: Path, record: Mapping[str, Any], figures: Sequence[str]
+    repo: Path,
+    record: Mapping[str, Any],
+    figures: Sequence[str],
+    directory: str = GUILD_SANKEYS_DIR,
 ) -> list[str]:
-    """Why the oxygen-group Sankeys shown are not drawn by committed code from the input
-    root's tables, or are not the files that were drawn (#2464, #2476, #2481)."""
+    """Why the Sankeys shown from ``directory`` (the oxygen-group ones by default, or the
+    six-trait ones, #2471) are not drawn by committed code from the input root's tables, or
+    are not the files that were drawn (#2464, #2476, #2481)."""
     found = []
     commit = str(record.get("code_commit") or "")
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
@@ -3910,7 +4026,7 @@ def guild_sankey_problems(
     outputs = record.get("outputs", {})
     for rel in figures:
         path = REPO_ROOT / rel
-        name = rel.removeprefix(GUILD_SANKEYS_DIR)
+        name = rel.removeprefix(directory)
         if name not in outputs or not path.exists() or sha256_file(path) != outputs[name]:
             found.append(f"{rel}: not the file that was drawn")
     return found
@@ -3924,7 +4040,9 @@ def figure_root(repo: Path, rel: str) -> Path:
     if rel in COMMITTED_FIGURES:
         return COMMITTED_FIGURES[rel]
     return (
-        REPO_ROOT if rel.startswith((PLATES_DIR, f"{CELLULOSE_DIR}/", GUILD_SANKEYS_DIR)) else repo
+        REPO_ROOT
+        if rel.startswith((PLATES_DIR, f"{CELLULOSE_DIR}/", GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR))
+        else repo
     )
 
 
@@ -4376,7 +4494,7 @@ def base_revision_stamp(row: dict[str, str]) -> str:
         return f"Rerun revision {row['commit'][:12]} · {plates}"
     if row.get("not_rerun"):
         return f"Not rerun on main · code in {row['not_rerun']}"
-    if row["figure_file_path"].startswith(GUILD_SANKEYS_DIR):
+    if row["figure_file_path"].startswith((GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR)):
         drawn = row.get("code_commit", "")
         sankeys = f"drawn at {drawn[:12]}" if drawn else "drawn without a clean commit"
         return f"Rerun revision {row['commit'][:12]} · {sankeys}"
@@ -4523,6 +4641,10 @@ def build_deck(
     # What the oxygen-group Sankey slide quotes and where its code is linked (#2464)
     metrics["guild_sankey_record"] = (
         guild_sankey_record() if (REPO_ROOT / GUILD_SANKEYS_PROVENANCE).exists() else None
+    )
+    # What the six-trait Sankey slides quote and where their code is linked (#2471)
+    metrics["six_sankey_record"] = (
+        six_sankey_record() if (REPO_ROOT / SIX_SANKEYS_PROVENANCE).exists() else None
     )
     cellulose_classifier = json.loads(
         (REPO_ROOT / CELLULOSE_DIR / "cellulose_decr_provenance.json").read_text(encoding="utf-8")
@@ -4796,6 +4918,15 @@ def build_deck(
         for reason in guild_sankey_problems(repo, guild_sankey_record(), guild_sankeys_shown):
             for figure in guild_sankeys_shown:
                 unverified.setdefault(figure, []).append(("oxygen-group Sankeys", reason))
+    six_shown = [
+        entry["figure_file_path"]
+        for entry in ordered_entries
+        if entry["figure_file_path"].startswith(SIX_SANKEYS_DIR)
+    ]
+    if six_shown:
+        for reason in guild_sankey_problems(repo, six_sankey_record(), six_shown, SIX_SANKEYS_DIR):
+            for figure in six_shown:
+                unverified.setdefault(figure, []).append(("six-trait Sankeys", reason))
     cover_found = [
         (rel, reason)
         for rel, reason in (
@@ -4872,6 +5003,10 @@ def build_deck(
             source_note = legacy
         elif fig_rel.startswith(GUILD_SANKEYS_DIR):
             source_note = guild_sankey_source_note(entry.get("code_ref") or "")
+        elif fig_rel.startswith(SIX_SANKEYS_DIR):
+            source_note = drawn_source_note(
+                entry.get("code_ref") or "", "just six-trait-sankeys", SIX_SANKEYS_PROVENANCE
+            )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
             # Main may hold other code at the same path, as its shim of PR #173's module

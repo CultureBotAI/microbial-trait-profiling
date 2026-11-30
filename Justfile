@@ -959,6 +959,15 @@ guild-sankeys enrichment *ARGS:
 oxygen-coenrichment enrichment *ARGS:
 	uv run python -m mtp.oxygen_coenrichment --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
 
+# The six-trait ORA Sankeys (#2471): PR #315's design (Ilyas), redrawn on main with the merged
+# facultative label, from a complete ranked ORA table and, beside it, experiments.tsv and
+# taxa_trait_matrix_columns.tsv. Writes data/derived/six_trait_sankeys/ (gitignored) with link
+# tables and six_trait_sankeys_provenance.json; drawn in a hidden staging folder and moved in at
+# the end. Refuses a non-empty output folder without --overwrite.
+[positional-arguments]
+six-trait-sankeys enrichment *ARGS:
+	uv run python -m mtp.six_trait_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
 # PNG export (guild-maps, table1-trait-maps) runs through kaleido 1.x, which
 # drives a headless Chrome. This downloads (~170 MB) the version-pinned Chrome
 # for Testing build into choreographer's data directory; kaleido prefers that
