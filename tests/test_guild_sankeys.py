@@ -6,8 +6,11 @@ checked by rendering them.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -210,3 +213,130 @@ def test_thresholds_read_from_table_header(tmp_path: Path) -> None:
 def test_refuses_non_empty_output_dir(tmp_path: Path) -> None:
     (tmp_path / "old.png").write_bytes(b"x")
     assert gs.main(["--enrichment", str(tmp_path / "x.tsv"), "--output-dir", str(tmp_path)]) == 2
+
+
+def test_two_studies_are_needed_even_with_enough_profiles() -> None:
+    """Three enriched profiles from one study do not pass support (MIN_STUDIES)."""
+    one_study = [("s1", f"e{i}", "inc", "PD", "Feces", {"METPO:1000602"}) for i in range(4)]
+    data = gs.ora_from_frames(*frames(one_study))
+    assert gs.panel_table(data, groups()[0], "inc").empty
+    assert gs.combined_table(data, groups()).empty
+
+
+def test_untruncated_tables_keep_every_passing_pair() -> None:
+    many = [
+        (f"s{c}{i}", f"e{c}{i}", "inc", f"C{c}", "Feces", {"METPO:1000602"})
+        for c in range(3)
+        for i in range(3 + c)
+    ]
+    data = gs.ora_from_frames(*frames(many))
+    aerobe = groups()[0]
+    assert len(gs.panel_table(data, aerobe, "inc", max_conditions=None)) == 3
+    assert len(gs.combined_table(data, groups(), max_conditions=1)) == len(gs.GROUP_ORDER)
+
+
+def test_overlaps_count_profiles_in_several_groups() -> None:
+    sets = {"a": {"p1", "p2"}, "b": {"p2", "p3"}, "c": {"p2"}}
+    assert gs.overlaps(sets) == {"a+b": 1, "a+c": 1, "b+c": 1, "all": 1}
+
+
+def _inputs(tmp_path: Path) -> list[str]:
+    """The three input tables of the fixture corpus, as the recipe passes them."""
+    table, experiments = frames()
+    enrichment = tmp_path / "in" / "trait_enrichment_trait_study_pairs_ranked.tsv"
+    enrichment.parent.mkdir()
+    enrichment.write_text(
+        "# Stat-Threshold: 0.001\n# Min-Fold: 1.5\n" + table.to_csv(sep="\t", index=False),
+        encoding="utf-8",
+    )
+    experiments.to_csv(enrichment.with_name(gs.EXPERIMENTS_NAME), sep="\t", index=False)
+    rows = ["column_id\tobject_id\tobject_name\ttrait_member_ids_json"]
+    for term, name in NAMES.items():
+        members = UNION_MEMBERS.get(term, (term,))
+        rows.append(f"{term}\t{term}\t{name}\t{json.dumps(list(members))}")
+    enrichment.with_name(gs.COLUMN_METADATA_NAME).write_text(
+        "\n".join(rows) + "\n", encoding="utf-8"
+    )
+    return ["--enrichment", str(enrichment)]
+
+
+def _no_render(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    drawn: list[str] = []
+
+    def fake(*args: Any) -> None:
+        path = next(arg for arg in args if isinstance(arg, Path))
+        path.write_bytes(path.name.encode())
+        drawn.append(path.name)
+
+    monkeypatch.setattr(gs, "render_panel", fake)
+    monkeypatch.setattr(gs, "render_combined", fake)
+    return drawn
+
+
+def test_main_writes_figures_tables_and_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The provenance names the code commit, each input's path and SHA-256, the groups, what
+    is drawn and what is not, and every output's hash (#2464, #2477, #2478, #2484)."""
+    drawn = _no_render(monkeypatch)
+    out = tmp_path / "out"
+    args = [*_inputs(tmp_path), "--output-dir", str(out), "--code-commit", "c" * 40]
+    assert gs.main(args) == 0
+    assert len(drawn) == 7
+    record = json.loads((out / gs.PROVENANCE_NAME).read_text(encoding="utf-8"))
+    assert record["code_commit"] == "c" * 40
+    for name, file_name in (
+        ("enrichment", "trait_enrichment_trait_study_pairs_ranked.tsv"),
+        ("experiments", gs.EXPERIMENTS_NAME),
+        ("column_metadata", gs.COLUMN_METADATA_NAME),
+    ):
+        path = tmp_path / "in" / file_name
+        assert record["inputs"][name] == {
+            "path": str(path.resolve()),
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+    assert record["ora_thresholds"] == {"q": "0.001", "fold": "1.5"}
+    assert [g["label"] for g in record["groups"]][1] == FACULTATIVE_UNION_LABEL
+    counts = record["counts"]
+    assert counts["enriched_profiles"]["facultative"] == {"inc": 2, "dec": 0}
+    assert counts["overlap"]["aerobe+facultative"] == 1
+    aerobe_inc = counts["figures"]["oxygen_guild_sankey_aerobe_inc"]
+    assert aerobe_inc["pairs"] == aerobe_inc["pairs_passing"] == 1
+    assert aerobe_inc["enriched_profiles"] == 3
+    assert counts["figures"]["oxygen_guild_sankey_facultative_inc"]["pairs"] == 0
+    for name, digest in record["outputs"].items():
+        assert hashlib.sha256((out / name).read_bytes()).hexdigest() == digest
+    assert set(record["outputs"]) | {gs.PROVENANCE_NAME} == {p.name for p in out.iterdir()}
+
+
+def test_overwrite_replaces_only_own_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--overwrite clears this module's earlier outputs, stale ones too, and refuses a folder
+    holding anything else (#2480)."""
+    _no_render(monkeypatch)
+    out = tmp_path / "out"
+    out.mkdir()
+    stale = out / "oxygen_guild_sankey_retired_inc.png"
+    stale.write_bytes(b"old")
+    args = [*_inputs(tmp_path), "--output-dir", str(out)]
+    assert gs.main(args) == 2
+    assert gs.main([*args, "--overwrite"]) == 0
+    assert not stale.exists()
+    (out / "notes.txt").write_text("keep", encoding="utf-8")
+    assert gs.main([*args, "--overwrite"]) == 2
+    assert (out / gs.PROVENANCE_NAME).exists()
+
+
+def test_failed_run_leaves_earlier_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Inputs are validated before anything in the folder is touched (#2480)."""
+    _no_render(monkeypatch)
+    out = tmp_path / "out"
+    args = [*_inputs(tmp_path), "--output-dir", str(out)]
+    assert gs.main(args) == 0
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    experiments = tmp_path / "in" / gs.EXPERIMENTS_NAME
+    experiments.write_text(experiments.read_text(encoding="utf-8").replace("Homo sapiens", "Mus"))
+    with pytest.raises(ValueError, match="host other than"):
+        gs.main([*args, "--overwrite"])
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before

@@ -111,7 +111,6 @@ UNMERGED_CODE = {
     "scripts/generate_cytoscape_diagram.py": UNMERGED_ORA_FIGURES,
     "scripts/generate_depletion_summary.py": UNMERGED_ORA_FIGURES,
     "scripts/generate_enrichment_summary.py": UNMERGED_ORA_FIGURES,
-    "scripts/generate_guild_sankey.py": UNMERGED_ORA_FIGURES,
     "scripts/generate_six_trait_sankey.py": UNMERGED_ORA_FIGURES,
     "scripts/plot_enrichment_histograms.py": UNMERGED_ORA_FIGURES,
     "src/bsdbng/gram_sankey.py": UNMERGED_GRAM_SANKEY,
@@ -177,15 +176,22 @@ PR173_MAPS = frozenset(
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
     f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
-    # The redrawn oxygen-group Sankey replaces PR #315's combined guild Sankey (#2464)
-    "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png": GUILD_SANKEY_COMBINED,
 }
-# What `just guild-sankeys` reads, by default beside the ORA table (#2464)
-GUILD_SANKEY_INPUTS = [
-    GUILD_SANKEY_INPUT,
-    "data/derived/experiments.tsv",
-    "data/derived/taxa_trait_matrix_columns.tsv",
-]
+# Figure records whose figure the deck no longer shows and nothing redraws: the record goes,
+# and the results that cite it keep their other slides. The redrawn oxygen-group Sankey is
+# another analysis, so it does not inherit the September combined guild Sankey's results
+# (#2464, #2474).
+RETIRED_FIGURES = frozenset({"data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png"})
+# What `just guild-sankeys` reads, by its provenance's input name: by default beside the
+# ORA table (#2464, #2476)
+GUILD_SANKEY_INPUT_FILES = {
+    "enrichment": GUILD_SANKEY_INPUT,
+    "experiments": "data/derived/experiments.tsv",
+    "column_metadata": "data/derived/taxa_trait_matrix_columns.tsv",
+}
+GUILD_SANKEY_INPUTS = list(GUILD_SANKEY_INPUT_FILES.values())
+# How the oxygen-group Sankeys are drawn: the ORA table, then the figures (#2475)
+GUILD_SANKEY_COMMANDS = ["just analyze", f"just guild-sankeys {GUILD_SANKEY_INPUT}"]
 
 
 def sha256_file(path: Path) -> str:
@@ -2334,7 +2340,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "tag": "Ilyas · Oxygen-group ORA Sankey",
             "figure_file_path": GUILD_SANKEY_COMBINED,
             "code_path": "src/mtp/guild_sankeys.py",
-            **guild_sankey_slide_text(REPO_ROOT),
+            **guild_sankey_slide_text(metrics.get("guild_sankey_record")),
             "methods_path": "",
             "evidence_path": GUILD_SANKEY_INPUT,
             "deck_section": "Main",
@@ -2342,7 +2348,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "selection_reason": "Redrawn from the rerun's ORA table with separate aerobe, "
             "facultative and anaerobe panels (#2464); replaces the September combined guild "
             "Sankey, which pooled the facultative column with the aerobe guild.",
-            "code_ref": guild_sankey_revision(REPO_ROOT),
+            "code_ref": guild_sankey_commit(metrics.get("guild_sankey_record")),
         },
         {
             "owner": "Ilyas",
@@ -3664,8 +3670,17 @@ def drawn_provenance(
         rec["input_data_sha256s"] = []
         rec["methods_doc_path"] = row["methods_path"]
     elif row["figure_file_path"].startswith(GUILD_SANKEYS_DIR):
+        # The recipe takes the ORA table's path, so it is not one the Justfile maps (#2475);
+        # the inputs carry the hashes the figures were drawn from, so a changed one is
+        # reported (#2476)
+        rec["command_series"] = list(GUILD_SANKEY_COMMANDS)
+        rec["just_recipe"] = GUILD_SANKEY_COMMANDS[-1]
+        drawn_from = guild_sankey_record().get("inputs", {})
         rec["input_data_files"] = list(GUILD_SANKEY_INPUTS)
-        rec["input_data_sha256s"] = []
+        rec["input_data_sha256s"] = [
+            f"{rel}:{drawn_from.get(name, {}).get('sha256', '')}"
+            for name, rel in GUILD_SANKEY_INPUT_FILES.items()
+        ]
     elif code in SIX_SHARED_SUMMARY_READERS:
         inputs = list(rec.get("input_data_files", []))
         if SIX_SHARED_SUMMARY not in inputs:
@@ -3744,50 +3759,65 @@ def guild_sankey_revision(repo: Path) -> str | None:
     return recorded_commit(repo / GUILD_SANKEYS_PROVENANCE)
 
 
-def guild_sankey_record(repo: Path = REPO_ROOT) -> dict[str, Any]:
-    """The oxygen-group Sankeys' provenance; their slide quotes its counts (#2464)."""
-    path = repo / GUILD_SANKEYS_PROVENANCE
+def guild_sankey_record(repo: Path | None = None) -> dict[str, Any]:
+    """The oxygen-group Sankeys' provenance in ``repo`` (default: this checkout); their slide
+    quotes its counts (#2464)."""
+    path = (REPO_ROOT if repo is None else repo) / GUILD_SANKEYS_PROVENANCE
     if not path.exists():
         raise FileNotFoundError(f"missing {path}: run `just guild-sankeys` (#2464)")
     record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return record
 
 
-def guild_sankey_slide_text(repo: Path) -> dict[str, str]:
+def guild_sankey_slide_text(record: Mapping[str, Any] | None) -> dict[str, str]:
     """The oxygen-group Sankey slide's text, or, before `just guild-sankeys` has drawn the
     figure, a note saying so; a build stops at the missing figure either way (#638)."""
-    if not (repo / GUILD_SANKEYS_PROVENANCE).exists():
+    if record is None:
         missing = "Not drawn: run `just guild-sankeys` (#2464)."
         return {"takeaway": missing, "caveat": missing}
-    return guild_sankey_text(guild_sankey_record(repo))
+    return guild_sankey_text(record)
+
+
+def guild_sankey_commit(record: Mapping[str, Any] | None) -> str | None:
+    """The clean commit that drew the oxygen-group Sankeys, where their code is linked."""
+    commit = str((record or {}).get("code_commit") or "")
+    return commit if re.fullmatch(r"[0-9a-f]{40}", commit) else None
 
 
 def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
     """The oxygen-group Sankey slide's takeaway and caveat, from the counts its provenance
-    records (#2464)."""
-    groups = record["groups"]
-    combined = record["counts"]["figures"]["oxygen_guild_sankey_combined"]
-    first = combined[groups[0]["key"]]
+    records: what is drawn, what passes support, and the panels' overlap (#2464, #2477,
+    #2478)."""
+    groups = [group["key"] for group in record["groups"]]
+    labels = {group["key"]: group["label"] for group in record["groups"]}
+    counts = record["counts"]
+    figure = counts["figures"]["oxygen_guild_sankey_combined"]
     thresholds = record["ora_thresholds"]
     support = record["support"]
-    labels = {group["key"]: group["label"] for group in groups}
 
-    def per_group(column: str) -> str:
-        return " / ".join(f"{combined[group['key']][column]:,}" for group in groups)
+    def per_group(values: Mapping[str, Any], key: str) -> str:
+        return " / ".join(f"{values[group][key]:,}" for group in groups)
 
     takeaway = (
         f"Profiles with ORA enrichment (BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}) "
-        f"for the {' / '.join(labels[group['key']] for group in groups)} panels across "
-        f"{first['pairs']} condition → body-site pairs ({first['conditions']} conditions, "
-        f"{first['tested_profiles']:,} tested profiles): {per_group('enriched_inc_profiles')} "
-        f"increased and {per_group('enriched_dec_profiles')} decreased."
+        f"for the {' / '.join(labels[group] for group in groups)} panels: "
+        f"{per_group(counts['enriched_profiles'], 'inc')} increased and "
+        f"{per_group(counts['enriched_profiles'], 'dec')} decreased in all; "
+        f"{per_group(figure['groups'], 'enriched_inc_profiles')} and "
+        f"{per_group(figure['groups'], 'enriched_dec_profiles')} fall in the "
+        f"{figure['pairs']} condition → body-site pairs drawn (top {figure['conditions']} of "
+        f"{figure['conditions_passing']} conditions; {figure['pairs_passing']} pairs pass "
+        "support)."
     )
+    overlap = counts["overlap"]
     caveat = (
-        f"Profile-level ORA on reported taxon signatures, not a paired condition test. Every "
+        "Profile-level ORA on reported taxon signatures, not a paired condition test. Every "
         f"panel draws the same pairs (≥ {support['min_profiles']} enriched profiles from "
-        f"≥ {support['min_studies']} studies in any panel and direction). The facultative "
-        f"panel is the merged METPO:1000608 column alone, labelled "
-        f"{labels.get('facultative', '')!r}; the September figure pooled it with the aerobe guild."
+        f"≥ {support['min_studies']} studies in any panel and direction). Panels overlap: "
+        f"{overlap['aerobe+facultative']:,} profiles are enriched for both the aerobe and "
+        f"facultative groups, {overlap['aerobe+anaerobe']:,} for aerobe and anaerobe. The "
+        "facultative panel is the merged METPO:1000608 column alone; the September figure "
+        "pooled it with the aerobe guild."
     )
     return {"takeaway": takeaway, "caveat": caveat}
 
@@ -3795,15 +3825,20 @@ def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
 def guild_sankey_problems(
     repo: Path, record: Mapping[str, Any], figures: Sequence[str]
 ) -> list[str]:
-    """Why the oxygen-group Sankeys shown are not drawn from the input root's ORA table, or
-    are not the files that were drawn (#2464)."""
+    """Why the oxygen-group Sankeys shown are not drawn by committed code from the input
+    root's tables, or are not the files that were drawn (#2464, #2476, #2481)."""
     found = []
-    table = repo / GUILD_SANKEY_INPUT
-    drawn_from = record.get("inputs", {}).get("enrichment", {}).get("sha256")
-    if not table.exists():
-        found.append(f"{GUILD_SANKEY_INPUT}: missing")
-    elif sha256_file(table) != drawn_from:
-        found.append(f"{GUILD_SANKEY_INPUT}: not the table the Sankeys were drawn from")
+    commit = str(record.get("code_commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        found.append(f"drawn from uncommitted code ({commit or 'no commit recorded'}) (#2481)")
+    inputs = record.get("inputs", {})
+    for name, rel in GUILD_SANKEY_INPUT_FILES.items():
+        table = repo / rel
+        drawn_from = inputs.get(name, {}).get("sha256")
+        if not table.exists():
+            found.append(f"{rel}: missing")
+        elif sha256_file(table) != drawn_from:
+            found.append(f"{rel}: not the table the Sankeys were drawn from")
     outputs = record.get("outputs", {})
     for rel in figures:
         path = REPO_ROOT / rel
@@ -4133,6 +4168,31 @@ def verified_links(
     return checked
 
 
+def retire_figure_records(prov_doc: dict[str, Any], source: Path) -> None:
+    """Drop the records of RETIRED_FIGURES and their citations (#2474).
+
+    A result that cites only retired figures would be left describing nothing, so it stops
+    the build instead.
+    """
+    figures = prov_doc.get("figures", [])
+    retired = {f["figure_id"] for f in figures if f["figure_file_path"] in RETIRED_FIGURES}
+    if not retired:
+        return
+    prov_doc["figures"] = [f for f in figures if f["figure_id"] not in retired]
+    orphaned = []
+    for result in prov_doc.get("statistical_results", []):
+        cited = result.get("figure_ids") or []
+        kept = [fid for fid in cited if fid not in retired]
+        if cited and not kept:
+            orphaned.append(str(result.get("result_id")))
+        result["figure_ids"] = kept
+    if orphaned:
+        raise ValueError(
+            f"statistical results {sorted(orphaned)} cite only retired figures "
+            f"({sorted(retired)}). Edit them in {source}, which has no generator."
+        )
+
+
 def check_results_cite_the_deck(
     prov_doc: Mapping[str, Any], in_deck: set[str], source: Path
 ) -> None:
@@ -4392,6 +4452,10 @@ def build_deck(
     )
     # Counts Methods Plate II draws, which its slide quotes (#640)
     metrics["plate_counts"] = plate_record.get("counts", {})
+    # What the oxygen-group Sankey slide quotes and where its code is linked (#2464)
+    metrics["guild_sankey_record"] = (
+        guild_sankey_record() if (REPO_ROOT / GUILD_SANKEYS_PROVENANCE).exists() else None
+    )
     cellulose_classifier = json.loads(
         (REPO_ROOT / CELLULOSE_DIR / "cellulose_decr_provenance.json").read_text(encoding="utf-8")
     ).get("contrast_classifier_version")
@@ -4623,6 +4687,7 @@ def build_deck(
         moved = RENAMED_FIGURES.get(figure["figure_file_path"])
         if moved:
             figure["figure_file_path"] = moved
+    retire_figure_records(prov_doc, prov_source)
     merge_copies(prov_doc)
     check_results_cite_the_deck(
         prov_doc, {entry["figure_file_path"] for entry in ordered_entries}, prov_source
@@ -4741,8 +4806,9 @@ def build_deck(
             drawn = entry.get("code_ref") or ""
             source_note = (
                 f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
-                f"`just guild-sankeys` from the rerun's {GUILD_SANKEY_INPUT}; the figure and "
-                f"that table match the SHA-256s in {GUILD_SANKEYS_PROVENANCE} (#2464)."
+                f"`just guild-sankeys` from the rerun's {GUILD_SANKEY_INPUT} and the tables "
+                f"beside it; the figure and those tables match the SHA-256s in "
+                f"{GUILD_SANKEYS_PROVENANCE} (#2464, #2476)."
             )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]

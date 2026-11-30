@@ -14,7 +14,15 @@ the September guild Sankeys. Three things changed on the way:
   counted every exported row of a guild term as an enriched profile. Here a profile is
   enriched for a group when at least one of the group's terms has ``is_significant`` True.
 * Denominators. The unenriched (gray) band of a single-direction figure counts that
-  direction's tested profiles only, and every reduction is counted in the provenance.
+  direction's tested profiles only.
+* Support. PR #315's combined figure kept a pair when any guild and direction had at
+  least MIN_PROFILES enriched profiles; here the combined figure also needs them from
+  MIN_STUDIES studies, the rule its single-guild figures already used (#2479).
+
+What is not drawn is counted in the provenance: each group's enriched profiles in all,
+the pairs and conditions that pass the support threshold, and those drawn after the
+top-MAX_CONDITIONS cut (#2477). The panels are not disjoint: one profile can be enriched
+for more than one group, and the provenance records the overlaps (#2478).
 
 The figures describe profile-level ORA calls on curated taxon signatures: how often the
 taxa a signature reports carry a group's annotations relative to the background. They do
@@ -238,8 +246,9 @@ def _qualifies(table: pd.DataFrame, prefix: str) -> pd.Series:
     )
 
 
-def _top_conditions(table: pd.DataFrame, max_conditions: int) -> pd.DataFrame:
-    """Keep the max_conditions conditions with the most tested profiles, sorted."""
+def _top_conditions(table: pd.DataFrame, max_conditions: int | None) -> pd.DataFrame:
+    """Keep the max_conditions conditions with the most tested profiles (all of them when
+    None), ordered by tested profiles."""
     totals = table.groupby("condition")["tested_profiles"].sum()
     order = sorted(totals.index, key=lambda c: (-int(totals[c]), c))[:max_conditions]
     rank = {c: i for i, c in enumerate(order)}
@@ -249,7 +258,7 @@ def _top_conditions(table: pd.DataFrame, max_conditions: int) -> pd.DataFrame:
 
 
 def panel_table(
-    ora: OraInput, group: OxygenGroup, direction: str, max_conditions: int = MAX_CONDITIONS
+    ora: OraInput, group: OxygenGroup, direction: str, max_conditions: int | None = MAX_CONDITIONS
 ) -> pd.DataFrame:
     """One group in one direction: per (condition, body site), tested profiles of that
     direction, enriched profiles and studies, and the unenriched remainder.
@@ -269,7 +278,7 @@ def panel_table(
 
 
 def combined_table(
-    ora: OraInput, groups: Sequence[OxygenGroup], max_conditions: int = MAX_CONDITIONS
+    ora: OraInput, groups: Sequence[OxygenGroup], max_conditions: int | None = MAX_CONDITIONS
 ) -> pd.DataFrame:
     """Every group on one shared set of (condition, body site) pairs.
 
@@ -302,17 +311,16 @@ def combined_table(
         msg = "no groups to combine"
         raise ValueError(msg)
     stacked = pd.concat(rows, ignore_index=True)
-    keys = list(zip(stacked["condition"], stacked["body_site"], strict=True))
-    stacked = stacked[[key in shared for key in keys]]
+    keys = pd.Series(list(zip(stacked["condition"], stacked["body_site"], strict=True)))
+    stacked = stacked.loc[keys.isin(shared).to_numpy()]
     pairs = _top_conditions(
         stacked[stacked["group"] == groups[0].key][[*PAIR, "tested_profiles"]], max_conditions
     )
     order = {
         key: i for i, key in enumerate(zip(pairs["condition"], pairs["body_site"], strict=True))
     }
-    stacked = stacked[
-        [key in order for key in zip(stacked["condition"], stacked["body_site"], strict=True)]
-    ].copy()
+    keys = pd.Series(list(zip(stacked["condition"], stacked["body_site"], strict=True)))
+    stacked = stacked.loc[keys.isin(set(order)).to_numpy()].copy()
     group_rank = {g.key: i for i, g in enumerate(groups)}
     stacked["_g"] = stacked["group"].map(group_rank)
     stacked["_p"] = [
@@ -345,7 +353,7 @@ def _nodes(table: pd.DataFrame) -> tuple[list[str], list[str], dict[str, int]]:
 def sankey_links(table: pd.DataFrame, bands: Sequence[tuple[str, str]]) -> SankeyLinks:
     """Links per pair, one per (column, colour) band with a positive count.
 
-    Node labels give each node's tested profiles (n) and studies (s) over the pairs drawn.
+    Node labels give each node's tested profiles (n) over the pairs drawn.
     """
     conditions, sites, index = _nodes(table)
     labels = []
@@ -409,6 +417,7 @@ def render_panel(
     direction: str,
     thresholds: Mapping[str, str],
     path: Path,
+    drawn_note: str = "",
 ) -> None:
     """One group, one direction: enriched (coloured) and unenriched (gray) profiles."""
     require_plotly()
@@ -420,7 +429,7 @@ def render_panel(
         f"<span style='font-size:11px'>{word.capitalize()} signatures. Coloured: profiles "
         f"enriched for the group; gray: tested, not enriched. Pairs with ≥ {MIN_PROFILES} "
         f"enriched profiles from ≥ {MIN_STUDIES} studies; top {MAX_CONDITIONS} conditions. "
-        "Node n: tested profiles in the pairs drawn."
+        f"Node n: tested profiles in the pairs drawn.<br>{drawn_note}"
         f"<br>{INTERPRETATION.format(**thresholds)}</span>"
     )
     figure.update_layout(
@@ -434,7 +443,11 @@ def render_panel(
 
 
 def render_combined(
-    table: pd.DataFrame, groups: Sequence[OxygenGroup], thresholds: Mapping[str, str], path: Path
+    table: pd.DataFrame,
+    groups: Sequence[OxygenGroup],
+    thresholds: Mapping[str, str],
+    path: Path,
+    drawn_note: str = "",
 ) -> None:
     """The three groups side by side on the same pairs: red increased, blue decreased,
     gray enriched in neither direction."""
@@ -464,7 +477,7 @@ def render_combined(
         "decreased signatures; gray: tested, enriched in neither. The same condition → "
         f"body-site pairs in every panel (≥ {MIN_PROFILES} enriched profiles from ≥ "
         f"{MIN_STUDIES} studies in any panel and direction). Node n: tested profiles.<br>"
-        f"{INTERPRETATION.format(**thresholds)}</span>"
+        f"{drawn_note}<br>{INTERPRETATION.format(**thresholds)}</span>"
     )
     figure = go.Figure(data=traces)
     figure.update_layout(
@@ -524,6 +537,55 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+OUTPUT_PREFIX = "oxygen_guild_sankey_"
+
+
+def _own_output(path: Path) -> bool:
+    """A file this module writes: a figure, its table, or the provenance."""
+    return path.name == PROVENANCE_NAME or (
+        path.name.startswith(OUTPUT_PREFIX) and path.suffix in {".png", ".tsv"}
+    )
+
+
+def prepare_output_dir(output_dir: Path, *, overwrite: bool) -> str | None:
+    """Clear this module's earlier outputs, or say why the folder cannot be used.
+
+    Without --overwrite the folder must be empty. With it, only files this module writes
+    may be there; they are removed, the provenance first, so a run that fails partway
+    never leaves figures beside a provenance that describes others (#2480).
+    """
+    if not output_dir.exists():
+        return None
+    present = sorted(output_dir.iterdir())
+    if present and not overwrite:
+        return f"{output_dir} is not empty; pass --overwrite to replace this module's outputs"
+    foreign = [path.name for path in present if not _own_output(path)]
+    if foreign:
+        return f"{output_dir} holds files this module does not write: {foreign}"
+    for path in sorted(present, key=lambda p: p.name != PROVENANCE_NAME):
+        path.unlink()
+    return None
+
+
+def overlaps(sets: Mapping[str, set[str]]) -> dict[str, int]:
+    """Profiles enriched for each pair of groups, and for all of them (#2478)."""
+    keys = list(sets)
+    found = {f"{a}+{b}": len(sets[a] & sets[b]) for i, a in enumerate(keys) for b in keys[i + 1 :]}
+    found["all"] = len(set.intersection(*sets.values())) if sets else 0
+    return found
+
+
+def _drawn(table: pd.DataFrame, passing: pd.DataFrame) -> dict[str, int]:
+    return {
+        "pairs_passing": len(passing),
+        "conditions_passing": int(passing["condition"].nunique()),
+        "pairs": len(table),
+        "conditions": int(table["condition"].nunique()),
+        "body_sites": int(table["body_site"].nunique()),
+        "tested_profiles": int(table["tested_profiles"].sum()),
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     enrichment: Path = args.enrichment
@@ -534,36 +596,80 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{output_dir} is not empty; pass --overwrite to replace it", file=sys.stderr)
         return 2
 
+    # Every input is read and every table built before anything is written (#2480)
     thresholds = read_thresholds(enrichment)
     groups = oxygen_groups(
         read_recorded_member_ids(column_metadata), read_term_names(column_metadata)
     )
     ora = load_ora(enrichment, experiments)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    outputs: list[Path] = []
-    counts: dict[str, Any] = {"input": ora.counts, "figures": {}}
-    for group in groups:
-        counts["enriched_profiles_" + group.key] = len(enriched_profiles(ora, group))
-        for direction in DIRECTIONS:
-            stem = f"oxygen_guild_sankey_{group.key}_{direction}"
-            table = panel_table(ora, group, direction)
-            table.to_csv(output_dir / f"{stem}.tsv", sep="\t", index=False)
-            render_panel(table, group, direction, thresholds, output_dir / f"{stem}.png")
-            outputs += [output_dir / f"{stem}.tsv", output_dir / f"{stem}.png"]
-            counts["figures"][stem] = _figure_counts(table, "enriched_profiles")
-    combined = combined_table(ora, groups)
-    combined.to_csv(output_dir / f"{COMBINED_STEM}.tsv", sep="\t", index=False)
-    render_combined(combined, groups, thresholds, output_dir / f"{COMBINED_STEM}.png")
-    outputs += [output_dir / f"{COMBINED_STEM}.tsv", output_dir / f"{COMBINED_STEM}.png"]
-    counts["figures"][COMBINED_STEM] = {
-        group.key: _figure_counts(
-            combined[combined["group"] == group.key],
-            "enriched_inc_profiles",
-            "enriched_dec_profiles",
-        )
-        for group in groups
+    enriched = {group.key: enriched_profiles(ora, group) for group in groups}
+    by_direction = {
+        d: set(ora.profiles.loc[ora.profiles["inc_dec"] == d, "profile_id"]) for d in DIRECTIONS
     }
+    counts: dict[str, Any] = {
+        "input": ora.counts,
+        "enriched_profiles": {
+            key: {d: len(found & by_direction[d]) for d in DIRECTIONS}
+            for key, found in enriched.items()
+        },
+        "overlap": overlaps(enriched),
+        "figures": {},
+    }
+    panels = []
+    for group in groups:
+        for direction in DIRECTIONS:
+            stem = f"{OUTPUT_PREFIX}{group.key}_{direction}"
+            table = panel_table(ora, group, direction)
+            passing = panel_table(ora, group, direction, max_conditions=None)
+            counts["figures"][stem] = {
+                **_drawn(table, passing),
+                "enriched_profiles": int(table["enriched_profiles"].sum()),
+            }
+            panels.append((stem, group, direction, table))
+    combined = combined_table(ora, groups)
+    combined_passing = combined_table(ora, groups, max_conditions=None)
+    first = groups[0].key
+    counts["figures"][COMBINED_STEM] = {
+        **_drawn(
+            combined[combined["group"] == first],
+            combined_passing[combined_passing["group"] == first],
+        ),
+        "groups": {
+            group.key: {
+                column: int(combined.loc[combined["group"] == group.key, column].sum())
+                for column in ("enriched_inc_profiles", "enriched_dec_profiles")
+            }
+            for group in groups
+        },
+    }
+
+    problem = prepare_output_dir(output_dir, overwrite=args.overwrite)
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs: list[Path] = []
+    for stem, group, direction, table in panels:
+        figure = counts["figures"][stem]
+        total = counts["enriched_profiles"][group.key][direction]
+        note = (
+            f"Drawn: {figure['enriched_profiles']:,} of {total:,} enriched "
+            f"{DIRECTION_WORDS[direction]} profiles, in {figure['pairs']} of "
+            f"{figure['pairs_passing']} pairs that pass support. A profile can be enriched "
+            "for more than one group."
+        )
+        table.to_csv(output_dir / f"{stem}.tsv", sep="\t", index=False)
+        render_panel(table, group, direction, thresholds, output_dir / f"{stem}.png", note)
+        outputs += [output_dir / f"{stem}.tsv", output_dir / f"{stem}.png"]
+    figure = counts["figures"][COMBINED_STEM]
+    note = (
+        f"Drawn: {figure['pairs']} of {figure['pairs_passing']} pairs that pass support "
+        f"(top {figure['conditions']} of {figure['conditions_passing']} conditions). Panels "
+        "overlap: a profile can be enriched for more than one group."
+    )
+    combined.to_csv(output_dir / f"{COMBINED_STEM}.tsv", sep="\t", index=False)
+    render_combined(combined, groups, thresholds, output_dir / f"{COMBINED_STEM}.png", note)
+    outputs += [output_dir / f"{COMBINED_STEM}.tsv", output_dir / f"{COMBINED_STEM}.png"]
 
     provenance = {
         "code_commit": args.code_commit,
@@ -595,16 +701,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path in outputs:
         print(f"Wrote {path}")
     return 0
-
-
-def _figure_counts(table: pd.DataFrame, *enriched: str) -> dict[str, int]:
-    return {
-        "pairs": len(table),
-        "conditions": int(table["condition"].nunique()),
-        "body_sites": int(table["body_site"].nunique()),
-        "tested_profiles": int(table["tested_profiles"].sum()),
-        **{column: int(table[column].sum()) for column in enriched},
-    }
 
 
 if __name__ == "__main__":
