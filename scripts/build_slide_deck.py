@@ -3835,6 +3835,19 @@ def guild_sankey_commit(record: Mapping[str, Any] | None) -> str | None:
     return commit if re.fullmatch(r"[0-9a-f]{40}", commit) else None
 
 
+def share_text(part: int, whole: int) -> str:
+    """A percentage that never rounds a partial share to 0% or 100%, nor divides by zero
+    (#2511)."""
+    if whole <= 0:
+        return "no profiles to compare"
+    percent = round(100 * part / whole)
+    if part < whole and percent == 100:
+        return "over 99%"
+    if part > 0 and percent == 0:
+        return "under 1%"
+    return f"{percent}%"
+
+
 def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
     """The oxygen-group Sankey slide's takeaway and caveat, from the counts its provenance
     records: what is drawn, what passes support, and the panels' overlap (#2464, #2477,
@@ -3864,12 +3877,13 @@ def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
     # Proportions of the overlap, from the provenance rather than typed in (#2478)
     facultative = sum(counts["enriched_profiles"]["facultative"].values())
     shared = overlap["aerobe+facultative"]
+    share = share_text(shared, facultative)
     caveat = (
         "Profile-level ORA on reported taxon signatures, not a paired condition test. Every "
         f"panel draws the same pairs (≥ {support['min_profiles']} enriched profiles from "
         f"≥ {support['min_studies']} studies in any panel and direction). Panels overlap: "
         f"{shared:,} of the {facultative:,} facultative-enriched profiles "
-        f"({shared / facultative:.0%}) are also aerobe-enriched, and {overlap['all']:,} "
+        f"({share}) are also aerobe-enriched, and {overlap['all']:,} "
         "profiles are enriched for all three groups. The facultative panel is the merged "
         "METPO:1000608 column alone; the September figure pooled it with the aerobe guild."
     )

@@ -5756,3 +5756,19 @@ def test_guild_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
         deck.guild_sankey_record(tmp_path)
     path.write_text(json.dumps(_guild_record()), encoding="utf-8")
     assert deck.guild_sankey_record(tmp_path)["code_commit"] == COMMIT
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "text"),
+    [
+        (267, 315, "85%"),
+        (0, 315, "0%"),
+        (1, 1000, "under 1%"),
+        (999, 1000, "over 99%"),
+        (5, 5, "100%"),
+        (0, 0, "no profiles to compare"),
+    ],
+)
+def test_share_text_never_misrounds_or_divides_by_zero(part: int, whole: int, text: str) -> None:
+    """The slide's overlap share (#2511)."""
+    assert deck.share_text(part, whole) == text

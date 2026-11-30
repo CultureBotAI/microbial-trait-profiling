@@ -35,6 +35,7 @@ import argparse
 import csv
 import hashlib
 import importlib.metadata
+import itertools
 import json
 import shutil
 import sys
@@ -420,6 +421,9 @@ def _trace(
     }
     if y is not None:
         node["y"] = list(y)
+        # The labels are drawn beside the panels; hover still names each node (#2513)
+        node["customdata"] = [label.replace("<br>", " ") for label in links.labels]
+        node["hovertemplate"] = "%{customdata}<extra></extra>"
     return go.Sankey(
         domain={"x": list(domain), "y": [0.0, 1.0]},
         arrangement="snap" if y is None else "fixed",
@@ -510,6 +514,8 @@ COMBINED_LABEL_FONT = 20
 CONDITION_LABELS_RIGHT = 0.27
 SITE_LABELS_LEFT = 0.87
 PANEL_GAP = 0.03
+# Characters a panel-title line holds at its font size (#2509)
+PANEL_TITLE_LINE = 26
 
 
 @dataclass(frozen=True)
@@ -537,6 +543,10 @@ def shared_layout(part: pd.DataFrame, plot_height: float, pad: float) -> SharedL
     }
     total = float(totals["c"].sum())
     scale = min((plot_height - (len(names) - 1) * pad) / total for names in (conditions, sites))
+    if scale <= 0:
+        # plotly would shrink the padding here, which this layout does not model (#2514)
+        msg = f"{len(conditions)} rows do not fit {plot_height:.0f} px with {pad:.0f} px padding"
+        raise ValueError(msg)
 
     def centres(names: list[str], values: pd.Series) -> list[float]:
         heights = [float(values[name]) * scale for name in names]
@@ -561,15 +571,31 @@ def shared_layout(part: pd.DataFrame, plot_height: float, pad: float) -> SharedL
     )
 
 
+def label_font(centres: Sequence[float], plot_height: float, largest: int) -> int:
+    """The largest label size, up to ``largest``, at which labels centred on adjacent nodes
+    do not overlap: a line of text needs about 1.2 times its font size (#2508)."""
+    gaps = [(b - a) * plot_height for a, b in itertools.pairwise(centres)]
+    # The small epsilon keeps exact ratios from rounding down through float error
+    return min(largest, int(min(gaps) / 1.2 + 1e-9)) if gaps else largest
+
+
 def panel_title(label: str) -> str:
     """A panel title on two lines, its member names under the group name, so three fit
     side by side (#2483)."""
     head, sep, tail = label.partition(" (")
-    return f"{head}<br>({tail}" if sep else label
+    if not sep:
+        return label
+    # A long member list wraps after its first comma (#2509)
+    if len(tail) > PANEL_TITLE_LINE:
+        tail = tail.replace(", ", ",<br>", 1)
+    return f"{head}<br>({tail}"
 
 
 def panel_domains(count: int) -> list[tuple[float, float]]:
     """The panels' horizontal extents, between the two label columns."""
+    if count < 1:
+        msg = "the combined figure needs at least one panel (#2514)"
+        raise ValueError(msg)
     width = (SITE_LABELS_LEFT - CONDITION_LABELS_RIGHT - (count - 1) * PANEL_GAP) / count
     return [
         (
@@ -600,6 +626,12 @@ def combined_figure(
     for group, (lo, hi) in zip(groups, panel_domains(len(groups)), strict=True):
         part = table[table["group"] == group.key]
         if layout is not None and not part.empty:
+            # The positions are the first group's; each panel numbers its nodes from its
+            # own rows, so they must be the same rows in the same order (#2510)
+            pairs = part[[*PAIR, "tested_profiles"]].to_numpy().tolist()
+            if pairs != first[[*PAIR, "tested_profiles"]].to_numpy().tolist():
+                msg = f"the {group.key} panel's rows differ from the {groups[0].key} panel's"
+                raise ValueError(msg)
             links = sankey_links(part, COMBINED_BANDS)
             traces.append(
                 _trace(go, links, (lo, hi), layout.condition_y + layout.site_y, COMBINED_PAD)
@@ -613,13 +645,26 @@ def combined_figure(
                 "yref": "paper",
                 "yanchor": "bottom",
                 "showarrow": False,
-                "font": {"size": 15},
+                "font": {"size": 18},
             }
         )
     if layout is not None:
-        for labels, ys, x, anchor in (
-            (layout.condition_labels, layout.condition_y, CONDITION_LABELS_RIGHT - 0.004, "right"),
-            (layout.site_labels, layout.site_y, SITE_LABELS_LEFT + 0.004, "left"),
+        sizes = [
+            label_font(ys, plot_height, COMBINED_LABEL_FONT)
+            for ys in (layout.condition_y, layout.site_y)
+        ]
+        for (labels, ys, x, anchor), size in zip(
+            (
+                (
+                    layout.condition_labels,
+                    layout.condition_y,
+                    CONDITION_LABELS_RIGHT - 0.004,
+                    "right",
+                ),
+                (layout.site_labels, layout.site_y, SITE_LABELS_LEFT + 0.004, "left"),
+            ),
+            sizes,
+            strict=True,
         ):
             notes += [
                 {
@@ -631,7 +676,7 @@ def combined_figure(
                     "xanchor": anchor,
                     "yanchor": "middle",
                     "showarrow": False,
-                    "font": {"size": COMBINED_LABEL_FONT},
+                    "font": {"size": size},
                 }
                 for label, y in zip(labels, ys, strict=True)
             ]

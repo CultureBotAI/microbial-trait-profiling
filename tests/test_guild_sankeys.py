@@ -545,7 +545,48 @@ def test_panel_titles_put_members_on_a_second_line() -> None:
     assert gs.panel_title("aerobe guild (aerobic, microaerophilic)") == (
         "aerobe guild<br>(aerobic, microaerophilic)"
     )
+    assert gs.panel_title("anaerobe guild (anaerobic, obligately anaerobic)") == (
+        "anaerobe guild<br>(anaerobic,<br>obligately anaerobic)"
+    )
     assert (
         gs.panel_title("facultative (aerobe or anaerobe)") == "facultative<br>(aerobe or anaerobe)"
     )
     assert gs.panel_title("plain") == "plain"
+
+
+def test_label_size_fits_the_closest_rows() -> None:
+    """Labels shrink only as far as the closest adjacent rows need (#2508)."""
+    assert gs.label_font([0.1, 0.5, 0.9], 600.0, 20) == 20
+    assert gs.label_font([0.10, 0.12, 0.14], 600.0, 20) == 10
+    assert gs.label_font([0.5], 600.0, 20) == 20
+
+
+def test_a_panel_with_other_rows_is_refused() -> None:
+    """Positions come from the first panel, so another panel's rows must match (#2510)."""
+    table = gs.combined_table(_three_pairs(), groups())
+    shuffled = table.copy()
+    aerobe = shuffled["group"] == "aerobe"
+    shuffled.loc[aerobe] = shuffled.loc[aerobe].iloc[::-1].to_numpy()
+    with pytest.raises(ValueError, match="rows differ"):
+        gs.combined_figure(shuffled, list(reversed(groups())), {"q": "0.001", "fold": "1.5"})
+    missing = table.drop(table.index[(table["group"] == "anaerobe")][:1])
+    with pytest.raises(ValueError, match="rows differ"):
+        gs.combined_figure(missing, groups(), {"q": "0.001", "fold": "1.5"})
+
+
+def test_layout_edge_cases_are_refused() -> None:
+    """Zero panels, and more rows than the height holds with plotly's padding (#2514)."""
+    with pytest.raises(ValueError, match="at least one panel"):
+        gs.panel_domains(0)
+    part = gs.combined_table(_three_pairs(), groups())
+    part = part[part["group"] == "aerobe"]
+    with pytest.raises(ValueError, match="do not fit"):
+        gs.shared_layout(part, plot_height=5.0, pad=10.0)
+
+
+def test_nodes_keep_hover_names() -> None:
+    """Labels are drawn beside the panels, but hover still names each node (#2513)."""
+    table = gs.combined_table(_three_pairs(), groups())
+    figure = gs.combined_figure(table, groups(), {"q": "0.001", "fold": "1.5"})
+    (first, *_) = [trace for trace in figure.data if trace.type == "sankey"]
+    assert list(first.node.customdata) == ["CRC n=7", "PD n=6", "Feces n=10", "Stomach n=3"]
