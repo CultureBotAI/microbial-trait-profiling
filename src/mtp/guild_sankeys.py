@@ -38,8 +38,9 @@ import importlib.metadata
 import json
 import shutil
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -145,6 +146,8 @@ class OraInput:
     hits: pd.DataFrame  # profile_id, trait: significant calls only
     tested_traits: frozenset[str]
     counts: dict[str, int]
+    #: How many profiles each trait was tested on (#2497)
+    tests_per_trait: Mapping[str, int] = field(default_factory=dict)
 
 
 def load_ora(enrichment_path: Path, experiments_path: Path) -> OraInput:
@@ -221,6 +224,7 @@ def ora_from_frames(table: pd.DataFrame, experiments: pd.DataFrame) -> OraInput:
         hits=hits.reset_index(drop=True),
         tested_traits=frozenset(table["trait"].unique()),
         counts=counts,
+        tests_per_trait={str(k): int(v) for k, v in table["trait"].value_counts().items()},
     )
 
 
@@ -459,7 +463,7 @@ def panel_figure(
         figure = go.Figure(data=[_trace(go, links, (0.0, 1.0))])
     subtitle = (
         f"<span style='font-size:11px'>{word.capitalize()} signatures. Coloured: profiles "
-        f"enriched for the group; gray: tested, not enriched. Pairs with ≥ {MIN_PROFILES} "
+        f"enriched for the group; gray: tested, not enriched.<br>Pairs with ≥ {MIN_PROFILES} "
         f"enriched profiles from ≥ {MIN_STUDIES} studies; at most {MAX_CONDITIONS} "
         "conditions, the most tested. Node n: tested profiles in the pairs drawn."
         f"<br>{drawn_note}<br>{INTERPRETATION.format(**thresholds)}</span>"
@@ -469,7 +473,7 @@ def panel_figure(
         font_size=12,
         width=1200,
         height=1300,
-        margin={"t": 140, "b": 40, "l": 40, "r": 40},
+        margin={"t": 215, "b": 40, "l": 40, "r": 40},
     )
     return figure
 
@@ -545,9 +549,36 @@ def render_combined(
 
 
 def read_thresholds(enrichment_path: Path) -> dict[str, str]:
+    """The q and fold thresholds of a checked ORA table header; see read_header."""
+    found = read_header(enrichment_path)
+    return {"q": found["Stat-Threshold"], "fold": found["Min-Fold"]}
+
+
+def check_complete(ora: OraInput, header: Mapping[str, str], groups: Sequence[OxygenGroup]) -> None:
+    """Refuse a table whose body is not the export its header describes: the rows read must
+    be Exported-Rows, and every group term must be tested on every profile, which a
+    truncated copy that kept its header fails (#2497)."""
+    expected = int(header["Exported-Rows"])
+    if ora.counts["rows_read"] != expected:
+        msg = f"read {ora.counts['rows_read']:,} rows; the header records {expected:,}"
+        raise ValueError(msg)
+    profiles = ora.counts["profiles"]
+    short = {
+        term: ora.tests_per_trait.get(term, 0)
+        for group in groups
+        for term in group.terms
+        if ora.tests_per_trait.get(term, 0) != profiles
+    }
+    if short:
+        msg = f"group terms not tested on all {profiles:,} profiles: {short}"
+        raise ValueError(msg)
+
+
+def read_header(enrichment_path: Path) -> dict[str, str]:
     """The q and fold thresholds the ORA table's header records, after checking that it is
     the complete upper-tail (enrichment) export: every tested profile is the denominator,
-    so a discoveries-only or depletion table must not pass (#2490)."""
+    so a depletion table, or an export that leaves out tests, must not pass (#2490). The
+    rows actually read are compared with Exported-Rows in check_complete (#2497)."""
     found: dict[str, str] = {}
     with enrichment_path.open(encoding="utf-8") as handle:
         for line in handle:
@@ -569,7 +600,7 @@ def read_thresholds(enrichment_path: Path) -> dict[str, str]:
             f"{found['Total-Tests-Performed']} tests; the figures need every test"
         )
         raise ValueError(msg)
-    return {"q": found["Stat-Threshold"], "fold": found["Min-Fold"]}
+    return found
 
 
 def sha256(path: Path) -> str:
@@ -636,18 +667,22 @@ def output_dir_problem(output_dir: Path, *, overwrite: bool) -> str | None:
 def replace_outputs(staging: Path, output_dir: Path) -> None:
     """Move a finished run from its staging folder into the output folder.
 
-    This module's earlier outputs go first, the provenance before the figures, and the new
-    provenance arrives last, so the folder never holds a provenance that describes other
-    figures. Everything is drawn in staging before this runs, so a run that fails while
-    drawing leaves the earlier outputs untouched (#2480, #2485).
+    The earlier provenance goes first and the new one arrives last, so the folder never
+    holds a provenance that describes other figures. Each new figure and table then
+    replaces its namesake in one rename, and only afterwards are earlier outputs this run
+    did not write removed: a failure partway leaves files, never an empty folder, and no
+    provenance, so the deck stops (#2480, #2485, #2501).
     """
     output_dir.mkdir(parents=True, exist_ok=True)
-    earlier = [p for p in output_dir.iterdir() if p.is_file() and _own_output(p)]
-    for path in sorted(earlier, key=lambda p: p.name != PROVENANCE_NAME):
-        path.unlink()
-    for path in sorted(staging.iterdir(), key=lambda p: p.name == PROVENANCE_NAME):
+    (output_dir / PROVENANCE_NAME).unlink(missing_ok=True)
+    new = sorted(staging.iterdir(), key=lambda p: p.name == PROVENANCE_NAME)
+    names = {path.name for path in new}
+    for path in new[:-1]:
         path.replace(output_dir / path.name)
-    staging.rmdir()
+    for path in output_dir.iterdir():
+        if path.is_file() and _own_output(path) and path.name not in names:
+            path.unlink()
+    new[-1].replace(output_dir / new[-1].name)
 
 
 def overlaps(sets: Mapping[str, set[str]]) -> dict[str, int]:
@@ -681,11 +716,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     # Every input is read and every table built before anything is written (#2480)
-    thresholds = read_thresholds(enrichment)
+    header = read_header(enrichment)
+    thresholds = {"q": header["Stat-Threshold"], "fold": header["Min-Fold"]}
     groups = oxygen_groups(
         read_recorded_member_ids(column_metadata), read_term_names(column_metadata)
     )
     ora = load_ora(enrichment, experiments)
+    check_complete(ora, header, groups)
     enriched = {group.key: enriched_profiles(ora, group) for group in groups}
     by_direction = {
         d: set(ora.profiles.loc[ora.profiles["inc_dec"] == d, "profile_id"]) for d in DIRECTIONS
@@ -727,12 +764,55 @@ def main(argv: Sequence[str] | None = None) -> int:
         },
     }
 
-    # Everything is drawn in a staging folder beside the output folder and moved in only
-    # when the run has finished (#2485)
-    staging = output_dir.parent / f".{output_dir.name}.partial"
-    if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir(parents=True)
+    provenance_base: dict[str, Any] = {
+        "code_commit": args.code_commit,
+        "script_sha256": sha256(Path(__file__).resolve()),
+        "inputs": {
+            name: {"path": str(path.resolve()), "sha256": sha256(path)}
+            for name, path in (
+                ("enrichment", enrichment),
+                ("experiments", experiments),
+                ("column_metadata", column_metadata),
+            )
+        },
+        "ora_thresholds": thresholds,
+        "support": {
+            "min_profiles": MIN_PROFILES,
+            "min_studies": MIN_STUDIES,
+            "max_conditions": MAX_CONDITIONS,
+        },
+        "groups": [asdict(group) for group in groups],
+        "counts": counts,
+        "versions": {
+            name: importlib.metadata.version(name) for name in ("pandas", "plotly", "kaleido")
+        },
+    }
+    # Everything is drawn in a fresh staging folder beside the output folder (the same
+    # volume, so moving a file in is a rename) and moved in only when the run has finished;
+    # the folder goes whether or not the run does (#2485, #2496, #2500, #2501)
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(prefix=f".{output_dir.name}.", suffix=".partial", dir=output_dir.parent)
+    )
+    try:
+        return _draw(
+            staging, output_dir, panels, combined, groups, thresholds, counts, provenance_base
+        )
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _draw(
+    staging: Path,
+    output_dir: Path,
+    panels: Sequence[tuple[str, OxygenGroup, str, pd.DataFrame]],
+    combined: pd.DataFrame,
+    groups: Sequence[OxygenGroup],
+    thresholds: Mapping[str, str],
+    counts: dict[str, Any],
+    provenance_base: dict[str, Any],
+) -> int:
+    """Draw every figure into staging, write the provenance, and move the run in."""
     outputs: list[Path] = []
     for stem, group, direction, table in panels:
         figure = counts["figures"][stem]
@@ -757,30 +837,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     render_combined(combined, groups, thresholds, staging / f"{COMBINED_STEM}.png", note)
     outputs += [staging / f"{COMBINED_STEM}.tsv", staging / f"{COMBINED_STEM}.png"]
 
-    provenance = {
-        "code_commit": args.code_commit,
-        "script_sha256": sha256(Path(__file__).resolve()),
-        "inputs": {
-            name: {"path": str(path.resolve()), "sha256": sha256(path)}
-            for name, path in (
-                ("enrichment", enrichment),
-                ("experiments", experiments),
-                ("column_metadata", column_metadata),
-            )
-        },
-        "ora_thresholds": thresholds,
-        "support": {
-            "min_profiles": MIN_PROFILES,
-            "min_studies": MIN_STUDIES,
-            "max_conditions": MAX_CONDITIONS,
-        },
-        "groups": [asdict(group) for group in groups],
-        "counts": counts,
-        "outputs": {path.name: sha256(path) for path in outputs},
-        "versions": {
-            name: importlib.metadata.version(name) for name in ("pandas", "plotly", "kaleido")
-        },
-    }
+    provenance = {**provenance_base, "outputs": {path.name: sha256(path) for path in outputs}}
     (staging / PROVENANCE_NAME).write_text(
         json.dumps(provenance, indent=1) + "\n", encoding="utf-8"
     )

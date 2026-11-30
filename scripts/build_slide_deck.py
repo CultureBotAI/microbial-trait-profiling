@@ -8,9 +8,10 @@ the figure's PNG, or else the PNG (#661). Writes the HTML deck, the slide manife
 slide assets and ``deck_validation_v6.json`` to the output directory, and updates the figure
 provenance YAML in place. Many inputs are gitignored outputs, so a fresh clone cannot build (#573).
 
-The methods and Tufte plates and the cellulose_decr figures are read from this checkout,
-where ``just figure-review-plates`` and ``just cellulose-decr-figures`` draw them; everything
-else comes from the input root. Before writing, the build checks every committed file a
+The methods and Tufte plates, the cellulose_decr figures and the oxygen-group Sankeys are
+read from this checkout, where ``just figure-review-plates``, ``just cellulose-decr-figures``
+and ``just guild-sankeys`` draw them (#2502); everything else comes from the input root.
+Before writing, the build checks every committed file a
 slide links or quotes against the revision it cites, and refuses when one differs (#637).
 
 ``just figure-review-deck`` runs this script, validates the provenance YAML against its LinkML
@@ -2892,6 +2893,9 @@ def get_remaining_appendix_slides(
     appendix_slides: list[dict[str, str]] = []
     for png_path in all_pngs:
         rel = png_path.relative_to(repo).as_posix()
+        # A hidden folder holds no figure: a crashed run's staging, for one (#2496)
+        if any(part.startswith(".") for part in Path(rel).parts):
+            continue
         if rel in already_included or rel in excluded_exact:
             continue
         if any(rel.startswith(p) for p in excluded_prefixes):
@@ -3763,19 +3767,50 @@ def guild_sankey_revision(repo: Path) -> str | None:
     return recorded_commit(repo / GUILD_SANKEYS_PROVENANCE)
 
 
+# What the slide text and the checks read from the provenance (#2499)
+GUILD_SANKEY_RECORD_KEYS = (
+    "code_commit",
+    "inputs",
+    "ora_thresholds",
+    "support",
+    "groups",
+    "counts",
+    "outputs",
+)
+
+
 def guild_sankey_record(repo: Path | None = None) -> dict[str, Any]:
     """The oxygen-group Sankeys' provenance in ``repo`` (default: this checkout); their slide
     quotes its counts (#2464)."""
     path = (REPO_ROOT if repo is None else repo) / GUILD_SANKEYS_PROVENANCE
     if not path.exists():
-        raise FileNotFoundError(f"missing {path}: run `just guild-sankeys` (#2464)")
+        raise FileNotFoundError(
+            f"missing {path}: draw the figures with `just guild-sankeys <ORA table>` (#2464)"
+        )
     record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    counts = record.get("counts", {})
+    figure = counts.get("figures", {}).get("oxygen_guild_sankey_combined", {})
+    missing = [
+        key
+        for key, present in (
+            *((key, key in record) for key in GUILD_SANKEY_RECORD_KEYS),
+            *((f"counts.{key}", key in counts) for key in ("enriched_profiles", "overlap")),
+            ("counts.figures.oxygen_guild_sankey_combined.groups", "groups" in figure),
+        )
+        if not present
+    ]
+    if missing:
+        raise ValueError(
+            f"{path} lacks {missing}: it was written by an earlier mtp.guild_sankeys; redraw "
+            "with `just guild-sankeys <ORA table> --overwrite` (#2499)"
+        )
     return record
 
 
 def guild_sankey_slide_text(record: Mapping[str, Any] | None) -> dict[str, str]:
     """The oxygen-group Sankey slide's text, or, before `just guild-sankeys` has drawn the
-    figure, a note saying so; a build stops at the missing figure either way (#638)."""
+    figure, a note saying so. A build without the figures stops when guild_sankey_record
+    finds no provenance, with a message saying how to draw them (#638, #2499)."""
     if record is None:
         missing = "Not drawn: run `just guild-sankeys` (#2464)."
         return {"takeaway": missing, "caveat": missing}
