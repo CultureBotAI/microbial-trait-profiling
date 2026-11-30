@@ -5658,7 +5658,7 @@ def test_guild_sankey_record_names_its_commands_and_drawn_inputs(
     deck.drawn_provenance(rec, row, {}, {})
     assert rec["command_series"] == [
         "just analyze",
-        f"just guild-sankeys {deck.GUILD_SANKEY_INPUT}",
+        f"just guild-sankeys {deck.GUILD_SANKEY_INPUT} --overwrite",
     ]
     assert rec["just_recipe"] == rec["command_series"][-1]
     assert rec["input_data_files"] == deck.GUILD_SANKEY_INPUTS
@@ -5720,3 +5720,10 @@ def test_appendix_shows_no_guild_sankey(tmp_path: Path) -> None:
     panels.mkdir(parents=True)
     (panels / "oxygen_guild_sankey_aerobe_inc.png").write_bytes(b"panel")
     assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_guild_sankey_source_note_names_the_drawing_commit() -> None:
+    note = deck.guild_sankey_source_note("f" * 40)
+    assert note.startswith(f"Drawn at {'f' * 12} by `just guild-sankeys`")
+    assert deck.GUILD_SANKEYS_PROVENANCE in note
+    assert deck.guild_sankey_source_note("").startswith("Drawn without a clean commit")

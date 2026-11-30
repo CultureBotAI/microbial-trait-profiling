@@ -19,6 +19,10 @@ from mtp import guild_sankeys as gs
 from mtp.trait_guilds import OXYGEN_GUILDS
 from mtp.trait_key_policy import FACULTATIVE_TRAIT_ID, FACULTATIVE_UNION_LABEL
 
+HEADER = (
+    "# Tail: upper\n# Stat-Threshold: 0.001\n# Min-Fold: 1.5\n"
+    "# Total-Tests-Performed: 50\n# Exported-Rows: 50\n"
+)
 NAMES = {
     "METPO:1000602": "aerobic",
     "METPO:1000604": "microaerophilic",
@@ -203,10 +207,27 @@ def test_untested_group_term_is_an_error() -> None:
 
 def test_thresholds_read_from_table_header(tmp_path: Path) -> None:
     path = tmp_path / "ranked.tsv"
-    path.write_text("# Stat-Threshold: 0.001\n# Min-Fold: 1.5\nrank\n", encoding="utf-8")
+    path.write_text(HEADER + "rank\n", encoding="utf-8")
     assert gs.read_thresholds(path) == {"q": "0.001", "fold": "1.5"}
     path.write_text("# Stat-Threshold: 0.001\nrank\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Min-Fold"):
+        gs.read_thresholds(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("# Tail: upper", "# Tail: lower", "lower-tail table"),
+        ("# Exported-Rows: 50", "# Exported-Rows: 3", "exports 3 of 50 tests"),
+    ],
+)
+def test_only_the_complete_enrichment_table_passes(
+    tmp_path: Path, old: str, new: str, message: str
+) -> None:
+    """A depletion or discoveries-only export would corrupt every denominator (#2490)."""
+    path = tmp_path / "ranked.tsv"
+    path.write_text(HEADER.replace(old, new) + "rank\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
         gs.read_thresholds(path)
 
 
@@ -246,7 +267,7 @@ def _inputs(tmp_path: Path) -> list[str]:
     enrichment = tmp_path / "in" / "trait_enrichment_trait_study_pairs_ranked.tsv"
     enrichment.parent.mkdir()
     enrichment.write_text(
-        "# Stat-Threshold: 0.001\n# Min-Fold: 1.5\n" + table.to_csv(sep="\t", index=False),
+        HEADER.replace("50", str(len(table))) + table.to_csv(sep="\t", index=False),
         encoding="utf-8",
     )
     experiments.to_csv(enrichment.with_name(gs.EXPERIMENTS_NAME), sep="\t", index=False)
@@ -260,17 +281,18 @@ def _inputs(tmp_path: Path) -> list[str]:
     return ["--enrichment", str(enrichment)]
 
 
-def _no_render(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    drawn: list[str] = []
+def _no_render(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """Stub out kaleido: each figure file holds its own name; returns each figure's note."""
+    notes: dict[str, str] = {}
 
     def fake(*args: Any) -> None:
         path = next(arg for arg in args if isinstance(arg, Path))
         path.write_bytes(path.name.encode())
-        drawn.append(path.name)
+        notes[path.name] = args[-1]
 
     monkeypatch.setattr(gs, "render_panel", fake)
     monkeypatch.setattr(gs, "render_combined", fake)
-    return drawn
+    return notes
 
 
 def test_main_writes_figures_tables_and_provenance(
@@ -283,6 +305,13 @@ def test_main_writes_figures_tables_and_provenance(
     args = [*_inputs(tmp_path), "--output-dir", str(out), "--code-commit", "c" * 40]
     assert gs.main(args) == 0
     assert len(drawn) == 7
+    assert drawn["oxygen_guild_sankey_aerobe_inc.png"].startswith(
+        "Drawn: 3 of 3 enriched increased profiles, in 1 of 1 pairs (1 of 1 conditions)"
+    )
+    assert drawn["oxygen_guild_sankey_combined.png"].startswith(
+        "Drawn: 1 of 1 pairs (1 of 1 conditions) that pass support. Panels overlap"
+    )
+    assert not (tmp_path / ".out.partial").exists()
     record = json.loads((out / gs.PROVENANCE_NAME).read_text(encoding="utf-8"))
     assert record["code_commit"] == "c" * 40
     for name, file_name in (
@@ -340,3 +369,62 @@ def test_failed_run_leaves_earlier_outputs(tmp_path: Path, monkeypatch: pytest.M
     with pytest.raises(ValueError, match="host other than"):
         gs.main([*args, "--overwrite"])
     assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_render_failure_leaves_earlier_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Figures are drawn in staging, so a failed drawing never empties the folder (#2485)."""
+    _no_render(monkeypatch)
+    out = tmp_path / "out"
+    args = [*_inputs(tmp_path), "--output-dir", str(out)]
+    assert gs.main(args) == 0
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+
+    def broken(*_args: Any) -> None:
+        raise RuntimeError("kaleido failed")
+
+    monkeypatch.setattr(gs, "render_combined", broken)
+    with pytest.raises(RuntimeError, match="kaleido"):
+        gs.main([*args, "--overwrite"])
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_empty_panels_draw_a_note_not_a_sankey() -> None:
+    """kaleido cannot export a Sankey with no links; an empty panel says why it is empty
+    (#2485)."""
+    aerobe, facultative, _ = groups()
+    empty = gs.panel_table(ora(), facultative, "inc")
+    assert empty.empty
+    figure = gs.panel_figure(empty, facultative, "inc", {"q": "0.001", "fold": "1.5"})
+    assert not [trace for trace in figure.data if trace.type == "sankey"]
+    assert [a.text for a in figure.layout.annotations] == [gs.NO_PAIR_NOTE]
+    drawn = gs.panel_figure(
+        gs.panel_table(ora(), aerobe, "inc"), aerobe, "inc", {"q": "1", "fold": "1"}
+    )
+    assert [trace.type for trace in drawn.data] == ["sankey"]
+    no_pairs = gs.combined_table(ora(), groups()).iloc[0:0]
+    combined = gs.combined_figure(no_pairs, groups(), {"q": "0.001", "fold": "1.5"})
+    assert not combined.data
+    assert gs.NO_PAIR_NOTE in [a.text for a in combined.layout.annotations]
+
+
+def test_output_folder_rules(tmp_path: Path) -> None:
+    """Finder's .DS_Store is left alone; a directory is never this module's output (#2494)."""
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / ".DS_Store").write_bytes(b"finder")
+    assert gs.output_dir_problem(out, overwrite=False) is None
+    (out / "oxygen_guild_sankey_x.png").mkdir()
+    problem = gs.output_dir_problem(out, overwrite=True)
+    assert problem is not None
+    assert "oxygen_guild_sankey_x.png" in problem
+
+
+def test_conflicting_experiment_rows_are_an_error() -> None:
+    table, experiments = frames()
+    twin = experiments.iloc[[0]].assign(body_site="Saliva")
+    with pytest.raises(ValueError, match="conflicting rows"):
+        gs.ora_from_frames(table, pd.concat([experiments, twin]))
+    # An exact duplicate row is not a conflict
+    gs.ora_from_frames(table, pd.concat([experiments, experiments.iloc[[0]]]))

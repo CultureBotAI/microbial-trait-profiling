@@ -36,6 +36,7 @@ import csv
 import hashlib
 import importlib.metadata
 import json
+import shutil
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -184,7 +185,13 @@ def ora_from_frames(table: pd.DataFrame, experiments: pd.DataFrame) -> OraInput:
     if profiles["profile_id"].duplicated().any():
         msg = "a profile_id carries more than one study, experiment or direction"
         raise ValueError(msg)
-    meta = experiments[list(EXPERIMENT_COLUMNS)].drop_duplicates(["study_id", "experiment_id"])
+    meta = experiments[list(EXPERIMENT_COLUMNS)].drop_duplicates()
+    conflicting = meta.duplicated(["study_id", "experiment_id"], keep=False)
+    if conflicting.any():
+        rows = meta.loc[conflicting]
+        keys = sorted(set(zip(rows["study_id"], rows["experiment_id"], strict=True)))
+        msg = f"the experiments table gives conflicting rows for {keys[:5]} ({len(keys)} in all)"
+        raise ValueError(msg)
     joined = profiles.merge(meta, on=["study_id", "experiment_id"], how="left", indicator=True)
     unmatched = int((joined["_merge"] != "both").sum())
     if unmatched:
@@ -411,26 +418,51 @@ def _trace(go: Any, links: SankeyLinks, domain: tuple[float, float]) -> Any:
     )
 
 
-def render_panel(
+NO_PAIR_NOTE = "No condition → body-site pair passes support."
+
+
+def _empty(go: Any) -> Any:
+    """A figure with no Sankey trace and a note saying why: kaleido cannot export a Sankey
+    with no links (#2485)."""
+    figure = go.Figure()
+    figure.add_annotation(
+        text=NO_PAIR_NOTE,
+        x=0.5,
+        y=0.5,
+        xref="paper",
+        yref="paper",
+        showarrow=False,
+        font={"size": 18},
+    )
+    figure.update_xaxes(visible=False)
+    figure.update_yaxes(visible=False)
+    figure.update_layout(plot_bgcolor="white")
+    return figure
+
+
+def panel_figure(
     table: pd.DataFrame,
     group: OxygenGroup,
     direction: str,
     thresholds: Mapping[str, str],
-    path: Path,
     drawn_note: str = "",
-) -> None:
+) -> Any:
     """One group, one direction: enriched (coloured) and unenriched (gray) profiles."""
     require_plotly()
     import plotly.graph_objects as go
 
     word = DIRECTION_WORDS[direction]
-    figure = go.Figure(data=[_trace(go, sankey_links(table, panel_bands(direction)), (0.0, 1.0))])
+    if table.empty:
+        figure = _empty(go)
+    else:
+        links = sankey_links(table, panel_bands(direction))
+        figure = go.Figure(data=[_trace(go, links, (0.0, 1.0))])
     subtitle = (
         f"<span style='font-size:11px'>{word.capitalize()} signatures. Coloured: profiles "
         f"enriched for the group; gray: tested, not enriched. Pairs with ≥ {MIN_PROFILES} "
-        f"enriched profiles from ≥ {MIN_STUDIES} studies; top {MAX_CONDITIONS} conditions. "
-        f"Node n: tested profiles in the pairs drawn.<br>{drawn_note}"
-        f"<br>{INTERPRETATION.format(**thresholds)}</span>"
+        f"enriched profiles from ≥ {MIN_STUDIES} studies; at most {MAX_CONDITIONS} "
+        "conditions, the most tested. Node n: tested profiles in the pairs drawn."
+        f"<br>{drawn_note}<br>{INTERPRETATION.format(**thresholds)}</span>"
     )
     figure.update_layout(
         title_text=f"<b>{group.label}: ORA enrichment in {word} profiles</b><br>{subtitle}",
@@ -439,16 +471,26 @@ def render_panel(
         height=1300,
         margin={"t": 140, "b": 40, "l": 40, "r": 40},
     )
-    figure.write_image(str(path), scale=2)
+    return figure
 
 
-def render_combined(
+def render_panel(
     table: pd.DataFrame,
-    groups: Sequence[OxygenGroup],
+    group: OxygenGroup,
+    direction: str,
     thresholds: Mapping[str, str],
     path: Path,
     drawn_note: str = "",
 ) -> None:
+    panel_figure(table, group, direction, thresholds, drawn_note).write_image(str(path), scale=2)
+
+
+def combined_figure(
+    table: pd.DataFrame,
+    groups: Sequence[OxygenGroup],
+    thresholds: Mapping[str, str],
+    drawn_note: str = "",
+) -> Any:
     """The three groups side by side on the same pairs: red increased, blue decreased,
     gray enriched in neither direction."""
     require_plotly()
@@ -460,7 +502,8 @@ def render_combined(
     for i, group in enumerate(groups):
         lo, hi = i * width + gap / 2, (i + 1) * width - gap / 2
         part = table[table["group"] == group.key]
-        traces.append(_trace(go, sankey_links(part, COMBINED_BANDS), (lo, hi)))
+        if not part.empty:
+            traces.append(_trace(go, sankey_links(part, COMBINED_BANDS), (lo, hi)))
         notes.append(
             {
                 "text": f"<b>{group.label}</b>",
@@ -479,20 +522,32 @@ def render_combined(
         f"{MIN_STUDIES} studies in any panel and direction). Node n: tested profiles.<br>"
         f"{drawn_note}<br>{INTERPRETATION.format(**thresholds)}</span>"
     )
-    figure = go.Figure(data=traces)
+    figure = go.Figure(data=traces) if traces else _empty(go)
     figure.update_layout(
         title_text=f"<b>{COMBINED_TITLE}</b><br>{subtitle}",
-        annotations=notes,
+        annotations=[*figure.layout.annotations, *notes],
         font_size=11,
         width=2400,
         height=1400,
         margin={"t": 200, "b": 40, "l": 30, "r": 30},
     )
-    figure.write_image(str(path), scale=2)
+    return figure
+
+
+def render_combined(
+    table: pd.DataFrame,
+    groups: Sequence[OxygenGroup],
+    thresholds: Mapping[str, str],
+    path: Path,
+    drawn_note: str = "",
+) -> None:
+    combined_figure(table, groups, thresholds, drawn_note).write_image(str(path), scale=2)
 
 
 def read_thresholds(enrichment_path: Path) -> dict[str, str]:
-    """The q and fold thresholds the ORA table's header records."""
+    """The q and fold thresholds the ORA table's header records, after checking that it is
+    the complete upper-tail (enrichment) export: every tested profile is the denominator,
+    so a discoveries-only or depletion table must not pass (#2490)."""
     found: dict[str, str] = {}
     with enrichment_path.open(encoding="utf-8") as handle:
         for line in handle:
@@ -500,11 +555,21 @@ def read_thresholds(enrichment_path: Path) -> dict[str, str]:
                 break
             key, _, value = line.lstrip("#").partition(":")
             found[key.strip()] = value.strip()
-    try:
-        return {"q": found["Stat-Threshold"], "fold": found["Min-Fold"]}
-    except KeyError as exc:
-        msg = f"{enrichment_path} records no {exc.args[0]} in its header"
-        raise ValueError(msg) from exc
+    needed = ("Tail", "Stat-Threshold", "Min-Fold", "Total-Tests-Performed", "Exported-Rows")
+    missing = [key for key in needed if key not in found]
+    if missing:
+        msg = f"{enrichment_path} records no {', '.join(missing)} in its header"
+        raise ValueError(msg)
+    if found["Tail"] != "upper":
+        msg = f"{enrichment_path} is a {found['Tail']}-tail table, not the enrichment table"
+        raise ValueError(msg)
+    if found["Exported-Rows"] != found["Total-Tests-Performed"]:
+        msg = (
+            f"{enrichment_path} exports {found['Exported-Rows']} of "
+            f"{found['Total-Tests-Performed']} tests; the figures need every test"
+        )
+        raise ValueError(msg)
+    return {"q": found["Stat-Threshold"], "fold": found["Min-Fold"]}
 
 
 def sha256(path: Path) -> str:
@@ -547,24 +612,42 @@ def _own_output(path: Path) -> bool:
     )
 
 
-def prepare_output_dir(output_dir: Path, *, overwrite: bool) -> str | None:
-    """Clear this module's earlier outputs, or say why the folder cannot be used.
+# Left alone in the output folder: Finder writes it (#2494)
+IGNORED_NAMES = frozenset({".DS_Store"})
+
+
+def output_dir_problem(output_dir: Path, *, overwrite: bool) -> str | None:
+    """Why the folder cannot take this run's outputs, or None.
 
     Without --overwrite the folder must be empty. With it, only files this module writes
-    may be there; they are removed, the provenance first, so a run that fails partway
-    never leaves figures beside a provenance that describes others (#2480).
+    may be there (a directory never is) (#2480, #2494).
     """
     if not output_dir.exists():
         return None
-    present = sorted(output_dir.iterdir())
+    present = [path for path in sorted(output_dir.iterdir()) if path.name not in IGNORED_NAMES]
     if present and not overwrite:
         return f"{output_dir} is not empty; pass --overwrite to replace this module's outputs"
-    foreign = [path.name for path in present if not _own_output(path)]
+    foreign = [path.name for path in present if not (path.is_file() and _own_output(path))]
     if foreign:
         return f"{output_dir} holds files this module does not write: {foreign}"
-    for path in sorted(present, key=lambda p: p.name != PROVENANCE_NAME):
-        path.unlink()
     return None
+
+
+def replace_outputs(staging: Path, output_dir: Path) -> None:
+    """Move a finished run from its staging folder into the output folder.
+
+    This module's earlier outputs go first, the provenance before the figures, and the new
+    provenance arrives last, so the folder never holds a provenance that describes other
+    figures. Everything is drawn in staging before this runs, so a run that fails while
+    drawing leaves the earlier outputs untouched (#2480, #2485).
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    earlier = [p for p in output_dir.iterdir() if p.is_file() and _own_output(p)]
+    for path in sorted(earlier, key=lambda p: p.name != PROVENANCE_NAME):
+        path.unlink()
+    for path in sorted(staging.iterdir(), key=lambda p: p.name == PROVENANCE_NAME):
+        path.replace(output_dir / path.name)
+    staging.rmdir()
 
 
 def overlaps(sets: Mapping[str, set[str]]) -> dict[str, int]:
@@ -592,8 +675,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     experiments: Path = args.experiments or enrichment.with_name(EXPERIMENTS_NAME)
     column_metadata: Path = args.column_metadata or enrichment.with_name(COLUMN_METADATA_NAME)
     output_dir: Path = args.output_dir
-    if output_dir.exists() and any(output_dir.iterdir()) and not args.overwrite:
-        print(f"{output_dir} is not empty; pass --overwrite to replace it", file=sys.stderr)
+    problem = output_dir_problem(output_dir, overwrite=args.overwrite)
+    if problem:
+        print(problem, file=sys.stderr)
         return 2
 
     # Every input is read and every table built before anything is written (#2480)
@@ -643,11 +727,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         },
     }
 
-    problem = prepare_output_dir(output_dir, overwrite=args.overwrite)
-    if problem:
-        print(problem, file=sys.stderr)
-        return 2
-    output_dir.mkdir(parents=True, exist_ok=True)
+    # Everything is drawn in a staging folder beside the output folder and moved in only
+    # when the run has finished (#2485)
+    staging = output_dir.parent / f".{output_dir.name}.partial"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
     outputs: list[Path] = []
     for stem, group, direction, table in panels:
         figure = counts["figures"][stem]
@@ -655,21 +740,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         note = (
             f"Drawn: {figure['enriched_profiles']:,} of {total:,} enriched "
             f"{DIRECTION_WORDS[direction]} profiles, in {figure['pairs']} of "
-            f"{figure['pairs_passing']} pairs that pass support. A profile can be enriched "
-            "for more than one group."
+            f"{figure['pairs_passing']} pairs ({figure['conditions']} of "
+            f"{figure['conditions_passing']} conditions) that pass support. A profile can be "
+            "enriched for more than one group."
         )
-        table.to_csv(output_dir / f"{stem}.tsv", sep="\t", index=False)
-        render_panel(table, group, direction, thresholds, output_dir / f"{stem}.png", note)
-        outputs += [output_dir / f"{stem}.tsv", output_dir / f"{stem}.png"]
+        table.to_csv(staging / f"{stem}.tsv", sep="\t", index=False)
+        render_panel(table, group, direction, thresholds, staging / f"{stem}.png", note)
+        outputs += [staging / f"{stem}.tsv", staging / f"{stem}.png"]
     figure = counts["figures"][COMBINED_STEM]
     note = (
-        f"Drawn: {figure['pairs']} of {figure['pairs_passing']} pairs that pass support "
-        f"(top {figure['conditions']} of {figure['conditions_passing']} conditions). Panels "
-        "overlap: a profile can be enriched for more than one group."
+        f"Drawn: {figure['pairs']} of {figure['pairs_passing']} pairs ({figure['conditions']} "
+        f"of {figure['conditions_passing']} conditions) that pass support. Panels overlap: a "
+        "profile can be enriched for more than one group."
     )
-    combined.to_csv(output_dir / f"{COMBINED_STEM}.tsv", sep="\t", index=False)
-    render_combined(combined, groups, thresholds, output_dir / f"{COMBINED_STEM}.png", note)
-    outputs += [output_dir / f"{COMBINED_STEM}.tsv", output_dir / f"{COMBINED_STEM}.png"]
+    combined.to_csv(staging / f"{COMBINED_STEM}.tsv", sep="\t", index=False)
+    render_combined(combined, groups, thresholds, staging / f"{COMBINED_STEM}.png", note)
+    outputs += [staging / f"{COMBINED_STEM}.tsv", staging / f"{COMBINED_STEM}.png"]
 
     provenance = {
         "code_commit": args.code_commit,
@@ -695,11 +781,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             name: importlib.metadata.version(name) for name in ("pandas", "plotly", "kaleido")
         },
     }
-    (output_dir / PROVENANCE_NAME).write_text(
+    (staging / PROVENANCE_NAME).write_text(
         json.dumps(provenance, indent=1) + "\n", encoding="utf-8"
     )
+    replace_outputs(staging, output_dir)
     for path in outputs:
-        print(f"Wrote {path}")
+        print(f"Wrote {output_dir / path.name}")
     return 0
 
 

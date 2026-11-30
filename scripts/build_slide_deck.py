@@ -191,7 +191,11 @@ GUILD_SANKEY_INPUT_FILES = {
 }
 GUILD_SANKEY_INPUTS = list(GUILD_SANKEY_INPUT_FILES.values())
 # How the oxygen-group Sankeys are drawn: the ORA table, then the figures (#2475)
-GUILD_SANKEY_COMMANDS = ["just analyze", f"just guild-sankeys {GUILD_SANKEY_INPUT}"]
+# --overwrite: the recipe refuses an output folder that already holds figures (#2494)
+GUILD_SANKEY_COMMANDS = [
+    "just analyze",
+    f"just guild-sankeys {GUILD_SANKEY_INPUT} --overwrite",
+]
 
 
 def sha256_file(path: Path) -> str:
@@ -3778,6 +3782,17 @@ def guild_sankey_slide_text(record: Mapping[str, Any] | None) -> dict[str, str]:
     return guild_sankey_text(record)
 
 
+def guild_sankey_source_note(drawn: str) -> str:
+    """A verified oxygen-group Sankey slide's source note: what drew it and what the build
+    checked (#2464, #2476); an unverified slide's note lists what differs instead."""
+    return (
+        f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
+        f"`just guild-sankeys` from the rerun's {GUILD_SANKEY_INPUT} and the tables "
+        f"beside it; the figure and those tables match the SHA-256s in "
+        f"{GUILD_SANKEYS_PROVENANCE} (#2464, #2476)."
+    )
+
+
 def guild_sankey_commit(record: Mapping[str, Any] | None) -> str | None:
     """The clean commit that drew the oxygen-group Sankeys, where their code is linked."""
     commit = str((record or {}).get("code_commit") or "")
@@ -4803,13 +4818,7 @@ def build_deck(
         elif fig_rel.startswith(CELLULOSE_FIGURES):
             source_note = legacy
         elif fig_rel.startswith(GUILD_SANKEYS_DIR):
-            drawn = entry.get("code_ref") or ""
-            source_note = (
-                f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
-                f"`just guild-sankeys` from the rerun's {GUILD_SANKEY_INPUT} and the tables "
-                f"beside it; the figure and those tables match the SHA-256s in "
-                f"{GUILD_SANKEYS_PROVENANCE} (#2464, #2476)."
-            )
+            source_note = guild_sankey_source_note(entry.get("code_ref") or "")
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
             # Main may hold other code at the same path, as its shim of PR #173's module
