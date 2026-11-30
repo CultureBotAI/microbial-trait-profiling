@@ -4289,6 +4289,16 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # condition_trait_module_clustered_heatmap title, and enrichment_infographic takeaway:
     new_slides = deck.get_new_slides_metadata(metrics)
     by_analysis = {s["analysis"]: s for s in new_slides}
+    # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
+    oxygen = by_analysis["oxygen_guild_sankey_combined"]
+    assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
+    assert oxygen["code_path"] == "src/mtp/guild_sankeys.py"
+    assert deck.unmerged_source(oxygen["code_path"], oxygen["figure_file_path"]) is None
+    assert not [
+        s
+        for s in new_slides
+        if "Sankey_Diagrams/" in s["figure_file_path"] and "six_trait" not in s["figure_file_path"]
+    ]
     assert (
         "6,120 BugSigDB taxa (3,680 with any KG-Microbe annotation, incl. MediaDive) "
         "\N{MULTIPLICATION SIGN} 344 normalized traits"
@@ -5516,3 +5526,204 @@ def test_plate5_labels_mcnemar_nominal_p_with_one_test(
         assert "st., p =" not in p5_text
     finally:
         real_close(p5_fig)
+
+
+# --------------------------------------------------------------------------- oxygen-group Sankeys
+
+
+def _guild_record(
+    png_sha: str = "a" * 64, table_sha: str = "b" * 64, commit: str = COMMIT
+) -> dict[str, Any]:
+    drawn = {
+        "pairs_passing": 52,
+        "conditions_passing": 46,
+        "pairs": 25,
+        "conditions": 20,
+        "body_sites": 6,
+        "tested_profiles": 1274,
+    }
+    return {
+        "code_commit": commit,
+        "inputs": {
+            name: {"path": f"/x/{name}", "sha256": table_sha}
+            for name in ("enrichment", "experiments", "column_metadata")
+        },
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "support": {"min_profiles": 3, "min_studies": 2, "max_conditions": 20},
+        "groups": [
+            {"key": "aerobe", "label": "aerobe guild (aerobic, microaerophilic)"},
+            {"key": "facultative", "label": "facultative (aerobe or anaerobe)"},
+            {"key": "anaerobe", "label": "anaerobe guild (anaerobic, obligately anaerobic)"},
+        ],
+        "counts": {
+            "enriched_profiles": {
+                "aerobe": {"inc": 245, "dec": 203},
+                "facultative": {"inc": 182, "dec": 133},
+                "anaerobe": {"inc": 553, "dec": 1498},
+            },
+            "overlap": {
+                "aerobe+facultative": 267,
+                "aerobe+anaerobe": 263,
+                "facultative+anaerobe": 150,
+                "all": 120,
+            },
+            "figures": {
+                "oxygen_guild_sankey_combined": {
+                    **drawn,
+                    "groups": {
+                        "aerobe": {"enriched_inc_profiles": 56, "enriched_dec_profiles": 41},
+                        "facultative": {"enriched_inc_profiles": 50, "enriched_dec_profiles": 22},
+                        "anaerobe": {"enriched_inc_profiles": 188, "enriched_dec_profiles": 1180},
+                    },
+                }
+            },
+        },
+        "outputs": {"oxygen_guild_sankey_combined.png": png_sha},
+    }
+
+
+def test_guild_sankey_text_quotes_drawn_and_total_counts() -> None:
+    """The slide names the three panels with the merged label, separates what is drawn from
+    the totals, and says the panels overlap (#2464, #2477, #2478)."""
+    text = deck.guild_sankey_text(_guild_record())
+    takeaway, caveat = text["takeaway"], text["caveat"]
+    assert "facultative (aerobe or anaerobe)" in takeaway
+    assert "facultatively aerobic" not in takeaway + caveat
+    assert "245 / 182 / 553 increased and 203 / 133 / 1,498 decreased in all" in takeaway
+    assert "56 / 50 / 188 and 41 / 22 / 1,180 fall in the 25 condition → body-site" in takeaway
+    assert "top 20 of 46 conditions; 52 pairs pass support" in takeaway
+    assert "BH q ≤ 0.001, fold ≥ 1.5" in takeaway
+    assert "≥ 3 enriched profiles from ≥ 2 studies" in caveat
+    assert "Panels overlap: 267 profiles" in caveat
+    assert "263 for aerobe and anaerobe" in caveat
+
+
+def test_guild_sankey_slide_text_before_drawing() -> None:
+    assert deck.guild_sankey_commit(_guild_record()) == COMMIT
+    assert deck.guild_sankey_commit(_guild_record(commit=COMMIT + "+dirty")) is None
+    text = deck.guild_sankey_slide_text(None)
+    assert text["takeaway"] == "Not drawn: run `just guild-sankeys` (#2464)."
+
+
+def _guild_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A checkout holding the drawn figure, and an input root holding its three tables."""
+    monkeypatch.setattr(deck, "REPO_ROOT", tmp_path / "checkout")
+    figure = tmp_path / "checkout" / deck.GUILD_SANKEY_COMBINED
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"png")
+    for rel in deck.GUILD_SANKEY_INPUTS:
+        table = tmp_path / "input" / rel
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_bytes(b"tsv")
+    return tmp_path / "input"
+
+
+def test_guild_sankey_problems_check_every_input_and_the_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slide is unverified unless committed code drew the figure shown from the input
+    root's three tables (#2464, #2476, #2481)."""
+    root = _guild_checkout(tmp_path, monkeypatch)
+    png, tsv = hashlib.sha256(b"png").hexdigest(), hashlib.sha256(b"tsv").hexdigest()
+    shown = [deck.GUILD_SANKEY_COMBINED]
+    assert deck.guild_sankey_problems(root, _guild_record(png, tsv), shown) == []
+    (root / "data/derived/taxa_trait_matrix_columns.tsv").write_bytes(b"relabelled")
+    assert deck.guild_sankey_problems(root, _guild_record(png, tsv), shown) == [
+        "data/derived/taxa_trait_matrix_columns.tsv: not the table the Sankeys were drawn from"
+    ]
+    (root / "data/derived/taxa_trait_matrix_columns.tsv").write_bytes(b"tsv")
+    assert deck.guild_sankey_problems(root, _guild_record(table_sha=tsv), shown) == [
+        f"{deck.GUILD_SANKEY_COMBINED}: not the file that was drawn"
+    ]
+    dirty = _guild_record(png, tsv, commit=COMMIT + "+dirty")
+    (reason,) = deck.guild_sankey_problems(root, dirty, shown)
+    assert reason.startswith("drawn from uncommitted code")
+
+
+def test_guild_sankey_record_names_its_commands_and_drawn_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The figure record says how to redraw it and which input hashes it was drawn from
+    (#2475, #2476)."""
+    _guild_checkout(tmp_path, monkeypatch)
+    record = _guild_record()
+    (tmp_path / "checkout" / deck.GUILD_SANKEYS_PROVENANCE).write_text(json.dumps(record))
+    rec: dict[str, Any] = {"command_series": ["uv run python src/mtp/guild_sankeys.py"]}
+    row = {
+        "code_path": "src/mtp/guild_sankeys.py",
+        "figure_file_path": deck.GUILD_SANKEY_COMBINED,
+        "evidence_path": deck.GUILD_SANKEY_INPUT,
+        "methods_path": "",
+    }
+    deck.drawn_provenance(rec, row, {}, {})
+    assert rec["command_series"] == [
+        "just analyze",
+        f"just guild-sankeys {deck.GUILD_SANKEY_INPUT} --overwrite",
+    ]
+    assert rec["just_recipe"] == rec["command_series"][-1]
+    assert rec["input_data_files"] == deck.GUILD_SANKEY_INPUTS
+    assert rec["input_data_sha256s"] == [f"{rel}:{'b' * 64}" for rel in deck.GUILD_SANKEY_INPUTS]
+
+
+def test_guild_sankey_stamp_names_the_drawing_commit() -> None:
+    row = {
+        "figure_file_path": deck.GUILD_SANKEY_COMBINED,
+        "commit": COMMIT,
+        "code_commit": "f" * 40,
+    }
+    assert deck.base_revision_stamp(row) == f"Rerun revision {COMMIT[:12]} · drawn at {'f' * 12}"
+    row["code_commit"] = ""
+    assert deck.base_revision_stamp(row).endswith("drawn without a clean commit")
+
+
+def test_retired_september_sankey_record_leaves_its_results(tmp_path: Path) -> None:
+    """The redrawn Sankey does not inherit the September slide's results; results that also
+    cite other slides keep those, and one left citing nothing stops the build (#2474)."""
+    (old,) = deck.RETIRED_FIGURES
+    assert old not in deck.RENAMED_FIGURES
+    doc: dict[str, Any] = {
+        "figures": [
+            {"figure_id": "fig_slide_044", "figure_file_path": old},
+            {"figure_id": "fig_slide_035", "figure_file_path": "data/derived/x.png"},
+        ],
+        "statistical_results": [
+            {"result_id": "r1", "figure_ids": ["fig_slide_035", "fig_slide_044"]},
+        ],
+    }
+    deck.retire_figure_records(doc, tmp_path / "prov.yaml")
+    assert [f["figure_id"] for f in doc["figures"]] == ["fig_slide_035"]
+    assert doc["statistical_results"][0]["figure_ids"] == ["fig_slide_035"]
+    lonely: dict[str, Any] = {
+        "figures": [{"figure_id": "fig_slide_044", "figure_file_path": old}],
+        "statistical_results": [{"result_id": "r2", "figure_ids": ["fig_slide_044"]}],
+    }
+    with pytest.raises(ValueError, match="r2"):
+        deck.retire_figure_records(lonely, tmp_path / "prov.yaml")
+
+
+def test_appendix_shows_no_guild_sankey(tmp_path: Path) -> None:
+    """Neither PR #315's guild Sankeys nor the single-group panels become appendix slides
+    (#2464, #2484)."""
+    september = tmp_path / "data/derived/Sankey_Diagrams"
+    september.mkdir(parents=True)
+    for i, name in enumerate(
+        (
+            "facultative-aerobe_sankey_inc.png",
+            "facultative-aerobe_sankey_inc_with_unenriched.png",
+            "anaerobe_sankey_dec.png",
+            "anaerobe_sankey_dec_with_unenriched.png",
+            "combined_aerobe_anaerobe_sankey.png",
+        )
+    ):
+        (september / name).write_bytes(f"september {i}".encode())
+    panels = tmp_path / deck.GUILD_SANKEYS_DIR
+    panels.mkdir(parents=True)
+    (panels / "oxygen_guild_sankey_aerobe_inc.png").write_bytes(b"panel")
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_guild_sankey_source_note_names_the_drawing_commit() -> None:
+    note = deck.guild_sankey_source_note("f" * 40)
+    assert note.startswith(f"Drawn at {'f' * 12} by `just guild-sankeys`")
+    assert deck.GUILD_SANKEYS_PROVENANCE in note
+    assert deck.guild_sankey_source_note("").startswith("Drawn without a clean commit")
