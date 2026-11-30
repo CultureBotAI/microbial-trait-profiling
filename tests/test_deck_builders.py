@@ -5845,8 +5845,11 @@ def test_six_sankeys_are_checkout_drawn_and_september_ones_retired(tmp_path: Pat
     assert deck.figure_root(tmp_path, deck.SIX_SANKEYS["inc"]) == deck.REPO_ROOT
     row = {"figure_file_path": deck.SIX_SANKEYS["dec"], "commit": COMMIT, "code_commit": "e" * 40}
     assert deck.base_revision_stamp(row).endswith(f"drawn at {'e' * 12}")
-    note = deck.drawn_source_note("e" * 40, "just six-trait-sankeys", deck.SIX_SANKEYS_PROVENANCE)
+    note = deck.drawn_source_note(
+        "e" * 40, "just six-trait-sankeys", deck.SIX_SANKEYS_PROVENANCE, "#2471"
+    )
     assert note.startswith(f"Drawn at {'e' * 12} by `just six-trait-sankeys`")
+    assert note.endswith("(#2471).")
     for word in ("increased", "decreased"):
         assert f"data/derived/Sankey_Diagrams/six_trait_sankey_{word}.png" in deck.RETIRED_FIGURES
     assert "scripts/generate_six_trait_sankey.py" not in deck.UNMERGED_CODE
@@ -5873,3 +5876,39 @@ def test_plate_two_and_trait_sankey_text_use_the_merged_label() -> None:
     )
     # Without recorded members the column is not known to be merged
     assert deck.trait_names(rows) == "facultatively aerobic and moderately halophilic"
+
+
+def test_six_sankey_problems_use_their_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The six-trait figures are checked against their own provenance's output hashes (#2534)."""
+    monkeypatch.setattr(deck, "REPO_ROOT", tmp_path / "checkout")
+    figure = tmp_path / "checkout" / deck.SIX_SANKEYS["inc"]
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"png")
+    root = tmp_path / "input"
+    for rel in deck.GUILD_SANKEY_INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"tsv")
+    tsv = hashlib.sha256(b"tsv").hexdigest()
+    record = {
+        "code_commit": COMMIT,
+        "inputs": {name: {"sha256": tsv} for name in deck.GUILD_SANKEY_INPUT_FILES},
+        "outputs": {"six_trait_sankey_increased.png": hashlib.sha256(b"png").hexdigest()},
+    }
+    shown = [deck.SIX_SANKEYS["inc"]]
+    assert deck.guild_sankey_problems(root, record, shown, deck.SIX_SANKEYS_DIR) == []
+    record["outputs"] = {}
+    assert deck.guild_sankey_problems(root, record, shown, deck.SIX_SANKEYS_DIR) == [
+        f"{deck.SIX_SANKEYS['inc']}: not the file that was drawn"
+    ]
+
+
+def test_earlier_tags_name_the_merged_facultative_column() -> None:
+    """Headers carried from the earlier manifests use the merged label (#2530)."""
+    members = {"METPO:1000608": ("METPO:1000605", "METPO:1000608", "METPO:1000612")}
+    tag = "Jed · Appendix · facultatively aerobic · increased profiles"
+    assert deck.merged_facultative_text(tag, {"trait_member_ids": members}) == (
+        "Jed · Appendix · facultative (aerobe or anaerobe) · increased profiles"
+    )
+    assert deck.merged_facultative_text(tag, {}) == tag

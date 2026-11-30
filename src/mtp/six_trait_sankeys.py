@@ -15,6 +15,16 @@ support). What changed:
 * Wording. PR #315's text spoke of "positive-z profiles" and a "z <= 0 background"; the
   ribbons are ORA-enriched profiles and the grey margin was only an outline, so both are
   described as what they are. The width legend is drawn at the widths the ribbons use.
+* Shade. PR #315 shaded each ribbon by the mean z-equivalent of its ORA p-values,
+  sqrt(2 ln 1/p), capped at 3.5, on a 0-2.9 colour bar. Every significant call has p below
+  5e-5, so every ribbon saturated and the bars encoded nothing; ribbons are now drawn in their
+  trait's colour, with a plain colour key (#2527). The z-equivalent stays in the link tables.
+* Ties. PR #315 cut at 25 conditions with an unstable sort; here conditions tied with the
+  25th are all kept, and the figure and provenance say how many were drawn (#2528).
+* Dropped from PR #315: its command-line options (direction, thresholds, condition cap), its
+  fallback to full_dump.csv when experiments.tsv is missing, the background-universe ("M")
+  footer line, and the trunk wording of its legend. Rows PR #315 dropped silently (no
+  experiment metadata, blank body site) now stop the run, as in the oxygen-group Sankeys.
 * Provenance: code commit, input paths and SHA-256s, thresholds, labels, counts and output
   hashes, written last; outputs are drawn in a staging folder and moved in when the run ends.
 
@@ -70,7 +80,6 @@ MIN_PROFILES = 2
 MIN_STUDIES = 1
 MAX_CONDITIONS = 25
 Z_CAP = 3.5
-Z_SCALE = 2.9
 
 # PR #315's body-site display groups, matched on the longest key contained in the site
 BODY_SITE_MAP = {
@@ -160,7 +169,8 @@ def six_traits(
 
 
 def z_equivalent(p_values: pd.Series) -> pd.Series:
-    """PR #315's shade: sqrt(2 ln(1/p)), capped; a z-equivalent of the ORA p-value."""
+    """sqrt(2 ln(1/p)), capped: PR #315's z-equivalent of an ORA p-value, kept in the link
+    tables as mean_z; it no longer shades the ribbons (#2527)."""
     clamped = p_values.astype(float).clip(lower=1e-15, upper=1.0)
     z = np.sqrt(np.clip(2 * np.log(1.0 / clamped.to_numpy()), 0.0, None))
     return pd.Series(z, index=p_values.index).clip(0.0, Z_CAP)
@@ -169,7 +179,7 @@ def z_equivalent(p_values: pd.Series) -> pd.Series:
 def significant_calls(
     enrichment: Path, experiments: Path, traits: Sequence[Trait]
 ) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Significant ORA calls for the six traits, with condition, display site and z-shade.
+    """Significant ORA calls for the six traits, with condition, display site and z-equivalent.
 
     The table is checked as the oxygen-group Sankeys check it: complete upper-tail export,
     every profile joined to a human experiment with a condition and body site, every trait
@@ -200,7 +210,8 @@ def link_table(
     calls: pd.DataFrame, direction: str, max_conditions: int | None = MAX_CONDITIONS
 ) -> pd.DataFrame:
     """One row per (condition, display site, trait) link with enough support, for the
-    max_conditions conditions with the most supported profiles (PR #315's rule)."""
+    max_conditions conditions with the most supported profiles (PR #315's rule), keeping any
+    condition tied with the last one kept (#2528)."""
     side = calls[calls["inc_dec"] == direction]
     links = (
         side.groupby(["condition", "display_site", "trait"])
@@ -213,7 +224,11 @@ def link_table(
     )
     links = links[(links["n_profiles"] >= MIN_PROFILES) & (links["n_studies"] >= MIN_STUDIES)]
     totals = links.groupby("condition")["n_profiles"].sum()
-    order = sorted(totals.index, key=lambda c: (-int(totals[c]), c))[:max_conditions]
+    order = sorted(totals.index, key=lambda c: (-int(totals[c]), c))
+    if max_conditions is not None and len(order) > max_conditions:
+        # Conditions tied with the last one kept are kept too (#2528)
+        floor = int(totals[order[max_conditions - 1]])
+        order = [c for c in order if int(totals[c]) >= floor]
     links = links[links["condition"].isin(order)].copy()
     rank = {c: i for i, c in enumerate(order)}
     links["_r"] = links["condition"].map(rank)
@@ -240,7 +255,6 @@ def draw(
     import matplotlib
 
     matplotlib.use("Agg")
-    import matplotlib.colors as mcolors
     import matplotlib.patches as patches
     import matplotlib.pyplot as plt
     from matplotlib.path import Path as MplPath
@@ -263,8 +277,7 @@ def draw(
         [
             f"Coloured curves are {word} profiles ORA-enriched for the trait (BH q ≤ "
             f"{thresholds['q']}, fold ≥ {thresholds['fold']}); one colour per trait.",
-            "Width grows with the number of such profiles; shade = mean z-equivalent of their "
-            f"ORA p-values, √(2 ln 1/p), capped at {Z_CAP}.",
+            "Width grows with the number of such profiles; colour = trait.",
             "Within each condition and body-site stack, curves are ordered thick to thin.",
             "Node key: links = trait-specific links drawn, traits = distinct traits, "
             "n = enriched-profile memberships summed over the links drawn.",
@@ -322,12 +335,6 @@ def draw(
         site_w,
     )
     colors = {t.column: t.color for t in traits}
-    cmaps = {
-        t.column: mcolors.LinearSegmentedColormap.from_list(
-            t.column, [(0.95, 0.95, 0.95), mcolors.to_rgb(t.color)]
-        )
-        for t in traits
-    }
 
     def node(x: float, y: float, height: float) -> None:
         ax.add_patch(
@@ -392,7 +399,7 @@ def draw(
     for record in links.to_dict("records"):
         lo0, hi0 = at_cond[int(record["_id"])]
         lo1, hi1 = at_site[int(record["_id"])]
-        shade = cmaps[record["trait"]](float(np.clip(record["mean_z"] / Z_SCALE, 0.15, 1.0)))
+        shade = colors[record["trait"]]
         ax.add_patch(
             patches.PathPatch(
                 ribbon(x_cond + node_w / 2, lo0, hi0, x_site - node_w / 2, lo1, hi1),
@@ -403,40 +410,12 @@ def draw(
             )
         )
 
-    x_bar, bar_w, bar_h, y_top, spacing = 83.0, 12.0, 0.8, 85.0, 8.5
-    ax.text(x_bar, y_top + 6.0, "Trait colour scales", fontsize=14, fontweight="bold")
-    ax.text(
-        x_bar,
-        y_top + 3.2,
-        "Shared range for all traits.\nShade = mean z-equivalent.",
-        fontsize=9.0,
-        color="#555555",
-    )
-    gradient = np.linspace(0.1, 1.0, 256).reshape(1, -1)
+    # A plain colour key: every significant call saturated PR #315's shade scale (#2527)
+    ax.text(83.0, 91.0, "Traits", fontsize=14, fontweight="bold")
     for i, trait in enumerate(traits):
-        y = y_top - i * spacing
-        ax.text(x_bar, y + 1.6, trait.label, fontsize=10.0, fontweight="bold")
-        ax.imshow(
-            gradient,
-            extent=(x_bar, x_bar + bar_w, y, y + bar_h),
-            cmap=cmaps[trait.column],
-            aspect="auto",
-            zorder=10,
-        )
-        ax.add_patch(
-            patches.Rectangle(
-                (x_bar, y),
-                bar_w,
-                bar_h,
-                facecolor="none",
-                edgecolor="#555555",
-                linewidth=0.8,
-                zorder=11,
-            )
-        )
-        ax.text(x_bar, y - 1.2, "0", fontsize=8.5, color="#444444")
-        ax.text(x_bar + bar_w, y - 1.2, f"{Z_SCALE}", fontsize=8.5, color="#444444", ha="right")
-    del colors
+        y = 87.0 - i * 3.2
+        ax.add_patch(patches.Rectangle((83.0, y), 2.4, 1.6, facecolor=trait.color, alpha=0.85))
+        ax.text(86.0, y + 0.8, trait.label, fontsize=11.0, fontweight="bold", va="center")
 
     # Width legend at the widths the ribbons use
     ax.text(
@@ -455,7 +434,8 @@ def draw(
         x_leg += 9.5
     footer = (
         f"Links need ≥ {MIN_PROFILES} enriched profiles from ≥ {MIN_STUDIES} study; the "
-        f"{MAX_CONDITIONS} conditions with the most supported profiles are drawn. Node counts are "
+        f"{MAX_CONDITIONS} conditions with the most supported profiles are drawn, with any tied "
+        "with the last. Node counts are "
         "profile-trait memberships, not deduplicated profiles.\nProfile-level ORA on curated "
         "taxon signatures: how often a signature's reported taxa carry the annotation relative to "
         "the background, not organism abundance, pathway activity or disease causation."

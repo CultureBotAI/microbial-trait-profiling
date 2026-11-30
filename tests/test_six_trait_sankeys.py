@@ -161,3 +161,30 @@ def test_main_writes_figures_links_and_provenance(
     assert st.main(["--enrichment", str(ranked), "--output-dir", str(out)]) == 2
     (out / "notes.txt").write_text("keep", encoding="utf-8")
     assert st.main(["--enrichment", str(ranked), "--output-dir", str(out), "--overwrite"]) == 2
+
+
+def test_conditions_tied_at_the_cut_are_kept() -> None:
+    """A tie at the last place is not broken alphabetically (#2528)."""
+    rows = [
+        (f"p{c}{i}", f"s{c}{i}", "inc", c, COLUMNS[0])
+        for c, n in (("A", 4), ("B", 2), ("C", 2))
+        for i in range(n)
+    ]
+    links = st.link_table(_calls(rows), "inc", max_conditions=2)
+    assert sorted(links["condition"]) == ["A", "B", "C"]
+
+
+def test_draw_renders_the_merged_label_and_no_shade_scale(tmp_path: Path) -> None:
+    """A real render: the key names the merged label, and no shade scale is claimed (#2527)."""
+    traits = st.six_traits(UNION, NAMES)
+    links = st.link_table(
+        _calls([("p1", "s1", "inc", "PD", COLUMNS[0]), ("p2", "s2", "inc", "PD", COLUMNS[0])]),
+        "inc",
+    )
+    png, svg = tmp_path / "f.png", tmp_path / "f.svg"
+    st.draw(links, traits, "inc", {"q": "0.001", "fold": "1.5"}, "Drawn: 1 of 1 links", png, svg)
+    text = svg.read_text(encoding="utf-8")
+    assert png.stat().st_size > 0
+    assert "facultative (aerobe or anaerobe)" in text
+    assert "shade" not in text
+    assert "z-equivalent" not in text

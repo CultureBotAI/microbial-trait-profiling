@@ -1002,6 +1002,16 @@ def mean_dz(row: dict[str, str]) -> float:
     return float(row["study_mean_increased_minus_decreased"])
 
 
+def merged_facultative_text(text: str, metrics: Mapping[str, Any]) -> str:
+    """``text`` with METPO:1000608's raw name replaced by its display name from the recorded
+    members, as the plates and tables name it (#2530)."""
+    raw = "facultatively aerobic"
+    shown = display_trait_label(
+        "METPO:1000608", raw, (metrics.get("trait_member_ids") or {}).get("METPO:1000608")
+    )
+    return text.replace(raw, shown)
+
+
 def trait_names(
     rows: list[dict[str, str]], member_ids: Mapping[str, Sequence[str]] | None = None
 ) -> str:
@@ -3705,6 +3715,8 @@ def drawn_provenance(
         rec["input_data_sha256s"] = []
         rec["methods_doc_path"] = row["methods_path"]
     elif row["figure_file_path"].startswith(GUILD_SANKEYS_DIR):
+        # Profile ORA calls: Arm 2, not the default for a new record (#2529)
+        rec["analytical_arm"] = "arm2_ora_enrichment"
         # The recipe takes the ORA table's path, so it is not one the Justfile maps (#2475);
         # the inputs carry the hashes the figures were drawn from, so a changed one is
         # reported (#2476)
@@ -3717,6 +3729,7 @@ def drawn_provenance(
             for name, rel in GUILD_SANKEY_INPUT_FILES.items()
         ]
     elif row["figure_file_path"].startswith(SIX_SANKEYS_DIR):
+        rec["analytical_arm"] = "arm2_ora_enrichment"
         rec["command_series"] = list(SIX_SANKEY_COMMANDS)
         rec["just_recipe"] = SIX_SANKEY_COMMANDS[-1]
         drawn_from = six_sankey_record().get("inputs", {})
@@ -3854,14 +3867,8 @@ def guild_sankey_slide_text(record: Mapping[str, Any] | None) -> dict[str, str]:
 
 
 def guild_sankey_source_note(drawn: str) -> str:
-    """A verified oxygen-group Sankey slide's source note: what drew it and what the build
-    checked (#2464, #2476); an unverified slide's note lists what differs instead."""
-    return (
-        f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
-        f"`just guild-sankeys` from the rerun's {GUILD_SANKEY_INPUT} and the tables "
-        f"beside it; the figure and those tables match the SHA-256s in "
-        f"{GUILD_SANKEYS_PROVENANCE} (#2464, #2476)."
-    )
+    """A verified oxygen-group Sankey slide's source note (#2464, #2476)."""
+    return drawn_source_note(drawn, "just guild-sankeys", GUILD_SANKEYS_PROVENANCE, "#2464, #2476")
 
 
 # What the six-trait slides' text and checks read from their provenance (#2471)
@@ -3931,13 +3938,13 @@ def six_sankey_revision(repo: Path) -> str | None:
     return recorded_commit(repo / SIX_SANKEYS_PROVENANCE)
 
 
-def drawn_source_note(drawn: str, recipe: str, provenance: str) -> str:
+def drawn_source_note(drawn: str, recipe: str, provenance: str, issues: str) -> str:
     """A verified checkout-drawn Sankey slide's source note: what drew it and what the build
-    checked (#2464, #2471)."""
+    checked, citing the figure's own issues (#2464, #2471, #2531)."""
     return (
         f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
         f"`{recipe}` from the rerun's {GUILD_SANKEY_INPUT} and the tables beside it; the "
-        f"figure and those tables match the SHA-256s in {provenance} (#2464, #2476)."
+        f"figure and those tables match the SHA-256s in {provenance} ({issues})."
     )
 
 
@@ -4761,6 +4768,8 @@ def build_deck(
             moved_figure(base)
         base["code_path"] = SHIM_CODE.get(base["code_path"], base["code_path"])
         title, takeaway, caveat = update_previous_slide_text(base, metrics)
+        # The earlier manifests' tags name METPO:1000608 the old way (#2530)
+        base["tag"] = merged_facultative_text(base.get("tag", ""), metrics)
         base["title"] = title
         base["takeaway"] = takeaway
         base["caveat"] = caveat
@@ -5005,7 +5014,10 @@ def build_deck(
             source_note = guild_sankey_source_note(entry.get("code_ref") or "")
         elif fig_rel.startswith(SIX_SANKEYS_DIR):
             source_note = drawn_source_note(
-                entry.get("code_ref") or "", "just six-trait-sankeys", SIX_SANKEYS_PROVENANCE
+                entry.get("code_ref") or "",
+                "just six-trait-sankeys",
+                SIX_SANKEYS_PROVENANCE,
+                "#2471",
             )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
