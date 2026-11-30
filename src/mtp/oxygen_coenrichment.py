@@ -28,6 +28,7 @@ other than through hit counts.
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import sys
 from collections.abc import Mapping, Sequence
@@ -61,6 +62,9 @@ PROFILE_MATRIX_NAME = "study_trait_profiles_ora_wide.tsv"
 PROVENANCE_NAME = "oxygen_coenrichment_provenance.json"
 REPORT_NAME = "oxygen_coenrichment_report.md"
 PERMUTATIONS = 1000
+# Curveball chain: sweeps discarded before the first draw, and sweeps between draws (#2516)
+BURN_IN_SWEEPS = 200
+THIN_SWEEPS = 10
 SEED = 2506
 PROFILE_KEY = ("study_id", "experiment_id", "inc_dec")
 
@@ -160,47 +164,71 @@ def observed_counts(table: ProfileTable) -> dict[str, int]:
     }
 
 
+def hit_rows(ora: OraInput, table: ProfileTable) -> tuple[list[set[int]], list[str]]:
+    """Each profile's significant traits as a set of trait indices, in table order."""
+    traits = sorted(ora.tested_traits)
+    index = {trait: i for i, trait in enumerate(traits)}
+    by_profile: dict[str, set[int]] = {}
+    for profile, trait in zip(ora.hits["profile_id"], ora.hits["trait"], strict=True):
+        by_profile.setdefault(profile, set()).add(index[trait])
+    return [set(by_profile.get(p, set())) for p in table.frame["profile_id"]], traits
+
+
+def curveball_sweep(rows: list[set[int]], rng: np.random.Generator) -> None:
+    """One curveball sweep (Strona et al. 2014): pair the rows at random and, in each pair,
+    reshuffle the traits only one of the two holds. Every row keeps its number of traits and
+    every trait its number of rows, so the profile x trait matrix keeps both margins."""
+    order = rng.permutation(len(rows))
+    for a, b in zip(order[0::2], order[1::2], strict=False):
+        first, second = rows[a], rows[b]
+        only_first, only_second = first - second, second - first
+        if not only_first or not only_second:
+            continue
+        pool = sorted(only_first | only_second)
+        rng.shuffle(pool)
+        shared = first & second
+        rows[a] = shared | set(pool[: len(only_first)])
+        rows[b] = shared | set(pool[len(only_first) :])
+
+
 def null_counts(
     ora: OraInput,
     groups: Sequence[OxygenGroup],
     table: ProfileTable,
-    permutations: int,
+    draws: int,
     seed: int,
+    burn_in: int = BURN_IN_SWEEPS,
+    thin: int = THIN_SWEEPS,
 ) -> pd.DataFrame:
-    """Co-enrichment counts when each profile's K significant traits are redrawn.
+    """Co-enrichment counts in matrices that keep every profile's number of significant
+    traits and every trait's number of significant profiles (#2516).
 
-    Traits are drawn without replacement with probability proportional to their overall
-    hit rate (Gumbel top-k); a group counts as enriched when any of its terms is drawn.
+    A curveball chain starts from the observed matrix, runs ``burn_in`` sweeps, then
+    records one draw every ``thin`` sweeps. A group counts as enriched in a profile when
+    any of its terms is drawn there.
     """
-    traits = sorted(ora.tested_traits)
+    rows, traits = hit_rows(ora, table)
     index = {trait: i for i, trait in enumerate(traits)}
-    hit_rate = ora.hits.groupby("trait").size().reindex(traits, fill_value=0).to_numpy(float)
-    with np.errstate(divide="ignore"):
-        log_weight = np.log(hit_rate / hit_rate.sum())
-    k = table.frame["hits"].to_numpy()
-    if (k > np.isfinite(log_weight).sum()).any():
-        msg = "a profile has more hits than traits with any hit"
-        raise ValueError(msg)
-    members = {g.key: [index[t] for t in g.terms] for g in groups}
+    members = {g.key: frozenset(index[t] for t in g.terms) for g in groups}
     combos = combinations([g.key for g in groups])
+    active = [row for row in rows if row]
     rng = np.random.default_rng(seed)
-    rows = []
-    for _ in range(permutations):
-        keys = log_weight + rng.gumbel(size=(len(k), len(traits)))
-        ranks = np.argsort(np.argsort(-keys, axis=1), axis=1)
-        chosen = ranks < k[:, None]
-        enriched = {g: chosen[:, cols].any(axis=1) for g, cols in members.items()}
-        rows.append(
-            {
-                "+".join(combo): int(np.logical_and.reduce([enriched[g] for g in combo]).sum())
-                for combo in combos
-            }
+    for _ in range(burn_in):
+        curveball_sweep(active, rng)
+    found = []
+    for _ in range(draws):
+        for _ in range(thin):
+            curveball_sweep(active, rng)
+        enriched = [{g for g, cols in members.items() if row & cols} for row in active]
+        found.append(
+            {"+".join(combo): sum(set(combo) <= hit for hit in enriched) for combo in combos}
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(found)
 
 
 def compare(observed: Mapping[str, int], null: pd.DataFrame) -> pd.DataFrame:
-    """Observed count, the null's mean and 95% interval, their ratio and an empirical p."""
+    """Observed count, the null's mean and 95% interval, their ratio, and empirical p-values
+    for the observed count being at least, or at most, the null's (#2519)."""
     rows = []
     for name, count in observed.items():
         values = null[name].to_numpy()
@@ -213,6 +241,7 @@ def compare(observed: Mapping[str, int], null: pd.DataFrame) -> pd.DataFrame:
                 "null_high": float(np.percentile(values, 97.5)),
                 "ratio": float(count / values.mean()) if values.mean() > 0 else float("nan"),
                 "p_greater": float((1 + (values >= count).sum()) / (1 + len(values))),
+                "p_less": float((1 + (values <= count).sum()) / (1 + len(values))),
             }
         )
     return pd.DataFrame(rows)
@@ -250,12 +279,43 @@ def markdown_table(frame: pd.DataFrame, float_format: str) -> str:
     return "\n".join([header, rule, *rows])
 
 
+def by_size_and_depth(table: ProfileTable) -> pd.DataFrame:
+    """All-group share by taxa-count tercile and depth quartile: whether depth matters once
+    signature size is held roughly fixed (#2517)."""
+    frame = table.frame.copy()
+    frame["taxa_tercile"] = pd.qcut(frame["taxa_count"].rank(method="first"), 3, labels=[1, 2, 3])
+    frame["depth_quartile"] = pd.qcut(frame["depth"].rank(method="first"), 4, labels=[1, 2, 3, 4])
+    every = len(table.groups)
+    return (
+        frame.groupby(["taxa_tercile", "depth_quartile"], observed=True)
+        .agg(
+            profiles=("profile_id", "size"),
+            taxa_low=("taxa_count", "min"),
+            taxa_high=("taxa_count", "max"),
+            all_groups=("n_groups", lambda s: int((s == every).sum())),
+        )
+        .assign(all_groups_share=lambda f: f["all_groups"] / f["profiles"])
+        .reset_index()
+    )
+
+
+CORRELATION_NAMES = {
+    "spearman_depth_rho": "annotation depth, Spearman rho",
+    "spearman_depth_p": "annotation depth, p",
+    "spearman_hits_rho": "significant traits, Spearman rho",
+    "spearman_hits_p": "significant traits, p",
+    "spearman_taxa_count_rho": "taxa count, Spearman rho",
+    "spearman_taxa_count_p": "taxa count, p",
+}
+
+
 def report(
     by_groups: pd.DataFrame,
     correlations: Mapping[str, float],
     comparison: pd.DataFrame,
     quartiles: pd.DataFrame,
     permutations: int,
+    size_depth: pd.DataFrame | None = None,
 ) -> str:
     """The run's tables as Markdown, with the reading rule the issue set."""
     lines = [
@@ -271,9 +331,13 @@ def report(
         "",
         "## Spearman correlations with the number of groups enriched",
         "",
-        *(f"- {name}: {value:.3g}" for name, value in correlations.items()),
+        *(
+            f"- {CORRELATION_NAMES.get(name, name)}: {value:.3g}"
+            for name, value in correlations.items()
+        ),
         "",
-        f"## Conditional null ({permutations} redraws of each profile's significant traits)",
+        f"## Conditional null ({permutations} draws keeping every profile's and every trait's"
+        " number of significant calls)",
         "",
         markdown_table(comparison, ".3g"),
         "",
@@ -281,6 +345,16 @@ def report(
         "",
         markdown_table(quartiles, ".3g"),
         "",
+        *(
+            [
+                "## All-group share by taxa-count tercile and depth quartile",
+                "",
+                markdown_table(size_depth, ".3g"),
+                "",
+            ]
+            if size_depth is not None
+            else []
+        ),
     ]
     return "\n".join(lines)
 
@@ -294,7 +368,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--experiments", type=Path)
     parser.add_argument("--column-metadata", type=Path)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--permutations", type=int, default=PERMUTATIONS)
+    parser.add_argument("--permutations", type=int, default=PERMUTATIONS, help="Null draws")
+    parser.add_argument(
+        "--burn-in", type=int, default=BURN_IN_SWEEPS, help="Curveball sweeps before the first draw"
+    )
+    parser.add_argument(
+        "--thin", type=int, default=THIN_SWEEPS, help="Curveball sweeps between draws"
+    )
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--code-commit", default="")
@@ -305,6 +385,7 @@ OUTPUT_NAMES = (
     "by_groups.tsv",
     "null_comparison.tsv",
     "by_depth_quartile.tsv",
+    "by_size_and_depth.tsv",
     "profiles.tsv",
     REPORT_NAME,
     PROVENANCE_NAME,
@@ -329,8 +410,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    if args.permutations < 1:
-        print("--permutations must be at least 1", file=sys.stderr)
+    if args.permutations < 1 or args.burn_in < 0 or args.thin < 1:
+        print("--permutations and --thin must be at least 1, --burn-in at least 0", file=sys.stderr)
         return 2
 
     header = read_header(enrichment)
@@ -344,9 +425,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     table = profile_table(ora, groups, annotation_depth(matrix))
     by_groups, correlations = association(table)
     observed = observed_counts(table)
-    null = null_counts(ora, groups, table, args.permutations, args.seed)
+    null = null_counts(ora, groups, table, args.permutations, args.seed, args.burn_in, args.thin)
     comparison = compare(observed, null)
     quartiles = by_depth_quartile(table)
+    size_depth = by_size_and_depth(table)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for name in present:
@@ -354,9 +436,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     by_groups.to_csv(output_dir / "by_groups.tsv", sep="\t", index=False)
     comparison.to_csv(output_dir / "null_comparison.tsv", sep="\t", index=False)
     quartiles.to_csv(output_dir / "by_depth_quartile.tsv", sep="\t", index=False)
+    size_depth.to_csv(output_dir / "by_size_and_depth.tsv", sep="\t", index=False)
     table.frame.to_csv(output_dir / "profiles.tsv", sep="\t", index=False)
     (output_dir / REPORT_NAME).write_text(
-        report(by_groups, correlations, comparison, quartiles, args.permutations), encoding="utf-8"
+        report(by_groups, correlations, comparison, quartiles, args.permutations, size_depth),
+        encoding="utf-8",
     )
     outputs = [output_dir / name for name in OUTPUT_NAMES if name != PROVENANCE_NAME]
     provenance: dict[str, Any] = {
@@ -367,8 +451,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             for name, path in inputs.items()
         },
         "groups": [{"key": g.key, "label": g.label, "terms": list(g.terms)} for g in groups],
-        "permutations": args.permutations,
-        "seed": args.seed,
+        "ora_thresholds": {"q": header["Stat-Threshold"], "fold": header["Min-Fold"]},
+        "null": {
+            "method": "curveball, both margins fixed",
+            "draws": args.permutations,
+            "burn_in_sweeps": args.burn_in,
+            "thin_sweeps": args.thin,
+            "seed": args.seed,
+        },
+        "versions": {
+            name: importlib.metadata.version(name) for name in ("numpy", "pandas", "scipy")
+        },
         "observed": observed,
         "correlations": correlations,
         "outputs": {path.name: sha256(path) for path in outputs},

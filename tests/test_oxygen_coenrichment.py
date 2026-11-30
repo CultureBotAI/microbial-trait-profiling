@@ -26,7 +26,8 @@ NAMES = {
 
 
 def corpus(tmp_path: Path) -> Path:
-    """Twelve profiles: deep ones hit many traits, shallow ones few; returns the ORA table."""
+    """24 profiles (12 experiments, both directions): deep ones hit many traits, shallow ones
+    few; returns the ORA table."""
     rng = np.random.default_rng(1)
     rows, experiments, matrix = [], [], []
     for i in range(12):
@@ -121,7 +122,9 @@ def test_main_writes_the_three_checks(tmp_path: Path) -> None:
         "experiments",
         "column_metadata",
     }
-    assert record["permutations"] == 40
+    assert record["null"]["draws"] == 40
+    assert record["null"]["method"] == "curveball, both margins fixed"
+    assert record["ora_thresholds"] == {"q": "0.001", "fold": "1.5"}
     assert set(record["observed"]) == {
         "aerobe+facultative",
         "aerobe+anaerobe",
@@ -171,7 +174,7 @@ def test_null_keeps_each_profiles_hit_count(tmp_path: Path) -> None:
     matrix = pd.read_csv(ranked.with_name(oc.PROFILE_MATRIX_NAME), sep="\t", dtype=str)
     profiles = oc.profile_table(ora, groups, oc.annotation_depth(matrix))
     observed = oc.observed_counts(profiles)
-    null = oc.null_counts(ora, groups, profiles, permutations=5, seed=0)
+    null = oc.null_counts(ora, groups, profiles, draws=5, seed=0, burn_in=2, thin=1)
     assert (null.to_numpy() == np.array([list(observed.values())] * 5)).all()
 
 
@@ -214,8 +217,43 @@ def test_compare_and_markdown() -> None:
     row = oc.compare({"a+b": 4}, null).iloc[0]
     assert row["null_mean"] == 2.5
     assert row["p_greater"] == pytest.approx(2 / 5)
+    assert row["p_less"] == pytest.approx(5 / 5)
     assert oc.markdown_table(pd.DataFrame({"x": [1.234], "y": ["z"]}), ".2f").splitlines() == [
         "| x | y |",
         "|---|---|",
         "| 1.23 | z |",
     ]
+
+
+def test_curveball_keeps_both_margins_and_mixes() -> None:
+    """Every row keeps its number of traits and every trait its number of rows, while the
+    matrix changes: the margins the null holds fixed (#2516, #2520)."""
+    rng = np.random.default_rng(3)
+    rows = [
+        set(rng.choice(30, size=int(k), replace=False).tolist()) for k in rng.integers(1, 12, 200)
+    ]
+    before = [set(row) for row in rows]
+
+    def columns(matrix: list[set[int]]) -> list[int]:
+        return [sum(t in row for row in matrix) for t in range(30)]
+
+    for _ in range(20):
+        oc.curveball_sweep(rows, rng)
+    assert [len(r) for r in rows] == [len(r) for r in before]
+    assert columns(rows) == columns(before)
+    assert sum(len(a ^ b) for a, b in zip(rows, before, strict=True)) > 0
+
+
+def test_size_and_depth_table() -> None:
+    frame = pd.DataFrame(
+        {
+            "profile_id": [f"p{i}" for i in range(12)],
+            "taxa_count": list(range(1, 13)),
+            "depth": [float(i % 4) for i in range(12)],
+            "n_groups": [3 if i > 9 else 0 for i in range(12)],
+        }
+    )
+    table = oc.by_size_and_depth(oc.ProfileTable(frame=frame, groups=("a", "b", "c")))
+    assert int(table["profiles"].sum()) == 12
+    assert int(table["all_groups"].sum()) == 2
+    assert set(table["taxa_tercile"].astype(int)) == {1, 2, 3}
