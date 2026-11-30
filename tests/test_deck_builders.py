@@ -4292,6 +4292,11 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
     oxygen = by_analysis["oxygen_guild_sankey_combined"]
     assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
+    # A redrawn Ilyas figure credits both (#2495)
+    assert oxygen["owner"] == "Ilyas / Marcin"
+    assert oxygen["tag"] == (
+        "Ilyas (design) · Oxygen-group ORA Sankey, redrawn from the final rerun"
+    )
     assert oxygen["code_path"] == "src/mtp/guild_sankeys.py"
     assert deck.unmerged_source(oxygen["code_path"], oxygen["figure_file_path"]) is None
     assert not [
@@ -5594,8 +5599,9 @@ def test_guild_sankey_text_quotes_drawn_and_total_counts() -> None:
     assert "top 20 of 46 conditions; 52 pairs pass support" in takeaway
     assert "BH q ≤ 0.001, fold ≥ 1.5" in takeaway
     assert "≥ 3 enriched profiles from ≥ 2 studies" in caveat
-    assert "Panels overlap: 267 profiles" in caveat
-    assert "263 for aerobe and anaerobe" in caveat
+    # 267 of 182 + 133 facultative-enriched profiles, from the record (#2478)
+    assert "267 of the 315 facultative-enriched profiles (85%) are also aerobe-enriched" in caveat
+    assert "and 120 profiles are enriched for all three groups" in caveat
 
 
 def test_guild_sankey_slide_text_before_drawing() -> None:

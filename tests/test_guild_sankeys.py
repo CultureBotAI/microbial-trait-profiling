@@ -488,3 +488,64 @@ def test_subtitle_lines_fit_the_panel() -> None:
     text = figure.layout.title.text.split("<span", 1)[1].split(">", 1)[1]
     lines = text.removesuffix("</span>").split("<br>")
     assert max(len(line) for line in lines) <= 180
+
+
+def _three_pairs() -> gs.OraInput:
+    """Two conditions at two sites, enriched differently per group, so plotly's own layout
+    would order the panels differently (#2505)."""
+    rows = []
+    for c, site, n, traits in (
+        ("PD", "Feces", 6, {"METPO:1000603"}),
+        ("CRC", "Feces", 4, {"METPO:1000602", FACULTATIVE_TRAIT_ID}),
+        ("CRC", "Stomach", 3, {"METPO:1000602", "METPO:1000603", FACULTATIVE_TRAIT_ID}),
+    ):
+        for i in range(n):
+            rows.append((f"s{c}{site}{i}", f"e{c}{site}{i}", "inc", c, site, traits))
+    return gs.ora_from_frames(*frames(rows))
+
+
+def test_every_panel_shares_one_layout_and_labels_once() -> None:
+    """Conditions and body sites sit in the same rows in every panel; each is labelled once,
+    conditions left of the first panel and sites right of the last (#2483, #2505)."""
+    table = gs.combined_table(_three_pairs(), groups())
+    figure = gs.combined_figure(table, groups(), {"q": "0.001", "fold": "1.5"})
+    sankeys = [trace for trace in figure.data if trace.type == "sankey"]
+    assert len(sankeys) == len(gs.GROUP_ORDER)
+    assert all(trace.arrangement == "fixed" for trace in sankeys)
+    assert len({tuple(trace.node.y) for trace in sankeys}) == 1
+    assert all(set(trace.node.label) == {""} for trace in sankeys)
+    texts = [a.text for a in figure.layout.annotations]
+    assert texts.count("PD (n=6)") == 1
+    assert texts.count("CRC (n=7)") == 1
+    assert texts.count("Feces (n=10)") == 1
+    assert texts.count("Stomach (n=3)") == 1
+    by_text = {a.text: a for a in figure.layout.annotations}
+    first, last = (
+        gs.panel_domains(len(gs.GROUP_ORDER))[0],
+        gs.panel_domains(len(gs.GROUP_ORDER))[-1],
+    )
+    assert by_text["PD (n=6)"].x < first[0]
+    assert by_text["Feces (n=10)"].x > last[1]
+
+
+def test_shared_layout_stacks_nodes_like_plotly() -> None:
+    """Rows go top to bottom in table order without overlapping, sized by tested profiles."""
+    part = gs.combined_table(_three_pairs(), groups())
+    part = part[part["group"] == "aerobe"]
+    layout = gs.shared_layout(part, plot_height=600.0, pad=10.0)
+    assert layout.conditions == ["CRC", "PD"]
+    assert layout.sites == ["Feces", "Stomach"]
+    assert layout.condition_y == sorted(layout.condition_y)
+    assert layout.site_y == sorted(layout.site_y)
+    assert all(0.0 < y < 1.0 for y in layout.condition_y + layout.site_y)
+    assert layout.condition_labels == ["CRC (n=7)", "PD (n=6)"]
+
+
+def test_panel_titles_put_members_on_a_second_line() -> None:
+    assert gs.panel_title("aerobe guild (aerobic, microaerophilic)") == (
+        "aerobe guild<br>(aerobic, microaerophilic)"
+    )
+    assert (
+        gs.panel_title("facultative (aerobe or anaerobe)") == "facultative<br>(aerobe or anaerobe)"
+    )
+    assert gs.panel_title("plain") == "plain"
