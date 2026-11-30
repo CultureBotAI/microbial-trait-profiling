@@ -5727,3 +5727,26 @@ def test_guild_sankey_source_note_names_the_drawing_commit() -> None:
     assert note.startswith(f"Drawn at {'f' * 12} by `just guild-sankeys`")
     assert deck.GUILD_SANKEYS_PROVENANCE in note
     assert deck.guild_sankey_source_note("").startswith("Drawn without a clean commit")
+
+
+def test_appendix_skips_hidden_folders(tmp_path: Path) -> None:
+    """A crashed run's hidden staging folder never becomes a slide or stops the build (#2496)."""
+    staging = tmp_path / "data/derived/.guild_sankeys.x.partial"
+    staging.mkdir(parents=True)
+    (staging / "oxygen_guild_sankey_aerobe_inc.png").write_bytes(b"half drawn")
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_guild_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
+    """A missing or older provenance names the recipe that draws it (#2499)."""
+    with pytest.raises(FileNotFoundError, match="just guild-sankeys"):
+        deck.guild_sankey_record(tmp_path)
+    path = tmp_path / deck.GUILD_SANKEYS_PROVENANCE
+    path.parent.mkdir(parents=True)
+    older = _guild_record()
+    del older["counts"]["overlap"]
+    path.write_text(json.dumps(older), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"counts\.overlap.*--overwrite"):
+        deck.guild_sankey_record(tmp_path)
+    path.write_text(json.dumps(_guild_record()), encoding="utf-8")
+    assert deck.guild_sankey_record(tmp_path)["code_commit"] == COMMIT

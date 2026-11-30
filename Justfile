@@ -581,8 +581,9 @@ deck_schema := "data/derived/figure_review_2026-09-21/provenance/figure_provenan
 # Many inputs are gitignored local outputs (earlier deck manifests, data/derived figures),
 # so a fresh clone cannot build it. The build refuses to replace an existing deck without
 # --overwrite (back up slides/ and provenance/ first) (#573, #592). The slide text reads
-# its numbers from the rerun's tables (#579). The plates and cellulose_decr figures come
-# from this checkout, where their recipes draw them; the rest from --input-root. Slides
+# its numbers from the rerun's tables (#579). The plates, cellulose_decr figures and
+# oxygen-group Sankeys come from this checkout, where their recipes draw them (#2502); the
+# rest from --input-root. Slides
 # whose code was never merged link it at its pull request (#614). The build checks every
 # committed file a slide links or quotes against the revision the slide cites, from
 # `git ls-tree` listings written here, and refuses when one differs; --allow-unverified
@@ -941,8 +942,10 @@ table1-log-ratio-sensitivity *ARGS:
 # `just analyze`), with experiments.tsv and taxa_trait_matrix_columns.tsv read beside it
 # unless --experiments / --column-metadata say otherwise. Writes data/derived/guild_sankeys/
 # (gitignored) with the per-figure tables and guild_sankeys_provenance.json (code commit,
-# input paths and SHA-256s). Refuses a non-empty output folder without --overwrite. PNG export
-# needs a headless Chrome for kaleido (`just get-chrome`, #2457).
+# input paths and SHA-256s). Refuses a non-empty output folder without --overwrite. Draws in a
+# hidden staging folder beside the output folder, removed whether or not the run finishes, and
+# moves the run in at the end (#2485, #2496). PNG export needs a headless Chrome for kaleido
+# (`just get-chrome`, #2457).
 [positional-arguments]
 guild-sankeys enrichment *ARGS:
 	uv run python -m mtp.guild_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"

@@ -428,3 +428,63 @@ def test_conflicting_experiment_rows_are_an_error() -> None:
         gs.ora_from_frames(table, pd.concat([experiments, twin]))
     # An exact duplicate row is not a conflict
     gs.ora_from_frames(table, pd.concat([experiments, experiments.iloc[[0]]]))
+
+
+def test_staging_is_removed_after_a_failed_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that fails while drawing leaves no hidden staging folder behind (#2496), and a
+    folder that only looks like staging is never touched (#2500)."""
+    _no_render(monkeypatch)
+    out = tmp_path / "out"
+    mine = tmp_path / ".out.partial"
+    mine.mkdir()
+    (mine / "notes.txt").write_text("keep", encoding="utf-8")
+
+    def broken(*_args: Any) -> None:
+        raise RuntimeError("kaleido failed")
+
+    monkeypatch.setattr(gs, "render_combined", broken)
+    with pytest.raises(RuntimeError, match="kaleido"):
+        gs.main([*_inputs(tmp_path), "--output-dir", str(out)])
+    hidden = sorted(p.name for p in tmp_path.iterdir() if p.name.startswith("."))
+    assert hidden == [".out.partial"]
+    assert (mine / "notes.txt").read_text(encoding="utf-8") == "keep"
+    assert not out.exists() or not any(out.iterdir())
+
+
+def test_a_truncated_body_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A copy that kept its header but lost rows fails, not draws smaller figures (#2497)."""
+    _no_render(monkeypatch)
+    args = _inputs(tmp_path)
+    path = Path(args[1])
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(lines[: -len(ALL_TERMS)]), encoding="utf-8")
+    with pytest.raises(ValueError, match="rows; the header records"):
+        gs.main([*args, "--output-dir", str(tmp_path / "out")])
+
+
+def test_group_terms_must_be_tested_on_every_profile() -> None:
+    table, experiments = frames()
+    keep = ~((table["trait"] == "METPO:1000603") & (table["profile_id"] == "s1|e1|inc"))
+    data = gs.ora_from_frames(table[keep], experiments)
+    header = {"Exported-Rows": str(int(keep.sum()))}
+    with pytest.raises(ValueError, match="not tested on all 10 profiles"):
+        gs.check_complete(data, header, groups())
+    gs.check_complete(ora(), {"Exported-Rows": str(len(table))}, groups())
+
+
+def test_subtitle_lines_fit_the_panel() -> None:
+    """At 11 px a 1,200-px panel holds about 190 characters a line; a longer one is clipped
+    at the right edge (#2498)."""
+    aerobe = groups()[0]
+    note = (
+        "Drawn: 1,000 of 1,000 enriched increased profiles, in 20 of 20 pairs (20 of 20 "
+        "conditions) that pass support. A profile can be enriched for more than one group."
+    )
+    figure = gs.panel_figure(
+        gs.panel_table(ora(), aerobe, "inc"), aerobe, "inc", {"q": "0.001", "fold": "1.5"}, note
+    )
+    text = figure.layout.title.text.split("<span", 1)[1].split(">", 1)[1]
+    lines = text.removesuffix("</span>").split("<br>")
+    assert max(len(line) for line in lines) <= 180
