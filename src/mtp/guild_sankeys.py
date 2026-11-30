@@ -486,7 +486,7 @@ def render_combined(
         font_size=11,
         width=2400,
         height=1400,
-        margin={"t": 170, "b": 40, "l": 30, "r": 30},
+        margin={"t": 200, "b": 40, "l": 30, "r": 30},
     )
     figure.write_image(str(path), scale=2)
 
