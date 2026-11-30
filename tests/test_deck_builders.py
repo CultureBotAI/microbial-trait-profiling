@@ -4300,14 +4300,16 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         assert six["figure_file_path"] == deck.SIX_SANKEYS[direction]
         assert six["code_path"] == "src/mtp/six_trait_sankeys.py"
         assert six["owner"] == "Ilyas / Marcin"
-        assert six["tag"].startswith("Ilyas (design) · Six-trait ORA Sankey")
+        assert six["tag"] == f"Six-trait ORA Sankey · {word}, redrawn from the final rerun"
+        assert six["design_credit"] == "Ilyas, PR #315"
         assert six["quoted_tables"] == [deck.SIX_SANKEYS_PROVENANCE]
         assert deck.unmerged_source(six["code_path"], six["figure_file_path"]) is None
     # A redrawn Ilyas figure credits both (#2495)
     assert oxygen["owner"] == "Ilyas / Marcin"
-    assert oxygen["tag"] == (
-        "Ilyas (design) · Oxygen-group ORA Sankey, redrawn from the final rerun"
-    )
+    assert oxygen["tag"] == ("Oxygen-group ORA Sankey, redrawn from the final rerun")
+    # The design is credited in the source note, not the header (#2512)
+    assert oxygen["design_credit"] == "Ilyas, PR #315"
+    assert "Ilyas" not in oxygen["tag"]
     assert oxygen["code_path"] == "src/mtp/guild_sankeys.py"
     assert deck.unmerged_source(oxygen["code_path"], oxygen["figure_file_path"]) is None
     assert not [

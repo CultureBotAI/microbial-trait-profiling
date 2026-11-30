@@ -85,6 +85,9 @@ PLATES_DIR = "data/derived/tufte_plates/"  # drawn by `just figure-review-plates
 # ranked ORA table (#2464). They replace PR #315's September guild Sankeys, which pooled the
 # facultative column with the aerobe guild.
 GUILD_SANKEYS_DIR = "data/derived/guild_sankeys/"
+# Redrawn Ilyas figures keep the owner "Ilyas / Marcin" and credit the design in the slide's
+# source note rather than repeating the name in the header (#2512)
+DESIGN_CREDIT_PR315 = "Ilyas, PR #315"
 GUILD_SANKEYS_PROVENANCE = f"{GUILD_SANKEYS_DIR}guild_sankeys_provenance.json"
 GUILD_SANKEY_COMBINED = f"{GUILD_SANKEYS_DIR}oxygen_guild_sankey_combined.png"
 GUILD_SANKEY_INPUT = "data/derived/trait_enrichment_trait_study_pairs_ranked.tsv"
@@ -2382,7 +2385,9 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             # A redrawn Ilyas figure credits both: his design, main's redraw (#2495)
             "owner": "Ilyas / Marcin",
             "title": "Oxygen-group ORA Sankey: aerobe, facultative and anaerobe panels",
-            "tag": "Ilyas (design) · Oxygen-group ORA Sankey, redrawn from the final rerun",
+            "tag": "Oxygen-group ORA Sankey, redrawn from the final rerun",
+            # The design is credited in the source note, not the header (#2512)
+            "design_credit": DESIGN_CREDIT_PR315,
             "figure_file_path": GUILD_SANKEY_COMBINED,
             "code_path": "src/mtp/guild_sankeys.py",
             **guild_sankey_slide_text(metrics.get("guild_sankey_record")),
@@ -2403,8 +2408,8 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
                 # A redrawn Ilyas figure credits both: his design, main's redraw (#2495, #2471)
                 "owner": "Ilyas / Marcin",
                 "title": f"Six-trait ORA Sankey across {word} microbial signatures",
-                "tag": f"Ilyas (design) · Six-trait ORA Sankey · {word}, redrawn from the final "
-                "rerun",
+                "tag": f"Six-trait ORA Sankey · {word}, redrawn from the final rerun",
+                "design_credit": DESIGN_CREDIT_PR315,
                 "figure_file_path": SIX_SANKEYS[direction],
                 "code_path": "src/mtp/six_trait_sankeys.py",
                 **six_sankey_text(metrics.get("six_sankey_record"), direction),
@@ -5043,6 +5048,8 @@ def build_deck(
                 + (f" Earlier note: {legacy}" if legacy else "")
             )
 
+        if entry.get("design_credit"):
+            source_note = f"Design: {entry['design_credit']}. {source_note}"
         manifest_rows.append(
             {
                 "slide": str(idx),
