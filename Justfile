@@ -935,6 +935,18 @@ analyze-site SITE: study-trait-profiles-ora
 table1-log-ratio-sensitivity *ARGS:
 	uv run python -m mtp.log_ratio_sensitivity --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" "$@"
 
+# The oxygen-group ORA Sankeys (#2464): condition -> body site, one panel each for the aerobe
+# and anaerobe guilds of mtp.trait_guilds.OXYGEN_GUILDS and the merged facultative column
+# (METPO:1000608), from a ranked ORA table (trait_enrichment_trait_study_pairs_ranked.tsv,
+# `just analyze`), with experiments.tsv and taxa_trait_matrix_columns.tsv read beside it
+# unless --experiments / --column-metadata say otherwise. Writes data/derived/guild_sankeys/
+# (gitignored) with the per-figure tables and guild_sankeys_provenance.json (code commit,
+# input paths and SHA-256s). Refuses a non-empty output folder without --overwrite. PNG export
+# needs a headless Chrome for kaleido (`just get-chrome`, #2457).
+[positional-arguments]
+guild-sankeys enrichment *ARGS:
+	uv run python -m mtp.guild_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
 # PNG export (guild-maps, table1-trait-maps) runs through kaleido 1.x, which
 # drives a headless Chrome. This downloads (~170 MB) the version-pinned Chrome
 # for Testing build into choreographer's data directory; kaleido prefers that

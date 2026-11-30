@@ -4289,6 +4289,16 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # condition_trait_module_clustered_heatmap title, and enrichment_infographic takeaway:
     new_slides = deck.get_new_slides_metadata(metrics)
     by_analysis = {s["analysis"]: s for s in new_slides}
+    # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
+    oxygen = by_analysis["oxygen_guild_sankey_combined"]
+    assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
+    assert oxygen["code_path"] == "src/mtp/guild_sankeys.py"
+    assert deck.unmerged_source(oxygen["code_path"], oxygen["figure_file_path"]) is None
+    assert not [
+        s
+        for s in new_slides
+        if "Sankey_Diagrams/" in s["figure_file_path"] and "six_trait" not in s["figure_file_path"]
+    ]
     assert (
         "6,120 BugSigDB taxa (3,680 with any KG-Microbe annotation, incl. MediaDive) "
         "\N{MULTIPLICATION SIGN} 344 normalized traits"
@@ -5516,3 +5526,89 @@ def test_plate5_labels_mcnemar_nominal_p_with_one_test(
         assert "st., p =" not in p5_text
     finally:
         real_close(p5_fig)
+
+
+# --------------------------------------------------------------------------- oxygen-group Sankeys
+
+
+def _guild_record(png_sha: str = "a" * 64, table_sha: str = "b" * 64) -> dict[str, Any]:
+    figure = {"pairs": 25, "conditions": 22, "body_sites": 6, "tested_profiles": 1274}
+    return {
+        "code_commit": COMMIT,
+        "inputs": {"enrichment": {"path": "/x/ranked.tsv", "sha256": table_sha}},
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "support": {"min_profiles": 3, "min_studies": 2, "max_conditions": 20},
+        "groups": [
+            {"key": "aerobe", "label": "aerobe guild (aerobic, microaerophilic)"},
+            {"key": "facultative", "label": "facultative (aerobe or anaerobe)"},
+            {"key": "anaerobe", "label": "anaerobe guild (anaerobic, obligately anaerobic)"},
+        ],
+        "counts": {
+            "figures": {
+                "oxygen_guild_sankey_combined": {
+                    "aerobe": {**figure, "enriched_inc_profiles": 56, "enriched_dec_profiles": 20},
+                    "facultative": {
+                        **figure,
+                        "enriched_inc_profiles": 50,
+                        "enriched_dec_profiles": 9,
+                    },
+                    "anaerobe": {
+                        **figure,
+                        "enriched_inc_profiles": 188,
+                        "enriched_dec_profiles": 1200,
+                    },
+                }
+            }
+        },
+        "outputs": {"oxygen_guild_sankey_combined.png": png_sha},
+    }
+
+
+def test_guild_sankey_text_quotes_the_provenance_counts() -> None:
+    """The slide names the three panels with the merged facultative label (#2464)."""
+    text = deck.guild_sankey_text(_guild_record())
+    assert "facultative (aerobe or anaerobe)" in text["takeaway"]
+    assert "facultatively aerobic" not in text["takeaway"] + text["caveat"]
+    assert "25 condition → body-site pairs" in text["takeaway"]
+    assert "56 / 50 / 188 increased and 20 / 9 / 1,200 decreased" in text["takeaway"]
+    assert "BH q ≤ 0.001, fold ≥ 1.5" in text["takeaway"]
+    assert "≥ 3 enriched profiles from ≥ 2 studies" in text["caveat"]
+
+
+def test_guild_sankey_slide_text_before_drawing(tmp_path: Path) -> None:
+    text = deck.guild_sankey_slide_text(tmp_path)
+    assert text["takeaway"] == "Not drawn: run `just guild-sankeys` (#2464)."
+
+
+def test_guild_sankey_problems(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The slide is unverified unless the input root holds the table the figure was drawn
+    from and the figure is the one drawn (#2464)."""
+    monkeypatch.setattr(deck, "REPO_ROOT", tmp_path / "checkout")
+    figure = tmp_path / "checkout" / deck.GUILD_SANKEY_COMBINED
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"png")
+    table = tmp_path / "input" / deck.GUILD_SANKEY_INPUT
+    table.parent.mkdir(parents=True)
+    table.write_bytes(b"tsv")
+    shown = [deck.GUILD_SANKEY_COMBINED]
+    good = _guild_record(hashlib.sha256(b"png").hexdigest(), hashlib.sha256(b"tsv").hexdigest())
+    assert deck.guild_sankey_problems(tmp_path / "input", good, shown) == []
+    stale = _guild_record(hashlib.sha256(b"png").hexdigest())
+    assert deck.guild_sankey_problems(tmp_path / "input", stale, shown) == [
+        f"{deck.GUILD_SANKEY_INPUT}: not the table the Sankeys were drawn from"
+    ]
+    redrawn = _guild_record(table_sha=hashlib.sha256(b"tsv").hexdigest())
+    assert deck.guild_sankey_problems(tmp_path / "input", redrawn, shown) == [
+        f"{deck.GUILD_SANKEY_COMBINED}: not the file that was drawn"
+    ]
+
+
+def test_guild_sankey_stamp_names_the_drawing_commit() -> None:
+    row = {
+        "figure_file_path": deck.GUILD_SANKEY_COMBINED,
+        "commit": COMMIT,
+        "code_commit": "f" * 40,
+    }
+    assert deck.base_revision_stamp(row) == f"Rerun revision {COMMIT[:12]} · drawn at {'f' * 12}"
+    row["code_commit"] = ""
+    assert deck.base_revision_stamp(row).endswith("drawn without a clean commit")

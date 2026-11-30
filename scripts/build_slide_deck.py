@@ -79,6 +79,13 @@ CELLULOSE_FIGURES = (f"{CELLULOSE_DIR}/figures/", f"{CELLULOSE_DIR}/figures_grap
 UNLINKED_FIGURES = ("data/derived/", *CELLULOSE_FIGURES, f"{CELLULOSE_DIR}/figures_tufte/")
 REPO_URL = "https://github.com/CultureBotAI/microbial-trait-profiling"
 PLATES_DIR = "data/derived/tufte_plates/"  # drawn by `just figure-review-plates`
+# The oxygen-group ORA Sankeys, drawn in this checkout by `just guild-sankeys` from the rerun's
+# ranked ORA table (#2464). They replace PR #315's September guild Sankeys, which pooled the
+# facultative column with the aerobe guild.
+GUILD_SANKEYS_DIR = "data/derived/guild_sankeys/"
+GUILD_SANKEYS_PROVENANCE = f"{GUILD_SANKEYS_DIR}guild_sankeys_provenance.json"
+GUILD_SANKEY_COMBINED = f"{GUILD_SANKEYS_DIR}oxygen_guild_sankey_combined.png"
+GUILD_SANKEY_INPUT = "data/derived/trait_enrichment_trait_study_pairs_ranked.tsv"
 PROVENANCE_NAME = "figure_provenance_and_results.yaml"
 COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
 SHORT_COMMIT = COMMIT[:12]
@@ -289,11 +296,17 @@ def stale_figure_ids(prov_doc: Mapping[str, Any], in_deck: set[str]) -> list[str
 
 def cited_refs() -> list[str]:
     """The revisions whose committed files the slides link or quote (#637): the rerun,
-    the commit that drew the cellulose_decr figures, the one that drew the plates, and the
+    the commit that drew the cellulose_decr figures, the ones that drew the plates and the
+    oxygen-group Sankeys (#2464), and the
     pull requests whose unmerged code drew the slides that are not rerun (#614)."""
     refs = [COMMIT]
     unmerged = [ref for _, ref in (*UNMERGED_CODE.values(), UNMERGED_TABLE1_MAPS)]
-    for ref in (cellulose_revision(REPO_ROOT), plate_revision(REPO_ROOT), *unmerged):
+    drawn = (
+        cellulose_revision(REPO_ROOT),
+        plate_revision(REPO_ROOT),
+        guild_sankey_revision(REPO_ROOT),
+    )
+    for ref in (*drawn, *unmerged):
         if ref and ref not in refs:
             refs.append(ref)
     return refs
@@ -1830,31 +1843,6 @@ def update_previous_slide_text(
             "contrasts."
         )
 
-    elif fig_path == "data/derived/Sankey_Diagrams/facultative-aerobe_sankey_inc.png":
-        title = "Facultative-aerobe ORA enrichment recurs in increased signatures"
-        takeaway = (
-            "Flows trace condition → body site → facultatively aerobic ORA enrichment (BH q ≤ "
-            "0.001, "
-            "fold ≥ 1.5) among increased taxon signatures, drawn in the September rerun by "
-            "PR #315's code."
-        )
-        caveat = (
-            "Width summarizes enriched profile counts and color summarizes mean -log10(q); "
-            "flows are descriptive summaries of profile ORA hits."
-        )
-
-    elif fig_path == "data/derived/Sankey_Diagrams/anaerobe_sankey_dec.png":
-        title = "Anaerobe ORA enrichment recurs within decreased signatures"
-        takeaway = (
-            "Flows trace condition → body site → anaerobic/obligately anaerobic ORA enrichment "
-            "(BH q ≤ 0.001, fold ≥ 1.5) within decreased taxon signatures."
-        )
-        caveat = (
-            "Enrichment of anaerobe annotations inside a decreased signature means decreased taxa "
-            "are "
-            "disproportionately anaerobic relative to the background database."
-        )
-
     elif fig_path.endswith("table1_traits_direction_shift.png"):
         title, takeaway, caveat = direction_shift_text(metrics)
 
@@ -2021,7 +2009,7 @@ def survivor_text(metrics: dict[str, Any]) -> str:
 
 def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
     """Metadata for the Methods plates, the Tufte plates and the newly generated figures."""
-    new_slides = [
+    new_slides: list[dict[str, Any]] = [
         # --- Section 0A: Two High-Level Visual Methods Architecture Plates ---
         {
             "owner": "Marcin / Noel / Ilyas / Jed",
@@ -2334,20 +2322,19 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
         # Cytoscape Networks & Category Distance) ---
         {
             "owner": "Ilyas",
-            "title": "Combined facultative-aerobe (inc) and anaerobe (dec) ORA Sankey",
-            "tag": "Ilyas · Combined guild ORA Sankey",
-            "figure_file_path": "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png",
-            "code_path": "scripts/generate_guild_sankey.py",
-            "takeaway": "Jointly visualizes facultative-aerobe ORA enrichment in increased "
-            "signatures and anaerobe ORA enrichment in decreased signatures.",
-            "caveat": "Consolidates the single-guild aerobe-inc and anaerobe-dec ORA Sankeys into "
-            "one unified diagram (BH q ≤ 0.001, fold ≥ 1.5).",
+            "title": "Oxygen-group ORA Sankey: aerobe, facultative and anaerobe panels",
+            "tag": "Ilyas · Oxygen-group ORA Sankey",
+            "figure_file_path": GUILD_SANKEY_COMBINED,
+            "code_path": "src/mtp/guild_sankeys.py",
+            **guild_sankey_slide_text(REPO_ROOT),
             "methods_path": "",
-            "evidence_path": "data/derived/trait_enrichment_results.tsv",
+            "evidence_path": GUILD_SANKEY_INPUT,
             "deck_section": "Main",
-            "analysis": "combined_aerobe_anaerobe_sankey",
-            "selection_reason": "Consolidates facultative-aerobe (inc) and anaerobe (dec) ORA "
-            "Sankeys into one slide.",
+            "analysis": "oxygen_guild_sankey_combined",
+            "selection_reason": "Redrawn from the rerun's ORA table with separate aerobe, "
+            "facultative and anaerobe panels (#2464); replaces the September combined guild "
+            "Sankey, which pooled the facultative column with the aerobe guild.",
+            "code_ref": guild_sankey_revision(REPO_ROOT),
         },
         {
             "owner": "Ilyas",
@@ -2790,18 +2777,23 @@ def get_remaining_appendix_slides(
         "data/derived/figure_review_2026-09-21/",
         "methods/figures/",  # identical copies of data/derived/table1_traits/
         PLATES_DIR,  # the plates come from this checkout (#639)
+        # The single-group panels; the deck shows the combined figure, as it showed only
+        # the September combined guild Sankey (#2464)
+        GUILD_SANKEYS_DIR,
     )
     excluded_exact = {
         "trait-visualization/trait-profile-investigation/six-shared-traits/"
         "six_shared_traits_grouped_condition_body_site_signed_direction_contrast_heatmap_preview.png",
         "trait-visualization/trait-profile-investigation/enrichment-infographic-followup/"
         "my_top3_conditions_relevant_traits_traits_vs_organisms_heatmap.png",
-        # Exact SHA-256 byte duplicates
+        # PR #315's September guild Sankeys, which pooled the facultative column with the
+        # aerobe guild; GUILD_SANKEY_COMBINED replaces them (#2464)
         "data/derived/Sankey_Diagrams/anaerobe_sankey_dec_with_unenriched.png",
         "data/derived/Sankey_Diagrams/facultative-aerobe_sankey_inc_with_unenriched.png",
-        # Pruned redundant Main figures (consolidated into composite figures or Tufte plates)
         "data/derived/Sankey_Diagrams/facultative-aerobe_sankey_inc.png",
         "data/derived/Sankey_Diagrams/anaerobe_sankey_dec.png",
+        "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png",
+        # Pruned redundant Main figures (consolidated into composite figures or Tufte plates)
         "data/derived/deck_figures/figure1_condition_anatomy_ora_heatmap.png",
         "data/derived/deck_figures/figure2_taxon_calibrated_ora_infographic.png",
         "data/derived/deck_figures/figure3_lead_findings_ora_evidence.png",
@@ -2905,21 +2897,7 @@ def get_remaining_appendix_slides(
         stem = png_path.stem.replace("_", " ").replace("-", " ")
         parent_name = png_path.parent.name
 
-        if rel.startswith("data/derived/Sankey_Diagrams/"):
-            owner = "Ilyas"
-            code_path = "scripts/generate_guild_sankey.py"
-            tag = "Ilyas · Appendix · ORA Sankey"
-            title = f"Guild ORA Sankey ({stem})"
-            takeaway = (
-                "Includes unenriched profile flows alongside ORA-enriched flows "
-                f"({png_path.name}), drawn in the September rerun by PR #315's code."
-            )
-            caveat = (
-                "Descriptive ORA flow summary (BH q ≤ 0.001, fold ≥ 1.5); unenriched bands "
-                "show total signature volume."
-            )
-            evidence_path = "data/derived/trait_enrichment_results.tsv"
-        elif rel in PR315_HISTOGRAMS:
+        if rel in PR315_HISTOGRAMS:
             owner = "Ilyas"
             code_path = "scripts/plot_enrichment_histograms.py"
             tag = "Ilyas · Appendix · ORA distribution"
@@ -3750,13 +3728,90 @@ def plate_revision(repo: Path) -> str | None:
     return recorded_commit(repo / PLATES_DIR / "plates_provenance.json")
 
 
+def guild_sankey_revision(repo: Path) -> str | None:
+    """The commit that drew the oxygen-group Sankeys, where their code is linked (#2464)."""
+    return recorded_commit(repo / GUILD_SANKEYS_PROVENANCE)
+
+
+def guild_sankey_record(repo: Path = REPO_ROOT) -> dict[str, Any]:
+    """The oxygen-group Sankeys' provenance; their slide quotes its counts (#2464)."""
+    path = repo / GUILD_SANKEYS_PROVENANCE
+    if not path.exists():
+        raise FileNotFoundError(f"missing {path}: run `just guild-sankeys` (#2464)")
+    record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return record
+
+
+def guild_sankey_slide_text(repo: Path) -> dict[str, str]:
+    """The oxygen-group Sankey slide's text, or, before `just guild-sankeys` has drawn the
+    figure, a note saying so; a build stops at the missing figure either way (#638)."""
+    if not (repo / GUILD_SANKEYS_PROVENANCE).exists():
+        missing = "Not drawn: run `just guild-sankeys` (#2464)."
+        return {"takeaway": missing, "caveat": missing}
+    return guild_sankey_text(guild_sankey_record(repo))
+
+
+def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
+    """The oxygen-group Sankey slide's takeaway and caveat, from the counts its provenance
+    records (#2464)."""
+    groups = record["groups"]
+    combined = record["counts"]["figures"]["oxygen_guild_sankey_combined"]
+    first = combined[groups[0]["key"]]
+    thresholds = record["ora_thresholds"]
+    support = record["support"]
+    labels = {group["key"]: group["label"] for group in groups}
+
+    def per_group(column: str) -> str:
+        return " / ".join(f"{combined[group['key']][column]:,}" for group in groups)
+
+    takeaway = (
+        f"Profiles with ORA enrichment (BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}) "
+        f"for the {' / '.join(labels[group['key']] for group in groups)} panels across "
+        f"{first['pairs']} condition → body-site pairs ({first['conditions']} conditions, "
+        f"{first['tested_profiles']:,} tested profiles): {per_group('enriched_inc_profiles')} "
+        f"increased and {per_group('enriched_dec_profiles')} decreased."
+    )
+    caveat = (
+        f"Profile-level ORA on reported taxon signatures, not a paired condition test. Every "
+        f"panel draws the same pairs (≥ {support['min_profiles']} enriched profiles from "
+        f"≥ {support['min_studies']} studies in any panel and direction). The facultative "
+        f"panel is the merged METPO:1000608 column alone, labelled "
+        f"{labels.get('facultative', '')!r}; the September figure pooled it with the aerobe guild."
+    )
+    return {"takeaway": takeaway, "caveat": caveat}
+
+
+def guild_sankey_problems(
+    repo: Path, record: Mapping[str, Any], figures: Sequence[str]
+) -> list[str]:
+    """Why the oxygen-group Sankeys shown are not drawn from the input root's ORA table, or
+    are not the files that were drawn (#2464)."""
+    found = []
+    table = repo / GUILD_SANKEY_INPUT
+    drawn_from = record.get("inputs", {}).get("enrichment", {}).get("sha256")
+    if not table.exists():
+        found.append(f"{GUILD_SANKEY_INPUT}: missing")
+    elif sha256_file(table) != drawn_from:
+        found.append(f"{GUILD_SANKEY_INPUT}: not the table the Sankeys were drawn from")
+    outputs = record.get("outputs", {})
+    for rel in figures:
+        path = REPO_ROOT / rel
+        name = rel.removeprefix(GUILD_SANKEYS_DIR)
+        if name not in outputs or not path.exists() or sha256_file(path) != outputs[name]:
+            found.append(f"{rel}: not the file that was drawn")
+    return found
+
+
 def figure_root(repo: Path, rel: str) -> Path:
-    """Where a slide file is read: this checkout for the plates and the cellulose_decr files,
-    which its own recipes draw; the folder holding a figure read from an unmerged pull
-    request's head (#704); and the input root for everything else (#639)."""
+    """Where a slide file is read: this checkout for the plates, the cellulose_decr files and
+    the oxygen-group Sankeys, which its own recipes draw; the folder holding a figure read
+    from an unmerged pull request's head (#704); and the input root for everything else
+    (#639)."""
     if rel in COMMITTED_FIGURES:
         return COMMITTED_FIGURES[rel]
-    return REPO_ROOT if rel.startswith((PLATES_DIR, f"{CELLULOSE_DIR}/")) else repo
+    return (
+        REPO_ROOT if rel.startswith((PLATES_DIR, f"{CELLULOSE_DIR}/", GUILD_SANKEYS_DIR)) else repo
+    )
 
 
 # The figures read from an unmerged pull request's head commit, by the folder that holds
@@ -4182,6 +4237,10 @@ def base_revision_stamp(row: dict[str, str]) -> str:
         return f"Rerun revision {row['commit'][:12]} · {plates}"
     if row.get("not_rerun"):
         return f"Not rerun on main · code in {row['not_rerun']}"
+    if row["figure_file_path"].startswith(GUILD_SANKEYS_DIR):
+        drawn = row.get("code_commit", "")
+        sankeys = f"drawn at {drawn[:12]}" if drawn else "drawn without a clean commit"
+        return f"Rerun revision {row['commit'][:12]} · {sankeys}"
     if not row["figure_file_path"].startswith(CELLULOSE_FIGURES):
         return f"Rerun revision {row['commit'][:12]}"
     if row["commit"]:
@@ -4584,6 +4643,15 @@ def build_deck(
     for reason in cellulose_problems(cellulose_record, cellulose_figures_shown, checks, revision):
         for figure in cellulose_figures_shown:
             unverified.setdefault(figure, []).append(("cellulose_decr figures", reason))
+    guild_sankeys_shown = [
+        entry["figure_file_path"]
+        for entry in ordered_entries
+        if entry["figure_file_path"].startswith(GUILD_SANKEYS_DIR)
+    ]
+    if guild_sankeys_shown:
+        for reason in guild_sankey_problems(repo, guild_sankey_record(), guild_sankeys_shown):
+            for figure in guild_sankeys_shown:
+                unverified.setdefault(figure, []).append(("oxygen-group Sankeys", reason))
     cover_found = [
         (rel, reason)
         for rel, reason in (
