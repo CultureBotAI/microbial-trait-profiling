@@ -177,7 +177,15 @@ PR173_MAPS = frozenset(
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
     f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
+    # The redrawn oxygen-group Sankey replaces PR #315's combined guild Sankey (#2464)
+    "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png": GUILD_SANKEY_COMBINED,
 }
+# What `just guild-sankeys` reads, by default beside the ORA table (#2464)
+GUILD_SANKEY_INPUTS = [
+    GUILD_SANKEY_INPUT,
+    "data/derived/experiments.tsv",
+    "data/derived/taxa_trait_matrix_columns.tsv",
+]
 
 
 def sha256_file(path: Path) -> str:
@@ -3655,6 +3663,9 @@ def drawn_provenance(
         rec["input_data_files"] = [row["evidence_path"]]
         rec["input_data_sha256s"] = []
         rec["methods_doc_path"] = row["methods_path"]
+    elif row["figure_file_path"].startswith(GUILD_SANKEYS_DIR):
+        rec["input_data_files"] = list(GUILD_SANKEY_INPUTS)
+        rec["input_data_sha256s"] = []
     elif code in SIX_SHARED_SUMMARY_READERS:
         inputs = list(rec.get("input_data_files", []))
         if SIX_SHARED_SUMMARY not in inputs:
@@ -4726,6 +4737,13 @@ def build_deck(
             )
         elif fig_rel.startswith(CELLULOSE_FIGURES):
             source_note = legacy
+        elif fig_rel.startswith(GUILD_SANKEYS_DIR):
+            drawn = entry.get("code_ref") or ""
+            source_note = (
+                f"Drawn {'at ' + drawn[:12] if drawn else 'without a clean commit'} by "
+                f"`just guild-sankeys` from the rerun's {GUILD_SANKEY_INPUT}; the figure and "
+                f"that table match the SHA-256s in {GUILD_SANKEYS_PROVENANCE} (#2464)."
+            )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
             # Main may hold other code at the same path, as its shim of PR #173's module

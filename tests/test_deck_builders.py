@@ -5612,3 +5612,10 @@ def test_guild_sankey_stamp_names_the_drawing_commit() -> None:
     assert deck.base_revision_stamp(row) == f"Rerun revision {COMMIT[:12]} · drawn at {'f' * 12}"
     row["code_commit"] = ""
     assert deck.base_revision_stamp(row).endswith("drawn without a clean commit")
+
+
+def test_redrawn_guild_sankey_keeps_the_september_results() -> None:
+    """The redrawn Sankey keeps the September slide's results, and records what it read (#2464)."""
+    old = "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png"
+    assert deck.RENAMED_FIGURES[old] == deck.GUILD_SANKEY_COMBINED
+    assert deck.GUILD_SANKEY_INPUTS[0] == deck.GUILD_SANKEY_INPUT
