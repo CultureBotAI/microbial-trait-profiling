@@ -2340,9 +2340,10 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
         # --- Section C: Distinct Ilyas Figures (Combined Guild Sankey, Six-Trait ORA Sankeys,
         # Cytoscape Networks & Category Distance) ---
         {
-            "owner": "Ilyas",
+            # A redrawn Ilyas figure credits both: his design, main's redraw (#2495)
+            "owner": "Ilyas / Marcin",
             "title": "Oxygen-group ORA Sankey: aerobe, facultative and anaerobe panels",
-            "tag": "Ilyas · Oxygen-group ORA Sankey",
+            "tag": "Ilyas (design) · Oxygen-group ORA Sankey, redrawn from the final rerun",
             "figure_file_path": GUILD_SANKEY_COMBINED,
             "code_path": "src/mtp/guild_sankeys.py",
             **guild_sankey_slide_text(metrics.get("guild_sankey_record")),
@@ -3834,6 +3835,19 @@ def guild_sankey_commit(record: Mapping[str, Any] | None) -> str | None:
     return commit if re.fullmatch(r"[0-9a-f]{40}", commit) else None
 
 
+def share_text(part: int, whole: int) -> str:
+    """A percentage that never rounds a partial share to 0% or 100%, nor divides by zero
+    (#2511)."""
+    if whole <= 0:
+        return "no profiles to compare"
+    percent = round(100 * part / whole)
+    if part < whole and percent == 100:
+        return "over 99%"
+    if part > 0 and percent == 0:
+        return "under 1%"
+    return f"{percent}%"
+
+
 def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
     """The oxygen-group Sankey slide's takeaway and caveat, from the counts its provenance
     records: what is drawn, what passes support, and the panels' overlap (#2464, #2477,
@@ -3860,14 +3874,18 @@ def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
         "support)."
     )
     overlap = counts["overlap"]
+    # Proportions of the overlap, from the provenance rather than typed in (#2478)
+    facultative = sum(counts["enriched_profiles"]["facultative"].values())
+    shared = overlap["aerobe+facultative"]
+    share = share_text(shared, facultative)
     caveat = (
         "Profile-level ORA on reported taxon signatures, not a paired condition test. Every "
         f"panel draws the same pairs (≥ {support['min_profiles']} enriched profiles from "
         f"≥ {support['min_studies']} studies in any panel and direction). Panels overlap: "
-        f"{overlap['aerobe+facultative']:,} profiles are enriched for both the aerobe and "
-        f"facultative groups, {overlap['aerobe+anaerobe']:,} for aerobe and anaerobe. The "
-        "facultative panel is the merged METPO:1000608 column alone; the September figure "
-        "pooled it with the aerobe guild."
+        f"{shared:,} of the {facultative:,} facultative-enriched profiles "
+        f"({share}) are also aerobe-enriched, and {overlap['all']:,} "
+        "profiles are enriched for all three groups. The facultative panel is the merged "
+        "METPO:1000608 column alone; the September figure pooled it with the aerobe guild."
     )
     return {"takeaway": takeaway, "caveat": caveat}
 

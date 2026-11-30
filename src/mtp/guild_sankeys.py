@@ -35,6 +35,7 @@ import argparse
 import csv
 import hashlib
 import importlib.metadata
+import itertools
 import json
 import shutil
 import sys
@@ -401,18 +402,32 @@ INTERPRETATION = (
 )
 
 
-def _trace(go: Any, links: SankeyLinks, domain: tuple[float, float]) -> Any:
+def _trace(
+    go: Any,
+    links: SankeyLinks,
+    domain: tuple[float, float],
+    y: Sequence[float] | None = None,
+    pad: int = 14,
+) -> Any:
+    """One Sankey trace. Given node centres ``y`` (0 = top), the nodes stay where the
+    layout puts them (``fixed``) and carry no label; otherwise plotly places them."""
+    node: dict[str, Any] = {
+        "pad": pad,
+        "thickness": 16,
+        "line": {"color": "black", "width": 0.5},
+        "label": links.labels if y is None else [""] * len(links.labels),
+        "color": "lightgray",
+        "x": links.x,
+    }
+    if y is not None:
+        node["y"] = list(y)
+        # The labels are drawn beside the panels; hover still names each node (#2513)
+        node["customdata"] = [label.replace("<br>", " ") for label in links.labels]
+        node["hovertemplate"] = "%{customdata}<extra></extra>"
     return go.Sankey(
         domain={"x": list(domain), "y": [0.0, 1.0]},
-        arrangement="snap",
-        node={
-            "pad": 14,
-            "thickness": 16,
-            "line": {"color": "black", "width": 0.5},
-            "label": links.labels,
-            "color": "lightgray",
-            "x": links.x,
-        },
+        arrangement="snap" if y is None else "fixed",
+        node=node,
         link={
             "source": links.source,
             "target": links.target,
@@ -489,6 +504,108 @@ def render_panel(
     panel_figure(table, group, direction, thresholds, drawn_note).write_image(str(path), scale=2)
 
 
+# The combined figure's canvas: three panels between the condition labels (left) and the
+# body-site labels (right), sized so its text reads at slide scale (#2483).
+COMBINED_WIDTH = 2100
+COMBINED_HEIGHT = 1100
+COMBINED_MARGIN = {"t": 240, "b": 25, "l": 10, "r": 10}
+COMBINED_PAD = 10
+COMBINED_LABEL_FONT = 20
+CONDITION_LABELS_RIGHT = 0.27
+SITE_LABELS_LEFT = 0.87
+PANEL_GAP = 0.03
+# Characters a panel-title line holds at its font size (#2509)
+PANEL_TITLE_LINE = 26
+
+
+@dataclass(frozen=True)
+class SharedLayout:
+    """Node order and centres (fractions of the plot height, 0 = top) shared by every
+    panel, with the label each node gets once (#2505)."""
+
+    conditions: list[str]
+    sites: list[str]
+    condition_y: list[float]
+    site_y: list[float]
+    condition_labels: list[str]
+    site_labels: list[str]
+
+
+def shared_layout(part: pd.DataFrame, plot_height: float, pad: float) -> SharedLayout:
+    """Stack the conditions top to bottom in table order and the body sites by tested
+    profiles, as plotly sizes nodes: one scale for both columns, set by the column with the
+    least room per profile. Every panel draws the same pairs with the same tested profiles,
+    so one group's rows give the layout of all (#2505)."""
+    conditions, sites, _ = _nodes(part)
+    totals = {
+        kind: part.groupby(column)["tested_profiles"].sum()
+        for kind, column in (("c", "condition"), ("s", "body_site"))
+    }
+    total = float(totals["c"].sum())
+    scale = min((plot_height - (len(names) - 1) * pad) / total for names in (conditions, sites))
+    if scale <= 0:
+        # plotly would shrink the padding here, which this layout does not model (#2514)
+        msg = f"{len(conditions)} rows do not fit {plot_height:.0f} px with {pad:.0f} px padding"
+        raise ValueError(msg)
+
+    def centres(names: list[str], values: pd.Series) -> list[float]:
+        heights = [float(values[name]) * scale for name in names]
+        spare = plot_height - sum(heights)
+        gap = spare / (len(names) - 1) if len(names) > 1 else 0.0
+        found, top = [], 0.0 if len(names) > 1 else spare / 2
+        for height in heights:
+            found.append((top + height / 2) / plot_height)
+            top += height + gap
+        return found
+
+    def labels(names: list[str], values: pd.Series) -> list[str]:
+        return [f"{name} (n={int(values[name])})" for name in names]
+
+    return SharedLayout(
+        conditions=conditions,
+        sites=sites,
+        condition_y=centres(conditions, totals["c"]),
+        site_y=centres(sites, totals["s"]),
+        condition_labels=labels(conditions, totals["c"]),
+        site_labels=labels(sites, totals["s"]),
+    )
+
+
+def label_font(centres: Sequence[float], plot_height: float, largest: int) -> int:
+    """The largest label size, up to ``largest``, at which labels centred on adjacent nodes
+    do not overlap: a line of text needs about 1.2 times its font size (#2508)."""
+    gaps = [(b - a) * plot_height for a, b in itertools.pairwise(centres)]
+    # The small epsilon keeps exact ratios from rounding down through float error
+    return min(largest, int(min(gaps) / 1.2 + 1e-9)) if gaps else largest
+
+
+def panel_title(label: str) -> str:
+    """A panel title on two lines, its member names under the group name, so three fit
+    side by side (#2483)."""
+    head, sep, tail = label.partition(" (")
+    if not sep:
+        return label
+    # A long member list wraps after its first comma (#2509)
+    if len(tail) > PANEL_TITLE_LINE:
+        tail = tail.replace(", ", ",<br>", 1)
+    return f"{head}<br>({tail}"
+
+
+def panel_domains(count: int) -> list[tuple[float, float]]:
+    """The panels' horizontal extents, between the two label columns."""
+    if count < 1:
+        msg = "the combined figure needs at least one panel (#2514)"
+        raise ValueError(msg)
+    width = (SITE_LABELS_LEFT - CONDITION_LABELS_RIGHT - (count - 1) * PANEL_GAP) / count
+    return [
+        (
+            CONDITION_LABELS_RIGHT + i * (width + PANEL_GAP),
+            CONDITION_LABELS_RIGHT + i * (width + PANEL_GAP) + width,
+        )
+        for i in range(count)
+    ]
+
+
 def combined_figure(
     table: pd.DataFrame,
     groups: Sequence[OxygenGroup],
@@ -496,44 +613,96 @@ def combined_figure(
     drawn_note: str = "",
 ) -> Any:
     """The three groups side by side on the same pairs: red increased, blue decreased,
-    gray enriched in neither direction."""
+    gray enriched in neither direction. Every panel puts the conditions and body sites in
+    the same rows; conditions are labelled once left of the first panel and body sites
+    once right of the last (#2483, #2505)."""
     require_plotly()
     import plotly.graph_objects as go
 
-    width = 1.0 / len(groups)
-    gap = 0.04
+    plot_height = COMBINED_HEIGHT - COMBINED_MARGIN["t"] - COMBINED_MARGIN["b"]
     traces, notes = [], []
-    for i, group in enumerate(groups):
-        lo, hi = i * width + gap / 2, (i + 1) * width - gap / 2
+    first = table[table["group"] == groups[0].key] if len(groups) else table
+    layout = shared_layout(first, plot_height, COMBINED_PAD) if not first.empty else None
+    for group, (lo, hi) in zip(groups, panel_domains(len(groups)), strict=True):
         part = table[table["group"] == group.key]
-        if not part.empty:
-            traces.append(_trace(go, sankey_links(part, COMBINED_BANDS), (lo, hi)))
+        if layout is not None and not part.empty:
+            # The positions are the first group's; each panel numbers its nodes from its
+            # own rows, so they must be the same rows in the same order (#2510)
+            pairs = part[[*PAIR, "tested_profiles"]].to_numpy().tolist()
+            if pairs != first[[*PAIR, "tested_profiles"]].to_numpy().tolist():
+                msg = f"the {group.key} panel's rows differ from the {groups[0].key} panel's"
+                raise ValueError(msg)
+            links = sankey_links(part, COMBINED_BANDS)
+            traces.append(
+                _trace(go, links, (lo, hi), layout.condition_y + layout.site_y, COMBINED_PAD)
+            )
         notes.append(
             {
-                "text": f"<b>{group.label}</b>",
+                "text": f"<b>{panel_title(group.label)}</b>",
                 "x": (lo + hi) / 2,
-                "y": 1.02,
+                "y": 1.01,
                 "xref": "paper",
                 "yref": "paper",
+                "yanchor": "bottom",
                 "showarrow": False,
-                "font": {"size": 13},
+                "font": {"size": 18},
             }
         )
+    if layout is not None:
+        sizes = [
+            label_font(ys, plot_height, COMBINED_LABEL_FONT)
+            for ys in (layout.condition_y, layout.site_y)
+        ]
+        for (labels, ys, x, anchor), size in zip(
+            (
+                (
+                    layout.condition_labels,
+                    layout.condition_y,
+                    CONDITION_LABELS_RIGHT - 0.004,
+                    "right",
+                ),
+                (layout.site_labels, layout.site_y, SITE_LABELS_LEFT + 0.004, "left"),
+            ),
+            sizes,
+            strict=True,
+        ):
+            notes += [
+                {
+                    "text": label,
+                    "x": x,
+                    "y": 1 - y,
+                    "xref": "paper",
+                    "yref": "paper",
+                    "xanchor": anchor,
+                    "yanchor": "middle",
+                    "showarrow": False,
+                    "font": {"size": size},
+                }
+                for label, y in zip(labels, ys, strict=True)
+            ]
     subtitle = (
-        "<span style='font-size:11px'>Red: profiles enriched in increased signatures; blue: in "
-        "decreased signatures; gray: tested, enriched in neither. The same condition → "
-        f"body-site pairs in every panel (≥ {MIN_PROFILES} enriched profiles from ≥ "
-        f"{MIN_STUDIES} studies in any panel and direction). Node n: tested profiles.<br>"
-        f"{drawn_note}<br>{INTERPRETATION.format(**thresholds)}</span>"
+        "<span style='font-size:16px'>Red: profiles enriched in increased signatures; blue: "
+        "in decreased signatures; gray: tested, enriched in neither.<br>The same condition → "
+        f"body-site pairs, in the same rows, in every panel (≥ {MIN_PROFILES} enriched "
+        f"profiles from ≥ {MIN_STUDIES} studies in any panel and direction). n: tested "
+        f"profiles.<br>{drawn_note}<br>{INTERPRETATION.format(**thresholds)}</span>"
     )
     figure = go.Figure(data=traces) if traces else _empty(go)
     figure.update_layout(
-        title_text=f"<b>{COMBINED_TITLE}</b><br>{subtitle}",
+        # A fixed top margin, not automargin: the node centres are computed from the plot
+        # height, which must be known before plotly lays out (#2483)
+        title={
+            "text": f"<b>{COMBINED_TITLE}</b><br>{subtitle}",
+            "font": {"size": 22},
+            "y": 0.975,
+            "yref": "container",
+            "yanchor": "top",
+        },
         annotations=[*figure.layout.annotations, *notes],
-        font_size=11,
-        width=2400,
-        height=1400,
-        margin={"t": 200, "b": 40, "l": 30, "r": 30},
+        font_size=COMBINED_LABEL_FONT,
+        width=COMBINED_WIDTH,
+        height=COMBINED_HEIGHT,
+        margin=COMBINED_MARGIN,
     )
     return figure
 

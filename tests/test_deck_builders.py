@@ -4292,6 +4292,11 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
     oxygen = by_analysis["oxygen_guild_sankey_combined"]
     assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
+    # A redrawn Ilyas figure credits both (#2495)
+    assert oxygen["owner"] == "Ilyas / Marcin"
+    assert oxygen["tag"] == (
+        "Ilyas (design) · Oxygen-group ORA Sankey, redrawn from the final rerun"
+    )
     assert oxygen["code_path"] == "src/mtp/guild_sankeys.py"
     assert deck.unmerged_source(oxygen["code_path"], oxygen["figure_file_path"]) is None
     assert not [
@@ -5594,8 +5599,9 @@ def test_guild_sankey_text_quotes_drawn_and_total_counts() -> None:
     assert "top 20 of 46 conditions; 52 pairs pass support" in takeaway
     assert "BH q ≤ 0.001, fold ≥ 1.5" in takeaway
     assert "≥ 3 enriched profiles from ≥ 2 studies" in caveat
-    assert "Panels overlap: 267 profiles" in caveat
-    assert "263 for aerobe and anaerobe" in caveat
+    # 267 of 182 + 133 facultative-enriched profiles, from the record (#2478)
+    assert "267 of the 315 facultative-enriched profiles (85%) are also aerobe-enriched" in caveat
+    assert "and 120 profiles are enriched for all three groups" in caveat
 
 
 def test_guild_sankey_slide_text_before_drawing() -> None:
@@ -5750,3 +5756,19 @@ def test_guild_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
         deck.guild_sankey_record(tmp_path)
     path.write_text(json.dumps(_guild_record()), encoding="utf-8")
     assert deck.guild_sankey_record(tmp_path)["code_commit"] == COMMIT
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "text"),
+    [
+        (267, 315, "85%"),
+        (0, 315, "0%"),
+        (1, 1000, "under 1%"),
+        (999, 1000, "over 99%"),
+        (5, 5, "100%"),
+        (0, 0, "no profiles to compare"),
+    ],
+)
+def test_share_text_never_misrounds_or_divides_by_zero(part: int, whole: int, text: str) -> None:
+    """The slide's overlap share (#2511)."""
+    assert deck.share_text(part, whole) == text
