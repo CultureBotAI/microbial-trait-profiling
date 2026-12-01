@@ -939,8 +939,10 @@ def test_validation_feasibility_docs_and_docstrings_distinguish_human_and_discov
         "evidence universes (#744): all `Homo sapiens` rows in `full_dump.csv` "
         "(1,080 human studies across all sequencing modalities — including ITS, "
         "PCR, 18S, or untyped rows — and pairing states) alongside the "
-        "discovery-eligible paired human 16S/WMS subset (959 studies in "
-        "`study_trait_profiles_wide.tsv`, #742)."
+        "discovery-eligible paired human 16S/WMS subset (the studies of "
+        "`data/derived/study_trait_profiles_wide.tsv`, flagged `in_discovery_corpus`; "
+        "the run records their count as `discovery_studies` in "
+        "`validation_evidence_provenance.json`, #742)."
     ) in mod_doc
 
     ev_doc = " ".join((ve.evidence_rows.__doc__ or "").split())
@@ -948,8 +950,8 @@ def test_validation_feasibility_docs_and_docstrings_distinguish_human_and_discov
         "One wide row per human study in `full_dump.csv` (all 1,080 `Homo sapiens` "
         "export studies across all sequencing modalities, including ITS, PCR, 18S or "
         "untyped and unpaired studies), with `in_discovery_corpus` flagging "
-        "membership in the 959-study paired human 16S/WMS discovery corpus (#742, "
-        "#744)."
+        "membership in the paired human 16S/WMS discovery corpus, the studies of "
+        "`data/derived/study_trait_profiles_wide.tsv` (#742, #744)."
     )
 
     sum_doc = " ".join((ve.summary_rows.__doc__ or "").split())
@@ -958,8 +960,13 @@ def test_validation_feasibility_docs_and_docstrings_distinguish_human_and_discov
         "`human_studies_mentioning` over all `Homo sapiens` export studies (1,080 "
         "across all modalities and pairing states) and `discovery_studies` / "
         "`discovery_studies_mentioning` over the paired human 16S/WMS discovery "
-        "corpus (959 studies, #742, #744)."
+        "corpus, the studies flagged `in_discovery_corpus` (read from "
+        "`data/derived/study_trait_profiles_wide.tsv`, #742, #744)."
     )
+    # #2450: the discovery-corpus size changes with each rerun, so the docstrings
+    # say where it is read instead of carrying a literal count.
+    for doc in (mod_doc, ev_doc, sum_doc):
+        assert "959" not in doc
 
     cand_doc = " ".join((ve.marker_split_candidates.__doc__ or "").split())
     assert (
