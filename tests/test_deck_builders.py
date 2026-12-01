@@ -6520,3 +6520,15 @@ def test_carried_over_slide_text_stops_on_a_missing_table_row() -> None:
     sankey = next(f for f in SEPTEMBER_TEXT if "increased_shared_high_support" in f)
     with pytest.raises(ValueError, match="no infectious-disease fecal coccus row"):
         _carried_over(sankey, {**metrics, "contrasts_by_key": {}})
+
+
+def test_aerobe_v2_appendix_names_the_guild_it_draws(tmp_path: Path) -> None:
+    """The aerobe v2 guild is aerobic and microaerophilic; METPO:1000608 is not in it (#2547)."""
+    figure = tmp_path / "trait-visualization/trait-profile-investigation/aerobe-enrichment-v2/x.png"
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"aerobe")
+    (slide,) = deck.get_remaining_appendix_slides(set(), tmp_path, {})
+    assert slide["takeaway"].startswith(
+        "Aerobe guild (aerobic, microaerophilic) profile and condition-site distribution"
+    )
+    assert "facultative" not in slide["takeaway"]

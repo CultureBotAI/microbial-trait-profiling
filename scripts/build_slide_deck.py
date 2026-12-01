@@ -3525,7 +3525,7 @@ def get_remaining_appendix_slides(
             tag = "Jed · Appendix · Aerobe enrichment v2"
             title = f"Aerobe guild investigation: {stem}"
             takeaway = (
-                "Aerobe/facultative-aerobe guild profile and condition-site distribution "
+                "Aerobe guild (aerobic, microaerophilic) profile and condition-site distribution "
                 f"({png_path.name}) on the rerun corpus."
             )
             caveat = (
