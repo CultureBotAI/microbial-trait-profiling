@@ -4990,9 +4990,9 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
     title, takeaway, caveat = deck.update_previous_slide_text(net_slide, loaded)
     # The caveat counts the family from the table, not the September manifest (#2544)
     assert caveat == (
-        f"Across 1 fecal condition: one study-level {WILCOXON} per condition and trait, BH over "
-        "all 2 (2 traits \N{MULTIPLICATION SIGN} 1 condition; 2 tested, 0 not tested). These are "
-        "annotation scores."
+        f"Across 1 fecal condition: one study-level {WILCOXON} per tested condition and trait, "
+        "BH over all 2 (2 traits \N{MULTIPLICATION SIGN} 1 condition; 2 tested, 0 not tested). "
+        "These are annotation scores."
     )
     assert title == "PD halophily leads the 2-test study-level fecal screen (BH q = 0.0561)"
     assert takeaway == (
@@ -6074,6 +6074,7 @@ def test_coenrichment_record_reads_the_null_table(tmp_path: Path) -> None:
 SIX = "trait-visualization/trait-profile-investigation/six-shared-traits/"
 PD = "trait-visualization/trait-profile-investigation/PD-cellulose/"
 # The September text these slides carried over, as the v6 deck at 463ab3d8 printed it
+# (deck-builds/v6-main-463ab3d8/slides/slide_manifest_v6.tsv, slides 17-34) (#2570)
 SEPTEMBER_TEXT = {
     "trait-visualization/trait-profile-investigation/"
     "trait_profile_paired_contrast_infographic.png": (
@@ -6086,16 +6087,16 @@ SEPTEMBER_TEXT = {
     ),
     f"{SIX}six_shared_traits_increased_shared_high_support_profile_sankey.png": (
         "Coccus traits favor increased fecal signatures in infectious disease",
-        "Infectious-disease group: coccus z > 0 in 60% of increased and 40% of decreased fecal "
-        "profiles (grouped-screen q = 0.0400).",
+        "Infectious-disease group: coccus z > 0 in 62% of increased and 39% of decreased fecal "
+        "profiles (grouped-screen q = 0.0346).",
         "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 links. "
         "Width is "
         "positive-z profile support; grouped BH family = 747.",
     ),
     f"{SIX}six_shared_traits_decreased_shared_high_support_profile_sankey.png": (
         "Cellulose favors decreased fecal signatures in neurologic disease",
-        "Neurologic/cognitive group: cellulose z > 0 in 50% of decreased and 30% of increased "
-        "fecal profiles (grouped-screen q = 0.00200).",
+        "Neurologic/cognitive group: cellulose z > 0 in 55% of decreased and 31% of increased "
+        "fecal profiles (grouped-screen q = 0.00193).",
         "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 links. "
         "Width is "
         "positive-z profile support; grouped BH family = 747.",
@@ -6103,13 +6104,16 @@ SEPTEMBER_TEXT = {
     f"{PD}pd_ecological_reporter_combined.png": (
         "PD\N{RIGHT SINGLE QUOTATION MARK}s cellulose\N{EN DASH}halophily pattern recurs in "
         "other fecal conditions",
-        "PD's increased-minus-decreased paired contrast is -0.700 for cellulose.",
+        "PD's increased-minus-decreased paired contrast is -0.684 for cellulose and +1.124 for "
+        "the reporter composite across 45 paired studies; other conditions share this pattern.",
         "Shown: 13 conditions with an unadjusted 95% interval excluding zero for ≥1 individual "
         "trait. The data-derived composite is exploratory.",
     ),
     f"{PD}pd_condition_taxon_trait_network.png": (
-        "PD halophily in the 390-test study-level fecal screen",
-        "PD moderately halophilic scores change by +0.500.",
+        "PD halophily in the 396-test study-level fecal screen (4 not tested; BH q = 0.079)",
+        "PD moderately halophilic scores change by +0.515 across 45 paired studies (32 up vs 8 "
+        "down, nominal p = 2.07e-04, BH q = 0.0790); no taxon survives the separate 288-test "
+        "family.",
         "Across 56 fecal conditions: two-sided study-level Wilcoxon tests, global BH over six "
         "traits \N{MULTIPLICATION SIGN} 56 conditions. These are annotation scores.",
     ),
@@ -6134,8 +6138,9 @@ SEPTEMBER_TEXT = {
         "Squamous cell carcinoma \N{MULTIPLICATION SIGN} oral/dental: coccus effect "
         "\N{MINUS SIGN}60 percentage points, five "
         "studies; BH q = 0.2911.",
-        "This raw condition label is distinct from “Oral squamous cell carcinoma.” No adjusted "
-        "oral association is established.",
+        "This raw condition label is distinct from \N{LEFT DOUBLE QUOTATION MARK}Oral squamous "
+        "cell carcinoma.\N{RIGHT DOUBLE QUOTATION MARK} No adjusted oral association is "
+        "established.",
     ),
     f"{PD}pd_species_six_traits_influence_heatmap.png": (
         "Five PD species change trait scores, with uncertain direction",
@@ -6152,6 +6157,22 @@ SEPTEMBER_TEXT = {
         "Grey retains unresolved mass. The specificity strip is PD minus other-feces prevalence "
         "in percentage points; counts remain descriptive.",
     ),
+}
+# The numbers only the September decks held, per slide: none may survive the rebuild (#2570)
+SEPTEMBER_ONLY = {
+    "trait_profile_paired_contrast_infographic.png": (r"2,335",),
+    "six_shared_traits_increased_shared_high_support_profile_sankey.png": (r"\b747\b",),
+    "six_shared_traits_decreased_shared_high_support_profile_sankey.png": (r"\b747\b",),
+    "pd_ecological_reporter_combined.png": (r"\b13 conditions",),
+    "pd_condition_taxon_trait_network.png": (r"\b56\b",),
+    "six_shared_traits_increased_individual_conditions_condition_body_site_trait_pattern_"
+    "heatmap.png": (r"\b117\b", r"0\.0272", r"0\.1232"),
+    "six_shared_traits_decreased_individual_conditions_condition_body_site_trait_pattern_"
+    "heatmap.png": (r"\b105\b", r"0\.0393", r"0\.1935"),
+    "six_shared_traits_individual_conditions_condition_body_site_signed_direction_contrast_"
+    "heatmap_page_04.png": (r"\b60 percentage", r"0\.2911", r"(?i)\bfive\b"),
+    "pd_species_six_traits_influence_heatmap.png": (r"(?i)\bfive\b", r"\b30\b", r"(?i)\bnine\b"),
+    "pd_trait_contributors_species_family_dot_heatmap.png": (r"(?i)\beleven\b",),
 }
 FACULTATIVE = "METPO:1000608"
 COCCUS = "METPO:1000668"
@@ -6182,6 +6203,33 @@ def _pooled_row(trait: str, label: str, q: str, study_q: str) -> dict[str, str]:
         "q_value": q,
         "study_q_value": study_q,
     }
+
+
+def _eco_row(condition: str, trait: str, contrast: float, excludes: bool) -> dict[str, str]:
+    return {
+        "condition": condition,
+        "trait": trait,
+        "study_weighted_mean_contrast": str(contrast),
+        "ci_excludes_zero": str(excludes),
+        "paired_study_count": "45",
+    }
+
+
+def _eco_summary() -> list[dict[str, str]]:
+    """PD's cellulose and composite contrasts, and 17 other conditions: 14 with PD's signs (4
+    of them with both intervals excluding zero) and 3 with the opposite signs, as in the final
+    run (#2569)."""
+    rows = [
+        _eco_row("Parkinson's disease", "cellulose catabolic process", -0.684, True),
+        _eco_row("Parkinson's disease", "ecological-reporter composite", 1.124, True),
+    ]
+    for i in range(17):
+        sign = 1 if i < 14 else -1
+        rows += [
+            _eco_row(f"Condition {i}", "cellulose catabolic process", -0.5 * sign, i < 4),
+            _eco_row(f"Condition {i}", "ecological-reporter composite", 0.9 * sign, i < 4),
+        ]
+    return rows
 
 
 def _inherited_metrics() -> dict[str, Any]:
@@ -6322,6 +6370,8 @@ def _inherited_metrics() -> dict[str, Any]:
         "contrasts_by_key": by_key,
         "ind_total_tests": 3060,
         "grp_total_tests": 872,
+        "ind_tested": 2792,
+        "grp_tested": 811,
         "trait_member_ids": {FACULTATIVE: ["METPO:1000605", "METPO:1000612"]},
         "paired_contrasts": {
             "pooled": [
@@ -6353,12 +6403,14 @@ def _inherited_metrics() -> dict[str, Any]:
         "pd_eco_composite": {"study_weighted_mean_contrast": "1.124"},
         "eco_selection": [
             {
-                "condition": f"Condition {i}",
+                "condition": condition,
                 "selection_rule": "at least one of six individual traits has a descriptive 95% "
                 "study-level t interval excluding zero",
+                "is_parkinsons_disease": str(condition == "Parkinson's disease"),
             }
-            for i in range(18)
+            for condition in ("Parkinson's disease", *(f"Condition {i}" for i in range(17)))
         ],
+        "eco_summary": _eco_summary(),
         "pd_halo_wilcoxon": {
             "mean_contrast": "0.515",
             "q_value": "0.079",
@@ -6412,7 +6464,8 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
         text[figure] for figure in SEPTEMBER_TEXT
     )
     assert paired == (
-        "Six traits differ across 2,257 paired microbial signatures",
+        "Six traits\N{RIGHT SINGLE QUOTATION MARK} annotation shares differ across 2,257 "
+        "increased/decreased signature pairs",
         "Experiment level: all six traits have BH q ≤ 0.001 across 2,257 increased/decreased "
         "experiment pairs (2,214 with a nonzero annotation total) from 932 studies, BH over 338 "
         "traits. Study level: 4 of 6 have q ≤ 0.001 (cellulose catabolic process q = 0.0023; "
@@ -6424,31 +6477,37 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
     for caveat in (inc_sankey[2], dec_sankey[2]):
         assert caveat == (
             "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 "
-            "links. Width "
-            "is positive-z profile support; grouped BH family = 872."
+            "links. Width is positive-z profile support; grouped BH family = 872 cells, 811 of "
+            "them tested and the rest held at p = 1."
         )
     assert inc_sankey[1].endswith(
         "62% of increased and 39% of decreased fecal profiles (grouped-screen q = 0.0346)."
     )
-    assert eco[2] == (
+    assert eco == (
+        "PD\N{RIGHT SINGLE QUOTATION MARK}s cellulose and reporter-composite signs recur in 14 "
+        "of 17 other shown fecal conditions",
+        "PD's increased-minus-decreased paired contrast is -0.684 for cellulose and +1.124 for "
+        "the reporter composite across 45 paired studies. Of the 17 other conditions shown, 14 "
+        "have the same signs, 3 the opposite signs; 4 of those 14 have both descriptive 95% "
+        "intervals excluding zero.",
         "Shown: 18 conditions, selected because at least one of six individual traits has a "
         "descriptive 95% study-level t interval excluding zero. The intervals are unadjusted, "
-        "and the data-derived composite is exploratory."
+        "and the data-derived composite is exploratory.",
     )
     assert network[2] == (
         "Across 66 fecal conditions: one study-level two-sided Wilcoxon signed-rank test vs zero "
-        "per condition and trait, BH over all 396 (6 traits \N{MULTIPLICATION SIGN} 66 "
-        "conditions; 392 tested, 4 not "
-        "tested). These are annotation scores."
+        "per tested condition and trait, BH over all 396 (6 traits \N{MULTIPLICATION SIGN} 66 "
+        "conditions; 392 tested, 4 not tested). These are annotation scores."
     )
     assert inc_view == (
         "PD facultative (aerobe or anaerobe) passes neither testing family",
         "This one-sided view (increased signatures, individual conditions) is a 125-test BH "
         "family: PD facultative (aerobe or anaerobe) has nominal p = 0.0011, q = 0.068, not "
         "selected; the only cell passing BH is PD halophily (q = 0.035).",
-        "In the full two-sided screen (BH over 3,060 cells), PD facultative (aerobe or anaerobe) "
-        "has nominal p = 0.0020, q = 0.48, not selected. These are overlapping analyses; do not "
-        "substitute the narrower-family call for the main analysis.",
+        "In the full two-sided screen (BH over 3,060 cells, 2,792 of them tested and the rest "
+        "held at p = 1), PD facultative (aerobe or anaerobe) has nominal p = 0.0020, q = 0.48, "
+        "not selected. These are overlapping analyses; do not substitute the narrower-family "
+        "call for the main analysis.",
     )
     assert dec_view[0] == "COVID-19 cellulose passes only the narrower trait screen"
     assert dec_view[1].startswith(
@@ -6459,41 +6518,89 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
     assert "COVID-19 cellulose has nominal p = 0.0010, q = 0.35, not selected" in dec_view[2]
     assert oral[1] == (
         "Squamous cell carcinoma \N{MULTIPLICATION SIGN} oral/dental: coccus effect "
-        "\N{MINUS SIGN}62.5 percentage points (increased "
-        "minus decreased positive-profile share), 5 studies; nominal p = 0.0065, BH q = 0.80 over "
-        "3,060 cells."
+        "\N{MINUS SIGN}62.5 percentage points (increased minus decreased positive-profile share), "
+        "5 studies; nominal p = 0.0065, BH q = 0.80 over 3,060 cells, 2,792 of them tested and "
+        "the rest held at p = 1."
     )
     assert species[:2] == (
-        "Four PD species change trait scores, with uncertain direction",
+        "Leaving out any of four PD species: all 24 influence intervals include zero",
         "Four retained species span 24 trait cells; 7 exceed the display threshold (|mean "
         "influence| > 0.01 z). All 24 descriptive 95% intervals include zero.",
     )
     assert contrib[:2] == (
-        "Twelve taxa show large PD contributor-share differences",
-        "Twelve of 53 candidate taxa (3 of 28 species and 9 of 25 families) are shown; each "
-        "one's largest increased\N{EN DASH}decreased contributor-share difference across the "
-        "traits is "
-        "between 5.1 and 43.6 percentage points.",
+        "Twelve taxa differ by ≥ 5 percentage points in PD contributor share",
+        "Twelve of 53 candidate taxa (3 of 28 species and 9 of 25 families) are shown: those "
+        "whose largest increased\N{EN DASH}decreased contributor-share difference across the "
+        "traits is ≥ 5 percentage points (range 5.1\N{EN DASH}43.6).",
     )
 
 
 def test_no_carried_over_main_slide_keeps_inherited_numbers() -> None:
-    """Every field that held a number in the September text is rebuilt from a table, and each
-    slide lists the tables it reads (#2544)."""
+    """No number only the September decks held survives on a carried-over slide, and each
+    slide lists the tables it reads (#2544, #2570)."""
     metrics = _inherited_metrics()
+    assert {Path(figure).name for figure in SEPTEMBER_TEXT} == set(SEPTEMBER_ONLY)
     for figure, september in SEPTEMBER_TEXT.items():
         row, text = _carried_over(figure, metrics)
-        for old, new in zip(september, text, strict=True):
-            # "COVID-19" names a condition; any other digit is a quoted number
-            assert new != old or not re.search(r"\d", old.replace("COVID-19", "")), (figure, old)
+        for pattern in SEPTEMBER_ONLY[Path(figure).name]:
+            assert re.search(pattern, " ".join(september)), (figure, pattern)
+            assert not re.search(pattern, " ".join(text)), (figure, pattern, text)
         quoted = json.loads(row["quoted_tables"])
         assert quoted == deck.INHERITED_SLIDE_TABLES[Path(figure).name]
         assert all(not path.startswith("/") for path in quoted)
 
 
-def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(tmp_path: Path) -> None:
+def test_paired_infographic_title_follows_the_experiment_level_calls() -> None:
+    """The title said six traits differ whatever their q values were (#2567)."""
+    metrics = _inherited_metrics()
+    pooled = metrics["paired_contrasts"]["pooled"]
+    weaker = [row | {"q_value": "0.2"} if i < 2 else row for i, row in enumerate(pooled)]
+    title, _, _ = deck.paired_infographic_text({**metrics, "paired_contrasts": {"pooled": weaker}})
+    assert title == (
+        "4 of 6 traits\N{RIGHT SINGLE QUOTATION MARK} annotation shares differ across 2,257 "
+        "increased/decreased signature pairs"
+    )
+    none = [row | {"q_value": "0.2"} for row in pooled]
+    title, _, _ = deck.paired_infographic_text({**metrics, "paired_contrasts": {"pooled": none}})
+    assert title.startswith("No trait\N{RIGHT SINGLE QUOTATION MARK}s annotation share differs")
+
+
+def test_bh_family_text_says_how_many_cells_were_tested() -> None:
+    """Untested cells enter the BH family at p = 1; the text says so only when there are any
+    (#2572)."""
+    assert deck.family_cells(872, 811) == "872 cells, 811 of them tested and the rest held at p = 1"
+    assert deck.family_cells(125, 125) == "125 cells"
+
+
+def test_eco_selection_caveat_counts_each_rule() -> None:
+    """Several rules joined with "and" read as if every condition met all of them (#2573)."""
+    rows = [{"selection_rule": "rule A"}] * 2 + [{"selection_rule": "rule B"}]
+    caveat = deck.eco_selection_caveat({"eco_selection": rows})
+    assert caveat.startswith(
+        "Shown: 3 conditions, selected by one of these rules: rule A (2 conditions); rule B "
+        "(1 condition)."
+    )
+
+
+def test_contributor_slide_states_the_generator_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The slide reads the generator's cut, and a shown taxon below it stops the build
+    (#2566)."""
+    metrics = _inherited_metrics()
+    monkeypatch.setattr(deck, "MIN_LARGE_DIRECTION_SHARE_DIFFERENCE", 0.04)
+    title, takeaway, _ = deck.contributors_heatmap_text(metrics)
+    assert title == "Twelve taxa differ by ≥ 4 percentage points in PD contributor share"
+    assert "is ≥ 4 percentage points (range 5.1" in takeaway
+    monkeypatch.setattr(deck, "MIN_LARGE_DIRECTION_SHARE_DIFFERENCE", 0.06)
+    with pytest.raises(ValueError, match="below the 6-point cut"):
+        deck.contributors_heatmap_text(metrics)
+
+
+def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The slide showed heatmap page 4, which has no oral/dental row; the table places the cell
     on page 5 (#2544)."""
+    monkeypatch.setattr(deck, "REDIRECTED_FIGURES", {})
     metrics = _inherited_metrics()
     figure = deck.SEPTEMBER_ORAL_PAGE
     row, _ = _carried_over(figure, metrics)
@@ -6504,10 +6611,22 @@ def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(tmp_path: Path) 
     shown.parent.mkdir(parents=True)
     shown.write_bytes(b"page 5")
     deck.redirect_figure(row, figure, tmp_path)
-    assert deck.REDIRECTED_FIGURES[figure] == row["figure_file_path"]
+    assert {figure: row["figure_file_path"]} == deck.REDIRECTED_FIGURES
     undrawn = metrics["contrasts"][-1] | {"heatmap_page": "NA"}
     with pytest.raises(ValueError, match="no heatmap page"):
         deck.oral_contrast_text({**metrics, "contrasts": [*metrics["contrasts"][:-1], undrawn]})
+
+
+def test_build_deck_forgets_an_earlier_build_s_redirects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REDIRECTED_FIGURES outlived a build, so a later build renamed records it did not
+    redirect (#2571)."""
+    earlier = {"page_04.png": "page_05.png"}
+    monkeypatch.setattr(deck, "REDIRECTED_FIGURES", earlier)
+    with pytest.raises(FileNotFoundError):
+        deck.build_deck(tmp_path / "empty", tmp_path / "slides", tmp_path / "prov", trees={})
+    assert earlier == {}
 
 
 def test_carried_over_slide_text_stops_on_a_missing_table_row() -> None:
@@ -6520,15 +6639,280 @@ def test_carried_over_slide_text_stops_on_a_missing_table_row() -> None:
     sankey = next(f for f in SEPTEMBER_TEXT if "increased_shared_high_support" in f)
     with pytest.raises(ValueError, match="no infectious-disease fecal coccus row"):
         _carried_over(sankey, {**metrics, "contrasts_by_key": {}})
+    eco = next(f for f in SEPTEMBER_TEXT if f.endswith("pd_ecological_reporter_combined.png"))
+    with pytest.raises(ValueError, match="0 rows match"):
+        _carried_over(eco, {**metrics, "eco_summary": metrics["eco_summary"][1:]})
 
 
-def test_aerobe_v2_appendix_names_the_guild_it_draws(tmp_path: Path) -> None:
-    """The aerobe v2 guild is aerobic and microaerophilic; METPO:1000608 is not in it (#2547)."""
-    figure = tmp_path / "trait-visualization/trait-profile-investigation/aerobe-enrichment-v2/x.png"
-    figure.parent.mkdir(parents=True)
-    figure.write_bytes(b"aerobe")
-    (slide,) = deck.get_remaining_appendix_slides(set(), tmp_path, {})
-    assert slide["takeaway"].startswith(
-        "Aerobe guild (aerobic, microaerophilic) profile and condition-site distribution"
+# The column names of the final run's tables (regen-v5-2397 at 4c488fa7), so the loader and the
+# text functions are tested on the headers the generators write (#2573)
+PATTERN_COLUMNS = [
+    "view_key",
+    "view_label",
+    "focus_direction",
+    "condition_mode",
+    "condition",
+    "body_site_group",
+    "condition_body_site_pair",
+    "trait_id",
+    "trait_label",
+    "trait_rank",
+    "focus_positive_profile_count",
+    "focus_positive_study_count",
+    "focus_profile_count",
+    "comparator_positive_profile_count",
+    "comparator_profile_count",
+    "signal",
+    "strength",
+    "fisher_p_value",
+    "passes_support",
+    "fisher_q_value",
+    "minus_log10_fisher_p_value",
+    "plot_minus_log10_fisher_p_value",
+    "passes_nominal_p_value_cutoff",
+    "passes_p_value_cutoff",
+    "nominal_p_value_selected",
+    "displayed_in_heatmap",
+    "significant_in_heatmap",
+    "selected_after_bh",
+    "blank_reason",
+]
+SELECTED_PAIR_COLUMNS = [
+    "shared_pattern_rank",
+    "condition",
+    "body_site_group",
+    "shared_pattern_trait_count",
+    "shared_pattern_link_count",
+    "shared_pattern_focus_profile_count",
+    "shared_pattern_max_focus_profile_count",
+    "shared_pattern_max_rank_score",
+]
+DISPLAY_EDGE_COLUMNS = [
+    "analysis",
+    "trait_id",
+    "trait_label",
+    "trait_slug",
+    "trait_color",
+    "trait_rank",
+    "condition",
+    "body_site_group",
+    "raw_conditions",
+    "raw_body_sites",
+    "raw_body_site_groups",
+    "profile_count",
+    "study_count",
+    "study_ids",
+    "focus_direction",
+    "comparator_direction",
+    "focus_profile_count",
+    "focus_study_count",
+    "focus_study_ids",
+    "focus_enriched_profile_count",
+    "focus_enriched_study_count",
+    "focus_enriched_study_ids",
+    "focus_no_enriched_trait_profile_count",
+    "comparator_profile_count",
+    "comparator_study_count",
+    "comparator_study_ids",
+    "comparator_enriched_profile_count",
+    "background_no_enriched_profile_count",
+    "background_no_enriched_study_count",
+    "background_no_enriched_study_ids",
+    "increased_profile_count",
+    "decreased_profile_count",
+    "selected_guild_enriched_profile_count",
+    "mean_guild_z",
+    "focus_mean_guild_z",
+    "focus_enriched_mean_guild_z",
+    "comparator_mean_guild_z",
+    "focus_enriched_minus_comparator_guild_z",
+    "rank_signal",
+    "rank_score",
+    "displayed_in_map",
+    "shared_pattern_rank",
+    "shared_pattern_trait_count",
+    "shared_pattern_link_count",
+    "shared_pattern_focus_profile_count",
+    "shared_pattern_max_focus_profile_count",
+    "shared_pattern_max_rank_score",
+]
+ECO_SUMMARY_COLUMNS = [
+    "condition",
+    "condition_group",
+    "trait",
+    "study_weighted_mean_contrast",
+    "study_weighted_median_contrast",
+    "ci_low",
+    "ci_high",
+    "ci_excludes_zero",
+    "paired_study_count",
+    "positive_study_count",
+    "negative_study_count",
+    "zero_study_count",
+    "majority_direction_fraction",
+    "increased_profile_count",
+    "decreased_profile_count",
+    "contrast_definition",
+]
+ECO_SELECTION_COLUMNS = [
+    "condition",
+    "qualifying_significant_trait_count",
+    "qualifying_significant_traits",
+    "selection_rule",
+    "is_parkinsons_disease",
+]
+SPECIES_CELL_COLUMNS = [
+    "taxon_id",
+    "taxon_name",
+    "taxonomic_rank",
+    "trait_id",
+    "trait",
+    "trait_direction",
+    "trait_overall_direction",
+    "trait_overall_mean_z_contrast",
+    "annotation_count",
+    "has_trait_annotation",
+    "influence_basis",
+    "paired_profiles",
+    "paired_studies",
+    "taxon_support_profiles",
+    "taxon_support_studies",
+    "mean_influence_contrast_z",
+    "ci95_low",
+    "ci95_high",
+    "status",
+    "passes_absolute_influence_filter",
+    "displayed_in_heatmap",
+    "heatmap_filter_reason",
+]
+CONTRIBUTOR_COLUMNS = [
+    "scope",
+    "rank",
+    "taxon",
+    "name",
+    "display_name",
+    "total_count",
+    "filled_cells",
+    "max_studies",
+    "selection_reason",
+    "pd_feces_profiles",
+    "other_feces_profiles",
+    "pd_other_feces_counts",
+    "pd_feces_studies",
+    "other_feces_studies",
+    "pd_specificity_fraction",
+    "pd_vs_other_feces_log2_ratio",
+    "pd_feces_total_profiles",
+    "other_feces_total_profiles",
+    "pd_feces_prevalence",
+    "other_feces_prevalence",
+    "pd_minus_other_feces_prevalence_difference",
+    "pd_other_feces_display",
+    "pd_vs_other_feces_log2_prevalence_ratio",
+]
+
+
+def _write_table(path: Path, columns: list[str], rows: list[dict[str, str]]) -> None:
+    """A TSV with every column the generator writes; columns a row omits are "NA"."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns, delimiter="\t", restval="NA")
+        writer.writeheader()
+        for row in rows:
+            assert set(row) <= set(columns), set(row) - set(columns)
+            writer.writerow(row)
+
+
+def test_inherited_tables_load_and_read_in_their_real_format(tmp_path: Path) -> None:
+    """Every earlier test handed the text functions hand-built dicts; these tables carry the
+    generators' headers and go through load_inherited_tables (#2573)."""
+    metrics = _inherited_metrics()
+    pattern = [
+        {k: v for k, v in row.items() if k in PATTERN_COLUMNS}
+        for row in metrics["trait_pattern_matrix"]
+    ]
+    _write_table(tmp_path / deck.TRAIT_PATTERN_MATRIX, PATTERN_COLUMNS, pattern)
+    for direction in ("increased", "decreased"):
+        _write_table(
+            tmp_path / deck.shared_sankey_table(direction, "selected_pairs"),
+            SELECTED_PAIR_COLUMNS,
+            [{"shared_pattern_rank": str(i), "condition": f"C{i}"} for i in range(12)],
+        )
+        _write_table(
+            tmp_path / deck.shared_sankey_table(direction, "display_edges"),
+            DISPLAY_EDGE_COLUMNS,
+            [
+                {"trait_id": edge["trait_id"]}
+                for edge in metrics["shared_sankeys"][direction]["display_edges"]
+            ],
+        )
+    _write_table(tmp_path / deck.ECO_SUMMARY, ECO_SUMMARY_COLUMNS, metrics["eco_summary"])
+    _write_table(tmp_path / deck.ECO_SELECTION, ECO_SELECTION_COLUMNS, metrics["eco_selection"])
+    manifest = tmp_path / deck.SPECIES_MANIFEST
+    manifest.write_text(json.dumps(metrics["species_heatmap"]["manifest"]), encoding="utf-8")
+    _write_table(
+        tmp_path / deck.SPECIES_CELLS, SPECIES_CELL_COLUMNS, metrics["species_heatmap"]["cells"]
     )
-    assert "facultative" not in slide["takeaway"]
+    _write_table(
+        tmp_path / deck.CONTRIBUTOR_TAXA,
+        [*CONTRIBUTOR_COLUMNS, "max_absolute_direction_share_difference"],
+        metrics["contributors"]["heatmap_taxa"],
+    )
+    _write_table(
+        tmp_path / deck.CONTRIBUTOR_CANDIDATES,
+        CONTRIBUTOR_COLUMNS,
+        metrics["contributors"]["selected_taxa"],
+    )
+    loaded = {
+        **metrics,
+        "shared_sankeys": None,
+        "eco_summary": None,
+        **deck.load_inherited_tables(tmp_path),
+    }
+    for figure in SEPTEMBER_TEXT:
+        assert _carried_over(figure, loaded)[1] == _carried_over(figure, metrics)[1], figure
+
+
+def test_aerobe_v2_appendix_words_each_figure_by_its_guild_specificity(tmp_path: Path) -> None:
+    """Every aerobe v2 slide said "Aerobe guild ... profile", also on the views that count fixed
+    target taxa, and the guild's traits were a literal (#2565)."""
+    selection = Path(deck.AEROBE_V2_SELECTION)
+    table = tmp_path / selection
+    table.parent.mkdir(parents=True)
+    shutil.copyfile(REPO / selection, table)
+    with table.open(encoding="utf-8") as handle:
+        members = [
+            f"{row['trait_name']} {row['trait_id']}"
+            for row in csv.DictReader(handle, delimiter="\t")
+        ]
+    for name in ("anatomical_sites_diagram.png", "target_taxa_condition_breakdown_bar.png"):
+        (table.parent / name).write_bytes(name.encode())  # distinct bytes: copies are skipped
+    guild, counts = deck.get_remaining_appendix_slides(set(), tmp_path, {})
+    assert guild["takeaway"] == (
+        f"Aerobe v2 guild ({' and '.join(members)}): color encodes aerobe v2 trait enrichment by "
+        "body-site group (anatomical_sites_diagram.png, rerun corpus)."
+    )
+    assert counts["title"].startswith("Aerobe v2 investigation, not a guild view")
+    assert counts["takeaway"].startswith(
+        "Not guild-specific: fixed target-taxon occurrence-count view"
+    )
+    assert counts["takeaway"].endswith(f"The aerobe v2 guild is {' and '.join(members)}.")
+    assert "guild-level" not in counts["caveat"]
+    assert all("facultative" not in slide["takeaway"] for slide in (guild, counts))
+    (table.parent / "unlabelled.png").write_bytes(b"aerobe")
+    with pytest.raises(KeyError, match="unlabelled"):
+        deck.get_remaining_appendix_slides(set(), tmp_path, {})
+
+
+def test_aerobe_v2_specificity_agrees_with_the_analysis_tables() -> None:
+    """The deck words a slide by the specificity map; the analysis READMEs record the same
+    calls (#2565)."""
+    folder = REPO / deck.INVESTIGATION_DIR / "aerobe-enrichment-v2"
+    rows = []
+    for name in ("README.md", "autism_autoimmune_followup.md"):
+        text = (folder / name).read_text(encoding="utf-8")
+        rows += re.findall(r"^\| \x60([^\x60]+\.png)\x60 \| (yes|no) \|", text, re.MULTILINE)
+    assert len(rows) == 7
+    for figure, call in rows:
+        specific, _ = deck.guild_specificity(Path("aerobe-enrichment-v2") / figure)
+        assert specific == (call == "yes"), figure
