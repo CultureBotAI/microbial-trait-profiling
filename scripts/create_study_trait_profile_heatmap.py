@@ -6,7 +6,7 @@ import argparse
 import csv
 import math
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -221,7 +221,7 @@ def format_trait_label(column_id: str, row: pd.Series) -> str:
 
 def figure_display_matrix(
     display_matrix: pd.DataFrame,
-    trait_ids: Sequence[str],
+    trait_ids: Iterable[object],
     member_ids: Mapping[str, Sequence[str]],
 ) -> pd.DataFrame:
     """Return a copy of a rendered matrix whose trait columns carry figure labels (#2547).
