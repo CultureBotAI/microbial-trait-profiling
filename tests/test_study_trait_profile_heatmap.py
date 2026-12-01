@@ -610,3 +610,69 @@ def test_annotation_track_palettes_use_distinct_rotations() -> None:
     trait = heatmap.palette_for_categories(categories, "trait_category")
 
     assert len({body["Alpha"], condition["Alpha"], trait["Alpha"]}) == 3
+
+
+@pytest.mark.parametrize("paired", [False, True])
+def test_rendered_heatmaps_draw_display_labels_from_recorded_members(
+    tmp_path: Path, paired: bool
+) -> None:
+    """Both heatmaps draw the merged facultative name; the input matrix stays recorded (#2547)."""
+    recorded_labels = ["facultatively aerobic\nMETPO:1000608", "anaerobic\nMETPO:1000603", "C"]
+    matrix = pd.DataFrame(
+        [[0.7, -0.3, 0.1], [-0.2, 0.8, -0.4], [0.3, -0.6, 0.9]],
+        index=["a", "b", "c"],
+        columns=recorded_labels,
+    )
+    metadata = pd.DataFrame(
+        {
+            "inc_dec": ["inc", "dec", "dec"],
+            "body_site_group": ["Feces"] * 3,
+            "condition_group": ["Condition A", "Condition B", "Condition C"],
+        },
+        index=matrix.index,
+    )
+    traits = pd.DataFrame(
+        {"display_category": ["Oxygen", "Oxygen", "Shape"]},
+        index=["METPO:1000608", "METPO:1000603", "METPO:3"],
+    )
+    members = {"METPO:1000608": ("METPO:1000608", "METPO:1000605", "METPO:1000612")}
+    before = matrix.copy(deep=True)
+    with (
+        patch.object(heatmap.plt.Figure, "savefig", autospec=True) as savefig,
+        patch.object(heatmap.plt, "close"),
+    ):
+        draw = heatmap.save_paired_enrichment_heatmap if paired else heatmap.save_heatmap
+        draw(
+            matrix,
+            metadata,
+            traits,
+            tmp_path / "heatmap.png",
+            3,
+            3,
+            "group_1_vs_group_0",
+            member_ids=members,
+        )
+    figure = savefig.call_args.args[0]
+    try:
+        figure.canvas.draw()
+        ticks = {
+            label.get_text()
+            for axis in figure.axes
+            if axis.get_xlabel() == "Trait"
+            for label in axis.get_xticklabels()
+        }
+        assert "facultative (aerobe or anaerobe)\nMETPO:1000608" in ticks
+        assert "anaerobic\nMETPO:1000603" in ticks
+        assert not any("facultatively aerobic" in tick for tick in ticks)
+        pd.testing.assert_frame_equal(matrix, before)
+    finally:
+        heatmap.plt.close(figure)
+
+
+def test_figure_display_matrix_keeps_recorded_labels_without_union_members() -> None:
+    """A run with no recorded union members keeps the raw KG name (#1250)."""
+    matrix = pd.DataFrame([[0.1]], columns=["facultatively aerobic\nMETPO:1000608"])
+
+    drawn = heatmap.figure_display_matrix(matrix, ["METPO:1000608"], {})
+
+    assert list(drawn.columns) == ["facultatively aerobic\nMETPO:1000608"]

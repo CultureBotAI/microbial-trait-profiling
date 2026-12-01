@@ -6,7 +6,7 @@ import argparse
 import csv
 import math
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -25,6 +25,7 @@ from mtp.composition_denominators import (
 from mtp.direction_labels import DIRECTION_BASIS_LABELS
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 from mtp.paths import file_sha256
+from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = REPO_ROOT / "trait-visualization"
@@ -206,12 +207,36 @@ def load_trait_labels(columns_path: Path) -> pd.DataFrame:
 
 
 def format_trait_label(column_id: str, row: pd.Series) -> str:
-    """Build a compact two-line trait label."""
+    """Build the recorded compact two-line trait label from the raw KG node name.
+
+    The written matrices and trait metadata keep this label (#1250); the drawn
+    heatmaps relabel it through ``figure_display_matrix`` (#2547).
+    """
     name = row.get("object_name", "") or row.get("column_label", "") or column_id
     name = compact_label(str(name).replace("_", " "), 34)
     short_id = column_id.split("|")[-1].replace("pathways:", "").replace("carbon_substrates:", "")
     short_id = compact_label(short_id, 22)
     return f"{name}\n{short_id}"
+
+
+def figure_display_matrix(
+    display_matrix: pd.DataFrame,
+    trait_ids: Sequence[str],
+    member_ids: Mapping[str, Sequence[str]],
+) -> pd.DataFrame:
+    """Return a copy of a rendered matrix whose trait columns carry figure labels (#2547).
+
+    ``trait_ids`` are the column trait IDs in column order and ``member_ids`` is
+    ``read_recorded_member_ids`` of the run's column metadata. A facultative column
+    whose recorded members include the union additions is drawn as "facultative
+    (aerobe or anaerobe)"; the written matrices keep the recorded label (#1250).
+    """
+    relabeled = display_matrix.copy()
+    relabeled.columns = [
+        display_trait_label(str(trait_id), str(label), member_ids.get(str(trait_id)))
+        for label, trait_id in zip(display_matrix.columns, trait_ids, strict=True)
+    ]
+    return relabeled
 
 
 def group_top_categories(series: pd.Series, max_categories: int) -> pd.Series:
@@ -901,9 +926,12 @@ def save_heatmap(
     full_profile_count: int,
     full_study_count: int,
     direction_basis: str,
+    *,
+    member_ids: Mapping[str, Sequence[str]] | None = None,
 ) -> None:
     """Render and save the clustered study profile heatmap."""
     sns.set_theme(style="white")
+    display_matrix = figure_display_matrix(display_matrix, trait_metadata.index, member_ids or {})
     display_to_trait_id = dict(zip(display_matrix.columns, trait_metadata.index, strict=True))
 
     direction_palette = {"inc": "#c0392b", "dec": "#2874a6"}
@@ -1035,9 +1063,12 @@ def save_paired_enrichment_heatmap(
     full_pair_count: int,
     full_study_count: int,
     direction_basis: str,
+    *,
+    member_ids: Mapping[str, Sequence[str]] | None = None,
 ) -> None:
     """Render and save the paired increased-minus-decreased enrichment heatmap."""
     sns.set_theme(style="white")
+    display_matrix = figure_display_matrix(display_matrix, trait_metadata.index, member_ids or {})
     display_to_trait_id = dict(zip(display_matrix.columns, trait_metadata.index, strict=True))
 
     body_palette = palette_for_categories(display_metadata["body_site_group"], "body_site")
@@ -1423,6 +1454,7 @@ def main() -> None:
     )
 
     trait_labels = load_trait_labels(args.trait_columns_input)
+    member_ids = read_recorded_member_ids(args.trait_columns_input)
     selected_traits, trait_metadata = select_traits(
         selected_profile_matrix,
         trait_labels,
@@ -1450,6 +1482,7 @@ def main() -> None:
         full_profile_count=len(plot_matrix),
         full_study_count=profile_metadata["study_id"].nunique(),
         direction_basis=args.direction_basis,
+        member_ids=member_ids,
     )
     write_outputs(
         plot_matrix,
@@ -1486,6 +1519,7 @@ def main() -> None:
         full_pair_count=len(pair_matrix),
         full_study_count=pair_metadata["study_id"].nunique(),
         direction_basis=args.direction_basis,
+        member_ids=member_ids,
     )
     required_trait_check = summarize_required_paired_traits(pair_matrix, trait_metadata)
     if pair_source_hashes != {name: file_sha256(path) for name, path in pair_source_inputs.items()}:
