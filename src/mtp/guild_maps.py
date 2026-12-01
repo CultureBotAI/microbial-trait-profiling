@@ -619,10 +619,10 @@ def compute_correlation(profiles: list[Profile]) -> CorrelationResult:
     # dropped rather than ranked (#289). The McNemar above already drops these as
     # ties; excluding them here makes both statistics describe one population.
     # Keeping them as identical (0, 0) points attenuates the within-side
-    # correlations. On the committed corpus all 5 of 932 were zero-total pairs,
-    # which the figure, the integrated table and calibration now exclude before
-    # calling this (#783, #730). The rule still covers a study annotated without
-    # any oxygen term.
+    # correlations. The studies this dropped were zero-total pairs, which the
+    # figure, the integrated table and calibration now exclude before calling this
+    # (#783, #730). The rule still covers a study annotated without any oxygen
+    # term.
     direction_keys = [f"{guild}_{d}" for guild in GUILD_ORDER for d in DIRECTIONS]
     per_study: dict[str, dict[str, float]] = {}
     excluded_no_annotation = 0
