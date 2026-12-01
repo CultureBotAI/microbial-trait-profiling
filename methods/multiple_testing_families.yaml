@@ -416,6 +416,10 @@
         {
           "file": "arms/ilyas/trait_enrichment_all_results.tsv",
           "column": "p_value,fdr_q"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-tier1-2-subject-controls/anatomy_15site_all_traits_detail.tsv",
+          "column": "ora_inc,ora_dec"
         }
       ],
       "consumers": [
@@ -470,6 +474,10 @@
         {
           "path": "src/mtp/integrated_evidence.py",
           "function": "write_view"
+        },
+        {
+          "path": "src/mtp/anatomical_15site_synthesis.py",
+          "function": "_compute_region_records"
         }
       ],
       "policy_rule": [
@@ -488,6 +496,13 @@
         {
           "path": "scripts/trait_enrichment.py",
           "function": "main",
+          "procedures": [
+            "BH"
+          ]
+        },
+        {
+          "path": "src/mtp/anatomical_15site_synthesis.py",
+          "function": "compute_ora_upper_global",
           "procedures": [
             "BH"
           ]
@@ -5545,6 +5560,13 @@
       "function": "main",
       "counts": {
         "BH": 2
+      }
+    },
+    {
+      "path": "src/mtp/anatomical_15site_synthesis.py",
+      "function": "compute_ora_upper_global",
+      "counts": {
+        "BH": 1
       }
     },
     {

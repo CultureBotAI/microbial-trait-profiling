@@ -773,6 +773,12 @@ taxa-coverage *ARGS:
 taxa-coverage-548 *ARGS:
 	uv run python scripts/create_taxa_coverage_histogram.py --strain-rollup phenotype --contrast-population disease_vs_healthy_tier1_2_subject_controls --raw-dump data/raw/full_dump.csv --output-dir trait-visualization/trait-profile-investigation/taxa-coverage-tier1-2-subject-controls "$@"
 
+# 15-site anatomical three-arm synthesis figure and Top-7 trait table (#2592) for a verified
+# disease_vs_healthy_tier1_2_subject_controls phenotype core run under facultative_union_v1.
+[positional-arguments]
+anatomical-15site-tier1-2 core_run *ARGS:
+	just timed anatomical-15site-tier1-2 "uv run python -m mtp.anatomical_15site_synthesis --code-commit \"$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)\" --core-run \"$1\" --output-dir trait-visualization/trait-profile-investigation/anatomical-15site-tier1-2-subject-controls ${*:2}"
+
 # Isolate one synthetic population-guard mutation; canonical source stays untouched (#1176).
 [positional-arguments]
 probe-matrix-population-guard case output:
