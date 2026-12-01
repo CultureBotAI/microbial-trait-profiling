@@ -4302,6 +4302,7 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         assert six["owner"] == "Ilyas / Marcin"
         assert six["tag"] == f"Six-trait ORA Sankey · {word}, redrawn from the final rerun"
         assert six["design_credit"] == "Ilyas, PR #315"
+        assert six["caveat"].endswith("Design: Ilyas, PR #315.")
         assert six["quoted_tables"] == [deck.SIX_SANKEYS_PROVENANCE]
         assert deck.unmerged_source(six["code_path"], six["figure_file_path"]) is None
     # A redrawn Ilyas figure credits both (#2495)
@@ -5914,3 +5915,15 @@ def test_earlier_tags_name_the_merged_facultative_column() -> None:
         "Jed · Appendix · facultative (aerobe or anaerobe) · increased profiles"
     )
     assert deck.merged_facultative_text(tag, {}) == tag
+
+
+def test_design_credit_leads_the_note_and_ends_the_caveat_once() -> None:
+    """The credit leads a credited slide's source note and ends its caveat, once (#2512, #2539)."""
+    entry = {"design_credit": "Ilyas, PR #315", "caveat": "Profile-level ORA."}
+    assert deck.credited_note(entry, "Drawn at abc.") == "Design: Ilyas, PR #315. Drawn at abc."
+    assert deck.credited_note({}, "Drawn at abc.") == "Drawn at abc."
+    slides = [entry, {"caveat": "Other."}]
+    deck.credit_caveats(slides)
+    deck.credit_caveats(slides)
+    assert slides[0]["caveat"] == "Profile-level ORA. Design: Ilyas, PR #315."
+    assert slides[1]["caveat"] == "Other."
