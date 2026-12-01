@@ -32,6 +32,7 @@ from mtp.composition_denominators import (
 )
 from mtp.paths import file_sha256
 from mtp.profile_metadata import with_index_column
+from mtp.trait_key_policy import read_recorded_member_ids
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -128,17 +129,6 @@ def safe_filename_token(value: object) -> str:
     """Convert a stratum label into a stable lowercase filename token."""
     token = re.sub(r"[^a-z0-9]+", "_", clean_text(value).lower()).strip("_")
     return token or "unknown"
-
-
-def format_trait_label(column_id: str, row: pd.Series) -> str:
-    """Build a compact display label from trait column metadata."""
-    name = clean_text(row.get("object_name", "")).replace("_", " ")
-    if name == "unknown":
-        name = clean_text(row.get("column_label", "")).replace("_", " ")
-    short_id = column_id.split("|")[-1]
-    if short_id.startswith("pathways:"):
-        short_id = short_id.replace("pathways:", "")
-    return full_trait_label(f"{name} {short_id}")
 
 
 def load_trait_labels(path: Path = TRAIT_COLUMNS_PATH) -> pd.DataFrame:
@@ -1579,8 +1569,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         output_dir=INVESTIGATION_DIR,
     )
 
+    # The stats TSVs above keep the recorded KG label (#1250); only the drawn
+    # labels take the display name from the run's recorded members (#2547).
     create_infographic(
-        trait_stats,
+        native_support.with_figure_trait_labels(
+            trait_stats, read_recorded_member_ids(args.column_labels)
+        ),
         condition_summary,
         body_site_summary,
         pair_count=len(matrix),
