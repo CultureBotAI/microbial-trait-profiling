@@ -1345,7 +1345,7 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
         30.5,
         69.0,
         "ARM 1 · Continuous Paired Contrasts",
-        "Row/Col Standardized z-Scores & Stratified Contrasts",
+        "Per-Trait z-Scores of Compositional Shares & Stratified Contrasts",
         DEC_COLOR,
     )
 
@@ -1353,8 +1353,11 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     a1_blocks = [
         (
             68.5,
-            f"1. Dual Normalization ({2 * pooled_pairs:,} \N{MULTIPLICATION SIGN} {trait_count:,})",
-            "log1p(assertion count) → profile row z-score\n→ trait column z-score across corpus",
+            # The transform of native_composition.build_zscore_matrix (#2545)
+            f"1. Compositional Normalization ({2 * pooled_pairs:,} \N{MULTIPLICATION SIGN} "
+            f"{trait_count:,})",
+            "share of retained trait counts per profile → log1p(1,000 \N{MULTIPLICATION SIGN} "
+            f"share)\n→ per-trait z-score across the {2 * pooled_pairs:,} paired profiles",
             "#eef5fb",
         ),
         (

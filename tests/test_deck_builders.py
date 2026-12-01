@@ -4681,13 +4681,46 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
             mc_s_bbox = mc_sub.get_window_extent()
             assert mc_s_bbox.x0 >= mc_bbox.x0
             assert mc_s_bbox.x1 <= mc_bbox.x1
+            # Arm 1's card subtitle and its normalization box fit their boxes (#2545)
+            arm1_header = next(
+                p
+                for p in ax_mp2.patches
+                if isinstance(p, plates.mpatches.FancyBboxPatch)
+                and abs(p.get_x() - 1.5) < 1e-3
+                and abs(p.get_y() - 83.5) < 1e-3
+            ).get_window_extent()
+            arm1_subtitle = next(
+                t for t in ax_mp2.texts if t.get_text().startswith("Per-Trait z-Scores")
+            ).get_window_extent()
+            assert arm1_header.x0 <= arm1_subtitle.x0 <= arm1_subtitle.x1 <= arm1_header.x1
+            norm_box = next(
+                p
+                for p in ax_mp2.patches
+                if isinstance(p, plates.mpatches.FancyBboxPatch)
+                and abs(p.get_x() - 3.3) < 1e-3
+                and abs(p.get_y() - 68.5) < 1e-3
+            ).get_window_extent()
+            for prefix in ("1. Compositional Normalization", "share of retained trait counts"):
+                box = next(
+                    t for t in ax_mp2.texts if t.get_text().startswith(prefix)
+                ).get_window_extent()
+                assert norm_box.x0 <= box.x0 <= box.x1 <= norm_box.x1
+                assert norm_box.y0 <= box.y0 <= box.y1 <= norm_box.y1
         mp2_text = "\n".join(
             [
                 *(t.get_text() for t in mp2_fig.texts),
                 *(t.get_text() for ax in mp2_fig.axes for t in ax.texts),
             ]
         )
-        assert "1. Dual Normalization (4,452 \N{MULTIPLICATION SIGN} 344)" in mp2_text
+        # Arm 1's transform as native_composition.build_zscore_matrix computes it (#2545)
+        assert "Per-Trait z-Scores of Compositional Shares & Stratified Contrasts" in mp2_text
+        assert "1. Compositional Normalization (4,452 \N{MULTIPLICATION SIGN} 344)" in mp2_text
+        assert (
+            "share of retained trait counts per profile → log1p(1,000 \N{MULTIPLICATION SIGN} "
+            "share)\n→ per-trait z-score across the 4,452 paired profiles" in mp2_text
+        )
+        for stale in ("Dual Normalization", "assertion count", "row z-score", "Row/Col"):
+            assert stale not in mp2_text
         assert (
             "2\N{MULTIPLICATION SIGN}2 Hypergeometric Over-Representation (M = 5,999 Taxa)"
             in mp2_text
