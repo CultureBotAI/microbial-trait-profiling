@@ -100,6 +100,28 @@ PURPLE_ACCENT = "#6a4c93"
 PLATE2_FILE = "tufte_plate2_trait_guild_dichotomy.png"
 PLATE7_FILE = "tufte_plate7_three_arm_trait_concordance.png"
 
+# Methods Plate II's legacy-rollup bars carry two counts from before the rerun that no
+# table in the run reproduces (#1036). The plate labels them as legacy figures, and the
+# plates' provenance records where each comes from, or that its source was not found.
+LEGACY_ORA_FIGURES: dict[str, dict[str, Any]] = {
+    "legacy_rollup_enrichments": {
+        "value": 63292,
+        "drawn_as": "63,292 Enrich.",
+        "plate": "methods_plate2_three_arm_architecture.png",
+        "source": "source not found",
+        "searched": "git log --all -S'63,292' finds only 451fdfef (2026-10-18), which "
+        "imported this generator from data/derived with the number already in it",
+    },
+    "legacy_rollup_false_depletions": {
+        "value": 100999,
+        "drawn_as": "100,999 False Depl.",
+        "plate": "methods_plate2_three_arm_architecture.png",
+        "source": "c75744aa:data/derived/depletion_summary_top10.txt (2026-08-31), "
+        '"Total Depleted Traits across all profiles: 100,999"',
+    },
+}
+LEGACY_ORA_HEADER = "Legacy Rollup (pre-Oct. 2026, not rerun):"
+
 # The files the plate being drawn reads; main() records them with their hashes (#637).
 INPUTS_READ: set[Path] = set()
 # Counts the plates draw that the deck's slide text quotes (#640).
@@ -365,6 +387,7 @@ def write_plates_provenance(
     code_commit: str,
     outputs: Mapping[str, str] | None = None,
     counts: Mapping[str, int] | None = None,
+    legacy: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Path:
     """Record the commit that drew the plates, each plate's inputs and outputs with their
     hashes, and the counts the slide text quotes.
@@ -382,6 +405,8 @@ def write_plates_provenance(
         "inputs": {plate: dict(sorted(files.items())) for plate, files in sorted(inputs.items())},
         "outputs": dict(sorted((outputs or {}).items())),
         "counts": dict(sorted((counts or {}).items())),
+        # Numbers a plate draws that no input of this run holds, with their sources (#1036)
+        "legacy_figures": {key: dict(value) for key, value in sorted((legacy or {}).items())},
     }
     path.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     return path
@@ -1503,7 +1528,7 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     ax.text(
         37.6,
         55.6,
-        "Legacy Assertion Rollup:",
+        LEGACY_ORA_HEADER,
         fontsize=7.6,
         fontweight="bold",
         color=MUTED,
@@ -1513,14 +1538,22 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     ax.add_patch(
         mpatches.Rectangle((37.6, 51.4), 8.2, 2.7, facecolor=TEAL_ACCENT, alpha=0.70, zorder=5)
     )
-    ax.text(46.3, 52.75, "63,292 Enrich.", fontsize=7.3, color=TEAL_ACCENT, va="center", zorder=6)
+    ax.text(
+        46.3,
+        52.75,
+        LEGACY_ORA_FIGURES["legacy_rollup_enrichments"]["drawn_as"],
+        fontsize=7.3,
+        color=TEAL_ACCENT,
+        va="center",
+        zorder=6,
+    )
     ax.add_patch(
         mpatches.Rectangle((37.6, 47.6), 12.6, 2.7, facecolor=INC_COLOR, alpha=0.88, zorder=5)
     )
     ax.text(
         50.7,
         48.95,
-        "100,999 False Depl.",
+        LEGACY_ORA_FIGURES["legacy_rollup_false_depletions"]["drawn_as"],
         fontsize=7.3,
         fontweight="bold",
         color=INC_COLOR,
@@ -4875,7 +4908,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for drawn in (path, path.with_suffix(".svg")):
             outputs[drawn.name] = file_sha256(drawn)
         print(f"Generated: {path} ({path.stat().st_size:,} bytes)")
-    recorded = write_plates_provenance(out_dir, inputs, args.code_commit, outputs, PLATE_COUNTS)
+    recorded = write_plates_provenance(
+        out_dir, inputs, args.code_commit, outputs, PLATE_COUNTS, LEGACY_ORA_FIGURES
+    )
     print(f"Recorded: {recorded}")
     return 0
 

@@ -775,7 +775,8 @@ def test_plate_two_rows_must_be_in_the_pooled_table() -> None:
 def test_plates_record_their_drawing_commit_and_inputs(tmp_path: Path) -> None:
     inputs = {"b.png": {"t/y.tsv": "2", "t/x.tsv": "1"}, "a.png": {}}
     outputs = {"b.png": "4", "a.png": "3"}
-    path = plates.write_plates_provenance(tmp_path, inputs, COMMIT, outputs, {"n": 17})
+    legacy = {"old": {"value": 1, "source": "source not found"}}
+    path = plates.write_plates_provenance(tmp_path, inputs, COMMIT, outputs, {"n": 17}, legacy)
     assert json.loads(path.read_text()) == {
         "script": "scripts/generate_tufte_plates.py",
         "code_commit": COMMIT,
@@ -784,7 +785,25 @@ def test_plates_record_their_drawing_commit_and_inputs(tmp_path: Path) -> None:
         "inputs": {"a.png": {}, "b.png": {"t/x.tsv": "1", "t/y.tsv": "2"}},
         "outputs": {"a.png": "3", "b.png": "4"},
         "counts": {"n": 17},
+        "legacy_figures": legacy,
     }
+
+
+def test_methods_plate_two_legacy_counts_name_their_sources() -> None:
+    """63,292 and 100,999 are typed into Methods Plate II with no input of the run (#1036):
+    the plate labels them legacy and the provenance says where each comes from."""
+    figures = plates.LEGACY_ORA_FIGURES
+    assert {key: f["drawn_as"] for key, f in figures.items()} == {
+        "legacy_rollup_enrichments": "63,292 Enrich.",
+        "legacy_rollup_false_depletions": "100,999 False Depl.",
+    }
+    # No committed file holds 63,292; it is not replaced by a guess
+    assert figures["legacy_rollup_enrichments"]["source"] == "source not found"
+    assert figures["legacy_rollup_false_depletions"]["source"].startswith(
+        "c75744aa:data/derived/depletion_summary_top10.txt"
+    )
+    assert all(f["plate"] == "methods_plate2_three_arm_architecture.png" for f in figures.values())
+    assert "not rerun" in plates.LEGACY_ORA_HEADER
 
 
 def test_plates_and_deck_cite_one_rerun() -> None:
@@ -4924,6 +4943,9 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
             "10\N{SUPERSCRIPT MINUS}\N{SUPERSCRIPT EIGHT}, 1 test)" in mp2_text
         )
         assert "1.56, p =" not in mp2_text
+        # The legacy bars are labelled as such (#1036)
+        assert "Legacy Rollup (pre-Oct. 2026, not rerun):" in mp2_text
+        assert "Legacy Assertion Rollup:" not in mp2_text
         assert "Pass conservative 344-trait\nBenjamini\N{EN DASH}Yekutieli q ≤ 0.05" in mp2_text
         assert "Aggregated across N = 908 unique studies" in mp2_text
         assert "344-trait BH/BY screen (fixes 0.354 screening bias)" in mp2_text
