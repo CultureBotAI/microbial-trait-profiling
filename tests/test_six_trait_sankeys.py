@@ -154,6 +154,10 @@ def test_main_writes_figures_links_and_provenance(
     increased = record["counts"]["figures"]["six_trait_sankey_increased"]
     assert increased["links"] == 4
     assert increased["memberships"] == 12
+    # The per-node counts the figure no longer prints (#2533)
+    nodes = increased["nodes"]
+    assert sum(node["links"] for node in nodes["conditions"].values()) == 4
+    assert sum(node["memberships"] for node in nodes["display_sites"].values()) == 12
     assert record["counts"]["figures"]["six_trait_sankey_decreased"]["links"] == 0
     assert drawn[0].startswith("Drawn: 4 of 4 links")
     assert set(record["outputs"]) | {st.PROVENANCE_NAME} == {p.name for p in out.iterdir()}
@@ -188,3 +192,37 @@ def test_draw_renders_the_merged_label_and_no_shade_scale(tmp_path: Path) -> Non
     assert "facultative (aerobe or anaerobe)" in text
     assert "shade" not in text
     assert "z-equivalent" not in text
+
+
+def test_draw_fills_the_slide_shape_with_one_line_labels(tmp_path: Path) -> None:
+    """The figure has the slide's wide shape, and its node labels are names alone; the
+    counts are in the provenance (#2533)."""
+    traits = st.six_traits(UNION, NAMES)
+    links = st.link_table(
+        _calls([("p1", "s1", "inc", "PD", COLUMNS[0]), ("p2", "s2", "inc", "PD", COLUMNS[0])]),
+        "inc",
+    )
+    png, svg = tmp_path / "f.png", tmp_path / "f.svg"
+    st.draw(links, traits, "inc", {"q": "0.001", "fold": "1.5"}, "Drawn: 1 of 1 links", png, svg)
+    header = png.read_bytes()[16:24]
+    width, height = int.from_bytes(header[:4], "big"), int.from_bytes(header[4:], "big")
+    assert (width, height) == (4200, 2200)
+    text = svg.read_text(encoding="utf-8")
+    assert "links=" not in text
+    assert "traits=" not in text
+
+
+def test_stack_scale_fits_rows_and_sites() -> None:
+    """Every condition's stack fits its row, and the body-site stacks fit the band with a
+    label's room between them (#2533)."""
+    links = pd.DataFrame(
+        {
+            "condition": ["A", "A", "B", "C"],
+            "display_site": ["Feces", "Feces", "Feces", "Oral"],
+            "width": [0.5, 0.5, 0.2, 0.1],
+        }
+    )
+    scale = st.stack_scale(links, n_conditions=3, n_sites=2)
+    row = (st.TOP - st.BOTTOM) / 3
+    assert 1.0 * scale <= 0.8 * row + 1e-9
+    assert 1.3 * scale + st.LABEL_ROOM <= st.TOP - st.BOTTOM + 1e-9
