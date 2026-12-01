@@ -132,8 +132,9 @@ def test_main_writes_figures_links_and_provenance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     drawn: list[str] = []
+    layouts: list[tuple[object, object]] = []
 
-    def fake(*args: object) -> None:
+    def fake(*args: object, **kwargs: object) -> dict[str, float]:
         note, png, svg = args[4], args[5], args[6]
         assert isinstance(note, str)
         assert isinstance(png, Path)
@@ -141,6 +142,9 @@ def test_main_writes_figures_links_and_provenance(
         png.write_bytes(b"png")
         svg.write_bytes(b"svg")
         drawn.append(note)
+        # Both figures get the same ribbon scale and width key (#2555)
+        layouts.append((kwargs["scale"], kwargs["width_key"]))
+        return {}
 
     monkeypatch.setattr(st, "draw", fake)
     ranked = _inputs(tmp_path)
@@ -165,6 +169,8 @@ def test_main_writes_figures_links_and_provenance(
     increased = record["counts"]["figures"]["six_trait_sankey_increased"]
     assert increased["links"] == 4
     assert increased["memberships"] == 12
+    assert len(set(map(repr, layouts))) == 1
+    assert record["layout"] == {"ribbon_scale": layouts[0][0], "width_key": layouts[0][1]}
     # The per-node counts the figure no longer prints (#2533)
     nodes = increased["nodes"]
     assert sum(node["links"] for node in nodes["conditions"].values()) == 4
@@ -237,3 +243,48 @@ def test_stack_scale_fits_rows_and_sites() -> None:
     row = (st.TOP - st.BOTTOM) / 3
     assert 1.0 * scale <= 0.8 * row + 1e-9
     assert 1.3 * scale + st.LABEL_ROOM <= st.TOP - st.BOTTOM + 1e-9
+
+
+def test_shared_layout_uses_one_scale_and_the_drawn_range() -> None:
+    """The smaller of the two figures' scales serves both, and the width key spans the
+    counts drawn (#2555)."""
+    one = pd.DataFrame(
+        {"condition": ["A", "B"], "display_site": ["Feces", "Oral"], "n_profiles": [2, 12]}
+    )
+    two = pd.DataFrame({"condition": ["A"], "display_site": ["Feces"], "n_profiles": [16]})
+    scale, key = st.shared_layout([one, two, one.iloc[0:0]])
+    sized = [t.assign(width=t["n_profiles"].map(st.ribbon_width)) for t in (one, two)]
+    assert scale == min(st.stack_scale(sized[0], 2, 2), st.stack_scale(sized[1], 1, 1))
+    assert key == [2, 6, 16]
+    assert st.shared_layout([one.iloc[0:0]]) == (1.0, [])
+
+
+def test_long_labels_shrink_to_fit() -> None:
+    """A name that would leave the canvas or reach the keys is drawn smaller (#2558)."""
+    assert st.fitted_font([(10.0, 200.0), (50.0, 200.0)], (4.0, 1000.0)) == 1.0
+    assert st.fitted_font([(-96.0, 200.0)], (4.0, 1000.0)) == pytest.approx(196.0 / 296.0)
+    assert st.fitted_font([(900.0, 1100.0)], (4.0, 1000.0)) == pytest.approx(0.5)
+
+
+def test_draw_shrinks_a_long_condition_name(tmp_path: Path) -> None:
+    """A real render with a 120-character condition: its column is drawn smaller, the other
+    column is not (#2558)."""
+    traits = st.six_traits(UNION, NAMES)
+    long_name = "A very long condition name " * 4 + "end"
+    links = st.link_table(
+        _calls(
+            [("p1", "s1", "inc", long_name, COLUMNS[0]), ("p2", "s2", "inc", long_name, COLUMNS[0])]
+        ),
+        "inc",
+    )
+    fonts = st.draw(
+        links,
+        traits,
+        "inc",
+        {"q": "0.001", "fold": "1.5"},
+        "Drawn: 1 of 1 links",
+        tmp_path / "f.png",
+        tmp_path / "f.svg",
+    )
+    assert fonts["condition_font"] < st.LABEL_FONT
+    assert fonts["site_font"] == st.LABEL_FONT

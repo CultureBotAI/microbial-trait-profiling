@@ -5944,7 +5944,7 @@ def _coenrichment_record(
         "code_commit": commit,
         "inputs": {"enrichment": {"path": "x", "sha256": enrichment}},
         "null": {"method": "curveball, both margins fixed", "draws": 1000},
-        "observed": {deck.COENRICHMENT_ALL: all_three},
+        "observed": {deck.COENRICHMENT_ALL: all_three, deck.COENRICHMENT_PAIR: 267},
         "correlations": {"spearman_hits_rho": 0.7645},
         "outputs": {"null_comparison.tsv": null_sha},
         "null_rows": {
@@ -5956,31 +5956,42 @@ def _coenrichment_record(
                 "null_high": "224.0",
                 "p_greater": "1.0",
                 "p_less": "0.000999000999000999",
-            }
+            },
+            deck.COENRICHMENT_PAIR: {
+                "groups": deck.COENRICHMENT_PAIR,
+                "observed": "267",
+                "null_mean": "215.214",
+                "null_low": "202.975",
+                "null_high": "228.0",
+                "p_greater": "0.000999000999000999",
+                "p_less": "1.0",
+            },
         },
     }
 
 
 def test_guild_sankey_caveat_quotes_the_coenrichment_null() -> None:
-    """Slide 44's caveat says the all-three overlap is fewer than the #2506 null expects,
-    from the test's own table, and keeps its other sentences (#2542)."""
+    """Slide 44's caveat states the #2506 result for the all-three overlap and for the
+    aerobe+facultative overlap it quotes, from the test's own table, with p as a bound at the
+    floor of the draws, and draws no cause from it (#2542, #2554, #2556)."""
     caveat = deck.guild_sankey_text(_guild_record(), _coenrichment_record())["caveat"]
     assert (
         "and 120 profiles are enriched for all three groups. Under a null that keeps every "
         "profile's and every trait's number of significant calls (1,000 curveball draws, "
-        "#2506), 211 (95% 198\N{EN DASH}224) all-three profiles are expected, so 120 is fewer than "
-        "expected (one-sided p = 0.001)" in caveat
+        "#2506), the 120 all-three profiles are fewer than the 211 (95% 198\N{EN DASH}224) "
+        "expected (one-sided p ≤ 0.001), and the 267 aerobe+facultative profiles are more "
+        "than the 215 (95% 203\N{EN DASH}228) expected (one-sided p ≤ 0.001). The "
+        "facultative panel" in caveat
     )
-    assert (
-        "(Spearman \N{GREEK SMALL LETTER RHO} = 0.76), not with a joint oxygen pattern. "
-        "The facultative panel" in caveat
-    )
+    assert "joint oxygen" not in caveat
+    assert "Spearman" not in caveat
     assert "curveball" not in deck.guild_sankey_text(_guild_record())["caveat"]
     above = _coenrichment_record(all_three=230)
     above["null_rows"][deck.COENRICHMENT_ALL]["p_greater"] = "0.002"
-    assert "so 230 is more than expected (one-sided p = 0.002)" in deck.coenrichment_text(above)
+    assert "the 230 all-three profiles are more than the 211" in deck.coenrichment_text(above)
+    assert "expected (one-sided p = 0.002), and" in deck.coenrichment_text(above)
     inside = _coenrichment_record(all_three=210)
-    assert "so 210 is within the null range" in deck.coenrichment_text(inside)
+    assert "the 210 all-three profiles are within the 211 (95%" in deck.coenrichment_text(inside)
 
 
 def test_coenrichment_problems_tie_the_test_to_the_sankeys(tmp_path: Path) -> None:
@@ -6005,6 +6016,11 @@ def test_coenrichment_problems_tie_the_test_to_the_sankeys(tmp_path: Path) -> No
         "its all-three count (121) is not the Sankeys' (120)",
         f"{deck.COENRICHMENT_NULL}: not the file that was written",
     ]
+    other_pair = _coenrichment_record(null_sha=null_sha)
+    other_pair["observed"][deck.COENRICHMENT_PAIR] = 266
+    assert deck.coenrichment_problems(tmp_path, other_pair, guild) == [
+        "its aerobe+facultative count (266) is not the Sankeys' (267)"
+    ]
 
 
 def test_coenrichment_record_reads_the_null_table(tmp_path: Path) -> None:
@@ -6019,6 +6035,9 @@ def test_coenrichment_record_reads_the_null_table(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="null"):
         deck.coenrichment_record(tmp_path)
     path.write_text(json.dumps(record))
+    # A record without its null table says how to remake it (#2560)
+    with pytest.raises(FileNotFoundError, match="just oxygen-coenrichment"):
+        deck.coenrichment_record(tmp_path)
     header = list(rows[deck.COENRICHMENT_ALL])
     (tmp_path / deck.COENRICHMENT_NULL).write_text(
         "\t".join(header) + "\n" + "\t".join(rows[deck.COENRICHMENT_ALL][k] for k in header) + "\n"

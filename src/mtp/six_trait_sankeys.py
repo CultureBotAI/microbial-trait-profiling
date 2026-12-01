@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import math
 import shutil
 import sys
 import tempfile
@@ -287,6 +288,42 @@ def stack_scale(links: pd.DataFrame, n_conditions: int, n_sites: int) -> float:
     return max(min(by_condition, by_site), 0.0)
 
 
+def shared_layout(tables: Sequence[pd.DataFrame]) -> tuple[float, list[int]]:
+    """One ribbon scale for the increased and decreased figures, so a width means the same
+    number of profiles on both slides, and the width key's counts from the links drawn: the
+    least, the most and their geometric mean (#2555)."""
+    drawn = [table for table in tables if not table.empty]
+    if not drawn:
+        return 1.0, []
+    scales = [
+        stack_scale(
+            table.assign(width=table["n_profiles"].map(ribbon_width)),
+            table["condition"].nunique(),
+            table["display_site"].nunique(),
+        )
+        for table in drawn
+    ]
+    counts = pd.concat([table["n_profiles"] for table in drawn])
+    low, high = int(counts.min()), int(counts.max())
+    return min(scales), sorted({low, round(math.sqrt(low * high)), high})
+
+
+def fitted_font(extents: Sequence[tuple[float, float]], room: tuple[float, float]) -> float:
+    """The factor that fits every label of a column, given each label's left and right
+    edges and the column's room, both in pixels; 1 when all fit (#2558)."""
+    left, right = room
+    factor = 1.0
+    for x0, x1 in extents:
+        width = x1 - x0
+        if width <= 0:
+            continue
+        if x0 < left:
+            factor = min(factor, (x1 - left) / width)
+        if x1 > right:
+            factor = min(factor, (right - x0) / width)
+    return max(factor, 0.1)
+
+
 def draw(
     links: pd.DataFrame,
     traits: Sequence[Trait],
@@ -295,9 +332,13 @@ def draw(
     drawn_note: str,
     png: Path,
     svg: Path,
-) -> None:
+    scale: float | None = None,
+    width_key: Sequence[int] | None = None,
+) -> dict[str, float]:
     """PR #315's figure: conditions left, body-site groups right, stacked trait ribbons, in
-    the slide's wide shape with the trait and width keys inside the figure (#2533)."""
+    the slide's wide shape with the trait and width keys inside the figure (#2533). The
+    ribbon scale and width key are shared by both figures when given (#2555). Returns the
+    label sizes used, smaller than LABEL_FONT only when a name would not fit (#2558)."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -313,7 +354,7 @@ def draw(
     ax.axis("off")
     ax.text(
         1.0,
-        98.5,
+        98.8,
         f"Six Table 1 traits: ORA enrichment in {word} profiles, by condition and body site",
         fontsize=TITLE_FONT,
         fontweight="bold",
@@ -322,11 +363,15 @@ def draw(
     )
     ax.text(
         1.0,
-        94.3,
+        95.4,
         f"Colour = trait; ribbon width = {word} profiles ORA-enriched for the trait "
         f"(BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}). {drawn_note}\n"
+        f"Shown: the {MAX_CONDITIONS} conditions with the most supported profiles, and any "
+        f"tied with the last; a link needs ≥ {MIN_PROFILES} enriched profiles from "
+        f"≥ {MIN_STUDIES} study.\n"
         "Profile-level ORA: how often a signature's reported taxa carry the annotation "
-        "relative to the background, not organism abundance.",
+        "relative to the background, not organism abundance, pathway activity or disease "
+        "causation.",
         fontsize=NOTE_FONT,
         color="#333333",
         va="top",
@@ -337,7 +382,7 @@ def draw(
         fig.savefig(png, dpi=200)
         fig.savefig(svg)
         plt.close(fig)
-        return
+        return {"condition_font": LABEL_FONT, "site_font": LABEL_FONT}
 
     ax.text(
         X_CONDITION - 1.5, 86.5, "Condition", fontsize=HEADER_FONT, fontweight="bold", ha="right"
@@ -348,7 +393,10 @@ def draw(
     sites = sorted(site_totals.index, key=lambda s: (-int(site_totals[s]), s))
     links = links.copy()
     links["width"] = links["n_profiles"].map(ribbon_width)
-    scale = stack_scale(links, len(conditions), len(sites))
+    if scale is None:
+        scale = stack_scale(links, len(conditions), len(sites))
+    if width_key is None:
+        width_key = shared_layout([links])[1]
     links["width"] = links["width"] * scale
     links["_id"] = range(len(links))
     links["c_idx"] = links["condition"].map({c: i for i, c in enumerate(conditions)})
@@ -404,20 +452,33 @@ def draw(
             )
         )
 
+    labels: dict[str, list[Any]] = {"right": [], "left": []}
     for names, centre, widths, x, ha in (
         (conditions, cond_y, cond_w, X_CONDITION, "right"),
         (sites, site_y, site_w, X_SITE, "left"),
     ):
         for name in names:
             node(x, centre[name], max(float(widths[name]), 0.4))
-            ax.text(
-                x - 1.5 if ha == "right" else x + 1.5,
-                centre[name],
-                name.replace(chr(10), " "),
-                ha=ha,
-                va="center",
-                fontsize=LABEL_FONT,
+            labels[ha].append(
+                ax.text(
+                    x - 1.5 if ha == "right" else x + 1.5,
+                    centre[name],
+                    name.replace(chr(10), " "),
+                    ha=ha,
+                    va="center",
+                    fontsize=LABEL_FONT,
+                )
             )
+    # A name too long for its column is drawn smaller, with the rest of its column, rather
+    # than cut at the canvas edge or run into the keys (#2558)
+    x_key = 81.0
+    canvas_right = ax.transData.transform((x_key - 1.0, 0.0))[0]
+    fonts = {}
+    for ha, room in (("right", (4.0, canvas_right)), ("left", (4.0, canvas_right))):
+        extents = [(box.x0, box.x1) for box in (text.get_window_extent() for text in labels[ha])]
+        fonts[ha] = LABEL_FONT * fitted_font(extents, room)
+        for text in labels[ha]:
+            text.set_fontsize(fonts[ha])
 
     def ribbon(x0: float, lo0: float, hi0: float, x1: float, lo1: float, hi1: float) -> Any:
         dx = (x1 - x0) * 0.5
@@ -460,7 +521,6 @@ def draw(
 
     # The keys sit inside the figure, right of the body-site labels (#2533). A plain colour
     # key: every significant call saturated PR #315's shade scale (#2527)
-    x_key = 81.0
     ax.text(x_key, 86.5, "Trait", fontsize=HEADER_FONT, fontweight="bold")
     for i, trait in enumerate(traits):
         y = 82.0 - i * 4.2
@@ -470,14 +530,17 @@ def draw(
         ax.text(x_key + 2.2, y, trait.label, fontsize=LEGEND_FONT, va="center")
     y_width = 82.0 - len(traits) * 4.2 - 3.0
     ax.text(x_key, y_width, "Ribbon width", fontsize=HEADER_FONT, fontweight="bold")
-    for i, n in enumerate((2, 10, 50)):
+    for i, n in enumerate(width_key):
         y = y_width - 4.5 - i * 4.0
         width = ribbon_width(n) * scale
         ax.add_patch(patches.Rectangle((x_key, y - width / 2), 3.0, width, facecolor="#555555"))
-        ax.text(x_key + 3.8, y, f"{n} profiles", va="center", fontsize=LEGEND_FONT)
+        ax.text(
+            x_key + 3.8, y, f"{n} profile{'s' if n != 1 else ''}", va="center", fontsize=LEGEND_FONT
+        )
     fig.savefig(png, dpi=200)
     fig.savefig(svg)
     plt.close(fig)
+    return {"condition_font": fonts["right"], "site_font": fonts["left"]}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -549,6 +612,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     staging = Path(
         tempfile.mkdtemp(prefix=f".{output_dir.name}.", suffix=".partial", dir=output_dir.parent)
     )
+    # One ribbon scale and width key for both figures (#2555)
+    scale, width_key = shared_layout([drawn for _stem, drawn in tables.values()])
     try:
         written = []
         for direction, (stem, drawn) in tables.items():
@@ -566,6 +631,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 note,
                 staging / f"{stem}.png",
                 staging / f"{stem}.svg",
+                scale=scale,
+                width_key=width_key,
             )
             written += [
                 staging / f"{stem}_links.tsv",
@@ -590,6 +657,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "max_conditions": MAX_CONDITIONS,
             },
             "traits": [{"column": t.column, "label": t.label, "color": t.color} for t in traits],
+            # Shared by both figures: plot units per ribbon_width unit, and the key (#2555)
+            "layout": {"ribbon_scale": scale, "width_key": width_key},
             "counts": {"input": counts, "figures": figures},
             "outputs": {p.name: sha256(p) for p in written},
             "versions": {

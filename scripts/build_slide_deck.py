@@ -3914,33 +3914,50 @@ def coenrichment_record(repo: Path | None = None) -> dict[str, Any]:
     missing = [key for key in COENRICHMENT_RECORD_KEYS if key not in record]
     if missing:
         raise ValueError(f"{path} lacks {missing}: rerun `just oxygen-coenrichment` (#2542)")
-    with (root / COENRICHMENT_NULL).open(encoding="utf-8", newline="") as handle:
+    table = root / COENRICHMENT_NULL
+    if not table.exists():
+        raise FileNotFoundError(
+            f"missing {table}: rerun `just oxygen-coenrichment <ORA table>` (#2506, #2560)"
+        )
+    with table.open(encoding="utf-8", newline="") as handle:
         record["null_rows"] = {row["groups"]: row for row in csv.DictReader(handle, delimiter="\t")}
     return record
 
 
-def coenrichment_text(record: Mapping[str, Any]) -> str:
-    """Slide 44's sentence on the all-three overlap against the #2506 null (#2542)."""
-    row = record["null_rows"][COENRICHMENT_ALL]
+COENRICHMENT_PAIR = "aerobe+facultative"
+
+
+def null_phrase(row: Mapping[str, str], name: str, draws: int) -> str:
+    """One group combination's count against the #2506 null: fewer, more or within its 95%
+    range, with the one-sided p, written as a bound at the least p the draws can give
+    (#2542, #2554, #2556)."""
     observed = int(row["observed"])
     low, high = float(row["null_low"]), float(row["null_high"])
+    expected = f"{float(row['null_mean']):.0f} (95% {low:.0f}\N{EN DASH}{high:.0f}) expected"
+
+    def p_text(value: float) -> str:
+        floor = 1 / (draws + 1)
+        return f"p ≤ {1 / draws:.3g}" if value <= floor * (1 + 1e-9) else f"p = {value:.3f}"
+
+    head = f"the {observed:,} {name} profiles are"
     if observed < low:
-        relation, p_value = "fewer than expected", float(row["p_less"])
-    elif observed > high:
-        relation, p_value = "more than expected", float(row["p_greater"])
-    else:
-        relation, p_value = (
-            "within the null range",
-            min(float(row["p_less"]), float(row["p_greater"])),
-        )
-    rho = float(record["correlations"]["spearman_hits_rho"])
+        return f"{head} fewer than the {expected} (one-sided {p_text(float(row['p_less']))})"
+    if observed > high:
+        return f"{head} more than the {expected} (one-sided {p_text(float(row['p_greater']))})"
+    return f"{head} within the {expected}"
+
+
+def coenrichment_text(record: Mapping[str, Any]) -> str:
+    """Slide 44's sentence on the all-three overlap and the aerobe+facultative overlap it
+    quotes, each against the #2506 null; it states the test's result, not a cause (#2542,
+    #2554)."""
+    draws = int(record["null"]["draws"])
+    rows = record["null_rows"]
     return (
         "Under a null that keeps every profile's and every trait's number of significant "
-        f"calls ({int(record['null']['draws']):,} curveball draws, #2506), "
-        f"{float(row['null_mean']):.0f} (95% {low:.0f}\N{EN DASH}{high:.0f}) all-three "
-        f"profiles are expected, so {observed:,} is {relation} (one-sided p = {p_value:.3f}); "
-        "the overlap rises with a signature's number of significant traits (Spearman "
-        f"\N{GREEK SMALL LETTER RHO} = {rho:.2f}), not with a joint oxygen pattern."
+        f"calls ({draws:,} curveball draws, #2506), "
+        f"{null_phrase(rows[COENRICHMENT_ALL], 'all-three', draws)}, and "
+        f"{null_phrase(rows[COENRICHMENT_PAIR], 'aerobe+facultative', draws)}."
     )
 
 
@@ -3957,12 +3974,16 @@ def coenrichment_problems(
     enrichment = record.get("inputs", {}).get("enrichment", {}).get("sha256")
     if enrichment != guild.get("inputs", {}).get("enrichment", {}).get("sha256"):
         found.append("not run on the ORA table the oxygen-group Sankeys were drawn from")
-    observed = record.get("observed", {}).get(COENRICHMENT_ALL)
-    if observed != guild.get("counts", {}).get("overlap", {}).get("all"):
-        found.append(
-            f"its all-three count ({observed}) is not the Sankeys' "
-            f"({guild.get('counts', {}).get('overlap', {}).get('all')})"
-        )
+    overlap = guild.get("counts", {}).get("overlap", {})
+    for key, sankey_key, name in (
+        (COENRICHMENT_ALL, "all", "all-three"),
+        (COENRICHMENT_PAIR, COENRICHMENT_PAIR, COENRICHMENT_PAIR),
+    ):
+        observed = record.get("observed", {}).get(key)
+        if observed != overlap.get(sankey_key):
+            found.append(
+                f"its {name} count ({observed}) is not the Sankeys' ({overlap.get(sankey_key)})"
+            )
     table = repo / COENRICHMENT_NULL
     name = COENRICHMENT_NULL.removeprefix(COENRICHMENT_DIR)
     if not table.exists() or sha256_file(table) != record.get("outputs", {}).get(name):
