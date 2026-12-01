@@ -7167,6 +7167,26 @@ def test_aerobe_v2_specificity_agrees_with_the_analysis_tables() -> None:
         assert specific == (call == "yes"), figure
 
 
+# --------------------------------------------------------------- Plate file names (#2459)
+
+
+def test_plates_two_and_seven_are_named_without_the_317_trait_run() -> None:
+    """The plates show the 342-trait screen; their records under the old names carry over."""
+    assert plates.PLATE2_FILE == "tufte_plate2_trait_guild_dichotomy.png"
+    assert plates.PLATE7_FILE == "tufte_plate7_three_arm_trait_concordance.png"
+    for name in (plates.PLATE2_FILE, plates.PLATE7_FILE):
+        assert "317" not in name
+    old = {
+        f"{deck.PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": plates.PLATE2_FILE,
+        f"{deck.PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": plates.PLATE7_FILE,
+    }
+    for path, name in old.items():
+        assert deck.RENAMED_FIGURES[path] == f"{deck.PLATES_DIR}{name}"
+    source = (REPO / "scripts" / "build_slide_deck.py").read_text(encoding="utf-8")
+    assert source.count("tufte_plate2_trait_guild_dichotomy.png") == 2
+    assert source.count("tufte_plate7_three_arm_trait_concordance.png") == 2
+
+
 # --------------------------------------------------------------- Plate 2 rows (#2548)
 
 
@@ -7247,7 +7267,7 @@ def test_plate_two_figure_states_what_it_draws(
         plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
     )
     plates.PLATE_COUNTS.clear()
-    plates.build_plate2(tmp_path, tmp_path)
+    assert plates.build_plate2(tmp_path, tmp_path).name == plates.PLATE2_FILE
     n_bh = len(plates.PLATE2_TRAIT_ROWS) - 4
     assert dict(plates.PLATE_COUNTS) == {"plate2_bh_rows": n_bh, "plate2_comparators": 4}
     fig = closed.pop()

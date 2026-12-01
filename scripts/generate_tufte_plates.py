@@ -95,6 +95,11 @@ TEAL_ACCENT = "#157a6e"
 PURPLE_ACCENT = "#6a4c93"
 
 
+# Plate II's and VII's outputs. They were named for the 317-trait run until the plates
+# showed the 342-trait screen (#2459); the deck maps the old names' records to these.
+PLATE2_FILE = "tufte_plate2_trait_guild_dichotomy.png"
+PLATE7_FILE = "tufte_plate7_three_arm_trait_concordance.png"
+
 # The files the plate being drawn reads; main() records them with their hashes (#637).
 INPUTS_READ: set[Path] = set()
 # Counts the plates draw that the deck's slide text quotes (#640).
@@ -2628,7 +2633,7 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
         linespacing=1.5,
     )
 
-    out_path = out_dir / "tufte_plate2_317_trait_guild_dichotomy.png"
+    out_path = out_dir / PLATE2_FILE
     fig.savefig(out_path, dpi=220)
     fig.savefig(out_path.with_suffix(".svg"))
     plt.close(fig)
@@ -4802,7 +4807,7 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
         color=MUTED,
     )
 
-    out_path = out_dir / "tufte_plate7_three_arm_317_trait_concordance.png"
+    out_path = out_dir / PLATE7_FILE
     fig.savefig(out_path, dpi=220)
     fig.savefig(out_path.with_suffix(".svg"))
     plt.close(fig)
