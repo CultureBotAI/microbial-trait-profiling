@@ -61,9 +61,13 @@ Regenerate the full backing tables using the recipe in
 `data/derived/table1_taxon_influence/`.
 
 The contribution ledger contains 73,081 reported/source/trait rows and 12,154
-supporting KG edge records; neither is a patient or organism count. Shared fractions
-retain 2,202 pairs from 922 studies. The native Noel convention starts from all
-2,257 pairs / 932 studies: 55 pairs have a zero full total in at least one arm.
+supporting KG edge records; neither is a patient or organism count. In this
+`190-v2` run, on the `off`-scope matrix it read, shared fractions retain 2,202
+pairs from 922 studies. The native Noel convention starts from all 2,257 pairs /
+932 studies: 55 pairs have a zero full total in at least one arm. These are that
+run's counts, not the final rerun's: on the final rerun's `phenotype` matrix
+(`dd20b920…`) the same zero-total exclusion removes 43 pairs and leaves 2,214
+pairs from 923 studies, and this summary has not been rerun on it.
 The complete output contains 2,700 scenario/scope/representation/feature rows.
 
 Pooled shared fraction mean contrasts below are **percentage points**, with
