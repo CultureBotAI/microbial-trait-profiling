@@ -103,24 +103,33 @@ PLATE7_FILE = "tufte_plate7_three_arm_trait_concordance.png"
 # Methods Plate II's legacy-rollup bars carry two counts from before the rerun that no
 # table in the run reproduces (#1036). The plate labels them as legacy figures, and the
 # plates' provenance records where each comes from, or that its source was not found.
+# Neither has a known date, threshold or shared trait universe, so the plate claims none:
+# 63,292 is marked as having no recorded source, and 100,999 is what its source calls it,
+# the depletion calls of an earlier 317-trait run, not "false" ones (#2562).
 LEGACY_ORA_FIGURES: dict[str, dict[str, Any]] = {
     "legacy_rollup_enrichments": {
         "value": 63292,
-        "drawn_as": "63,292 Enrich.",
+        "drawn_as": "63,292 Enrich. (no recorded source)",
         "plate": "methods_plate2_three_arm_architecture.png",
         "source": "source not found",
-        "searched": "git log --all -S'63,292' finds only 451fdfef (2026-10-18), which "
-        "imported this generator from data/derived with the number already in it",
+        "scope": "unknown",
+        "searched": "git log --all -S'63,292' and -S'63292', before the #2548 branch: only "
+        "451fdfef (2026-10-18), which imported this generator from data/derived with the "
+        "number already in it, carries the count; the other -S'63292' hits are unrelated "
+        "digit runs inside floats or byte sizes",
     },
-    "legacy_rollup_false_depletions": {
+    "legacy_rollup_depletion_calls": {
         "value": 100999,
-        "drawn_as": "100,999 False Depl.",
+        "drawn_as": "100,999 Depl. calls (317 traits)",
         "plate": "methods_plate2_three_arm_architecture.png",
         "source": "c75744aa:data/derived/depletion_summary_top10.txt (2026-08-31), "
         '"Total Depleted Traits across all profiles: 100,999"',
+        "source_label": "Total Depleted Traits across all profiles",
+        "scope": "317 traits (the source's next line: 'Functional scope: 317 "
+        "metabolic/physiological traits analyzed')",
     },
 }
-LEGACY_ORA_HEADER = "Legacy Rollup (pre-Oct. 2026, not rerun):"
+LEGACY_ORA_HEADER = "Legacy Rollup (not rerun):"
 
 # The files the plate being drawn reads; main() records them with their hashes (#637).
 INPUTS_READ: set[Path] = set()
@@ -1553,7 +1562,7 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     ax.text(
         50.7,
         48.95,
-        LEGACY_ORA_FIGURES["legacy_rollup_false_depletions"]["drawn_as"],
+        LEGACY_ORA_FIGURES["legacy_rollup_depletion_calls"]["drawn_as"],
         fontsize=7.3,
         fontweight="bold",
         color=INC_COLOR,

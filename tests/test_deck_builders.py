@@ -793,17 +793,23 @@ def test_methods_plate_two_legacy_counts_name_their_sources() -> None:
     """63,292 and 100,999 are typed into Methods Plate II with no input of the run (#1036):
     the plate labels them legacy and the provenance says where each comes from."""
     figures = plates.LEGACY_ORA_FIGURES
+    # 63,292 is marked as having no source; 100,999 is what its source calls it, the
+    # depletion calls of a 317-trait run, not "false" depletions (#2562)
     assert {key: f["drawn_as"] for key, f in figures.items()} == {
-        "legacy_rollup_enrichments": "63,292 Enrich.",
-        "legacy_rollup_false_depletions": "100,999 False Depl.",
+        "legacy_rollup_enrichments": "63,292 Enrich. (no recorded source)",
+        "legacy_rollup_depletion_calls": "100,999 Depl. calls (317 traits)",
     }
     # No committed file holds 63,292; it is not replaced by a guess
     assert figures["legacy_rollup_enrichments"]["source"] == "source not found"
-    assert figures["legacy_rollup_false_depletions"]["source"].startswith(
-        "c75744aa:data/derived/depletion_summary_top10.txt"
-    )
+    assert figures["legacy_rollup_enrichments"]["scope"] == "unknown"
+    depletions = figures["legacy_rollup_depletion_calls"]
+    assert depletions["source"].startswith("c75744aa:data/derived/depletion_summary_top10.txt")
+    assert depletions["source_label"] == "Total Depleted Traits across all profiles"
+    assert depletions["scope"].startswith("317 traits")
     assert all(f["plate"] == "methods_plate2_three_arm_architecture.png" for f in figures.values())
-    assert "not rerun" in plates.LEGACY_ORA_HEADER
+    # The header claims no date the record cannot support
+    assert plates.LEGACY_ORA_HEADER == "Legacy Rollup (not rerun):"
+    assert all("False" not in f["drawn_as"] for f in figures.values())
 
 
 def test_plates_and_deck_cite_one_rerun() -> None:
@@ -4912,6 +4918,19 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
                 and abs(p.get_x() - 3.3) < 1e-3
                 and abs(p.get_y() - 68.5) < 1e-3
             ).get_window_extent()
+            # The legacy labels fit the comparison box (#2562)
+            ora_box = next(
+                p
+                for p in ax_mp2.patches
+                if isinstance(p, plates.mpatches.FancyBboxPatch)
+                and abs(p.get_x() - 36.55) < 1e-3
+                and abs(p.get_y() - 38.5) < 1e-3
+            ).get_window_extent()
+            for figure in plates.LEGACY_ORA_FIGURES.values():
+                label = next(
+                    t for t in ax_mp2.texts if t.get_text() == figure["drawn_as"]
+                ).get_window_extent()
+                assert ora_box.x0 <= label.x0 <= label.x1 <= ora_box.x1
             for prefix in ("1. Compositional Normalization", "share of retained trait counts"):
                 box = next(
                     t for t in ax_mp2.texts if t.get_text().startswith(prefix)
@@ -4944,7 +4963,10 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         )
         assert "1.56, p =" not in mp2_text
         # The legacy bars are labelled as such (#1036)
-        assert "Legacy Rollup (pre-Oct. 2026, not rerun):" in mp2_text
+        assert "Legacy Rollup (not rerun):" in mp2_text
+        assert "pre-Oct." not in mp2_text
+        assert "100,999 Depl. calls (317 traits)" in mp2_text
+        assert "63,292 Enrich. (no recorded source)" in mp2_text
         assert "Legacy Assertion Rollup:" not in mp2_text
         assert "Pass conservative 344-trait\nBenjamini\N{EN DASH}Yekutieli q ≤ 0.05" in mp2_text
         assert "Aggregated across N = 908 unique studies" in mp2_text
@@ -4954,7 +4976,9 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         assert "344 Biological Traits" in mp2_text
         assert "Cellulose ↓ nominal p=4.1e-06 (1/5 tests)" in mp2_text
         assert "5,829" not in mp2_text
-        assert "317" not in mp2_text
+        # The only 317 on the plate is the legacy bar's scope (#2562)
+        legacy = plates.LEGACY_ORA_FIGURES["legacy_rollup_depletion_calls"]["drawn_as"]
+        assert "317" not in mp2_text.replace(legacy, "")
     finally:
         real_close(mp2_fig)
 
