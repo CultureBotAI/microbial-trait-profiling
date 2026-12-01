@@ -2386,7 +2386,9 @@ PLATE2_COMPARATORS = (
     "METPO:2000006|CHEBI:16634",
     "METPO:2000103|pathways:nitrate_reduction",
 )
-PLATE2_COMPARATOR_LABEL = "not BH-significant (comparators)"
+# Selection is by the pooled study test: a comparator can pass study BH in one stratum, as
+# three do in Feces, so the label names the pooled test (#2561).
+PLATE2_COMPARATOR_LABEL = "comparators: not significant in the pooled study test"
 
 
 def study_bh_survivors(rows: Mapping[str, Mapping[str, str]]) -> list[str]:

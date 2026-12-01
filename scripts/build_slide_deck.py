@@ -1629,15 +1629,16 @@ def pooled_study_bh_count(metrics: Mapping[str, Any]) -> int | None:
 
 def plate_two_selection_reason(metrics: dict[str, Any]) -> str:
     """What Plate II draws: every pooled study-BH trait and the comparators the plates
-    record (#2548)."""
+    record (#2548). A comparator is selected on the pooled test and may pass study BH in a
+    stratum, so the text names the pooled test (#2561)."""
     passing = len(study_bh_rows(metrics["paired_contrasts"]["pooled"]))
     comparators = metrics["plate_counts"].get("plate2_comparators")
     return (
         "Tufte small-multiples forest plot of all "
         f"{plural(passing, 'pooled study-BH trait')} (study q ≤ 0.05) plus "
-        f"{'?' if comparators is None else plural(comparators, 'comparator')} that "
-        f"{'does' if comparators == 1 else 'do'} not pass study BH, drawn in a separate block, "
-        "across 4 anatomical strata."
+        f"{'?' if comparators is None else plural(comparators, 'comparator')} not significant "
+        "in the pooled study test (study q > 0.05), drawn in a separate block, across 4 "
+        "anatomical strata."
     )
 
 

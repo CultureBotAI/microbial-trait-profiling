@@ -2605,11 +2605,11 @@ def test_plate_two_selection_reason_states_the_drawn_rows() -> None:
     }
     assert deck.plate_two_selection_reason(metrics) == (
         "Tufte small-multiples forest plot of all 2 pooled study-BH traits (study q ≤ 0.05) "
-        "plus 4 comparators that do not pass study BH, drawn in a separate block, across 4 "
-        "anatomical strata."
+        "plus 4 comparators not significant in the pooled study test (study q > 0.05), drawn "
+        "in a separate block, across 4 anatomical strata."
     )
     metrics["plate_counts"] = {}
-    assert "plus ? that do not pass" in deck.plate_two_selection_reason(metrics)
+    assert "plus ? not significant in the pooled" in deck.plate_two_selection_reason(metrics)
 
 
 def test_pr173_maps_are_read_from_its_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -7300,6 +7300,9 @@ def test_plate_two_figure_states_what_it_draws(
         assert any(f"({n_bh} study-BH rows + 4 comparators)" in t.get_text() for t in fig.texts)
         y_of = {t.get_text(): t.get_position()[1] for t in fig.axes[0].texts}
         # The comparator block's label sits between the last survivor and the comparators
+        # The block is selected on the pooled test, not on every stratum's (#2561)
+        assert "pooled study test" in plates.PLATE2_COMPARATOR_LABEL
+        assert "BH-significant" not in plates.PLATE2_COMPARATOR_LABEL
         assert y_of["Acetogenesis"] > y_of[plates.PLATE2_COMPARATOR_LABEL]
         assert y_of[plates.PLATE2_COMPARATOR_LABEL] > y_of["Obligately aerobic"]
         for check_dpi in (100, 220):
