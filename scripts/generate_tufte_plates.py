@@ -1957,6 +1957,11 @@ def plate1_summary(
     }
 
 
+def plate1_callout(name: str, q: float) -> str:
+    """Panel B's right-hand callout for one Table 1 trait, at most 31 characters a line."""
+    return textwrap.fill(f"{name} · q={fmt_p(q)}", width=31)
+
+
 def plate1_subtitle(summary: Mapping[str, Any]) -> str:
     """Panel B's verdict on each scale, e.g. 'All 6 pass Scales 1-4; 2 pass Scale 5 (...)'."""
     survivors = summary["survivors"]
@@ -2010,7 +2015,7 @@ def build_plate1(repo: Path, out_dir: Path) -> Path:
 
     fig = plt.figure(figsize=(16.0, 9.0), facecolor=BG_COLOR)
     gs = fig.add_gridspec(
-        1, 2, width_ratios=[0.78, 1.42], wspace=0.18, left=0.145, right=0.985, top=0.84, bottom=0.13
+        1, 2, width_ratios=[0.78, 1.42], wspace=0.17, left=0.15, right=0.985, top=0.84, bottom=0.13
     )
 
     ax_funnel = fig.add_subplot(gs[0, 0])
@@ -2210,8 +2215,10 @@ def build_plate1(repo: Path, out_dir: Path) -> Path:
 
         # Clean right-hand legend callouts with leader lines from Scale 6
         ry = right_y_Explicit[tid]
+        # One trait name per callout, q after a separator (no nested parentheses); a long
+        # name such as the merged facultative label wraps to fit the plate (#2445, #2549)
         ax_slope.annotate(
-            f"{tdisp} (q={fmt_p(wilc_q)})",
+            plate1_callout(tdisp, wilc_q),
             xy=(len(scales) - 1, y_vals[-1]),
             xytext=(len(scales) - 0.85, ry),
             fontsize=7.7,
@@ -3179,7 +3186,10 @@ def build_plate4(repo: Path, out_dir: Path) -> Path:
     ):
         row = by_eco.get((condition, eco_labels[key]), {})
         shown = "Ecological Composite" if key == composite else table1_display(key, labels[key])
-        lead_specs.append((condition, key, f"{short} · {shown} {lead_arrow(row)}"))
+        # A long merged label wraps, so it stays clear of Panel A (#2549)
+        lead_specs.append(
+            (condition, key, textwrap.fill(f"{short} · {shown} {lead_arrow(row)}", width=34))
+        )
     # The sizes its slide quotes (#704)
     PLATE_COUNTS.update(
         {
@@ -3945,7 +3955,8 @@ def build_plate6(repo: Path, out_dir: Path) -> Path:
         and int(r[COVERAGE_TOTAL_TAXA_COL]) > 0
     ]
     y_rk = np.arange(len(ranks_keep))[::-1]
-    ax_rank.set_ylim(-0.5, max(len(ranks_keep) - 0.3, 0.5))
+    # A band below the last rank holds the legend, clear of every point and label (#2549)
+    ax_rank.set_ylim(-1.25, max(len(ranks_keep) - 0.3, 0.5))
     ax_rank.set_xlim(38, 132)
     ax_rank.set_xticks([40, 60, 80, 100])
 
@@ -4010,7 +4021,13 @@ def build_plate6(repo: Path, out_dir: Path) -> Path:
         pad=8,
     )
     ax_rank.legend(
-        loc="lower left", frameon=True, facecolor=PANEL_BG, edgecolor=MID_RULE, fontsize=7.2
+        loc="lower center",
+        ncol=2,
+        frameon=True,
+        facecolor=PANEL_BG,
+        edgecolor=MID_RULE,
+        fontsize=7.2,
+        borderaxespad=0.3,
     )
     despine(ax_rank)
 

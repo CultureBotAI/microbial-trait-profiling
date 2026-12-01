@@ -1531,6 +1531,57 @@ def test_slide_eight_says_whether_the_mucosa_stratum_is_shown() -> None:
     assert deck.crc_mucosa_shown({"oxygen_switch": rows}) == "the second is among the strata shown"
 
 
+def test_plate_one_callouts_fit_the_plate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The merged facultative callout ran off the right edge (#2445, #2549)."""
+    pooled, feces, sign, contrasts, wilcoxon = _plate_one_tables(halophily_selected=True)
+    wilcoxon = _label_facultative(wilcoxon, "trait", MERGED_FACULTATIVE)
+    contrasts = _label_facultative(contrasts, "trait_label", MERGED_FACULTATIVE)
+    tables = {
+        "trait_profile_paired_contrast_trait_stats_pooled.tsv": [
+            {"trait": tid, **row} for tid, row in pooled.items()
+        ],
+        "trait_profile_paired_contrast_trait_stats_feces.tsv": [
+            {"trait": tid, **row} for tid, row in feces.items()
+        ],
+        "table1_traits_direction_shift.tsv": [
+            {"trait": label, **row} for label, row in sign.items()
+        ],
+        "six_shared_trait_condition_body_site_direction_contrasts.tsv": contrasts,
+        "pd_condition_taxon_trait_network_condition_trait_tests.tsv": [
+            {**r, "q_value": "0.079"} for r in wilcoxon
+        ],
+    }
+    monkeypatch.setattr(plates, "read_tsv", lambda path, **_kw: tables[path.name])
+    closed: list[Any] = []
+    real_close = plates.plt.close
+    monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
+    monkeypatch.setattr(
+        plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
+    )
+    plates.build_plate1(tmp_path, tmp_path)
+    fig = closed.pop()
+    try:
+        ax_slope = fig.axes[1]
+        callouts = [t for t in ax_slope.texts if "q=" in t.get_text()]
+        assert len(callouts) == 6
+        facultative = next(t for t in callouts if t.get_text().startswith("Facultative"))
+        assert facultative.get_text() == "Facultative (aerobe or\nanaerobe) · q=0.079"
+        assert all("(q=" not in t.get_text() for t in callouts)
+        for check_dpi in (100, 220):
+            fig.set_dpi(check_dpi)
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            # The text alone: an annotation's extent also covers its leader line
+            boxes = [plates.plt.Text.get_window_extent(t, renderer) for t in callouts]
+            for box in boxes:
+                assert fig.bbox.x0 <= box.x0
+                assert box.x1 <= fig.bbox.x1
+            for first, second in itertools.combinations(boxes, 2):
+                assert not first.overlaps(second)
+    finally:
+        real_close(fig)
+
+
 def test_plate_one_subtitle_grammar_for_one_survivor() -> None:
     summary = plates.plate1_summary(*_plate_one_tables(halophily_selected=False))
     assert "1 passes Scale 5 (cellulose: HIV, PD)" in plates.plate1_subtitle(summary)
@@ -1706,8 +1757,16 @@ def test_plate_four_draws_the_merged_facultative_trait(
         assert "Facultatively\naerobic" in raw_ticks
         assert "Facultative\n(aerobe or\nanaerobe)" in merged_ticks
         assert any(t.startswith("PD · Facultatively aerobic") for t in raw_ticks)
-        assert any(t.startswith("PD · Facultative (aerobe or anaerobe)") for t in merged_ticks)
+        # The merged label wraps, so Panel B's labels stay clear of Panel A (#2549)
+        assert "PD · Facultative (aerobe or\nanaerobe) ↑" in merged_ticks
         assert len(merged_ticks) == len(raw_ticks)
+        for fig in (raw, merged):
+            for check_dpi in (100, 220):
+                fig.set_dpi(check_dpi)
+                fig.canvas.draw()
+                heatmap = fig.axes[0].get_window_extent()
+                for label in fig.axes[1].get_yticklabels():
+                    assert label.get_window_extent().x0 > heatmap.x1
     finally:
         plates.plt.close(raw)
         plates.plt.close(merged)
@@ -3512,6 +3571,15 @@ def test_plate_six_text_and_remediation_labels_read_the_coverage_tsvs(
                         assert title_artist.get_window_extent().x1 <= fig.bbox.x1 * 0.99
             for t in fig.texts:
                 assert t.get_window_extent().x1 <= fig.bbox.x1 * 0.99
+            # Panel A's legend sits in the band below the last rank, so it covers no point
+            # and no label whatever the coverage values (#2549)
+            legend = fig.axes[0].get_legend().get_window_extent()
+            assert legend.y1 <= fig.axes[0].transData.transform((0, -0.5))[1]
+            for collection in fig.axes[0].collections:
+                for x, y in collection.get_offset_transform().transform(collection.get_offsets()):
+                    assert not legend.contains(x, y)
+            for t in fig.axes[0].texts:
+                assert not legend.overlaps(t.get_window_extent())
         rank_labels = [label.get_text() for label in fig.axes[0].get_yticklabels()]
         assert all("Other / unrecorded" not in lbl and "0/0" not in lbl for lbl in rank_labels)
         panel_b_labels = [label.get_text() for label in fig.axes[1].get_yticklabels()]
