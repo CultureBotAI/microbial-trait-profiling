@@ -6180,7 +6180,9 @@ CELLULOSE_ID = "METPO:2000103|GO:0030245"
 HALOPHILY = "METPO:1000623"
 
 
-def _cell(view: str, condition: str, site: str, trait_id: str, label: str, **values: str) -> dict:
+def _cell(
+    view: str, condition: str, site: str, trait_id: str, label: str, **values: str
+) -> dict[str, str]:
     return {
         "view_key": view,
         "condition": condition,
