@@ -25,7 +25,10 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from mtp.density_adjustment import SIGNIFICANT_POST_ADJUSTMENT_STATUSES
+from mtp.density_adjustment import (
+    NOMINAL_P_UNDERFLOW_BOUND,
+    SIGNIFICANT_POST_ADJUSTMENT_STATUSES,
+)
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES, HUMAN_HOST_SPECIES
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.quoted_results import refuse_nominal_ora
@@ -79,10 +82,6 @@ EXPLORATORY_LEADS = [
 ]
 
 
-# Spearman, binomial and Wilcoxon p values are doubles. A p that underflows to 0.0 lies
-# below the smallest positive double (about 4.9e-324), so "< 1e-300" is a true,
-# conservative bound rather than the false "0.00e+00" (#2549).
-NOMINAL_P_UNDERFLOW_BOUND = "1e-300"
 # Panel B tick labels of Figure 4 wrap at this many characters so the longest line
 # stays inside the gap between Panels A and B (#2549).
 FIGURE4_PANEL_B_LABEL_WIDTH = 20
@@ -90,9 +89,13 @@ FIGURE4_PANEL_B_TICK_FONT_PX = 11
 
 
 def format_nominal_p(p_value: float, *, separator: str = " = ") -> str:
-    """Return "nominal p<sep><value>", with an underflowed 0.0 written as a bound (#2549)."""
+    """Return "nominal p<sep><value>", with an underflowed 0.0 written as a bound (#2549).
+
+    The bound keeps the separator's spacing: " = " gives "nominal p < 1e-300" and "="
+    gives "nominal p<1e-300", so it matches the other p values in the same text (#2578).
+    """
     if p_value == 0.0:
-        return f"nominal p < {NOMINAL_P_UNDERFLOW_BOUND}"
+        return f"nominal p{separator.replace('=', '<')}{NOMINAL_P_UNDERFLOW_BOUND}"
     if p_value < 0.001:
         return f"nominal p{separator}{p_value:.2e}"
     return f"nominal p{separator}{p_value:.4f}"

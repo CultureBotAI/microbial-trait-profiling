@@ -1236,7 +1236,7 @@ def test_format_nominal_p_bounds_an_underflowed_p_value() -> None:
     from mtp.deck_visualizations import format_nominal_p
 
     assert format_nominal_p(0.0) == "nominal p < 1e-300"
-    assert format_nominal_p(0.0, separator="=") == "nominal p < 1e-300"
+    assert format_nominal_p(0.0, separator="=") == "nominal p<1e-300"
     assert format_nominal_p(3.2e-12) == "nominal p = 3.20e-12"
     assert format_nominal_p(0.0123, separator="=") == "nominal p=0.0123"
 
