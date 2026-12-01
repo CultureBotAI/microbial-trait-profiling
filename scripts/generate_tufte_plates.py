@@ -297,6 +297,19 @@ def check_plate_two_rows(trait_ids: Sequence[str], pooled: dict[str, dict[str, s
         raise ValueError(f"Plate II rows missing from the pooled table: {missing}")
 
 
+def check_plate_two_survivors(
+    trait_ids: Sequence[str], pooled: Mapping[str, Mapping[str, str]]
+) -> None:
+    """Plate II's study-BH block must hold every pooled study-BH survivor and nothing else,
+    as its title and the slide's count say (#2548)."""
+    survivors = set(study_bh_survivors(pooled))
+    missing, extra = sorted(survivors - set(trait_ids)), sorted(set(trait_ids) - survivors)
+    if missing or extra:
+        raise ValueError(
+            f"Plate II's study-BH rows omit survivors {missing} and add non-survivors {extra}"
+        )
+
+
 def check_plate_two_directions(
     rows: Sequence[tuple[str, str, str]], pooled: Mapping[str, Mapping[str, str]]
 ) -> None:
@@ -2267,67 +2280,117 @@ def build_plate1(repo: Path, out_dir: Path) -> Path:
 
 
 # ==============================================================================
-# PLATE 2: Beyond Table 1 — The 28-Trait Functional Guild Dichotomy & Anatomy
+# PLATE 2: Beyond Table 1 — The Study-BH Trait Guild Dichotomy & Anatomy
 # ==============================================================================
+# Plate II's display map: each trait's row label and display group, in drawing order. It
+# chooses no rows: the rows are every pooled study-BH survivor (study q <= 0.05) and the
+# comparators below (#2548). A group's tag goes on its first drawn row. METPO:1000608's
+# group is a display group of oxygen-related rows, not an oxygen guild: it is in neither
+# guild (#1237); ★ marks a Table 1 trait.
 PLATE2_TRAIT_ROWS: list[tuple[str, str, str]] = [
-    # Increased Guilds
-    # A display group of oxygen-related rows, not an oxygen guild: METPO:1000608
-    # is in neither guild (#1237); its ★ marks it as a Table 1 trait.
-    ("METPO:1000608", "[O₂]  Facultatively aerobic ★", "O₂ / Aerotolerance"),
+    # Increased groups
+    ("METPO:1000608", "Facultatively aerobic ★", "O₂ / Aerotolerance"),
     ("METPO:1000606", "Obligately aerobic", "O₂ / Aerotolerance"),
     ("METPO:1000602", "Aerobic", "O₂ / Aerotolerance"),
-    ("METPO:1000623", "[Halophily]  Moderately halophilic ★", "Halotolerance / Osmotic"),
+    ("METPO:1000623", "Moderately halophilic ★", "Halotolerance / Osmotic"),
+    ("METPO:1000625", "Slightly halophilic", "Halotolerance / Osmotic"),
     ("METPO:1000467", "NaCl optimum mid2", "Halotolerance / Osmotic"),
     ("METPO:1000627", "Euryhaline", "Halotolerance / Osmotic"),
-    (
-        "METPO:2000103|pathways:arsenate_reduction",
-        "[Redox]  Arsenate reduction ★",
-        "Redox",
-    ),
-    (
-        "METPO:2000103|pathways:trithionate_oxidation",
-        "Trithionate oxidation",
-        "Redox",
-    ),
-    (
-        "METPO:2000103|pathways:thiosulfate_oxidation",
-        "Thiosulfate oxidation",
-        "Redox",
-    ),
+    ("METPO:2000103|pathways:arsenate_reduction", "Arsenate reduction ★", "Redox"),
+    ("METPO:2000103|pathways:trithionate_oxidation", "Trithionate oxidation", "Redox"),
+    ("METPO:2000103|pathways:thiosulfate_oxidation", "Thiosulfate oxidation", "Redox"),
     (
         "METPO:2000103|pathways:thiosulfate_oxidation_dark",
         "Thiosulfate oxidation (dark)",
         "Redox",
     ),
     ("METPO:2000103|pathways:nitrate_reduction", "Nitrate reduction", "Redox"),
-    (
-        "METPO:2000103|pathways:methane_oxidation",
-        "Methane oxidation",
-        "Redox",
-    ),
-    ("METPO:1000668", "[Morphology]  Coccus shaped ★", "Morphology"),
+    ("METPO:2000103|pathways:methane_oxidation", "Methane oxidation", "Redox"),
+    ("METPO:1000668", "Coccus shaped ★", "Morphology"),
     ("METPO:1000683", "Sphere shaped ★", "Morphology"),
-    # Carbon sources and lignin catabolism; the tag sits on the shortest label so the
-    # row fits the left margin.
-    ("METPO:2000006|CHEBI:25115", "[Carbon use]  Malate", "Carbon use"),
+    ("METPO:1000690", "Fusiform shaped", "Morphology"),
+    # Carbon sources and lignin catabolism; the shortest label comes first, so the row
+    # that carries the tag fits the left margin.
+    ("METPO:2000006|CHEBI:25115", "Malate", "Carbon use"),
     ("METPO:2000006|CHEBI:28260", "Galactose", "Carbon use"),
     ("METPO:2000006|CHEBI:17596", "Inosine", "Carbon use"),
+    ("METPO:2000006|CHEBI:17748", "Thymidine", "Carbon use"),
+    ("METPO:2000006|CHEBI:29864", "Mannitol", "Carbon use"),
+    ("METPO:2000006|CHEBI:27570", "Histidine", "Carbon use"),
     ("METPO:2000006|CHEBI:16808", "2-Dehydro-D-gluconate", "Carbon use"),
     ("METPO:2000006|CHEBI:320055", "Methyl β-D-glucopyranoside", "Carbon use"),
     ("METPO:2000103|GO:0046274", "Lignin catabolic process", "Carbon use"),
     ("METPO:2000103|pathways:mtbe_degradation", "MTBE degradation", "Carbon use"),
-    # Decreased Guilds
-    (
-        "METPO:2000103|GO:0030245",
-        "[Plant glycan ↓]  Cellulose catabolic process ★",
-        "Plant glycan ↓",
-    ),
+    # Decreased groups
+    ("METPO:2000103|GO:0030245", "Cellulose catabolic process ★", "Plant glycan ↓"),
     ("METPO:2000103|GO:0045493", "Xylan catabolic process", "Plant glycan ↓"),
     ("METPO:2000006|CHEBI:16634", "Raffinose", "Plant glycan ↓"),
-    ("METPO:1000429", "[Anaerobic / low GC ↓]  GC low", "Anaerobic / low GC ↓"),
+    ("METPO:1000429", "GC low", "Anaerobic / low GC ↓"),
     ("METPO:1000607", "Obligately anaerobic", "Anaerobic / low GC ↓"),
     ("METPO:1000845", "Acetogenesis", "Anaerobic / low GC ↓"),
 ]
+PLATE2_GROUP_TAGS = {
+    "O₂ / Aerotolerance": "[O₂]",
+    "Halotolerance / Osmotic": "[Halophily]",
+    "Redox": "[Redox]",
+    "Morphology": "[Morphology]",
+    "Carbon use": "[Carbon use]",
+    "Plant glycan ↓": "[Plant glycan ↓]",
+    "Anaerobic / low GC ↓": "[Anaerobic / low GC ↓]",
+}
+# Traits drawn below the study-BH rows, in their own block, as context: the oxygen
+# guilds' obligate terms, raffinose beside the plant glycans, and nitrate reduction,
+# whose saliva sign slide 5's caveat quotes (#2548). One that passes study BH in a rerun
+# is drawn with the survivors instead.
+PLATE2_COMPARATORS = (
+    "METPO:1000606",
+    "METPO:1000607",
+    "METPO:2000006|CHEBI:16634",
+    "METPO:2000103|pathways:nitrate_reduction",
+)
+PLATE2_COMPARATOR_LABEL = "not BH-significant (comparators)"
+
+
+def study_bh_survivors(rows: Mapping[str, Mapping[str, str]]) -> list[str]:
+    """The traits of one stratum's table that pass study-level BH q <= 0.05."""
+    return [
+        trait
+        for trait, row in rows.items()
+        if has_value(row.get("study_q_value")) and float(row["study_q_value"]) <= 0.05
+    ]
+
+
+def plate_two_rows(
+    pooled: Mapping[str, Mapping[str, str]],
+) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """Plate II's study-BH rows and comparator rows, read from the pooled table (#2548).
+
+    The study-BH rows are every pooled survivor, in PLATE2_TRAIT_ROWS order, each group's
+    tag on its first row; the comparators are the PLATE2_COMPARATORS that do not pass. A
+    survivor or comparator without a display row stops the plate rather than being left
+    out, as five survivors were when a rerun changed the list.
+    """
+    display = {trait: (label, group) for trait, label, group in PLATE2_TRAIT_ROWS}
+    survivors = set(study_bh_survivors(pooled))
+    unmapped = sorted((survivors | set(PLATE2_COMPARATORS)) - set(display))
+    if unmapped:
+        raise ValueError(
+            f"Plate II has no display row for {unmapped}; add each to PLATE2_TRAIT_ROWS"
+        )
+    bh_rows: list[tuple[str, str, str]] = []
+    tagged: set[str] = set()
+    for trait, label, group in PLATE2_TRAIT_ROWS:
+        if trait not in survivors:
+            continue
+        if group not in tagged:
+            tagged.add(group)
+            label = f"{PLATE2_GROUP_TAGS[group]}  {label}"
+        bh_rows.append((trait, label, group))
+    comparators = [
+        row for row in PLATE2_TRAIT_ROWS if row[0] in PLATE2_COMPARATORS and row[0] not in survivors
+    ]
+    check_plate_two_survivors([trait for trait, _, _ in bh_rows], pooled)
+    return bh_rows, comparators
 
 
 def build_plate2(repo: Path, out_dir: Path) -> Path:
@@ -2361,7 +2424,11 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     }
 
     labels = trait_labels(repo)
-    trait_rows_spec = list(PLATE2_TRAIT_ROWS)
+    # Every pooled study-BH survivor, then the comparators in a block of their own (#2548)
+    bh_rows, comparator_rows = plate_two_rows(pooled)
+    n_bh, n_comp = len(bh_rows), len(comparator_rows)
+    PLATE_COUNTS.update({"plate2_bh_rows": n_bh, "plate2_comparators": n_comp})
+    trait_rows_spec = [*bh_rows, *comparator_rows]
     check_plate_two_rows([trait for trait, _, _ in trait_rows_spec], pooled)
     check_plate_two_directions(trait_rows_spec, pooled)
     # Every row takes the label its column has in taxa_trait_matrix_columns.tsv (#607).
@@ -2383,7 +2450,7 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     )
 
     fig.suptitle(
-        f"TUFTE PLATE 2 · Beyond Table 1: {len(trait_rows_spec)} Traits by Direction of "
+        f"TUFTE PLATE 2 · Beyond Table 1: {n_bh} Study-BH Traits by Direction of "
         "Annotation Shift & Body Site",
         fontsize=15.0,
         fontweight="bold",
@@ -2396,11 +2463,11 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
         0.03,
         0.922,
         "Study-level paired contrasts (mean Δz ± 95% CI) · ** study BH q ≤ 0.005 · * q ≤ 0.05 · "
-        f"† nominal p ≤ 0.05 ({len(trait_rows_spec)} rows shown) · Feces "
+        f"† nominal p ≤ 0.05 ({n_bh} study-BH rows + {n_comp} comparators) · Feces "
         f"({stratum_size(feces)[0]:,} studies) carries most of the pooled signal; "
         f"{study_bh_count(nonfeces)} traits pass BH without Feces and {study_bh_count(saliva)} "
         "in Saliva",
-        fontsize=9.0,
+        fontsize=8.6,
         color=MUTED,
     )
 
@@ -2433,17 +2500,34 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     ]
 
     n_rows = len(trait_rows_spec)
-    y_positions = np.arange(n_rows)[::-1]
+    # The comparator block sits below the study-BH rows, under a header slot of its own
+    slots = n_bh + (1 + n_comp if n_comp else 0)
+    y_positions = [slots - 1 - i - (i >= n_bh) for i in range(n_rows)]
+    comparator_y = slots - 1 - n_bh
     # The rule between the increased groups and the first decreased (↓) group
-    first_decreased = next(i for i, row in enumerate(trait_rows_spec) if row[2].endswith("↓"))
-    div_y = y_positions[first_decreased] + 0.5
+    first_decreased = next((i for i, row in enumerate(bh_rows) if row[2].endswith("↓")), None)
 
     for col_idx, (col_title, data_dict, xlim) in enumerate(strata):
         ax = fig.add_subplot(gs[0, col_idx])
-        ax.set_ylim(-0.7, n_rows - 0.3)
+        ax.set_ylim(-0.7, slots - 0.3)
         ax.set_xlim(*xlim)
         ax.axvline(0.0, color=INK, linestyle="-", linewidth=0.9, zorder=1)
-        ax.axhline(div_y, color=INK, linestyle="--", linewidth=1.0, zorder=2)
+        if first_decreased is not None:
+            ax.axhline(y_positions[first_decreased] + 0.5, color=INK, linestyle="--", linewidth=1.0)
+        if n_comp:
+            ax.axhline(comparator_y + 0.5, color=MID_RULE, linestyle="-", linewidth=1.4)
+            if col_idx == 0:
+                ax.text(
+                    xlim[0] - 0.03 * (xlim[1] - xlim[0]),
+                    comparator_y,
+                    PLATE2_COMPARATOR_LABEL,
+                    fontsize=8.2,
+                    fontstyle="italic",
+                    fontweight="bold",
+                    color=MUTED,
+                    ha="right",
+                    va="center",
+                )
 
         for idx_r, yp in enumerate(y_positions):
             if idx_r % 2 == 1:

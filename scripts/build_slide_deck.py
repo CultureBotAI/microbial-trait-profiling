@@ -1462,6 +1462,8 @@ PLATE_COUNT_KEYS = (
     "plate4_conditions",
     "plate4_traits",
     "plate4_leads",
+    "plate2_bh_rows",
+    "plate2_comparators",
 )
 
 
@@ -1476,6 +1478,7 @@ def record_problems(
     *,
     matrix_taxa: int | None = None,
     trait_count: int | None = None,
+    study_bh_traits: int | None = None,
 ) -> list[str]:
     """Why the records the slides quote disagree: a plate count the plates did not record
     (#682), plate matrix/trait counts that disagree with the deck's (#988), or cellulose_decr
@@ -1495,6 +1498,12 @@ def record_problems(
         found.append(
             f"the plates record trait_count={counts['trait_count']} and the deck "
             f"reads {trait_count} (#988)"
+        )
+    drawn = counts.get("plate2_bh_rows")
+    if study_bh_traits is not None and drawn is not None and drawn != study_bh_traits:
+        found.append(
+            f"Plate II draws {drawn} study-BH rows and the pooled table has {study_bh_traits} "
+            "study-BH traits (#2548)"
         )
     if cellulose_classifier != contrast_classifier:
         found.append(
@@ -1602,6 +1611,20 @@ def trait_names(
         return f"{label} (carbon source)" if carbon_source else label
 
     return listing([name(r) for r in rows])
+
+
+def plate_two_selection_reason(metrics: dict[str, Any]) -> str:
+    """What Plate II draws: every pooled study-BH trait and the comparators the plates
+    record (#2548)."""
+    passing = len(study_bh_rows(metrics["paired_contrasts"]["pooled"]))
+    comparators = metrics["plate_counts"].get("plate2_comparators")
+    return (
+        "Tufte small-multiples forest plot of all "
+        f"{plural(passing, 'pooled study-BH trait')} (study q ≤ 0.05) plus "
+        f"{'?' if comparators is None else plural(comparators, 'comparator')} that "
+        f"{'does' if comparators == 1 else 'do'} not pass study BH, drawn in a separate block, "
+        "across 4 anatomical strata."
+    )
 
 
 def paired_contrast_title(metrics: dict[str, Any]) -> str:
@@ -2778,9 +2801,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "trait_profile_paired_contrast_trait_stats_feces.tsv",
             "deck_section": "Main",
             "analysis": "tufte_plate_2",
-            "selection_reason": "Tufte small-multiples forest plot expanding beyond Table 1 to all "
-            f"{len(study_bh_rows(metrics['paired_contrasts']['pooled']))} study-significant traits "
-            "across 4 anatomical strata.",
+            "selection_reason": plate_two_selection_reason(metrics),
         },
         {
             "owner": "Noel / Marcin",
@@ -5421,6 +5442,7 @@ def build_deck(
         metrics["contrast_classifier"],
         matrix_taxa=metrics["matrix_taxa"],
         trait_count=metrics["trait_count"],
+        study_bh_traits=len(study_bh_rows(metrics["paired_contrasts"]["pooled"])),
     )
     if gates and not allow_unverified:
         raise SystemExit(

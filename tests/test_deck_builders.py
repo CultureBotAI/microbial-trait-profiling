@@ -2565,6 +2565,32 @@ def test_record_gates_are_review_reasons_of_their_own() -> None:
         'the plates record no forest_traits count, so its slides would print "?" (#682)',
         "the cellulose_decr tables use v3 and the Table 1 text v4 (#679)",
     ]
+    # Plate II must draw as many study-BH rows as the pooled table has survivors (#2548)
+    assert deck.record_problems(counts, "v4", "v4", study_bh_traits=1) == [
+        'the plates record no forest_traits count, so its slides would print "?" (#682)'
+    ]
+    assert deck.record_problems(counts, "v4", "v4", study_bh_traits=28)[1:] == [
+        "Plate II draws 1 study-BH rows and the pooled table has 28 study-BH traits (#2548)"
+    ]
+
+
+def test_plate_two_selection_reason_states_the_drawn_rows() -> None:
+    """The manifest said Plate II shows all 28 study-significant traits; it showed 23 (#2548)."""
+    pooled = [
+        {"trait": f"t{i}", "study_q_value": q, "study_mean_increased_minus_decreased": "0.1"}
+        for i, q in enumerate(["0.01", "0.04", "0.2"])
+    ]
+    metrics: dict[str, Any] = {
+        "paired_contrasts": {"pooled": pooled},
+        "plate_counts": {"plate2_comparators": 4},
+    }
+    assert deck.plate_two_selection_reason(metrics) == (
+        "Tufte small-multiples forest plot of all 2 pooled study-BH traits (study q ≤ 0.05) "
+        "plus 4 comparators that do not pass study BH, drawn in a separate block, across 4 "
+        "anatomical strata."
+    )
+    metrics["plate_counts"] = {}
+    assert "plus ? that do not pass" in deck.plate_two_selection_reason(metrics)
 
 
 def test_pr173_maps_are_read_from_its_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -3180,6 +3206,8 @@ def _mock_rerun_repo_for_deck(
         **dict.fromkeys(deck.PLATE_COUNT_KEYS, 5),
         "matrix_taxa": matrix_taxa,
         "trait_count": trait_count,
+        # Plate II draws every pooled study-BH trait (#2548)
+        "plate2_bh_rows": len(deck.study_bh_rows(loaded["paired_contrasts"]["pooled"])),
     }
     loaded["cellulose_statements"] = {"fragile": ""}
     return loaded
@@ -5498,7 +5526,7 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
                 assert box.y0 >= fig_box.y0 - 0.5, artist.get_text()
                 assert box.y1 <= fig_box.y1 + 0.5, artist.get_text()
 
-    # Plate 2 (26 rows shown; 1 untested padded-q trait in pooled BH family):
+    # Plate 2 (1 untested padded-q trait in pooled BH family):
     def _p2_read_tsv(path: Path, *, adjusted_ora: bool = False) -> list[dict[str, str]]:
         rows: list[dict[str, str]] = base_read_tsv(path, adjusted_ora=adjusted_ora)
         if path.name == "trait_profile_paired_contrast_trait_stats_pooled.tsv":
@@ -5515,12 +5543,9 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
             ]
         return rows
 
-    orig_p2_rows = plates.PLATE2_TRAIT_ROWS
-    monkeypatch.setattr(plates, "PLATE2_TRAIT_ROWS", orig_p2_rows[:-1])
     monkeypatch.setattr(plates, "read_tsv", _p2_read_tsv)
     assert plates.build_plate2(REPO, tmp_path).exists()
     monkeypatch.setattr(plates, "read_tsv", base_read_tsv)
-    monkeypatch.setattr(plates, "PLATE2_TRAIT_ROWS", orig_p2_rows)
     p2_fig = closed.pop()
     try:
         p2_text = "\n".join(
@@ -5530,7 +5555,8 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
                 *(t.get_text() for ax in p2_fig.axes for t in ax.texts),
             ]
         )
-        assert "† nominal p ≤ 0.05 (26 rows shown)" in p2_text
+        # Every pooled study-BH survivor of the committed table, then the comparators (#2548)
+        assert "† nominal p ≤ 0.05 (28 study-BH rows + 4 comparators)" in p2_text
         # 338 pooled traits since the #2397 regeneration (340 before: facultative_union_v1
         # merges METPO:1000605 and METPO:1000612 into METPO:1000608) plus 1 padded row.
         assert "/339 traits study BH q ≤ 0.05)" in p2_text
@@ -7139,3 +7165,107 @@ def test_aerobe_v2_specificity_agrees_with_the_analysis_tables() -> None:
     for figure, call in rows:
         specific, _ = deck.guild_specificity(Path("aerobe-enrichment-v2") / figure)
         assert specific == (call == "yes"), figure
+
+
+# --------------------------------------------------------------- Plate 2 rows (#2548)
+
+
+def _plate_two_pooled(q_of: dict[str, str] | None = None) -> dict[str, dict[str, str]]:
+    """A pooled table with every display row; survivors at q = 0.01, comparators at 0.2."""
+    rows = {}
+    for trait, _, group in plates.PLATE2_TRAIT_ROWS:
+        sign = -1 if group.endswith("↓") else 1
+        q = "0.2" if trait in plates.PLATE2_COMPARATORS else "0.01"
+        rows[trait] = {
+            "trait": trait,
+            "study_mean_increased_minus_decreased": str(0.1 * sign),
+            "study_ci95_lower": str(0.1 * sign - 0.05),
+            "study_ci95_upper": str(0.1 * sign + 0.05),
+            "study_t_statistic": str(3.0 * sign),
+            "study_p_value": "0.03" if q == "0.2" else "0.001",
+            "study_q_value": (q_of or {}).get(trait, q),
+            "study_count": "932",
+            "pair_count": "2257",
+        }
+    rows["T:unshown"] = {**rows["METPO:1000602"], "trait": "T:unshown", "study_q_value": "0.5"}
+    return rows
+
+
+def test_plate_two_draws_every_study_bh_survivor_and_the_comparators() -> None:
+    """Plate II drew 27 hand-picked rows: 23 of the 28 survivors and 4 that do not pass."""
+    pooled = _plate_two_pooled()
+    bh_rows, comparators = plates.plate_two_rows(pooled)
+    survivors = {t for t, r in pooled.items() if float(r["study_q_value"]) <= 0.05}
+    assert {trait for trait, _, _ in bh_rows} == survivors
+    assert len(bh_rows) == len(plates.PLATE2_TRAIT_ROWS) - 4
+    assert [trait for trait, _, _ in comparators] == [
+        "METPO:1000606",
+        "METPO:2000103|pathways:nitrate_reduction",
+        "METPO:2000006|CHEBI:16634",
+        "METPO:1000607",
+    ]
+    # Each group's tag sits on its first drawn row only
+    tags = [label.split("]")[0] + "]" for _, label, _ in bh_rows if label.startswith("[")]
+    assert tags == list(plates.PLATE2_GROUP_TAGS.values())
+    assert all(not label.startswith("[") for _, label, _ in comparators)
+    # A comparator that passes in a rerun is drawn with the survivors
+    passing = _plate_two_pooled({"METPO:2000103|pathways:nitrate_reduction": "0.04"})
+    bh_rows, comparators = plates.plate_two_rows(passing)
+    assert "METPO:2000103|pathways:nitrate_reduction" in {t for t, _, _ in bh_rows}
+    assert len(comparators) == 3
+    # The O₂ tag moves to the first O₂ row drawn when METPO:1000608 no longer passes
+    dropped = _plate_two_pooled({"METPO:1000608": "0.06"})
+    bh_rows, _ = plates.plate_two_rows(dropped)
+    assert ("METPO:1000602", "[O₂]  Aerobic", "O₂ / Aerotolerance") in bh_rows
+
+
+def test_plate_two_stops_on_a_survivor_it_cannot_draw() -> None:
+    pooled = _plate_two_pooled()
+    pooled["T:new"] = {**pooled["METPO:1000602"], "trait": "T:new"}
+    with pytest.raises(ValueError, match=r"no display row for \['T:new'\]"):
+        plates.plate_two_rows(pooled)
+    with pytest.raises(ValueError, match=r"omit survivors \['T:new'\]"):
+        plates.check_plate_two_survivors(["METPO:1000602"], {"T:new": pooled["T:new"]})
+    with pytest.raises(ValueError, match=r"add non-survivors \['T:unshown'\]"):
+        plates.check_plate_two_survivors(["T:unshown"], {"T:unshown": pooled["T:unshown"]})
+
+
+def test_plate_two_figure_states_what_it_draws(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pooled = _plate_two_pooled()
+    tables = {
+        f"trait_profile_paired_contrast_trait_stats_{stratum}.tsv": list(pooled.values())
+        for stratum in ("pooled", "feces", "feces_excluded", "saliva")
+    }
+    monkeypatch.setattr(plates, "read_tsv", lambda path, **_kw: tables[path.name])
+    monkeypatch.setattr(plates, "trait_labels", lambda _repo: {})
+    closed: list[Any] = []
+    real_close = plates.plt.close
+    monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
+    monkeypatch.setattr(
+        plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
+    )
+    plates.PLATE_COUNTS.clear()
+    plates.build_plate2(tmp_path, tmp_path)
+    n_bh = len(plates.PLATE2_TRAIT_ROWS) - 4
+    assert dict(plates.PLATE_COUNTS) == {"plate2_bh_rows": n_bh, "plate2_comparators": 4}
+    fig = closed.pop()
+    try:
+        assert fig._suptitle.get_text().startswith(
+            f"TUFTE PLATE 2 · Beyond Table 1: {n_bh} Study-BH Traits"
+        )
+        assert any(f"({n_bh} study-BH rows + 4 comparators)" in t.get_text() for t in fig.texts)
+        y_of = {t.get_text(): t.get_position()[1] for t in fig.axes[0].texts}
+        # The comparator block's label sits between the last survivor and the comparators
+        assert y_of["Acetogenesis"] > y_of[plates.PLATE2_COMPARATOR_LABEL]
+        assert y_of[plates.PLATE2_COMPARATOR_LABEL] > y_of["Obligately aerobic"]
+        for check_dpi in (100, 220):
+            fig.set_dpi(check_dpi)
+            fig.canvas.draw()
+            for t in (*fig.texts, fig._suptitle):
+                box = t.get_window_extent()
+                assert fig.bbox.x0 <= box.x0
+                assert box.x1 <= fig.bbox.x1
+    finally:
+        real_close(fig)
