@@ -1474,6 +1474,10 @@ PLATE_COUNT_KEYS = (
 )
 
 
+# What a plate record drawn before the current generator needs (#2563)
+REDRAW_PLATES = "redraw them with `just figure-review-plates`"
+
+
 def plate_count(metrics: dict[str, Any], key: str) -> str:
     return str(metrics["plate_counts"].get(key, "?"))
 
@@ -1486,16 +1490,25 @@ def record_problems(
     matrix_taxa: int | None = None,
     trait_count: int | None = None,
     study_bh_traits: int | None = None,
+    plate_files: Sequence[str] = (),
 ) -> list[str]:
     """Why the records the slides quote disagree: a plate count the plates did not record
-    (#682), plate matrix/trait counts that disagree with the deck's (#988), or cellulose_decr
-    tables built on another contrast classifier than the Table 1 text (#679). Each is a review
-    reason of its own (#704)."""
+    (#682), plates drawn under file names the slides no longer show (#2459), plate
+    matrix/trait counts that disagree with the deck's (#988), or cellulose_decr tables built
+    on another contrast classifier than the Table 1 text (#679). Each is a review reason of
+    its own (#704). Plates drawn by an older generator name the recipe that redraws them
+    (#2563)."""
     found = [
-        f'the plates record no {key} count, so its slides would print "?" (#682)'
+        f'the plates record no {key} count, so its slides would print "?" (#682); {REDRAW_PLATES}'
         for key in PLATE_COUNT_KEYS
         if key not in counts
     ]
+    retired = sorted(name for name in plate_files if f"{PLATES_DIR}{name}" in RENAMED_FIGURES)
+    if retired:
+        found.append(
+            f"the plates carry the retired file names {', '.join(retired)}, which the slides "
+            f"no longer show (#2459); {REDRAW_PLATES}"
+        )
     if matrix_taxa is not None and "matrix_taxa" in counts and counts["matrix_taxa"] != matrix_taxa:
         found.append(
             f"the plates record matrix_taxa={counts['matrix_taxa']} and the deck "
@@ -5457,6 +5470,7 @@ def build_deck(
         matrix_taxa=metrics["matrix_taxa"],
         trait_count=metrics["trait_count"],
         study_bh_traits=pooled_study_bh_count(metrics),
+        plate_files=plate_record.get("plates", []),
     )
     if gates and not allow_unverified:
         raise SystemExit(

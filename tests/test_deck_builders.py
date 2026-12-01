@@ -2586,17 +2586,41 @@ def test_record_gates_are_review_reasons_of_their_own() -> None:
     assert deck.record_problems(counts, "v4", "v4") == []
     del counts["forest_traits"]
     found = deck.record_problems(counts, "v3", "v4")
-    assert found == [
-        'the plates record no forest_traits count, so its slides would print "?" (#682)',
-        "the cellulose_decr tables use v3 and the Table 1 text v4 (#679)",
-    ]
+    missing = (
+        'the plates record no forest_traits count, so its slides would print "?" (#682); '
+        "redraw them with `just figure-review-plates`"
+    )
+    assert found == [missing, "the cellulose_decr tables use v3 and the Table 1 text v4 (#679)"]
     # Plate II must draw as many study-BH rows as the pooled table has survivors (#2548)
-    assert deck.record_problems(counts, "v4", "v4", study_bh_traits=1) == [
-        'the plates record no forest_traits count, so its slides would print "?" (#682)'
-    ]
+    assert deck.record_problems(counts, "v4", "v4", study_bh_traits=1) == [missing]
     assert deck.record_problems(counts, "v4", "v4", study_bh_traits=28)[1:] == [
         "Plate II draws 1 study-BH rows and the pooled table has 28 study-BH traits (#2548)"
     ]
+
+
+def test_plates_drawn_before_the_plate_two_fixes_say_to_redraw_them() -> None:
+    """Plates drawn at 3815ec0e lack Plate II's counts and carry Plates II's and VII's old
+    names; the build says which recipe redraws them (#2563)."""
+    counts = {key: 1 for key in deck.PLATE_COUNT_KEYS if not key.startswith("plate2_")}
+    old = [
+        "tufte_plate1_scale_attenuation_slopegraph.png",
+        "tufte_plate2_317_trait_guild_dichotomy.png",
+        "tufte_plate7_three_arm_317_trait_concordance.png",
+    ]
+    found = deck.record_problems(counts, "v4", "v4", plate_files=old)
+    assert found == [
+        'the plates record no plate2_bh_rows count, so its slides would print "?" (#682); '
+        "redraw them with `just figure-review-plates`",
+        'the plates record no plate2_comparators count, so its slides would print "?" (#682); '
+        "redraw them with `just figure-review-plates`",
+        "the plates carry the retired file names tufte_plate2_317_trait_guild_dichotomy.png, "
+        "tufte_plate7_three_arm_317_trait_concordance.png, which the slides no longer show "
+        "(#2459); redraw them with `just figure-review-plates`",
+    ]
+    # Plates drawn by the current generator raise neither
+    current = [old[0], plates.PLATE2_FILE, plates.PLATE7_FILE]
+    full = dict.fromkeys(deck.PLATE_COUNT_KEYS, 1)
+    assert deck.record_problems(full, "v4", "v4", plate_files=current) == []
 
 
 def test_plate_two_selection_reason_states_the_drawn_rows() -> None:
@@ -4351,7 +4375,8 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     for missing_key in ("matrix_taxa", "trait_count"):
         reduced_counts = {k: v for k, v in metrics["plate_counts"].items() if k != missing_key}
         assert deck.record_problems(reduced_counts, "v2.0", "v2.0") == [
-            f'the plates record no {missing_key} count, so its slides would print "?" (#682)'
+            f'the plates record no {missing_key} count, so its slides would print "?" (#682); '
+            "redraw them with `just figure-review-plates`"
         ]
     assert (
         deck.record_problems(
