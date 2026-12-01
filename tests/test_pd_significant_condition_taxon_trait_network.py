@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -879,7 +880,10 @@ def test_priority_labels_do_not_overlap_on_a_crowded_landscape(landscape: str) -
             label.update_positions(renderer)
             boxes.append(Text.get_window_extent(label, renderer))
             arrow = label.arrow_patch
-            vertices = arrow.get_transform().transform_path(arrow.get_path()).vertices
+            assert arrow is not None
+            vertices = np.asarray(
+                arrow.get_transform().transform_path(arrow.get_path()).vertices, dtype=float
+            )
             leaders.append((tuple(vertices[0]), tuple(vertices[-1])))
         names = [label.get_text().replace("\n", " / ") for label in labels]
         for first in range(len(boxes)):

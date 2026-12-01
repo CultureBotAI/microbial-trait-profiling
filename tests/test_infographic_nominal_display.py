@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -163,8 +164,10 @@ def test_long_trait_labels_are_drawn_whole_in_panel_a_and_the_story_box() -> Non
     frame.loc[1, "trait_label"] = "methyl beta-D-glucopyranoside CHEBI:320055"
     figure, axis = _panel(0, 0)
     infographic.plot_top_traits(axis, frame)
-    figure.canvas.draw()
-    renderer = figure.canvas.get_renderer()
+    # FigureCanvasAgg's methods are untyped, so its instance is Any (as elsewhere in tests)
+    canvas: Any = FigureCanvasAgg(figure)
+    canvas.draw()
+    renderer = canvas.get_renderer()
     ticks = [label for label in axis.get_yticklabels() if label.get_text()]
     drawn = [label.get_text().replace("\n", " ") for label in ticks]
     assert FACULTATIVE_LABEL in drawn
