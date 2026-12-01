@@ -797,3 +797,68 @@ def test_network_tables_figure_and_methods_label_nominal_p_values(
         "`2` eligible condition-trait comparisons (`1` with finite nominal p; "
         "`1` PD trait comparisons shown in Panel C)."
     ) in methods_text
+
+
+def test_priority_labels_do_not_overlap_on_a_crowded_landscape() -> None:
+    """Slide 26 Panel B: nearby priority results get non-overlapping labels (#2549)."""
+    from typing import Any
+
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.text import Annotation, Text
+
+    frame = pd.DataFrame(
+        {
+            "condition": [
+                "Parkinson's disease",
+                "Colorectal cancer",
+                "COVID-19",
+                "Parkinson's disease",
+                "Colorectal cancer",
+                "COVID-19",
+            ],
+            "trait": [
+                "moderately halophilic",
+                "moderately halophilic",
+                "cellulose catabolic process",
+                "arsenate reduction",
+                "cellulose catabolic process",
+                "facultative (aerobe or anaerobe)",
+            ],
+            "mean_contrast": [0.30, 0.31, -0.29, 0.32, -0.30, 0.29],
+            "q_value": [0.079, 0.079, 0.079, 0.079, 0.079, 0.079],
+            "evidence_tier": ["exploratory"] * 6,
+        }
+    )
+    frame["negative_log10_q"] = -frame["q_value"].map(math.log10) + [0, 0.01, 0, 0.02, 0.01, 0.03]
+    figure, ax = plt.subplots(figsize=(7.0, 6.0))
+    try:
+        figure.subplots_adjust(top=0.82, bottom=0.19, left=0.1, right=0.95)
+        network._style_evidence_axis(
+            ax, frame, effect_column="mean_contrast", x_label="Mean study contrast"
+        )
+        network._label_priority_results(
+            ax, frame, effect_column="mean_contrast", second_label_column="trait"
+        )
+        canvas: Any = FigureCanvasAgg(figure)
+        renderer = canvas.get_renderer()
+        labels = [text for text in ax.texts if isinstance(text, Annotation)]
+        assert len(labels) == len(frame)
+        boxes = []
+        for label in labels:
+            label.update_positions(renderer)
+            boxes.append(Text.get_window_extent(label, renderer))
+        for first in range(len(boxes)):
+            for second in range(first + 1, len(boxes)):
+                assert not boxes[first].overlaps(boxes[second]), (
+                    labels[first].get_text(),
+                    labels[second].get_text(),
+                )
+        axes_box = ax.get_window_extent(renderer)
+        for box in boxes:
+            assert axes_box.x0 <= box.x0
+            assert box.x1 <= axes_box.x1
+            assert axes_box.y0 <= box.y0
+            assert box.y1 <= axes_box.y1
+    finally:
+        plt.close(figure)
