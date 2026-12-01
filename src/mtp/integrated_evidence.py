@@ -921,7 +921,7 @@ def native_composition_records(
     """Import study-level native t-tests, keeping pair tests explicitly secondary.
 
     The source's support/variance screen determines its BH family. It is neither
-    a six-trait family nor necessarily the complete retained 317-trait matrix.
+    a six-trait family nor necessarily the complete retained trait matrix.
     """
     placeholders = placeholder_records(
         "composition_arm_native_transformed_contrast",

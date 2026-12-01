@@ -289,19 +289,20 @@ There is no aerobe-against-anaerobe contrast to test here, so each trait is
 tested against itself across the two directions. Every study contributes one value
 per trait, the mean increased fraction minus the mean decreased fraction over that
 study's paired experiments; collapsing to the study first is the correction that
-issue #133 asks for, since 511 of the 922 studies (55.4 per cent) contribute
+issue #133 asks for, since 512 of the 923 studies (55.5 per cent) contribute
 more than one experiment.
 A study counts as shifted up for a trait when that difference is positive and down
 when it is negative; a difference within 1e-12 of zero is treated as a tie, since
 at that magnitude it is floating-point residue of summing fractions rather than a
-direction (exactly one study crosses that line on this corpus). Ties are recorded
+direction (no nonzero study contrast falls inside that band on the final-run
+corpus). Ties are recorded
 in the output table and excluded from the test rather than split between the
 sides, which is why the denominator differs between traits. A trait whose every
 study ties has no defined share: its share, interval, p and q are written blank
 with status `all_tied`, it keeps its place in the six-trait family at p = 1, and
 the figure draws no marker for it rather than a point at 0 that would read as
-every study shifting down. Ties are common for the rarer traits — 316 studies for
-arsenate reduction against 24 for facultatively aerobic — and almost all of them
+every study shifting down. Ties are common for the rarer traits — 317 studies for
+arsenate reduction against 14 for facultatively aerobic — and almost all of them
 are studies with zero recorded trait annotations on both sides. This does not
 establish biological absence. Each trait then gets a
 two-sided exact binomial test against a half-and-half null with an exact
@@ -310,32 +311,37 @@ corrected together as one family.
 This focal family is `mt-supp-table1-direction`, containing every requested
 trait-order entry, including unscored slots. The run's
 `table1_traits_direction_shift.tsv` carries `family_id`, `family_size` and
-`correction_method`. All q-values in the following historical six-trait
-paragraph are BH within that family, not full-catalog Noel BY values;
+`correction_method`. All q-values in the six-trait
+paragraph below are BH within that family, not full-catalog Noel BY values;
 unadjusted binomial p-values are nominal.
 
 One boundary case is dropped rather than scored: a profile with no retained
 annotation has no defined fraction, so its whole experiment pair is left out
-(#228), as it is from the maps. Of the 55 such pairs, 24 have an empty decreased
-side only, 10 an empty increased side only and 21 both. Scored as 0, the first
+(#228), as it is from the maps. Of the 43 such pairs, 17 have an empty decreased
+side only, 7 an empty increased side only and 19 both. Scored as 0, the first
 would push their studies toward "up", the second toward "down", and the third
 would add zero contrasts: a small net push toward "up". Dropping them leaves
-2,202 experiments and 922 studies. Scoring them as 0 instead, as this test did
+2,214 experiments and 923 studies. Scoring them as 0 instead, as this test did
 before #228, keeps all 932 studies and changes no conclusion — the largest
-movement is moderately halophilic's share, 0.576 with them against 0.574
+movement is moderately halophilic's share, 0.573 with them against 0.571
 without.
 
 This figure reads the profile table directly rather than the heatmap matrix, so
 it is unaffected by the axis cuts above: every study on the shared basis
 contributes, not only those on a drawn row.
 
-Over 922 studies, five of the six traits sit on the increased side and one on
-the decreased side. Facultatively aerobic shifts up in 521 of 898 scored studies
-(share 0.580, q = 1.0e-05), moderately halophilic in 476 of 829 (0.574,
-q = 6.6e-05), arsenate reduction in 341 of 606 (0.563, q = 0.0027), sphere
-shaped in 463 of 833 (0.556, q = 0.0021), and coccus shaped in 488 of 896
-(0.545, q = 0.0083). Cellulose catabolic process runs the other way, shifting up
-in only 330 of 763 studies (0.433, q = 0.00043). These directions agree
+The counts, shares, q-values and correlations in this section are the final
+rerun's `table1_traits_direction_shift.tsv` and
+`table1_traits_contrast_correlation.tsv` (run at code commit `3815ec0e`,
+matrix sha256 `dd20b920…`), checked against those tables on 2026-11-30 (#2552).
+
+Over 923 studies, five of the six traits sit on the increased side and one on
+the decreased side. Facultatively aerobic shifts up in 530 of 909 scored
+studies (share 0.583, q = 3.7e-06), moderately halophilic in 473 of 829
+(0.571, q = 0.00016), arsenate reduction in 341 of 606 (0.563, q = 0.0027),
+sphere shaped in 466 of 833 (0.559, q = 0.0010), and coccus shaped in 487 of 897
+(0.543, q = 0.011). Cellulose catabolic process runs the other way, shifting up
+in only 331 of 763 studies (0.434, q = 0.00058). These directions agree
 trait-for-trait with the composition arm's paired t-test on the same matrix,
 which also places cellulose catabolic process alone on the decreased side — the
 same corpus and the same six traits, so this is a robustness check against
@@ -350,15 +356,16 @@ across those per-study contrasts. These still depend on the profile totals:
 differencing and study-level averaging do not remove compositional effects.
 Closure can produce positive as well as negative component correlations, so
 neither sign alone establishes biological association. Coccus shaped and sphere
-shaped correlate at rho = 0.44 over 922
+shaped correlate at rho = 0.47 over 923
 studies, which is high enough to treat them as overlapping evidence rather than
 two independent lines of it. This is descriptive overlap, not proof of semantic
 equivalence or independent mechanisms. Keep their distinct IDs unless source
 evidence justifies a separately defined grouping (#189).
 Facultatively aerobic correlates positively with coccus shaped (0.46),
-arsenate reduction (0.39), and moderately halophilic (0.38), and negatively with
+arsenate reduction (0.39), and moderately halophilic (0.39), and negatively with
 cellulose catabolic process (-0.26); arsenate reduction and moderately halophilic
-correlate at 0.34. A pair is omitted rather than written as a
+correlate at 0.36, and cellulose catabolic process and moderately halophilic at
+-0.20. A pair is omitted rather than written as a
 missing value if either series is constant, since Spearman is undefined there.
 The fifteen pairwise Spearman p-values are reported uncorrected, unlike the six
 binomial p-values; they describe the redundancy between traits rather than
@@ -369,7 +376,7 @@ and `n_tests` (the number of finite Spearman p-values in the table).
 The separate [paired log-ratio analysis](table1_paired_log_ratios.md) tests
 reference-explicit relative contrasts for all 15 trait pairs. It reports zero
 exclusions and the resulting conditional study populations. It does not replace
-these historical fraction results or turn them into absolute abundance claims.
+these fraction results or turn them into absolute abundance claims.
 
 ### Exported correction-family columns
 
