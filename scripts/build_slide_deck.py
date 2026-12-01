@@ -1613,6 +1613,13 @@ def trait_names(
     return listing([name(r) for r in rows])
 
 
+def pooled_study_bh_count(metrics: Mapping[str, Any]) -> int | None:
+    """The pooled table's study-BH traits, which Plate II must draw (#2548); None when the
+    metrics hold no paired-contrast tables to check against."""
+    pooled = (metrics.get("paired_contrasts") or {}).get("pooled")
+    return None if pooled is None else len(study_bh_rows(pooled))
+
+
 def plate_two_selection_reason(metrics: dict[str, Any]) -> str:
     """What Plate II draws: every pooled study-BH trait and the comparators the plates
     record (#2548)."""
@@ -5442,7 +5449,7 @@ def build_deck(
         metrics["contrast_classifier"],
         matrix_taxa=metrics["matrix_taxa"],
         trait_count=metrics["trait_count"],
-        study_bh_traits=len(study_bh_rows(metrics["paired_contrasts"]["pooled"])),
+        study_bh_traits=pooled_study_bh_count(metrics),
     )
     if gates and not allow_unverified:
         raise SystemExit(
