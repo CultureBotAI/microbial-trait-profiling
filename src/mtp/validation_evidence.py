@@ -27,8 +27,8 @@ Both study-level and experiment-level summaries report two nested human
 evidence universes (#744): all `Homo sapiens` rows in `full_dump.csv`
 (1,080 human studies across all sequencing modalities — including ITS,
 PCR, 18S, or untyped rows — and pairing states) alongside the
-discovery-eligible paired human 16S/WMS subset (the studies of
-`data/derived/study_trait_profiles_wide.tsv`, flagged `in_discovery_corpus`;
+discovery-eligible paired human 16S/WMS subset (the studies with a paired
+experiment in `data/derived/study_trait_profiles_wide.tsv`, flagged `in_discovery_corpus`;
 the run records their count as `discovery_studies` in
 `validation_evidence_provenance.json`, #742).
 """
@@ -475,8 +475,8 @@ def evidence_rows(
     """One wide row per human study in `full_dump.csv` (all 1,080 `Homo sapiens`
     export studies across all sequencing modalities, including ITS, PCR, 18S or
     untyped and unpaired studies), with `in_discovery_corpus` flagging
-    membership in the paired human 16S/WMS discovery corpus, the studies of
-    `data/derived/study_trait_profiles_wide.tsv` (#742, #744).
+    membership in the paired human 16S/WMS discovery corpus, the studies with a
+    paired experiment in `data/derived/study_trait_profiles_wide.tsv` (#742, #744).
     """
     rows: list[dict[str, object]] = []
     for study_id, record in sorted(studies.items()):
