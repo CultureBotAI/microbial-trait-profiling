@@ -1229,3 +1229,71 @@ def test_figure3_lead_concordance_depends_on_shift_sign(
     table3 = next(trace for trace in fig3.data if trace.type == "table")
     assert list(table3.cells.fill.color[0]) == ["#ffffff", "#f8f9fa", "#ffffff"]
     assert list(table3.cells.fill.color[4]) == ["#e8f5e9", "#e8f5e9", "#e8f5e9"]
+
+
+def test_format_nominal_p_bounds_an_underflowed_p_value() -> None:
+    """A p value that underflows to 0.0 prints as a bound, never as 0.00e+00 (#2549)."""
+    from mtp.deck_visualizations import format_nominal_p
+
+    assert format_nominal_p(0.0) == "nominal p < 1e-300"
+    assert format_nominal_p(0.0, separator="=") == "nominal p < 1e-300"
+    assert format_nominal_p(3.2e-12) == "nominal p = 3.20e-12"
+    assert format_nominal_p(0.0123, separator="=") == "nominal p=0.0123"
+
+
+def test_figure4_underflowed_spearman_p_and_panel_b_labels_clear_panel_a(
+    mock_pipeline_data: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Slide 38: a 0.0 Spearman p prints as a bound and Panel B labels stay out of Panel A."""
+    import json
+    from types import SimpleNamespace
+
+    import plotly.graph_objects as go
+
+    from mtp import deck_visualizations
+
+    figures: list[Any] = []
+
+    def capture(figure: Any, path: str, **_kwargs: Any) -> None:
+        figures.append(figure)
+        Path(path).write_bytes(b"")
+
+    monkeypatch.setattr(go.Figure, "write_image", capture)
+    # scipy returns exactly 0.0 for the real rerun (rho 0.832, n 2675): t is far beyond
+    # the smallest double.
+    monkeypatch.setattr(
+        deck_visualizations,
+        "stats",
+        SimpleNamespace(spearmanr=lambda *_args: SimpleNamespace(statistic=0.832, pvalue=0.0)),
+    )
+    columns = pd.read_csv(mock_pipeline_data["columns"], sep="\t")
+    columns["trait_member_ids_json"] = [
+        json.dumps(["METPO:1000605", "METPO:1000608", "METPO:1000612"])
+        if column_id == "METPO:1000608"
+        else json.dumps([column_id])
+        for column_id in columns["column_id"]
+    ]
+    union_columns = tmp_path / "union_columns.tsv"
+    columns.to_csv(union_columns, sep="\t", index=False)
+
+    generate_figure4_annotation_density_pc1_landscape(
+        taxa_matrix_path=mock_pipeline_data["taxa_matrix"],
+        columns_path=union_columns,
+        profiles_path=mock_pipeline_data["profiles"],
+        table1_effects_path=mock_pipeline_data["table1_effects"],
+        output_path=tmp_path / "fig4.png",
+    )
+
+    (figure,) = figures
+    panel_a_title = str(figure.layout.annotations[0].text)
+    assert "nominal p < 1e-300" in panel_a_title
+    assert "0.00e+00" not in panel_a_title
+
+    ticks = [str(text) for text in figure.layout.yaxis2.ticktext]
+    assert "facultative (aerobe<br>or anaerobe)" in ticks
+    plot_width = float(figure.layout.width) - figure.layout.margin.l - figure.layout.margin.r
+    gap_px = (figure.layout.xaxis2.domain[0] - figure.layout.xaxis.domain[1]) * plot_width
+    font_px = float(figure.layout.yaxis2.tickfont.size)
+    # Conservative width: 0.62 em per character, above Arial and DejaVu Sans averages.
+    widest_px = max(len(line) * 0.62 * font_px for tick in ticks for line in tick.split("<br>"))
+    assert widest_px + 6 <= gap_px, f"{widest_px:.0f}px label in a {gap_px:.0f}px gap"
