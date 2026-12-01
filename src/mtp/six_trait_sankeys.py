@@ -255,7 +255,7 @@ LEGEND_FONT = 14.0
 # Plot units (0-100 on each axis) for the condition column, the body-site column, the node
 # width, the band the stacks fill and the least room a condition label needs
 X_CONDITION, X_SITE, NODE_WIDTH = 31.0, 63.0, 1.0
-TOP, BOTTOM = 84.0, 3.0
+TOP, BOTTOM = 83.0, 3.0
 LABEL_ROOM = 2.2
 
 
@@ -385,9 +385,9 @@ def draw(
         return {"condition_font": LABEL_FONT, "site_font": LABEL_FONT}
 
     ax.text(
-        X_CONDITION - 1.5, 86.5, "Condition", fontsize=HEADER_FONT, fontweight="bold", ha="right"
+        X_CONDITION - 1.5, 85.4, "Condition", fontsize=HEADER_FONT, fontweight="bold", ha="right"
     )
-    ax.text(X_SITE + 1.5, 86.5, "Body-site group", fontsize=HEADER_FONT, fontweight="bold")
+    ax.text(X_SITE + 1.5, 85.4, "Body-site group", fontsize=HEADER_FONT, fontweight="bold")
     conditions = list(dict.fromkeys(links["condition"]))
     site_totals = links.groupby("display_site")["n_profiles"].sum()
     sites = sorted(site_totals.index, key=lambda s: (-int(site_totals[s]), s))
@@ -521,14 +521,14 @@ def draw(
 
     # The keys sit inside the figure, right of the body-site labels (#2533). A plain colour
     # key: every significant call saturated PR #315's shade scale (#2527)
-    ax.text(x_key, 86.5, "Trait", fontsize=HEADER_FONT, fontweight="bold")
+    ax.text(x_key, 85.4, "Trait", fontsize=HEADER_FONT, fontweight="bold")
     for i, trait in enumerate(traits):
-        y = 82.0 - i * 4.2
+        y = 81.0 - i * 4.2
         ax.add_patch(
             patches.Rectangle((x_key, y - 1.0), 1.6, 2.0, facecolor=trait.color, alpha=0.85)
         )
         ax.text(x_key + 2.2, y, trait.label, fontsize=LEGEND_FONT, va="center")
-    y_width = 82.0 - len(traits) * 4.2 - 3.0
+    y_width = 81.0 - len(traits) * 4.2 - 3.0
     ax.text(x_key, y_width, "Ribbon width", fontsize=HEADER_FONT, fontweight="bold")
     for i, n in enumerate(width_key):
         y = y_width - 4.5 - i * 4.0
