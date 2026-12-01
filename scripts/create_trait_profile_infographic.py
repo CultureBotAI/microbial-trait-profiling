@@ -66,6 +66,8 @@ MAX_STRATIFIED_PROFILE_SUPPORT_FRACTION = 0.95
 MIN_CONDITION_PAIRS = 10
 MIN_BODY_SITE_PAIRS = 3
 PROFILE_METADATA_COLUMNS = ["study_id", "experiment_id", "inc_dec"]
+# Panel A tick labels wrap at this many characters; none is shortened (#2574).
+BAR_LABEL_WRAP_WIDTH = 34
 # Page and 2 x 2 panel grid of the infographic; panel C is grid[1, 0].
 FIGURE_SIZE = (18.5, 12.5)
 FIGURE_DPI = 180
@@ -114,10 +116,16 @@ def compact_label(value: object, max_length: int = 42) -> str:
     return shorten(clean_text(value).replace("\n", " "), width=max_length, placeholder="...")
 
 
-def trait_label(value: object, max_length: int = 46) -> str:
-    """Return the readable part of a trait display label."""
-    label = clean_text(value).replace("\n", " ")
-    return shorten(label, width=max_length, placeholder="...")
+def bar_trait_label(value: object, width: int = BAR_LABEL_WRAP_WIDTH) -> str:
+    """Return a whole Panel A tick label, wrapped at word boundaries, never shortened.
+
+    A label longer than ``width`` wraps, so its trait ID moves to its own line instead
+    of being cut off: "facultative (aerobe or anaerobe) METPO:1000608" keeps its ID
+    (#2574). Words and hyphenated names are not split.
+    """
+    return fill(
+        full_trait_label(value), width=width, break_long_words=False, break_on_hyphens=False
+    )
 
 
 def full_trait_label(value: object) -> str:
@@ -1007,7 +1015,7 @@ def plot_top_traits(ax: Axes, trait_stats: pd.DataFrame) -> None:
     ci_high_col = "study_ci95_upper" if "study_ci95_upper" in top_traits.columns else "ci95_upper"
 
     colors = [INCREASED_BLUE if value >= 0 else DECREASED_RED for value in top_traits[mean_col]]
-    labels = [trait_label(label, 38) for label in top_traits["trait_label"]]
+    labels = [bar_trait_label(label) for label in top_traits["trait_label"]]
     bars = ax.barh(labels, top_traits[score_col], color=colors, edgecolor="white")
     ax.set_title("A. Top Profile-Differentiating Traits", fontsize=14, fontweight="bold", pad=22)
     unit = "study-level" if score_col == "study_minus_log10_p" else "contrast-level"
@@ -1279,10 +1287,10 @@ def plot_story_box(
         (
             "Strongest split",
             (
-                f"{trait_label(top_increased.trait_label, 42)} is enriched in inc "
+                f"{full_trait_label(top_increased.trait_label)} is enriched in inc "
                 f"profiles (mean {inc_mean:+.2f}, "
                 f"{q_unit} q={format_q(float(inc_q))}); "
-                f"{trait_label(top_decreased.trait_label, 42)} is enriched in dec "
+                f"{full_trait_label(top_decreased.trait_label)} is enriched in dec "
                 f"profiles (mean {dec_mean:+.2f}, "
                 f"{q_unit} q={format_q(float(dec_q))})."
             ),
