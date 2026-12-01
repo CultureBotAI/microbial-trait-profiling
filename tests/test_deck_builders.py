@@ -1207,7 +1207,7 @@ def test_plate_one_names_a_shared_lowest_wilcoxon_q() -> None:
     summary = plates.plate1_summary(pooled, feces, sign, contrasts, rows)
     assert summary["lowest_wilcoxon"] == (0.079, "halophily in PD", 2)
     assert plates.plate1_subtitle(summary).endswith(
-        "none passes Scale 6 (lowest q = 0.079, shared by 2 cells; lowest p: halophily in PD)"
+        "none passes Scale 6 (lowest q = 0.079, shared by 2 tests; lowest p: halophily in PD)"
     )
     # A lone lowest q reads as before
     lone = plates.plate1_summary(pooled, feces, sign, contrasts, wilcoxon)
@@ -2800,6 +2800,10 @@ def test_plate_seven_draws_the_screen_exact_interval() -> None:
     # An interval that leaves the axis is marked, not shortened silently
     wide = {**trait, "ci_low": 0.2, "ci_high": 0.9}
     assert plates.plate7_interval(wide) == (*plates.PLATE7_CI_AXIS, True, True)
+    # An interval wholly past one end stops the plate rather than drawing reversed (#2564)
+    for past in ({"ci_low": 0.75, "ci_high": 0.8}, {"ci_low": 0.1, "ci_high": 0.2}):
+        with pytest.raises(ValueError, match="lies outside Panel B's axis"):
+            plates.plate7_interval({**trait, **past})
     del arm3["t1"]["ci_low"]
     (missing,) = plates.three_arm_traits(arm1, {}, arm3, set())
     with pytest.raises(ValueError, match="no ci_low/ci_high for t1"):
@@ -4537,6 +4541,13 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # condition_trait_module_clustered_heatmap title, and enrichment_infographic takeaway:
     new_slides = deck.get_new_slides_metadata(metrics)
     by_analysis = {s["analysis"]: s for s in new_slides}
+    # Plates II and VII are shown under the names the generator draws them (#2459, #2564)
+    assert by_analysis["tufte_plate_2"]["figure_file_path"] == (
+        f"{deck.PLATES_DIR}{plates.PLATE2_FILE}"
+    )
+    assert by_analysis["tufte_plate_7"]["figure_file_path"] == (
+        f"{deck.PLATES_DIR}{plates.PLATE7_FILE}"
+    )
     # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
     oxygen = by_analysis["oxygen_guild_sankey_combined"]
     assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
@@ -7253,9 +7264,10 @@ def test_plates_two_and_seven_are_named_without_the_317_trait_run() -> None:
     }
     for path, name in old.items():
         assert deck.RENAMED_FIGURES[path] == f"{deck.PLATES_DIR}{name}"
-    source = (REPO / "scripts" / "build_slide_deck.py").read_text(encoding="utf-8")
-    assert source.count("tufte_plate2_trait_guild_dichotomy.png") == 2
-    assert source.count("tufte_plate7_three_arm_trait_concordance.png") == 2
+    # The slides show the files the generator draws; their metadata is checked where the
+    # deck's metrics are built (test_deck_and_plates_derive_corpus_and_trait_counts_from_tables)
+    assert f"{deck.PLATES_DIR}{plates.PLATE2_FILE}" == deck.PLATE2_FIGURE
+    assert f"{deck.PLATES_DIR}{plates.PLATE7_FILE}" == deck.PLATE7_FIGURE
 
 
 # --------------------------------------------------------------- Plate 2 rows (#2548)
@@ -7315,10 +7327,20 @@ def test_plate_two_stops_on_a_survivor_it_cannot_draw() -> None:
     pooled["T:new"] = {**pooled["METPO:1000602"], "trait": "T:new"}
     with pytest.raises(ValueError, match=r"no display row for \['T:new'\]"):
         plates.plate_two_rows(pooled)
-    with pytest.raises(ValueError, match=r"omit survivors \['T:new'\]"):
-        plates.check_plate_two_survivors(["METPO:1000602"], {"T:new": pooled["T:new"]})
-    with pytest.raises(ValueError, match=r"add non-survivors \['T:unshown'\]"):
-        plates.check_plate_two_survivors(["T:unshown"], {"T:unshown": pooled["T:unshown"]})
+
+
+def test_plate_two_sign_check_covers_the_study_bh_rows_only() -> None:
+    """A study-BH row under the wrong direction tag stops the plate (#579); a comparator,
+    drawn untagged, may cross zero in a rerun (#2564)."""
+    pooled = _plate_two_pooled()
+    bh_rows, comparators = plates.plate_two_rows(pooled)
+    flipped = {
+        trait: {**row, "study_mean_increased_minus_decreased": "-0.1"}
+        for trait, row in pooled.items()
+    }
+    with pytest.raises(ValueError, match="pooled contrast has the other sign"):
+        plates.check_plate_two_directions(bh_rows, flipped)
+    assert {trait for trait, _, _ in comparators} == set(plates.PLATE2_COMPARATORS)
 
 
 def test_plate_two_figure_states_what_it_draws(
@@ -7348,10 +7370,10 @@ def test_plate_two_figure_states_what_it_draws(
         )
         assert any(f"({n_bh} study-BH rows + 4 comparators)" in t.get_text() for t in fig.texts)
         y_of = {t.get_text(): t.get_position()[1] for t in fig.axes[0].texts}
-        # The comparator block's label sits between the last survivor and the comparators
         # The block is selected on the pooled test, not on every stratum's (#2561)
         assert "pooled study test" in plates.PLATE2_COMPARATOR_LABEL
         assert "BH-significant" not in plates.PLATE2_COMPARATOR_LABEL
+        # The comparator block's label sits between the last survivor and the comparators
         assert y_of["Acetogenesis"] > y_of[plates.PLATE2_COMPARATOR_LABEL]
         assert y_of[plates.PLATE2_COMPARATOR_LABEL] > y_of["Obligately aerobic"]
         for check_dpi in (100, 220):
@@ -7363,3 +7385,10 @@ def test_plate_two_figure_states_what_it_draws(
                 assert box.x1 <= fig.bbox.x1
     finally:
         real_close(fig)
+    # A comparator is drawn untagged, so one that crosses zero in a rerun still draws (#2564):
+    # METPO:1000607 sits in a "↓" group's display row
+    crossed = {**pooled["METPO:1000607"], "study_mean_increased_minus_decreased": "0.1"}
+    for name in tables:
+        tables[name] = [crossed if r["trait"] == "METPO:1000607" else r for r in tables[name]]
+    assert plates.build_plate2(tmp_path, tmp_path).name == plates.PLATE2_FILE
+    real_close(closed.pop())

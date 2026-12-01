@@ -192,18 +192,17 @@ PR173_MAPS = frozenset(
         "focus_oral",
     )
 )
+# Plates II's and VII's slides, under the names generate_tufte_plates.py draws them (#2459)
+PLATE2_FIGURE = f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
+PLATE7_FIGURE = f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
 # Figure records whose figure the deck now shows from another path: the records keep
 # the results that cite them (#614).
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
     f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
     # Plates II and VII lost the 317 of the 317-trait run from their names (#2459)
-    f"{PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": (
-        f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
-    ),
-    f"{PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": (
-        f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
-    ),
+    f"{PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": PLATE2_FIGURE,
+    f"{PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": PLATE7_FIGURE,
 }
 # Figure records whose figure the deck no longer shows and nothing redraws: the record goes,
 # and the results that cite it keep their other slides. The redrawn oxygen-group Sankey is
@@ -2818,7 +2817,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "owner": "Marcin / Noel",
             "title": paired_contrast_title(metrics),
             "tag": "Tufte synthesis · Plate II",
-            "figure_file_path": "data/derived/tufte_plates/tufte_plate2_trait_guild_dichotomy.png",
+            "figure_file_path": PLATE2_FIGURE,
             "code_path": "scripts/generate_tufte_plates.py",
             "takeaway": paired_contrast_text(metrics),
             "caveat": paired_contrast_caveat(metrics),
@@ -2918,8 +2917,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "title": "Tufte Plate VII: Three-arm concordance scatter & "
             f"{plate_count(metrics, 'forest_traits')}-trait study-FDR forest plot",
             "tag": "Tufte synthesis · Plate VII",
-            "figure_file_path": "data/derived/tufte_plates/"
-            "tufte_plate7_three_arm_trait_concordance.png",
+            "figure_file_path": PLATE7_FIGURE,
             "code_path": "scripts/generate_tufte_plates.py",
             "takeaway": three_arm_text(metrics),
             "caveat": "Panel B overlays the "

@@ -333,25 +333,14 @@ def check_plate_two_rows(trait_ids: Sequence[str], pooled: dict[str, dict[str, s
         raise ValueError(f"Plate II rows missing from the pooled table: {missing}")
 
 
-def check_plate_two_survivors(
-    trait_ids: Sequence[str], pooled: Mapping[str, Mapping[str, str]]
-) -> None:
-    """Plate II's study-BH block must hold every pooled study-BH survivor and nothing else,
-    as its title and the slide's count say (#2548)."""
-    survivors = set(study_bh_survivors(pooled))
-    missing, extra = sorted(survivors - set(trait_ids)), sorted(set(trait_ids) - survivors)
-    if missing or extra:
-        raise ValueError(
-            f"Plate II's study-BH rows omit survivors {missing} and add non-survivors {extra}"
-        )
-
-
 def check_plate_two_directions(
     rows: Sequence[tuple[str, str, str]], pooled: Mapping[str, Mapping[str, str]]
 ) -> None:
-    """Plate II groups its rows by direction and tags the decreased groups "↓", so a row's
-    pooled study contrast must have its group's sign. A trait that changed sides in a rerun
-    stops the plate rather than sitting under the wrong tag (#579)."""
+    """Plate II groups its study-BH rows by direction and tags the decreased groups "↓", so
+    a row's pooled study contrast must have its group's sign. A trait that changed sides in
+    a rerun stops the plate rather than sitting under the wrong tag (#579). The comparators
+    are drawn untagged in a block of their own, so build_plate2 passes only the study-BH
+    rows: a comparator's sign is what the plate shows, not a claim it files (#2564)."""
     wrong = []
     for trait, _, group in rows:
         value = pooled[trait].get("study_mean_increased_minus_decreased")
@@ -2041,7 +2030,7 @@ def plate1_subtitle(summary: Mapping[str, Any]) -> str:
             )
         elif index == 5:
             q, where, shared = summary["lowest_wilcoxon"]
-            lead = f"shared by {shared} cells; lowest p: {where}" if shared > 1 else where
+            lead = f"shared by {shared} tests; lowest p: {where}" if shared > 1 else where
             parts.append(f"none passes Scale 6 (lowest q = {fmt_p(q)}, {lead})")
         else:
             parts.append("none passes Scale 5")
@@ -2417,7 +2406,8 @@ def plate_two_rows(
     The study-BH rows are every pooled survivor, in PLATE2_TRAIT_ROWS order, each group's
     tag on its first row; the comparators are the PLATE2_COMPARATORS that do not pass. A
     survivor or comparator without a display row stops the plate rather than being left
-    out, as five survivors were when a rerun changed the list.
+    out, as five survivors were when a rerun changed the list. So the study-BH rows are
+    every survivor by construction.
     """
     display = {trait: (label, group) for trait, label, group in PLATE2_TRAIT_ROWS}
     survivors = set(study_bh_survivors(pooled))
@@ -2438,7 +2428,6 @@ def plate_two_rows(
     comparators = [
         row for row in PLATE2_TRAIT_ROWS if row[0] in PLATE2_COMPARATORS and row[0] not in survivors
     ]
-    check_plate_two_survivors([trait for trait, _, _ in bh_rows], pooled)
     return bh_rows, comparators
 
 
@@ -2479,7 +2468,7 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     PLATE_COUNTS.update({"plate2_bh_rows": n_bh, "plate2_comparators": n_comp})
     trait_rows_spec = [*bh_rows, *comparator_rows]
     check_plate_two_rows([trait for trait, _, _ in trait_rows_spec], pooled)
-    check_plate_two_directions(trait_rows_spec, pooled)
+    check_plate_two_directions(bh_rows, pooled)
     # Every row takes the label its column has in taxa_trait_matrix_columns.tsv (#607).
     trait_rows_spec = [
         (trait_id, canonical_display(display, labels.get(trait_id)), group)
@@ -4433,7 +4422,14 @@ def plate7_interval(
     if trait.get("ci_low") is None or trait.get("ci_high") is None:
         raise ValueError(f"trait_direction_screen.tsv has no ci_low/ci_high for {trait['tid']}")
     low, high = float(trait["ci_low"]) * 100.0, float(trait["ci_high"]) * 100.0
-    return max(low, axis[0]), min(high, axis[1]), low < axis[0], high > axis[1]
+    drawn_low, drawn_high = max(low, axis[0]), min(high, axis[1])
+    # An interval wholly past one end would be drawn reversed; widen the axis instead (#2564)
+    if drawn_low > drawn_high:
+        raise ValueError(
+            f"{trait['tid']}'s interval {low:.1f}-{high:.1f}% lies outside Panel B's axis "
+            f"{axis[0]:g}-{axis[1]:g}%; widen PLATE7_CI_AXIS"
+        )
+    return drawn_low, drawn_high, low < axis[0], high > axis[1]
 
 
 def three_arm_counts(selected: Sequence[dict[str, Any]]) -> tuple[int, int]:
