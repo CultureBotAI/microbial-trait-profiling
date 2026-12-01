@@ -5663,10 +5663,13 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
         encoding="utf-8",
     )
     (p7_derived / "trait_screen" / "trait_direction_screen.tsv").write_text(
-        "trait\tbh_q_nominal\tby_q_nominal\tstudies_up\tstudies_down\tshare_up\n"
+        "trait\tbh_q_nominal\tby_q_nominal\tstudies_up\tstudies_down\tshare_up\tci_low\t"
+        "ci_high\n"
         + "".join(
             f"{tid}\t0.001\t0.002\t{300 if float(t_st) > 0 else 200}\t"
-            f"{200 if float(t_st) > 0 else 300}\t{0.60 if float(t_st) > 0 else 0.40}\n"
+            f"{200 if float(t_st) > 0 else 300}\t{0.60 if float(t_st) > 0 else 0.40}\t"
+            # The exact 95% interval of 300 of 500 studies up, or of 200
+            + ("0.5557\t0.6431\n" if float(t_st) > 0 else "0.3569\t0.4443\n")
             for tid, _lbl, t_st, _mean_d in t1_specs
         ),
         encoding="utf-8",
@@ -5718,6 +5721,22 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
             "Oriented 550-study filter (○, 5 Table 1 nominal tests): "
             "Cellulose 39.4%↑/60.6%↓ (nominal p=4.1e-06, BH₆ q=0.0020)"
         ) in p7_text
+        # Panel B: the screen's exact intervals, and x ticks that clear each other (#2549, #2551)
+        ax_forest = p7_fig.axes[1]
+        assert "exact 95% CI" in ax_forest.get_xlabel()
+        spans = sorted(
+            tuple(round(x, 2) for x in line.get_xdata())
+            for line in ax_forest.lines
+            # The interval segments, not the axis-spanning rules (drawn from 0 to 1)
+            if len(line.get_xdata()) == 2 and 30 <= min(line.get_xdata()) < max(line.get_xdata())
+        )
+        assert spans[0] == (35.69, 44.43)
+        assert spans[-1] == (55.57, 64.31)
+        ticks = [t for t in ax_forest.get_xticklabels() if t.get_text()]
+        assert [t.get_text() for t in ticks] == ["35%", "50% (Null)", "65%"]
+        boxes = [t.get_window_extent() for t in ticks]
+        for first, second in itertools.pairwise(boxes):
+            assert first.x1 < second.x0
     finally:
         real_close(p7_fig)
 
