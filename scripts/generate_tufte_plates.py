@@ -1845,6 +1845,24 @@ CONDITION_SHORT = {
 }
 
 
+def lowest_q_row(rows: Sequence[Mapping[str, str]]) -> tuple[Mapping[str, str], int]:
+    """The tested row with the lowest q, ties broken by the lower nominal p, and how many
+    tested rows share that q (#2550).
+
+    BH often gives several tests the same q; the first row in table order is not the lead.
+    """
+    tested = [r for r in rows if has_value(r.get("q_value"))]
+    if not tested:
+        raise ValueError("no tested row has a q-value")
+
+    def p_value(row: Mapping[str, str]) -> float:
+        return float(row["p_value"]) if has_value(row.get("p_value")) else math.inf
+
+    lowest = min(tested, key=lambda r: (float(r["q_value"]), p_value(r)))
+    q = float(lowest["q_value"])
+    return lowest, sum(float(r["q_value"]) == q for r in tested)
+
+
 def plate1_summary(
     pooled: Mapping[str, dict[str, str]],
     feces: Mapping[str, dict[str, str]],
@@ -1901,9 +1919,7 @@ def plate1_summary(
                 )
                 selected[index].append(f"{table1_short(tid, labels[tid])}: {', '.join(places)}")
     studies = [int(r["paired_study_count"]) for r in wilcoxon]
-    lowest = min(
-        (r for r in wilcoxon if has_value(r.get("q_value"))), key=lambda r: float(r["q_value"])
-    )
+    lowest, shared = lowest_q_row(wilcoxon)
     sign_studies = max(
         int(r["studies_up"]) + int(r["studies_down"]) + int(r["studies_tied"])
         for r in sign.values()
@@ -1934,6 +1950,7 @@ def plate1_summary(
             float(lowest["q_value"]),
             f"{table1_short(lowest['trait_id'], lowest['trait'])} in "
             f"{CONDITION_SHORT.get(lowest['condition'], lowest['condition'])}",
+            shared,
         ),
         "points": points,
         "labels": labels,
@@ -1958,8 +1975,9 @@ def plate1_subtitle(summary: Mapping[str, Any]) -> str:
                 f"({'; '.join(summary['selected'][index])})"
             )
         elif index == 5:
-            q, where = summary["lowest_wilcoxon"]
-            parts.append(f"none passes Scale 6 (lowest q = {fmt_p(q)}, {where})")
+            q, where, shared = summary["lowest_wilcoxon"]
+            lead = f"shared by {shared} cells; lowest p: {where}" if shared > 1 else where
+            parts.append(f"none passes Scale 6 (lowest q = {fmt_p(q)}, {lead})")
         else:
             parts.append("none passes Scale 5")
     return "; ".join(parts)

@@ -445,7 +445,7 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
             break
     pd_net_with_q = [r for r in pd_net_tested if _has_finite(r, "q_value")]
     if pd_net_with_q:
-        metrics["pd_net_lead"] = min(pd_net_with_q, key=lambda r: float(r["q_value"]))
+        metrics["pd_net_lead"], metrics["pd_net_lead_shared"] = lowest_q_lead(pd_net_with_q)
     pd_dir = repo / "trait-visualization/trait-profile-investigation/PD-cellulose"
     family = [
         r
@@ -826,18 +826,42 @@ def cover_table1_text(metrics: dict[str, Any]) -> str:
     )
 
 
+def lowest_q_lead(rows: Sequence[dict[str, str]]) -> tuple[dict[str, str], int]:
+    """The row with the lowest q, ties broken by the lower nominal p, and how many rows share
+    that q (#2550): BH gives several tests the same q, and the first in table order is not
+    the lead."""
+    lead = min(
+        rows, key=lambda r: (float(r["q_value"]), float(r["p_value"]) if _has_p(r) else math.inf)
+    )
+    lowest = float(lead["q_value"])
+    return lead, sum(float(r["q_value"]) == lowest for r in rows)
+
+
+def pd_net_lead_tie(metrics: Mapping[str, Any], row: Mapping[str, str] | None) -> tuple[str, str]:
+    """How a lead PD network row leads, and the note that names a shared lowest q (#2550).
+
+    BH gives several tests the same q, so a row that leads only on nominal p says so.
+    """
+    shared = int(metrics.get("pd_net_lead_shared") or 1)
+    if row is None or metrics.get("pd_net_lead") is not row or shared < 2:
+        return "", ""
+    return " on nominal p", f", lowest q shared by {shared} tests"
+
+
 def cover_wilcoxon_text(metrics: Mapping[str, Any]) -> str:
     """The cover's fecal study Wilcoxon sentence, from the PD network table (#1430, #1559)."""
     pd_w = metrics["pd_halo_wilcoxon"]
     pd_w_p = float(pd_w["p_value"])
     pd_w_q = float(pd_w["q_value"])
     verb = "leads" if metrics.get("pd_net_lead") is pd_w else "has"
+    on_p, shared = pd_net_lead_tie(metrics, pd_w)
     return (
         f"In the {metrics['pd_net_total']}-test fecal study Wilcoxon "
         f"screen{_pd_untested_note(metrics)}, PD moderately "
-        f"halophilic {verb} ({float(pd_w['mean_contrast']):+.3f} mean contrast across "
+        f"halophilic {verb}{on_p} ({float(pd_w['mean_contrast']):+.3f} mean contrast across "
         f"{pd_w['paired_study_count']} studies, {pd_w['positive_study_count']}↑:"
-        f"{pd_w['negative_study_count']}↓, nominal p = {pd_w_p:.2e}, BH q = {pd_w_q:.4f})."
+        f"{pd_w['negative_study_count']}↓, nominal p = {pd_w_p:.2e}, BH q = {pd_w_q:.4f}"
+        f"{shared})."
     )
 
 
@@ -2391,10 +2415,11 @@ def update_previous_slide_text(
                 )
             else:
                 leads = "leads" if metrics.get("pd_net_lead") is w_row else "in"
+                on_p, shared = pd_net_lead_tie(metrics, w_row)
                 title = (
                     f"PD halophily {leads} the {metrics['pd_net_total']}-test study-level fecal "
-                    f"screen ({_pd_untested_note(metrics, prefix='', suffix='; ')}"
-                    f"BH q = {q_val:.3g})"
+                    f"screen{on_p} ({_pd_untested_note(metrics, prefix='', suffix='; ')}"
+                    f"BH q = {q_val:.3g}{shared})"
                 )
                 takeaway = (
                     f"PD moderately halophilic scores change by {mean_c:+.3f} across {n_st} "

@@ -1166,6 +1166,74 @@ def test_plate_one_counts_survivors_from_its_tables() -> None:
     assert unselected["survivors"][4] == 1
 
 
+def test_plate_one_names_a_shared_lowest_wilcoxon_q() -> None:
+    """BH gave six cells q = 0.079 and the plate named the first in table order (#2550)."""
+    pooled, feces, sign, contrasts, wilcoxon = _plate_one_tables(halophily_selected=True)
+    halophily = next(r for r in wilcoxon if r["trait"] == "moderately halophilic")
+    tied = [
+        {**halophily, "trait_id": r["trait_id"], "trait": r["trait"], "condition": "COVID-19"}
+        for r in wilcoxon
+        if r["trait"] == "cellulose catabolic process"
+    ]
+    rows = [
+        {**r, "q_value": "0.079", "p_value": p}
+        for r, p in ((tied[0], "0.000977"), (halophily, "0.000207"))
+    ] + [r for r in wilcoxon if r is not halophily]
+    summary = plates.plate1_summary(pooled, feces, sign, contrasts, rows)
+    assert summary["lowest_wilcoxon"] == (0.079, "halophily in PD", 2)
+    assert plates.plate1_subtitle(summary).endswith(
+        "none passes Scale 6 (lowest q = 0.079, shared by 2 cells; lowest p: halophily in PD)"
+    )
+    # A lone lowest q reads as before
+    lone = plates.plate1_summary(pooled, feces, sign, contrasts, wilcoxon)
+    assert lone["lowest_wilcoxon"][2] == 1
+    assert plates.plate1_subtitle(lone).endswith("(lowest q = 0.056, halophily in PD)")
+    lead, shared = plates.lowest_q_row([{"q_value": "0.1", "p_value": "NA"}, {"q_value": "NA"}])
+    assert (lead["q_value"], shared) == ("0.1", 1)
+    with pytest.raises(ValueError, match="no tested row"):
+        plates.lowest_q_row([{"q_value": "NA"}])
+
+
+def test_deck_names_a_shared_lowest_pd_network_q() -> None:
+    """The PD network lead breaks a q tie on nominal p and says the q is shared (#2550)."""
+    covid = {"condition": "COVID-19", "trait": "cellulose catabolic process", "p_value": "9.77e-4"}
+    halophily = {
+        "condition": "Parkinson's disease",
+        "trait": "moderately halophilic",
+        "mean_contrast": "0.403",
+        "paired_study_count": "15",
+        "positive_study_count": "13",
+        "negative_study_count": "2",
+        "p_value": "2.07e-4",
+    }
+    rows = [
+        {**covid, "q_value": "0.079024321"},
+        {**halophily, "q_value": "0.079024321"},
+        {"condition": "HIV infection", "trait": "x", "p_value": "1e-5", "q_value": "0.2"},
+    ]
+    lead, shared = deck.lowest_q_lead(rows)
+    assert lead is rows[1]
+    assert shared == 2
+    metrics = {
+        "pd_net_total": 396,
+        "pd_net_untested": 0,
+        "pd_halo_wilcoxon": rows[1],
+        "pd_net_lead": lead,
+        "pd_net_lead_shared": shared,
+    }
+    assert deck.pd_net_lead_tie(metrics, rows[1]) == (
+        " on nominal p",
+        ", lowest q shared by 2 tests",
+    )
+    assert deck.pd_net_lead_tie(metrics, rows[0]) == ("", "")
+    cover = deck.cover_wilcoxon_text(metrics)
+    assert "PD moderately halophilic leads on nominal p (" in cover
+    assert cover.endswith("BH q = 0.0790, lowest q shared by 2 tests).")
+    alone = {**metrics, "pd_net_lead_shared": 1}
+    assert deck.pd_net_lead_tie(alone, rows[1]) == ("", "")
+    assert "halophilic leads (" in deck.cover_wilcoxon_text(alone)
+
+
 def test_plate_one_slide_text_reads_the_tables() -> None:
     pooled = [
         {"trait": tid, "study_q_value": "0.01" if tid != "METPO:1000683" else "0.2"}
