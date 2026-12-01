@@ -2643,6 +2643,35 @@ def test_plate_seven_uses_study_mean_for_arm_one_direction() -> None:
     assert trait["all3_concordant"] is True
 
 
+def test_plate_seven_draws_the_screen_exact_interval() -> None:
+    """Panel B drew a Wald interval clamped to [31, 73]% beside the screen's exact one
+    (#2551)."""
+    arm1 = {"t1": {"trait_label": "Trait one", "study_q_value": "0.01"}}
+    arm3 = {
+        "t1": {
+            "bh_q_nominal": "0.01",
+            "by_q_nominal": "0.02",
+            "studies_up": "40",
+            "studies_down": "60",
+            "share_up": "0.4",
+            "ci_low": "0.303295",
+            "ci_high": "0.502791",
+        }
+    }
+    (trait,) = plates.three_arm_traits(arm1, {}, arm3, set())
+    assert (trait["ci_low"], trait["ci_high"]) == (0.303295, 0.502791)
+    low, high, cut_low, cut_high = plates.plate7_interval(trait)
+    assert (low, high) == pytest.approx((30.3295, 50.2791))
+    assert (cut_low, cut_high) == (False, False)
+    # An interval that leaves the axis is marked, not shortened silently
+    wide = {**trait, "ci_low": 0.2, "ci_high": 0.9}
+    assert plates.plate7_interval(wide) == (*plates.PLATE7_CI_AXIS, True, True)
+    del arm3["t1"]["ci_low"]
+    (missing,) = plates.three_arm_traits(arm1, {}, arm3, set())
+    with pytest.raises(ValueError, match="no ci_low/ci_high for t1"):
+        plates.plate7_interval(missing)
+
+
 def test_plate_seven_names_the_merged_facultative_trait() -> None:
     """The Arm 1 table keeps the raw label; the plate shows the merged one (#2439)."""
     tid = "METPO:1000608"

@@ -4214,6 +4214,11 @@ def three_arm_traits(
             sh_up = (
                 float(s_row["share_up"]) if s_row.get("share_up") not in (None, "", "NA") else 0.5
             )
+            # The screen's exact (Clopper-Pearson) 95% interval of share_up (#2551)
+            ci = [
+                float(s_row[column]) if has_value(s_row.get(column)) else None
+                for column in ("ci_low", "ci_high")
+            ]
 
             paired_dir = "inc" if a1_diff > 0 else "dec"
             arm3_dir = "inc" if sh_up > 0.5 else "dec"
@@ -4243,6 +4248,8 @@ def three_arm_traits(
                     "dn_st": dn_st,
                     "n_st": n_st,
                     "sh_up": sh_up,
+                    "ci_low": ci[0],
+                    "ci_high": ci[1],
                     "a3_bh_q": a3_bh_q,
                     "a3_by_q": a3_by_q,
                     "paired_dir": paired_dir,
@@ -4260,6 +4267,23 @@ MARKERS = {"table1": "D", "concordant": "o", "ora_inverted": "^", "not_concordan
 PREFIXES = {"table1": "★ ", "concordant": "", "ora_inverted": "▲ ", "not_concordant": "■ "}
 NOTES = {"table1": "", "concordant": "", "ora_inverted": " (ORA inv.)", "not_concordant": ""}
 CELLULOSE_ID = "METPO:2000103|GO:0030245"
+# The span of Panel B's intervals, in % of studies up: each row's statistics start at 73.8%
+PLATE7_CI_AXIS = (30.0, 73.4)
+
+
+def plate7_interval(
+    trait: Mapping[str, Any], axis: tuple[float, float] = PLATE7_CI_AXIS
+) -> tuple[float, float, bool, bool]:
+    """The part of a trait's sign-test interval (in %) that Panel B draws, and whether its
+    lower and upper ends run past the axis (#2551).
+
+    The interval is the screen's exact 95% interval of share_up, not a Wald interval, and
+    it is never shortened silently: an end past the axis is drawn as an arrowhead.
+    """
+    if trait.get("ci_low") is None or trait.get("ci_high") is None:
+        raise ValueError(f"trait_direction_screen.tsv has no ci_low/ci_high for {trait['tid']}")
+    low, high = float(trait["ci_low"]) * 100.0, float(trait["ci_high"]) * 100.0
+    return max(low, axis[0]), min(high, axis[1]), low < axis[0], high > axis[1]
 
 
 def three_arm_counts(selected: Sequence[dict[str, Any]]) -> tuple[int, int]:
@@ -4561,13 +4585,12 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
         if selected_traits[idx]["group"] != selected_traits[idx - 1]["group"]
     ]
     y_labels_for = []
+    truncated = 0
     for idx, tr in enumerate(selected_traits):
         yp = y_pos[idx]
         pct = tr["sh_up"] * 100.0
-        n_s = max(tr["n_st"], 1)
-        se_pct = math.sqrt(tr["sh_up"] * (1.0 - tr["sh_up"]) / n_s) * 100.0
-        ci_lo = max(31.0, pct - 1.96 * se_pct)
-        ci_hi = min(73.0, pct + 1.96 * se_pct)
+        ci_lo, ci_hi, cut_low, cut_high = plate7_interval(tr)
+        truncated += cut_low + cut_high
 
         if idx in boundaries:
             first = idx == boundaries[0]
@@ -4581,6 +4604,9 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
             col = GOLD_ACCENT
 
         ax_for.plot([ci_lo, ci_hi], [yp, yp], color=col, lw=2.2, zorder=3)
+        for cut, end, head in ((cut_low, ci_lo, "<"), (cut_high, ci_hi, ">")):
+            if cut:
+                ax_for.plot([end], [yp], marker=head, color=col, markersize=5, zorder=3)
         mk = MARKERS[tr["group"]]
         ax_for.scatter(
             [pct],
@@ -4639,10 +4665,13 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
 
     ax_for.set_yticks(y_pos)
     ax_for.set_yticklabels(y_labels_for, fontsize=7.5, fontweight="bold")
-    ax_for.set_xticks([35, 45, 50, 55, 65])
-    ax_for.set_xticklabels(["35%", "45%", "50% (Null)", "55%", "65%"], fontsize=8.0)
+    # Ticks 15 points apart, so "50% (Null)" clears its neighbours (#2549)
+    ax_for.set_xticks([35, 50, 65])
+    ax_for.set_xticklabels(["35%", "50% (Null)", "65%"], fontsize=8.0)
     ax_for.set_xlabel(
-        f"Arm 3 Study Sign-Test % Increased (◆/● All {every.tested_studies:,} st. ±95% CI  |  "
+        f"Arm 3 Study Sign-Test % Increased (◆/● All {every.tested_studies:,} st., exact 95% CI"
+        + (" (◂ ▸ runs past the axis)" if truncated else "")
+        + "  |  "
         f"○ Oriented {oriented.tested_studies:,} st. for Table 1)",
         fontsize=8.4,
         fontweight="bold",
