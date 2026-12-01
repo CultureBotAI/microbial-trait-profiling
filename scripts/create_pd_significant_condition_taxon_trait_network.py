@@ -1391,7 +1391,8 @@ def _label_priority_results(
         order = [index for index in order if troubled[index]] + [
             index for index in order if not troubled[index]
         ]
-    assert best_plan is not None
+    if best_plan is None:
+        raise ValueError("no label placement was tried: the label order is empty")
     for text, anchor, offset in zip(texts, anchors, best_plan[2], strict=True):
         _annotate_priority_label(ax, text, anchor, offset)
 
@@ -1439,7 +1440,8 @@ def _greedy_label_plan(
                 best = (cost, violations, lines_crossed, candidate)
             if cost == 0.0:
                 break
-        assert best is not None
+        if best is None:
+            raise ValueError(f"label {index} has no candidate position")
         cost, violations, lines_crossed, (offset, box, leader) = best
         offsets[index] = offset
         violation_counts[index] = violations
