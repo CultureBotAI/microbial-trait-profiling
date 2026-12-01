@@ -49,6 +49,7 @@ import pandas as pd
 
 from mtp.guild_maps import require_plotly
 from mtp.paths import DERIVED_DATA_DIR
+from mtp.provenance_paths import PortablePaths, assert_portable_text
 from mtp.trait_guilds import DIRECTIONS, HUMAN_HOST_SPECIES, OXYGEN_GUILDS
 from mtp.trait_key_policy import (
     FACULTATIVE_RAW_LABEL,
@@ -780,6 +781,26 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def portable_inputs(record: Path, inputs: Mapping[str, Path]) -> dict[str, Any]:
+    """The provenance's input paths, relative to a root declared beside them, and their
+    SHA-256s: a record never holds an absolute local path (#1664, #2543)."""
+    portable = PortablePaths.create(record, inputs.values())
+    return {
+        "path_basis": portable.declaration,
+        "inputs": {
+            name: {"path": portable.encode(path), "sha256": sha256(path)}
+            for name, path in inputs.items()
+        },
+    }
+
+
+def write_provenance(path: Path, provenance: Mapping[str, Any]) -> None:
+    """Write a provenance record after checking it holds no local path or prefix (#2543)."""
+    text = json.dumps(provenance, indent=1) + "\n"
+    assert_portable_text(text)
+    path.write_text(text, encoding="utf-8")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -936,14 +957,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     provenance_base: dict[str, Any] = {
         "code_commit": args.code_commit,
         "script_sha256": sha256(Path(__file__).resolve()),
-        "inputs": {
-            name: {"path": str(path.resolve()), "sha256": sha256(path)}
-            for name, path in (
-                ("enrichment", enrichment),
-                ("experiments", experiments),
-                ("column_metadata", column_metadata),
-            )
-        },
+        **portable_inputs(
+            output_dir / PROVENANCE_NAME,
+            {
+                "enrichment": enrichment,
+                "experiments": experiments,
+                "column_metadata": column_metadata,
+            },
+        ),
         "ora_thresholds": thresholds,
         "support": {
             "min_profiles": MIN_PROFILES,
@@ -1007,9 +1028,7 @@ def _draw(
     outputs += [staging / f"{COMBINED_STEM}.tsv", staging / f"{COMBINED_STEM}.png"]
 
     provenance = {**provenance_base, "outputs": {path.name: sha256(path) for path in outputs}}
-    (staging / PROVENANCE_NAME).write_text(
-        json.dumps(provenance, indent=1) + "\n", encoding="utf-8"
-    )
+    write_provenance(staging / PROVENANCE_NAME, provenance)
     replace_outputs(staging, output_dir)
     for path in outputs:
         print(f"Wrote {output_dir / path.name}")

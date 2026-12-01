@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 
 from mtp import guild_sankeys as gs
+from mtp.provenance_paths import resolve_reference
 from mtp.trait_guilds import OXYGEN_GUILDS
 from mtp.trait_key_policy import FACULTATIVE_TRAIT_ID, FACULTATIVE_UNION_LABEL
 
@@ -320,10 +321,20 @@ def test_main_writes_figures_tables_and_provenance(
         ("column_metadata", gs.COLUMN_METADATA_NAME),
     ):
         path = tmp_path / "in" / file_name
+        # Relative to a root declared beside the record, never absolute (#2543)
         assert record["inputs"][name] == {
-            "path": str(path.resolve()),
+            "path": f"in/{file_name}",
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
+        assert (
+            resolve_reference(
+                out / gs.PROVENANCE_NAME,
+                record["inputs"][name]["path"],
+                path_basis=record["path_basis"],
+            )
+            == path.resolve()
+        )
+    assert str(tmp_path) not in (out / gs.PROVENANCE_NAME).read_text(encoding="utf-8")
     assert record["ora_thresholds"] == {"q": "0.001", "fold": "1.5"}
     assert [g["label"] for g in record["groups"]][1] == FACULTATIVE_UNION_LABEL
     counts = record["counts"]

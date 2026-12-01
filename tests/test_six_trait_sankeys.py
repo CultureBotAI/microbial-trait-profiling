@@ -14,6 +14,7 @@ import pytest
 
 from mtp import guild_sankeys as gs
 from mtp import six_trait_sankeys as st
+from mtp.provenance_paths import resolve_reference
 from mtp.trait_key_policy import FACULTATIVE_TRAIT_ID, FACULTATIVE_UNION_LABEL
 
 NAMES = {
@@ -150,6 +151,16 @@ def test_main_writes_figures_links_and_provenance(
     )
     record = json.loads((out / st.PROVENANCE_NAME).read_text(encoding="utf-8"))
     assert record["code_commit"] == "c" * 40
+    # No absolute local path; each input resolves from the declared root (#2543)
+    assert str(tmp_path) not in (out / st.PROVENANCE_NAME).read_text(encoding="utf-8")
+    assert (
+        resolve_reference(
+            out / st.PROVENANCE_NAME,
+            record["inputs"]["enrichment"]["path"],
+            path_basis=record["path_basis"],
+        )
+        == ranked.resolve()
+    )
     assert record["traits"][0]["label"] == FACULTATIVE_UNION_LABEL
     increased = record["counts"]["figures"]["six_trait_sankey_increased"]
     assert increased["links"] == 4

@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
-import json
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -49,9 +48,11 @@ from mtp.guild_sankeys import (
     enriched_profiles,
     load_ora,
     oxygen_groups,
+    portable_inputs,
     read_header,
     read_term_names,
     sha256,
+    write_provenance,
 )
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.trait_guilds import retained_trait_columns
@@ -446,10 +447,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     provenance: dict[str, Any] = {
         "code_commit": args.code_commit,
         "script_sha256": sha256(Path(__file__).resolve()),
-        "inputs": {
-            name: {"path": str(path.resolve()), "sha256": sha256(path)}
-            for name, path in inputs.items()
-        },
+        **portable_inputs(output_dir / PROVENANCE_NAME, inputs),
         "groups": [{"key": g.key, "label": g.label, "terms": list(g.terms)} for g in groups],
         "ora_thresholds": {"q": header["Stat-Threshold"], "fold": header["Min-Fold"]},
         "null": {
@@ -466,9 +464,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "correlations": correlations,
         "outputs": {path.name: sha256(path) for path in outputs},
     }
-    (output_dir / PROVENANCE_NAME).write_text(
-        json.dumps(provenance, indent=1) + "\n", encoding="utf-8"
-    )
+    write_provenance(output_dir / PROVENANCE_NAME, provenance)
     print((output_dir / REPORT_NAME).read_text(encoding="utf-8"))
     return 0
 

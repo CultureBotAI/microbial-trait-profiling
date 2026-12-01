@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
-import json
 import shutil
 import sys
 import tempfile
@@ -54,9 +53,11 @@ from mtp.guild_sankeys import (
     OxygenGroup,
     check_complete,
     load_ora,
+    portable_inputs,
     read_header,
     read_term_names,
     sha256,
+    write_provenance,
 )
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.trait_guilds import column_term_id
@@ -574,14 +575,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         provenance = {
             "code_commit": args.code_commit,
             "script_sha256": sha256(Path(__file__).resolve()),
-            "inputs": {
-                name: {"path": str(path.resolve()), "sha256": sha256(path)}
-                for name, path in (
-                    ("enrichment", enrichment),
-                    ("experiments", experiments),
-                    ("column_metadata", column_metadata),
-                )
-            },
+            **portable_inputs(
+                output_dir / PROVENANCE_NAME,
+                {
+                    "enrichment": enrichment,
+                    "experiments": experiments,
+                    "column_metadata": column_metadata,
+                },
+            ),
             "ora_thresholds": thresholds,
             "support": {
                 "min_profiles": MIN_PROFILES,
@@ -595,9 +596,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 name: importlib.metadata.version(name) for name in ("matplotlib", "numpy", "pandas")
             },
         }
-        (staging / PROVENANCE_NAME).write_text(
-            json.dumps(provenance, indent=1) + "\n", encoding="utf-8"
-        )
+        write_provenance(staging / PROVENANCE_NAME, provenance)
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / PROVENANCE_NAME).unlink(missing_ok=True)
         names = {p.name for p in staging.iterdir()}

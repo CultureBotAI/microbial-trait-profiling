@@ -27,6 +27,7 @@ import html
 import itertools
 import json
 import math
+import os
 import re
 import shlex
 import shutil
@@ -5610,17 +5611,16 @@ def build_deck(
         "vector_slides": sum(r["asset"].startswith("assets_svg/") for r in manifest_rows),
         "provenance_yaml_written": prov_yaml_path.exists(),
         "outputs": {
-            "manifest_v6": str(slides_dir / "slide_manifest_v6.tsv"),
-            "manifest_default": str(slides_dir / "slide_manifest.tsv"),
-            "html_v6": str(slides_dir / "selected_figures_v6.html"),
-            "html_default": str(slides_dir / "selected_figures.html"),
-            "provenance_yaml": str(prov_yaml_path),
+            # Relative to this file's folder: no absolute local path (#2543)
+            "manifest_v6": "slide_manifest_v6.tsv",
+            "manifest_default": "slide_manifest.tsv",
+            "html_v6": "selected_figures_v6.html",
+            "html_default": "selected_figures.html",
+            "provenance_yaml": Path(os.path.relpath(prov_yaml_path, slides_dir)).as_posix(),
         },
     }
     if review:
-        validation["outputs"]["review_html_v6"] = str(
-            slides_dir / "selected_figures_v6_review.html"
-        )
+        validation["outputs"]["review_html_v6"] = "selected_figures_v6_review.html"
     (slides_dir / "deck_validation_v6.json").write_text(
         json.dumps(validation, indent=2) + "\n", encoding="utf-8"
     )
