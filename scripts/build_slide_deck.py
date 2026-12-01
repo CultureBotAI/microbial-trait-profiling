@@ -85,6 +85,9 @@ PLATES_DIR = "data/derived/tufte_plates/"  # drawn by `just figure-review-plates
 # ranked ORA table (#2464). They replace PR #315's September guild Sankeys, which pooled the
 # facultative column with the aerobe guild.
 GUILD_SANKEYS_DIR = "data/derived/guild_sankeys/"
+# Redrawn Ilyas figures keep the owner "Ilyas / Marcin" and credit the design in the slide's
+# source note rather than repeating the name in the header (#2512)
+DESIGN_CREDIT_PR315 = "Ilyas, PR #315"
 GUILD_SANKEYS_PROVENANCE = f"{GUILD_SANKEYS_DIR}guild_sankeys_provenance.json"
 GUILD_SANKEY_COMBINED = f"{GUILD_SANKEYS_DIR}oxygen_guild_sankey_combined.png"
 GUILD_SANKEY_INPUT = "data/derived/trait_enrichment_trait_study_pairs_ranked.tsv"
@@ -1000,6 +1003,22 @@ def study_bh_rows(rows: list[dict[str, str]]) -> list[dict[str, str]]:
 
 def mean_dz(row: dict[str, str]) -> float:
     return float(row["study_mean_increased_minus_decreased"])
+
+
+def credited_note(entry: Mapping[str, Any], note: str) -> str:
+    """A slide's note led by its design credit, when it has one (#2512)."""
+    credit = entry.get("design_credit")
+    return f"Design: {credit}. {note}" if credit else note
+
+
+def credit_caveats(slides: Sequence[dict[str, Any]]) -> None:
+    """End each credited slide's caveat with its design credit: the caveat is printed on the
+    slide and kept in the manifest and the figure provenance, which the source note is not
+    (#2537, #2538)."""
+    for slide in slides:
+        credit = slide.get("design_credit")
+        if credit and not slide["caveat"].endswith(f"Design: {credit}."):
+            slide["caveat"] = f"{slide['caveat']} Design: {credit}."
 
 
 def merged_facultative_text(text: str, metrics: Mapping[str, Any]) -> str:
@@ -2382,7 +2401,9 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             # A redrawn Ilyas figure credits both: his design, main's redraw (#2495)
             "owner": "Ilyas / Marcin",
             "title": "Oxygen-group ORA Sankey: aerobe, facultative and anaerobe panels",
-            "tag": "Ilyas (design) · Oxygen-group ORA Sankey, redrawn from the final rerun",
+            "tag": "Oxygen-group ORA Sankey, redrawn from the final rerun",
+            # The design is credited in the caveat and source note, not the header (#2512)
+            "design_credit": DESIGN_CREDIT_PR315,
             "figure_file_path": GUILD_SANKEY_COMBINED,
             "code_path": "src/mtp/guild_sankeys.py",
             **guild_sankey_slide_text(metrics.get("guild_sankey_record")),
@@ -2403,8 +2424,9 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
                 # A redrawn Ilyas figure credits both: his design, main's redraw (#2495, #2471)
                 "owner": "Ilyas / Marcin",
                 "title": f"Six-trait ORA Sankey across {word} microbial signatures",
-                "tag": f"Ilyas (design) · Six-trait ORA Sankey · {word}, redrawn from the final "
-                "rerun",
+                "tag": f"Six-trait ORA Sankey · {word}, redrawn from the final rerun",
+                # Credited in the caveat and source note, not the header (#2512)
+                "design_credit": DESIGN_CREDIT_PR315,
                 "figure_file_path": SIX_SANKEYS[direction],
                 "code_path": "src/mtp/six_trait_sankeys.py",
                 **six_sankey_text(metrics.get("six_sankey_record"), direction),
@@ -2633,6 +2655,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
         },
     ]
     check_coverage_table_sync(metrics, new_slides)
+    credit_caveats(new_slides)
     return new_slides
 
 
@@ -3928,7 +3951,7 @@ def six_sankey_text(record: Mapping[str, Any] | None, direction: str) -> dict[st
         f"Profile-level ORA calls (BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}) on "
         "reported taxon signatures, not a paired condition test; links need "
         f"≥ {support['min_profiles']} enriched profiles, and node counts are profile-trait "
-        f"memberships. PR #315's design, redrawn with METPO:1000608 labelled '{facultative}'."
+        f"memberships. Redrawn with METPO:1000608 labelled '{facultative}'."
     )
     return {"takeaway": takeaway, "caveat": caveat}
 
@@ -5043,6 +5066,7 @@ def build_deck(
                 + (f" Earlier note: {legacy}" if legacy else "")
             )
 
+        source_note = credited_note(entry, source_note)
         manifest_rows.append(
             {
                 "slide": str(idx),
