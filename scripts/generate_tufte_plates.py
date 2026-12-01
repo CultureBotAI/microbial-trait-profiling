@@ -28,6 +28,7 @@ import numpy as np
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
+from mtp.download import BUGSIGDB_EXPORTS_DOI, BUGSIGDB_EXPORTS_VERSION
 from mtp.paths import file_sha256
 from mtp.quoted_results import (
     CALIBRATION_CRITERIA,
@@ -693,7 +694,7 @@ def build_methods_plate1(repo: Path, out_dir: Path) -> Path:
         6.0,
         28.5,
         88.0,
-        "1. BugSigDB Literature Corpus (v1.3.1)",
+        f"1. BugSigDB Literature Corpus ({BUGSIGDB_EXPORTS_VERSION})",
         DEC_COLOR,
         edge=DEC_COLOR,
         lw=1.5,
@@ -1170,7 +1171,7 @@ def build_methods_plate1(repo: Path, out_dir: Path) -> Path:
     fig.text(
         0.03,
         0.025,
-        f"{RERUN_SOURCE} · BugSigDB v1.3.1 (Zenodo 10627578) "
+        f"{RERUN_SOURCE} · BugSigDB {BUGSIGDB_EXPORTS_VERSION} (Zenodo {BUGSIGDB_EXPORTS_DOI}) "
         "\N{MULTIPLICATION SIGN} KG-Microbe 20260120 · taxa_coverage_by_rank.tsv "
         f"({COVERAGE_ANNOTATION_BASIS}, strain_rollup={coverage_scope}, {coverage_pop}), "
         "condition_trait_module_guild_definition_table.tsv.",

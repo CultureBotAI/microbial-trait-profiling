@@ -3376,6 +3376,10 @@ def test_plate_six_text_and_remediation_labels_read_the_coverage_tsvs(
             "2,333 MediaDive growth-media recipes" in mp1_all_text
         )
         assert "over M = 5,829 distinct BugSigDB taxa" in mp1_all_text
+        # The pinned BugSigDB release and its Zenodo record, from mtp.download (#2546)
+        assert "1. BugSigDB Literature Corpus (v1.3.1)" in mp1_all_text
+        assert "BugSigDB v1.3.1 (Zenodo 10.5281/zenodo.19740674)" in mp1_all_text
+        assert "10627578" not in mp1_all_text
         assert "5,829 Trait-Bearing Taxa" not in mp1_all_text
         assert "5,829 KG-Microbe Taxa" not in mp1_all_text
         for stale_mp1 in ("41,279", "4,569", "5,629", "932 Curated"):
