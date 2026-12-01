@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -15,6 +16,7 @@ from matplotlib.patches import Patch
 
 from mtp.direction_labels import DIRECTION_BASIS_LABELS
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
+from mtp.trait_key_policy import display_trait_labels, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = REPO_ROOT / "trait-visualization"
@@ -367,7 +369,11 @@ def load_trait_labels(columns_path: Path) -> pd.DataFrame:
 
 
 def format_trait_label(column_id: str, row: pd.Series) -> str:
-    """Build a compact two-line heatmap trait label."""
+    """Build the recorded compact two-line heatmap trait label from the raw KG node name.
+
+    The written matrix and trait metadata keep this label (#1250); the drawn heatmap
+    relabels it through ``display_trait_labels`` (#2576).
+    """
     name = row.get("object_name", "") or row.get("column_label", "") or column_id
     name = str(name).replace("_", " ")
     if len(name) > 36:
@@ -506,9 +512,20 @@ def save_heatmap(
     studies_analyzed: int,
     profiles_analyzed: int,
     direction_basis: str,
+    *,
+    member_ids: Mapping[str, Sequence[str]] | None = None,
 ) -> None:
-    """Render and save the clustered heatmap, naming the taxa table's direction basis."""
+    """Render and save the clustered heatmap, naming the taxa table's direction basis.
+
+    ``display_matrix`` columns are in ``trait_metadata`` order. The drawn columns take
+    figure labels from the run's recorded ``member_ids`` (#2576); the caller's matrix,
+    which ``write_outputs`` records, is not changed.
+    """
     sns.set_theme(style="white")
+    trait_ids = list(trait_metadata.index)
+    display_matrix = display_matrix.set_axis(
+        display_trait_labels(trait_ids, display_matrix.columns, member_ids or {}), axis=1
+    )
 
     direction_palette = {
         "increased": "#c0392b",
@@ -527,8 +544,7 @@ def save_heatmap(
     row_taxon_ids = display_matrix.index.map(extract_taxon_id)
     row_colors = taxa_metadata.loc[row_taxon_ids, "dominant_direction"].map(direction_palette)
     row_colors.index = display_matrix.index
-    trait_category_by_label = trait_metadata.set_index("display_label")["display_category"]
-    col_colors = trait_category_by_label.loc[display_matrix.columns].map(category_palette)
+    col_colors = trait_metadata.loc[trait_ids, "display_category"].map(category_palette)
     col_colors.index = display_matrix.columns
 
     cluster = sns.clustermap(
@@ -791,6 +807,7 @@ def main() -> None:
         column for column in trait_matrix.columns if column not in MATRIX_METADATA_COLUMNS
     ]
     trait_labels = load_trait_labels(args.taxa_trait_columns_input)
+    member_ids = read_recorded_member_ids(args.taxa_trait_columns_input)
     study_profile_support = load_profile_support(args.study_trait_profiles_input, trait_columns)
 
     selected_taxa_traits, taxa_metadata = select_taxa(
@@ -821,6 +838,7 @@ def main() -> None:
         studies_analyzed,
         profiles_analyzed,
         args.direction_basis,
+        member_ids=member_ids,
     )
     write_outputs(
         selected_matrix,

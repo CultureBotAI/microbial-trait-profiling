@@ -25,7 +25,7 @@ from mtp.composition_denominators import (
 from mtp.direction_labels import DIRECTION_BASIS_LABELS
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 from mtp.paths import file_sha256
-from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
+from mtp.trait_key_policy import display_trait_labels, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = REPO_ROOT / "trait-visualization"
@@ -232,10 +232,7 @@ def figure_display_matrix(
     (aerobe or anaerobe)"; the written matrices keep the recorded label (#1250).
     """
     relabeled = display_matrix.copy()
-    relabeled.columns = [
-        display_trait_label(str(trait_id), str(label), member_ids.get(str(trait_id)))
-        for label, trait_id in zip(display_matrix.columns, trait_ids, strict=True)
-    ]
+    relabeled.columns = display_trait_labels(trait_ids, display_matrix.columns, member_ids)
     return relabeled
 
 

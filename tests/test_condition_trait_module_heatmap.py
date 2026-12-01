@@ -1,6 +1,7 @@
 import importlib.util
 import sys
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pandas as pd
@@ -142,10 +143,10 @@ def test_experiment_metadata_without_group_by_raises(tmp_path: Path) -> None:
             )
 
 
-def test_main_builds_modules_from_each_experiments_own_labels(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """main() passes the grouping fields, so modules follow experiment labels (#646)."""
+def write_module_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, columns_text: str | None = None
+) -> Path:
+    """Write main()'s inputs, point sys.argv at them and return the group metadata path."""
     heatmap.plt.switch_backend("Agg")
     profiles = tmp_path / "profiles.tsv"
     profiles.write_text(
@@ -188,10 +189,13 @@ def test_main_builds_modules_from_each_experiments_own_labels(
     )
     columns = tmp_path / "columns.tsv"
     columns.write_text(
-        "column_id\tobject_name\tcolumn_label\tobject_category\n"
-        "METPO:1\ttrait one\ttrait one\tbiolink:PhenotypicQuality\n"
-        "METPO:2\ttrait two\ttrait two\tbiolink:PhenotypicQuality\n"
-        "METPO:3\ttrait three\ttrait three\tbiolink:PhenotypicQuality\n",
+        columns_text
+        or (
+            "column_id\tobject_name\tcolumn_label\tobject_category\n"
+            "METPO:1\ttrait one\ttrait one\tbiolink:PhenotypicQuality\n"
+            "METPO:2\ttrait two\ttrait two\tbiolink:PhenotypicQuality\n"
+            "METPO:3\ttrait three\ttrait three\tbiolink:PhenotypicQuality\n"
+        ),
         encoding="utf-8",
     )
     group_metadata = tmp_path / "group_metadata.tsv"
@@ -219,6 +223,14 @@ def test_main_builds_modules_from_each_experiments_own_labels(
     monkeypatch.setattr(sys, "argv", argv)
     # Match the import path of the standalone CLI; main owns execution-only imports.
     monkeypatch.syspath_prepend(str(MODULE_PATH.parent))
+    return group_metadata
+
+
+def test_main_builds_modules_from_each_experiments_own_labels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """main() passes the grouping fields, so modules follow experiment labels (#646)."""
+    group_metadata = write_module_run(tmp_path, monkeypatch)
 
     heatmap.main()
 
@@ -227,3 +239,40 @@ def test_main_builds_modules_from_each_experiments_own_labels(
     assert modules.loc["Crohn's disease | Feces", "study_count"] == 1
     assert modules.loc["Ulcerative colitis | Colonic mucosa", "profile_count"] == 2
     assert modules.loc["Ulcerative colitis | Colonic mucosa", "study_count"] == 2
+
+
+FACULTATIVE_COLUMNS = (
+    "column_id\tobject_name\tcolumn_label\tobject_category\ttrait_member_ids_json\n"
+    "METPO:1000608\tfacultatively aerobic\tfacultatively aerobic\tbiolink:PhenotypicQuality\t"
+    '["METPO:1000605","METPO:1000608","METPO:1000612"]\n'
+    'METPO:2\ttrait two\ttrait two\tbiolink:PhenotypicQuality\t["METPO:2"]\n'
+    'METPO:3\ttrait three\ttrait three\tbiolink:PhenotypicQuality\t["METPO:3"]\n'
+)
+
+
+def test_main_draws_display_labels_and_records_raw_labels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The heatmap draws the merged facultative name; written tables keep the KG name (#2576)."""
+    write_module_run(tmp_path, monkeypatch, FACULTATIVE_COLUMNS)
+    profiles = tmp_path / "profiles.tsv"
+    profiles.write_text(
+        profiles.read_text(encoding="utf-8").replace("\tMETPO:1\t", "\tMETPO:1000608\t"),
+        encoding="utf-8",
+    )
+    drawn: list[list[str]] = []
+
+    def capture(figure: Any, *_args: Any, **_kwargs: Any) -> None:
+        figure.canvas.draw()
+        drawn.extend([label.get_text() for label in axis.get_xticklabels()] for axis in figure.axes)
+
+    with patch.object(heatmap.plt.Figure, "savefig", autospec=True, side_effect=capture):
+        heatmap.main()
+
+    ticks = {tick for axis_ticks in drawn for tick in axis_ticks}
+    assert "facultative (aerobe or anaerobe)\nMETPO:1000608" in ticks
+    assert not any("facultatively aerobic" in tick for tick in ticks)
+    recorded = (tmp_path / "matrix.tsv").read_text(encoding="utf-8")
+    recorded += (tmp_path / "traits.tsv").read_text(encoding="utf-8")
+    assert "facultatively aerobic" in recorded
+    assert "facultative (aerobe or anaerobe)" not in recorded
