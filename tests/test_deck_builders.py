@@ -4292,8 +4292,12 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
     oxygen = by_analysis["oxygen_guild_sankey_combined"]
     assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
-    # The slide quotes only its figure's provenance (#2492)
-    assert oxygen["quoted_tables"] == [deck.GUILD_SANKEYS_PROVENANCE]
+    # The slide quotes its figure's provenance (#2492) and the #2506 test's (#2542)
+    assert oxygen["quoted_tables"] == [
+        deck.GUILD_SANKEYS_PROVENANCE,
+        deck.COENRICHMENT_PROVENANCE,
+        deck.COENRICHMENT_NULL,
+    ]
     # The six-trait slides are the redrawn figures, credited to both (#2471)
     for direction, word in (("inc", "increased"), ("dec", "decreased")):
         six = by_analysis[f"six_trait_sankey_{word}"]
@@ -5825,6 +5829,9 @@ def test_six_sankey_text_quotes_the_provenance() -> None:
     )
     assert "542 enriched-profile memberships, 66% fecal" in text["takeaway"]
     assert "'facultative (aerobe or anaerobe)'" in text["caveat"]
+    # The figure no longer prints node counts; the caveat says where they are (#2533)
+    assert "Each node's links, traits and profile-trait memberships are in " in text["caveat"]
+    assert "six_trait_sankeys_provenance.json" in text["caveat"]
     assert "facultatively aerobic" not in text["takeaway"] + text["caveat"]
     assert "no profiles to compare fecal" in deck.six_sankey_text(_six_record(), "dec")["takeaway"]
     assert deck.six_sankey_text(None, "inc")["takeaway"].startswith("Not drawn")
@@ -5927,3 +5934,113 @@ def test_design_credit_leads_the_note_and_ends_the_caveat_once() -> None:
     deck.credit_caveats(slides)
     assert slides[0]["caveat"] == "Profile-level ORA. Design: Ilyas, PR #315."
     assert slides[1]["caveat"] == "Other."
+
+
+def _coenrichment_record(
+    commit: str = COMMIT, enrichment: str = "b" * 64, null_sha: str = "", all_three: int = 120
+) -> dict[str, Any]:
+    """A #2506 co-enrichment provenance with its null row for all three groups (#2542)."""
+    return {
+        "code_commit": commit,
+        "inputs": {"enrichment": {"path": "x", "sha256": enrichment}},
+        "null": {"method": "curveball, both margins fixed", "draws": 1000},
+        "observed": {deck.COENRICHMENT_ALL: all_three, deck.COENRICHMENT_PAIR: 267},
+        "correlations": {"spearman_hits_rho": 0.7645},
+        "outputs": {"null_comparison.tsv": null_sha},
+        "null_rows": {
+            deck.COENRICHMENT_ALL: {
+                "groups": deck.COENRICHMENT_ALL,
+                "observed": str(all_three),
+                "null_mean": "211.297",
+                "null_low": "198.0",
+                "null_high": "224.0",
+                "p_greater": "1.0",
+                "p_less": "0.000999000999000999",
+            },
+            deck.COENRICHMENT_PAIR: {
+                "groups": deck.COENRICHMENT_PAIR,
+                "observed": "267",
+                "null_mean": "215.214",
+                "null_low": "202.975",
+                "null_high": "228.0",
+                "p_greater": "0.000999000999000999",
+                "p_less": "1.0",
+            },
+        },
+    }
+
+
+def test_guild_sankey_caveat_quotes_the_coenrichment_null() -> None:
+    """Slide 44's caveat states the #2506 result for the all-three overlap and for the
+    aerobe+facultative overlap it quotes, from the test's own table, with p as a bound at the
+    floor of the draws, and draws no cause from it (#2542, #2554, #2556)."""
+    caveat = deck.guild_sankey_text(_guild_record(), _coenrichment_record())["caveat"]
+    assert (
+        "and 120 profiles are enriched for all three groups. Under a null that keeps every "
+        "profile's and every trait's number of significant calls (1,000 curveball draws, "
+        "#2506), the 120 all-three profiles are fewer than the 211 (95% 198\N{EN DASH}224) "
+        "expected (one-sided p ≤ 0.001), and the 267 aerobe+facultative profiles are more "
+        "than the 215 (95% 203\N{EN DASH}228) expected (one-sided p ≤ 0.001). The "
+        "facultative panel" in caveat
+    )
+    assert "joint oxygen" not in caveat
+    assert "Spearman" not in caveat
+    assert "curveball" not in deck.guild_sankey_text(_guild_record())["caveat"]
+    above = _coenrichment_record(all_three=230)
+    above["null_rows"][deck.COENRICHMENT_ALL]["p_greater"] = "0.002"
+    assert "the 230 all-three profiles are more than the 211" in deck.coenrichment_text(above)
+    assert "expected (one-sided p = 0.002), and" in deck.coenrichment_text(above)
+    inside = _coenrichment_record(all_three=210)
+    assert "the 210 all-three profiles are within the 211 (95%" in deck.coenrichment_text(inside)
+
+
+def test_coenrichment_problems_tie_the_test_to_the_sankeys(tmp_path: Path) -> None:
+    """The test slide 44 quotes must be committed code's run on the Sankeys' ORA table, with
+    the Sankeys' all-three count, and its table the one it wrote (#2542)."""
+    table = tmp_path / deck.COENRICHMENT_NULL
+    table.parent.mkdir(parents=True)
+    table.write_bytes(b"null")
+    null_sha = hashlib.sha256(b"null").hexdigest()
+    guild = _guild_record()
+    assert (
+        deck.coenrichment_problems(tmp_path, _coenrichment_record(null_sha=null_sha), guild) == []
+    )
+    found = deck.coenrichment_problems(
+        tmp_path,
+        _coenrichment_record(COMMIT + "+dirty", "c" * 64, "d" * 64, all_three=121),
+        guild,
+    )
+    assert found == [
+        f"run from uncommitted code ({COMMIT}+dirty)",
+        "not run on the ORA table the oxygen-group Sankeys were drawn from",
+        "its all-three count (121) is not the Sankeys' (120)",
+        f"{deck.COENRICHMENT_NULL}: not the file that was written",
+    ]
+    other_pair = _coenrichment_record(null_sha=null_sha)
+    other_pair["observed"][deck.COENRICHMENT_PAIR] = 266
+    assert deck.coenrichment_problems(tmp_path, other_pair, guild) == [
+        "its aerobe+facultative count (266) is not the Sankeys' (267)"
+    ]
+
+
+def test_coenrichment_record_reads_the_null_table(tmp_path: Path) -> None:
+    """The record carries the null comparison by group, and says how to make it (#2542)."""
+    with pytest.raises(FileNotFoundError, match="just oxygen-coenrichment"):
+        deck.coenrichment_record(tmp_path)
+    record = _coenrichment_record()
+    rows = record.pop("null_rows")
+    path = tmp_path / deck.COENRICHMENT_PROVENANCE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({key: value for key, value in record.items() if key != "null"}))
+    with pytest.raises(ValueError, match="null"):
+        deck.coenrichment_record(tmp_path)
+    path.write_text(json.dumps(record))
+    # A record without its null table says how to remake it (#2560)
+    with pytest.raises(FileNotFoundError, match="just oxygen-coenrichment"):
+        deck.coenrichment_record(tmp_path)
+    header = list(rows[deck.COENRICHMENT_ALL])
+    (tmp_path / deck.COENRICHMENT_NULL).write_text(
+        "\t".join(header) + "\n" + "\t".join(rows[deck.COENRICHMENT_ALL][k] for k in header) + "\n"
+    )
+    loaded = deck.coenrichment_record(tmp_path)
+    assert loaded["null_rows"][deck.COENRICHMENT_ALL]["null_low"] == "198.0"

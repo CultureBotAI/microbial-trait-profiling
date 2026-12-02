@@ -14,6 +14,7 @@ import pytest
 
 from mtp import guild_sankeys as gs
 from mtp import six_trait_sankeys as st
+from mtp.provenance_paths import resolve_reference
 from mtp.trait_key_policy import FACULTATIVE_TRAIT_ID, FACULTATIVE_UNION_LABEL
 
 NAMES = {
@@ -131,8 +132,9 @@ def test_main_writes_figures_links_and_provenance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     drawn: list[str] = []
+    layouts: list[tuple[object, object]] = []
 
-    def fake(*args: object) -> None:
+    def fake(*args: object, **kwargs: object) -> dict[str, float]:
         note, png, svg = args[4], args[5], args[6]
         assert isinstance(note, str)
         assert isinstance(png, Path)
@@ -140,6 +142,9 @@ def test_main_writes_figures_links_and_provenance(
         png.write_bytes(b"png")
         svg.write_bytes(b"svg")
         drawn.append(note)
+        # Both figures get the same ribbon scale and width key (#2555)
+        layouts.append((kwargs["scale"], kwargs["width_key"]))
+        return {}
 
     monkeypatch.setattr(st, "draw", fake)
     ranked = _inputs(tmp_path)
@@ -150,10 +155,26 @@ def test_main_writes_figures_links_and_provenance(
     )
     record = json.loads((out / st.PROVENANCE_NAME).read_text(encoding="utf-8"))
     assert record["code_commit"] == "c" * 40
+    # No absolute local path; each input resolves from the declared root (#2543)
+    assert str(tmp_path) not in (out / st.PROVENANCE_NAME).read_text(encoding="utf-8")
+    assert (
+        resolve_reference(
+            out / st.PROVENANCE_NAME,
+            record["inputs"]["enrichment"]["path"],
+            path_basis=record["path_basis"],
+        )
+        == ranked.resolve()
+    )
     assert record["traits"][0]["label"] == FACULTATIVE_UNION_LABEL
     increased = record["counts"]["figures"]["six_trait_sankey_increased"]
     assert increased["links"] == 4
     assert increased["memberships"] == 12
+    assert len(set(map(repr, layouts))) == 1
+    assert record["layout"] == {"ribbon_scale": layouts[0][0], "width_key": layouts[0][1]}
+    # The per-node counts the figure no longer prints (#2533)
+    nodes = increased["nodes"]
+    assert sum(node["links"] for node in nodes["conditions"].values()) == 4
+    assert sum(node["memberships"] for node in nodes["display_sites"].values()) == 12
     assert record["counts"]["figures"]["six_trait_sankey_decreased"]["links"] == 0
     assert drawn[0].startswith("Drawn: 4 of 4 links")
     assert set(record["outputs"]) | {st.PROVENANCE_NAME} == {p.name for p in out.iterdir()}
@@ -188,3 +209,82 @@ def test_draw_renders_the_merged_label_and_no_shade_scale(tmp_path: Path) -> Non
     assert "facultative (aerobe or anaerobe)" in text
     assert "shade" not in text
     assert "z-equivalent" not in text
+
+
+def test_draw_fills_the_slide_shape_with_one_line_labels(tmp_path: Path) -> None:
+    """The figure has the slide's wide shape, and its node labels are names alone; the
+    counts are in the provenance (#2533)."""
+    traits = st.six_traits(UNION, NAMES)
+    links = st.link_table(
+        _calls([("p1", "s1", "inc", "PD", COLUMNS[0]), ("p2", "s2", "inc", "PD", COLUMNS[0])]),
+        "inc",
+    )
+    png, svg = tmp_path / "f.png", tmp_path / "f.svg"
+    st.draw(links, traits, "inc", {"q": "0.001", "fold": "1.5"}, "Drawn: 1 of 1 links", png, svg)
+    header = png.read_bytes()[16:24]
+    width, height = int.from_bytes(header[:4], "big"), int.from_bytes(header[4:], "big")
+    assert (width, height) == (4200, 2200)
+    text = svg.read_text(encoding="utf-8")
+    assert "links=" not in text
+    assert "traits=" not in text
+
+
+def test_stack_scale_fits_rows_and_sites() -> None:
+    """Every condition's stack fits its row, and the body-site stacks fit the band with a
+    label's room between them (#2533)."""
+    links = pd.DataFrame(
+        {
+            "condition": ["A", "A", "B", "C"],
+            "display_site": ["Feces", "Feces", "Feces", "Oral"],
+            "width": [0.5, 0.5, 0.2, 0.1],
+        }
+    )
+    scale = st.stack_scale(links, n_conditions=3, n_sites=2)
+    row = (st.TOP - st.BOTTOM) / 3
+    assert 1.0 * scale <= 0.8 * row + 1e-9
+    assert 1.3 * scale + st.LABEL_ROOM <= st.TOP - st.BOTTOM + 1e-9
+
+
+def test_shared_layout_uses_one_scale_and_the_drawn_range() -> None:
+    """The smaller of the two figures' scales serves both, and the width key spans the
+    counts drawn (#2555)."""
+    one = pd.DataFrame(
+        {"condition": ["A", "B"], "display_site": ["Feces", "Oral"], "n_profiles": [2, 12]}
+    )
+    two = pd.DataFrame({"condition": ["A"], "display_site": ["Feces"], "n_profiles": [16]})
+    scale, key = st.shared_layout([one, two, one.iloc[0:0]])
+    sized = [t.assign(width=t["n_profiles"].map(st.ribbon_width)) for t in (one, two)]
+    assert scale == min(st.stack_scale(sized[0], 2, 2), st.stack_scale(sized[1], 1, 1))
+    assert key == [2, 6, 16]
+    assert st.shared_layout([one.iloc[0:0]]) == (1.0, [])
+
+
+def test_long_labels_shrink_to_fit() -> None:
+    """A name that would leave the canvas or reach the keys is drawn smaller (#2558)."""
+    assert st.fitted_font([(10.0, 200.0), (50.0, 200.0)], (4.0, 1000.0)) == 1.0
+    assert st.fitted_font([(-96.0, 200.0)], (4.0, 1000.0)) == pytest.approx(196.0 / 296.0)
+    assert st.fitted_font([(900.0, 1100.0)], (4.0, 1000.0)) == pytest.approx(0.5)
+
+
+def test_draw_shrinks_a_long_condition_name(tmp_path: Path) -> None:
+    """A real render with a 120-character condition: its column is drawn smaller, the other
+    column is not (#2558)."""
+    traits = st.six_traits(UNION, NAMES)
+    long_name = "A very long condition name " * 4 + "end"
+    links = st.link_table(
+        _calls(
+            [("p1", "s1", "inc", long_name, COLUMNS[0]), ("p2", "s2", "inc", long_name, COLUMNS[0])]
+        ),
+        "inc",
+    )
+    fonts = st.draw(
+        links,
+        traits,
+        "inc",
+        {"q": "0.001", "fold": "1.5"},
+        "Drawn: 1 of 1 links",
+        tmp_path / "f.png",
+        tmp_path / "f.svg",
+    )
+    assert fonts["condition_font"] < st.LABEL_FONT
+    assert fonts["site_font"] == st.LABEL_FONT

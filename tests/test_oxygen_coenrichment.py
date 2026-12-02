@@ -11,6 +11,7 @@ import pytest
 
 from mtp import guild_sankeys as gs
 from mtp import oxygen_coenrichment as oc
+from mtp.provenance_paths import resolve_reference
 from mtp.trait_key_policy import FACULTATIVE_TRAIT_ID
 
 OXYGEN = ["METPO:1000602", "METPO:1000604", FACULTATIVE_TRAIT_ID, "METPO:1000603", "METPO:1000607"]
@@ -122,6 +123,16 @@ def test_main_writes_the_three_checks(tmp_path: Path) -> None:
         "experiments",
         "column_metadata",
     }
+    # No absolute local path; each input resolves from the declared root (#2543)
+    assert str(tmp_path) not in (out / oc.PROVENANCE_NAME).read_text(encoding="utf-8")
+    assert (
+        resolve_reference(
+            out / oc.PROVENANCE_NAME,
+            record["inputs"]["enrichment"]["path"],
+            path_basis=record["path_basis"],
+        )
+        == ranked.resolve()
+    )
     assert record["null"]["draws"] == 40
     assert record["null"]["method"] == "curveball, both margins fixed"
     assert record["ora_thresholds"] == {"q": "0.001", "fold": "1.5"}

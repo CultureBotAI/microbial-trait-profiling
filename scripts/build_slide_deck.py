@@ -27,6 +27,7 @@ import html
 import itertools
 import json
 import math
+import os
 import re
 import shlex
 import shutil
@@ -89,6 +90,12 @@ GUILD_SANKEYS_DIR = "data/derived/guild_sankeys/"
 # source note rather than repeating the name in the header (#2512)
 DESIGN_CREDIT_PR315 = "Ilyas, PR #315"
 GUILD_SANKEYS_PROVENANCE = f"{GUILD_SANKEYS_DIR}guild_sankeys_provenance.json"
+# The #2506 co-enrichment test that the oxygen-group slide's caveat quotes (#2542)
+COENRICHMENT_DIR = "data/derived/oxygen_coenrichment/"
+COENRICHMENT_PROVENANCE = f"{COENRICHMENT_DIR}oxygen_coenrichment_provenance.json"
+COENRICHMENT_NULL = f"{COENRICHMENT_DIR}null_comparison.tsv"
+COENRICHMENT_ALL = "aerobe+facultative+anaerobe"
+COENRICHMENT_RECORD_KEYS = ("code_commit", "inputs", "null", "observed", "correlations", "outputs")
 GUILD_SANKEY_COMBINED = f"{GUILD_SANKEYS_DIR}oxygen_guild_sankey_combined.png"
 GUILD_SANKEY_INPUT = "data/derived/trait_enrichment_trait_study_pairs_ranked.tsv"
 # The six-trait ORA Sankeys, PR #315's design redrawn in this checkout by `just six-trait-sankeys`
@@ -2406,7 +2413,9 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "design_credit": DESIGN_CREDIT_PR315,
             "figure_file_path": GUILD_SANKEY_COMBINED,
             "code_path": "src/mtp/guild_sankeys.py",
-            **guild_sankey_slide_text(metrics.get("guild_sankey_record")),
+            **guild_sankey_slide_text(
+                metrics.get("guild_sankey_record"), metrics.get("coenrichment_record")
+            ),
             "methods_path": "",
             "evidence_path": GUILD_SANKEY_INPUT,
             "deck_section": "Main",
@@ -2417,7 +2426,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "code_ref": guild_sankey_commit(metrics.get("guild_sankey_record")),
             # The slide text quotes only the figure's provenance, which guild_sankey_problems
             # checks; the shared default would list every table the deck reads (#2492)
-            "quoted_tables": [GUILD_SANKEYS_PROVENANCE],
+            "quoted_tables": [GUILD_SANKEYS_PROVENANCE, COENRICHMENT_PROVENANCE, COENRICHMENT_NULL],
         },
         *(
             {
@@ -3879,14 +3888,107 @@ def guild_sankey_record(repo: Path | None = None) -> dict[str, Any]:
     return record
 
 
-def guild_sankey_slide_text(record: Mapping[str, Any] | None) -> dict[str, str]:
+def guild_sankey_slide_text(
+    record: Mapping[str, Any] | None, coenrichment: Mapping[str, Any] | None = None
+) -> dict[str, str]:
     """The oxygen-group Sankey slide's text, or, before `just guild-sankeys` has drawn the
     figure, a note saying so. A build without the figures stops when guild_sankey_record
-    finds no provenance, with a message saying how to draw them (#638, #2499)."""
+    finds no provenance, with a message saying how to draw them (#638, #2499); one without
+    the co-enrichment test stops at coenrichment_problems (#2542)."""
     if record is None:
         missing = "Not drawn: run `just guild-sankeys` (#2464)."
         return {"takeaway": missing, "caveat": missing}
-    return guild_sankey_text(record)
+    return guild_sankey_text(record, coenrichment)
+
+
+def coenrichment_record(repo: Path | None = None) -> dict[str, Any]:
+    """The #2506 co-enrichment test's provenance in ``repo`` (default: this checkout), with
+    its null comparison by group under ``null_rows``; slide 44's caveat quotes both (#2542)."""
+    root = REPO_ROOT if repo is None else repo
+    path = root / COENRICHMENT_PROVENANCE
+    if not path.exists():
+        raise FileNotFoundError(
+            f"missing {path}: run `just oxygen-coenrichment <ORA table>` (#2506, #2542)"
+        )
+    record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    missing = [key for key in COENRICHMENT_RECORD_KEYS if key not in record]
+    if missing:
+        raise ValueError(f"{path} lacks {missing}: rerun `just oxygen-coenrichment` (#2542)")
+    table = root / COENRICHMENT_NULL
+    if not table.exists():
+        raise FileNotFoundError(
+            f"missing {table}: rerun `just oxygen-coenrichment <ORA table>` (#2506, #2560)"
+        )
+    with table.open(encoding="utf-8", newline="") as handle:
+        record["null_rows"] = {row["groups"]: row for row in csv.DictReader(handle, delimiter="\t")}
+    return record
+
+
+COENRICHMENT_PAIR = "aerobe+facultative"
+
+
+def null_phrase(row: Mapping[str, str], name: str, draws: int) -> str:
+    """One group combination's count against the #2506 null: fewer, more or within its 95%
+    range, with the one-sided p, written as a bound at the least p the draws can give
+    (#2542, #2554, #2556)."""
+    observed = int(row["observed"])
+    low, high = float(row["null_low"]), float(row["null_high"])
+    expected = f"{float(row['null_mean']):.0f} (95% {low:.0f}\N{EN DASH}{high:.0f}) expected"
+
+    def p_text(value: float) -> str:
+        floor = 1 / (draws + 1)
+        return f"p ≤ {1 / draws:.3g}" if value <= floor * (1 + 1e-9) else f"p = {value:.3f}"
+
+    head = f"the {observed:,} {name} profiles are"
+    if observed < low:
+        return f"{head} fewer than the {expected} (one-sided {p_text(float(row['p_less']))})"
+    if observed > high:
+        return f"{head} more than the {expected} (one-sided {p_text(float(row['p_greater']))})"
+    return f"{head} within the {expected}"
+
+
+def coenrichment_text(record: Mapping[str, Any]) -> str:
+    """Slide 44's sentence on the all-three overlap and the aerobe+facultative overlap it
+    quotes, each against the #2506 null; it states the test's result, not a cause (#2542,
+    #2554)."""
+    draws = int(record["null"]["draws"])
+    rows = record["null_rows"]
+    return (
+        "Under a null that keeps every profile's and every trait's number of significant "
+        f"calls ({draws:,} curveball draws, #2506), "
+        f"{null_phrase(rows[COENRICHMENT_ALL], 'all-three', draws)}, and "
+        f"{null_phrase(rows[COENRICHMENT_PAIR], 'aerobe+facultative', draws)}."
+    )
+
+
+def coenrichment_problems(
+    repo: Path, record: Mapping[str, Any], guild: Mapping[str, Any]
+) -> list[str]:
+    """Why the co-enrichment test slide 44 quotes is not one committed code ran on the ORA
+    table the oxygen-group Sankeys were drawn from, or its table is not the one it wrote
+    (#2542)."""
+    found = []
+    commit = str(record.get("code_commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        found.append(f"run from uncommitted code ({commit or 'no commit recorded'})")
+    enrichment = record.get("inputs", {}).get("enrichment", {}).get("sha256")
+    if enrichment != guild.get("inputs", {}).get("enrichment", {}).get("sha256"):
+        found.append("not run on the ORA table the oxygen-group Sankeys were drawn from")
+    overlap = guild.get("counts", {}).get("overlap", {})
+    for key, sankey_key, name in (
+        (COENRICHMENT_ALL, "all", "all-three"),
+        (COENRICHMENT_PAIR, COENRICHMENT_PAIR, COENRICHMENT_PAIR),
+    ):
+        observed = record.get("observed", {}).get(key)
+        if observed != overlap.get(sankey_key):
+            found.append(
+                f"its {name} count ({observed}) is not the Sankeys' ({overlap.get(sankey_key)})"
+            )
+    table = repo / COENRICHMENT_NULL
+    name = COENRICHMENT_NULL.removeprefix(COENRICHMENT_DIR)
+    if not table.exists() or sha256_file(table) != record.get("outputs", {}).get(name):
+        found.append(f"{COENRICHMENT_NULL}: not the file that was written")
+    return found
 
 
 def guild_sankey_source_note(drawn: str) -> str:
@@ -3950,8 +4052,9 @@ def six_sankey_text(record: Mapping[str, Any] | None, direction: str) -> dict[st
     caveat = (
         f"Profile-level ORA calls (BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}) on "
         "reported taxon signatures, not a paired condition test; links need "
-        f"≥ {support['min_profiles']} enriched profiles, and node counts are profile-trait "
-        f"memberships. Redrawn with METPO:1000608 labelled '{facultative}'."
+        f"≥ {support['min_profiles']} enriched profiles. Each node's links, traits and "
+        f"profile-trait memberships are in {Path(SIX_SANKEYS_PROVENANCE).name}. Redrawn with "
+        f"METPO:1000608 labelled '{facultative}'."
     )
     return {"takeaway": takeaway, "caveat": caveat}
 
@@ -3990,7 +4093,9 @@ def share_text(part: int, whole: int) -> str:
     return f"{percent}%"
 
 
-def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
+def guild_sankey_text(
+    record: Mapping[str, Any], coenrichment: Mapping[str, Any] | None = None
+) -> dict[str, str]:
     """The oxygen-group Sankey slide's takeaway and caveat, from the counts its provenance
     records: what is drawn, what passes support, and the panels' overlap (#2464, #2477,
     #2478)."""
@@ -4026,8 +4131,10 @@ def guild_sankey_text(record: Mapping[str, Any]) -> dict[str, str]:
         f"≥ {support['min_studies']} studies in any panel and direction). Panels overlap: "
         f"{shared:,} of the {facultative:,} facultative-enriched profiles "
         f"({share}) are also aerobe-enriched, and {overlap['all']:,} "
-        "profiles are enriched for all three groups. The facultative panel is the merged "
-        "METPO:1000608 column alone; the September figure pooled it with the aerobe guild."
+        "profiles are enriched for all three groups. "
+        + (f"{coenrichment_text(coenrichment)} " if coenrichment is not None else "")
+        + "The facultative panel is the merged METPO:1000608 column alone; the September "
+        "figure pooled it with the aerobe guild."
     )
     return {"takeaway": takeaway, "caveat": caveat}
 
@@ -4673,6 +4780,10 @@ def build_deck(
         guild_sankey_record() if (REPO_ROOT / GUILD_SANKEYS_PROVENANCE).exists() else None
     )
     # What the six-trait Sankey slides quote and where their code is linked (#2471)
+    # The co-enrichment test slide 44's caveat quotes (#2542)
+    metrics["coenrichment_record"] = (
+        coenrichment_record() if (REPO_ROOT / COENRICHMENT_PROVENANCE).exists() else None
+    )
     metrics["six_sankey_record"] = (
         six_sankey_record() if (REPO_ROOT / SIX_SANKEYS_PROVENANCE).exists() else None
     )
@@ -4950,6 +5061,18 @@ def build_deck(
         for reason in guild_sankey_problems(repo, guild_sankey_record(), guild_sankeys_shown):
             for figure in guild_sankeys_shown:
                 unverified.setdefault(figure, []).append(("oxygen-group Sankeys", reason))
+        # Slide 44's caveat quotes the #2506 test, run on the same ORA table (#2542)
+        if not (REPO_ROOT / COENRICHMENT_PROVENANCE).exists():
+            coenrichment_found = [
+                f"{COENRICHMENT_PROVENANCE}: missing; run `just oxygen-coenrichment <ORA table>`"
+            ]
+        else:
+            coenrichment_found = coenrichment_problems(
+                REPO_ROOT, coenrichment_record(), guild_sankey_record()
+            )
+        for reason in coenrichment_found:
+            for figure in guild_sankeys_shown:
+                unverified.setdefault(figure, []).append(("oxygen co-enrichment test", reason))
     six_shown = [
         entry["figure_file_path"]
         for entry in ordered_entries
@@ -5509,17 +5632,16 @@ def build_deck(
         "vector_slides": sum(r["asset"].startswith("assets_svg/") for r in manifest_rows),
         "provenance_yaml_written": prov_yaml_path.exists(),
         "outputs": {
-            "manifest_v6": str(slides_dir / "slide_manifest_v6.tsv"),
-            "manifest_default": str(slides_dir / "slide_manifest.tsv"),
-            "html_v6": str(slides_dir / "selected_figures_v6.html"),
-            "html_default": str(slides_dir / "selected_figures.html"),
-            "provenance_yaml": str(prov_yaml_path),
+            # Relative to this file's folder: no absolute local path (#2543)
+            "manifest_v6": "slide_manifest_v6.tsv",
+            "manifest_default": "slide_manifest.tsv",
+            "html_v6": "selected_figures_v6.html",
+            "html_default": "selected_figures.html",
+            "provenance_yaml": Path(os.path.relpath(prov_yaml_path, slides_dir)).as_posix(),
         },
     }
     if review:
-        validation["outputs"]["review_html_v6"] = str(
-            slides_dir / "selected_figures_v6_review.html"
-        )
+        validation["outputs"]["review_html_v6"] = "selected_figures_v6_review.html"
     (slides_dir / "deck_validation_v6.json").write_text(
         json.dumps(validation, indent=2) + "\n", encoding="utf-8"
     )

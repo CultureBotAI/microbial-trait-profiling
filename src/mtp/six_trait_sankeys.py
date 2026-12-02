@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
-import json
+import math
 import shutil
 import sys
 import tempfile
@@ -54,9 +54,11 @@ from mtp.guild_sankeys import (
     OxygenGroup,
     check_complete,
     load_ora,
+    portable_inputs,
     read_header,
     read_term_names,
     sha256,
+    write_provenance,
 )
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.trait_guilds import column_term_id
@@ -242,6 +244,86 @@ def ribbon_width(n_profiles: float) -> float:
     return float(np.clip(0.04 + 0.035 * np.sqrt(n_profiles), 0.05, 0.55))
 
 
+# The figure fills the slide's figure area, the oxygen-group Sankey's 2100 x 1100 shape, with
+# one-line labels in larger text; the per-node counts go to the provenance (#2533)
+FIGSIZE = (21.0, 11.0)
+TITLE_FONT = 21.0
+NOTE_FONT = 13.0
+HEADER_FONT = 15.0
+LABEL_FONT = 15.0
+LEGEND_FONT = 14.0
+# Plot units (0-100 on each axis) for the condition column, the body-site column, the node
+# width, the band the stacks fill and the least room a condition label needs
+X_CONDITION, X_SITE, NODE_WIDTH = 31.0, 63.0, 1.0
+TOP, BOTTOM = 83.0, 3.0
+LABEL_ROOM = 2.2
+
+
+def node_counts(links: pd.DataFrame) -> dict[str, dict[str, dict[str, int]]]:
+    """Each drawn node's links, distinct traits and enriched-profile memberships, which the
+    figure no longer prints beside its label (#2533)."""
+    return {
+        kind: {
+            str(name): {
+                "links": len(part),
+                "traits": int(part["trait"].nunique()),
+                "memberships": int(part["n_profiles"].sum()),
+            }
+            for name, part in links.groupby(column, sort=False)
+        }
+        for kind, column in (("conditions", "condition"), ("display_sites", "display_site"))
+    }
+
+
+def stack_scale(links: pd.DataFrame, n_conditions: int, n_sites: int) -> float:
+    """The factor from ribbon_width's units to plot units: as large as lets every condition's
+    stack sit in its row with room between rows, and the body-site stacks fit the band with
+    a label's room between them (#2533)."""
+    band = TOP - BOTTOM
+    row = band / n_conditions
+    widest = float(links.groupby("condition")["width"].sum().max())
+    total = float(links["width"].sum())
+    by_condition = 0.8 * row / widest
+    by_site = (band - LABEL_ROOM * max(n_sites - 1, 0)) / total
+    return max(min(by_condition, by_site), 0.0)
+
+
+def shared_layout(tables: Sequence[pd.DataFrame]) -> tuple[float, list[int]]:
+    """One ribbon scale for the increased and decreased figures, so a width means the same
+    number of profiles on both slides, and the width key's counts from the links drawn: the
+    least, the most and their geometric mean (#2555)."""
+    drawn = [table for table in tables if not table.empty]
+    if not drawn:
+        return 1.0, []
+    scales = [
+        stack_scale(
+            table.assign(width=table["n_profiles"].map(ribbon_width)),
+            table["condition"].nunique(),
+            table["display_site"].nunique(),
+        )
+        for table in drawn
+    ]
+    counts = pd.concat([table["n_profiles"] for table in drawn])
+    low, high = int(counts.min()), int(counts.max())
+    return min(scales), sorted({low, round(math.sqrt(low * high)), high})
+
+
+def fitted_font(extents: Sequence[tuple[float, float]], room: tuple[float, float]) -> float:
+    """The factor that fits every label of a column, given each label's left and right
+    edges and the column's room, both in pixels; 1 when all fit (#2558)."""
+    left, right = room
+    factor = 1.0
+    for x0, x1 in extents:
+        width = x1 - x0
+        if width <= 0:
+            continue
+        if x0 < left:
+            factor = min(factor, (x1 - left) / width)
+        if x1 > right:
+            factor = min(factor, (right - x0) / width)
+    return max(factor, 0.1)
+
+
 def draw(
     links: pd.DataFrame,
     traits: Sequence[Trait],
@@ -250,8 +332,13 @@ def draw(
     drawn_note: str,
     png: Path,
     svg: Path,
-) -> None:
-    """PR #315's figure: conditions left, body-site groups right, stacked trait ribbons."""
+    scale: float | None = None,
+    width_key: Sequence[int] | None = None,
+) -> dict[str, float]:
+    """PR #315's figure: conditions left, body-site groups right, stacked trait ribbons, in
+    the slide's wide shape with the trait and width keys inside the figure (#2533). The
+    ribbon scale and width key are shared by both figures when given (#2555). Returns the
+    label sizes used, smaller than LABEL_FONT only when a name would not fit (#2558)."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -260,56 +347,72 @@ def draw(
     from matplotlib.path import Path as MplPath
 
     word = DIRECTION_WORDS[direction]
-    fig, ax = plt.subplots(figsize=(24.0, 24.0), dpi=200)
+    fig = plt.figure(figsize=FIGSIZE, dpi=100)
+    ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 100)
     ax.axis("off")
     ax.text(
-        3.0,
-        96.5,
-        f"Six shared traits, individual conditions: {word} profile Sankey",
-        fontsize=22,
+        1.0,
+        98.8,
+        f"Six Table 1 traits: ORA enrichment in {word} profiles, by condition and body site",
+        fontsize=TITLE_FONT,
         fontweight="bold",
         color="#111111",
         va="top",
     )
-    subtitle = "\n".join(
-        [
-            f"Coloured curves are {word} profiles ORA-enriched for the trait (BH q ≤ "
-            f"{thresholds['q']}, fold ≥ {thresholds['fold']}); one colour per trait.",
-            "Width grows with the number of such profiles; colour = trait.",
-            "Within each condition and body-site stack, curves are ordered thick to thin.",
-            "Node key: links = trait-specific links drawn, traits = distinct traits, "
-            "n = enriched-profile memberships summed over the links drawn.",
-            drawn_note,
-        ]
+    ax.text(
+        1.0,
+        95.4,
+        f"Colour = trait; ribbon width = {word} profiles ORA-enriched for the trait "
+        f"(BH q ≤ {thresholds['q']}, fold ≥ {thresholds['fold']}). {drawn_note}\n"
+        f"Shown: the {MAX_CONDITIONS} conditions with the most supported profiles, and any "
+        f"tied with the last; a link needs ≥ {MIN_PROFILES} enriched profiles from "
+        f"≥ {MIN_STUDIES} study.\n"
+        "Profile-level ORA: how often a signature's reported taxa carry the annotation "
+        "relative to the background, not organism abundance, pathway activity or disease "
+        "causation.",
+        fontsize=NOTE_FONT,
+        color="#333333",
+        va="top",
+        linespacing=1.35,
     )
-    ax.text(3.0, 94.0, subtitle, fontsize=10.5, color="#333333", va="top", linespacing=1.4)
     if links.empty:
         ax.text(50, 50, "No condition → body-site link passes support.", ha="center", fontsize=16)
-        fig.savefig(png, dpi=250, bbox_inches="tight")
-        fig.savefig(svg, bbox_inches="tight")
+        fig.savefig(png, dpi=200)
+        fig.savefig(svg)
         plt.close(fig)
-        return
+        return {"condition_font": LABEL_FONT, "site_font": LABEL_FONT}
 
-    ax.text(22.0, 86.0, "Individual conditions", fontsize=14, fontweight="bold", ha="center")
-    ax.text(66.0, 86.0, "Body-site display groups", fontsize=14, fontweight="bold", ha="center")
+    ax.text(
+        X_CONDITION - 1.5, 85.4, "Condition", fontsize=HEADER_FONT, fontweight="bold", ha="right"
+    )
+    ax.text(X_SITE + 1.5, 85.4, "Body-site group", fontsize=HEADER_FONT, fontweight="bold")
     conditions = list(dict.fromkeys(links["condition"]))
     site_totals = links.groupby("display_site")["n_profiles"].sum()
     sites = sorted(site_totals.index, key=lambda s: (-int(site_totals[s]), s))
-    top, bottom = 82.0, 10.0
-    cond_y = {
-        c: top - (i + 0.5) * (top - bottom) / len(conditions) for i, c in enumerate(conditions)
-    }
-    site_y = {s: top - (i + 0.5) * (top - bottom) / len(sites) for i, s in enumerate(sites)}
-    x_cond, x_site, node_w = 32.0, 60.0, 1.4
     links = links.copy()
     links["width"] = links["n_profiles"].map(ribbon_width)
+    if scale is None:
+        scale = stack_scale(links, len(conditions), len(sites))
+    if width_key is None:
+        width_key = shared_layout([links])[1]
+    links["width"] = links["width"] * scale
     links["_id"] = range(len(links))
     links["c_idx"] = links["condition"].map({c: i for i, c in enumerate(conditions)})
     links["s_idx"] = links["display_site"].map({s: i for i, s in enumerate(sites)})
     cond_w = links.groupby("condition")["width"].sum()
     site_w = links.groupby("display_site")["width"].sum()
+    row = (TOP - BOTTOM) / len(conditions)
+    cond_y = {c: TOP - (i + 0.5) * row for i, c in enumerate(conditions)}
+    # Body-site stacks are packed from the top with equal gaps, so the large fecal stack
+    # does not crowd the others (#2533)
+    gap = (TOP - BOTTOM - float(site_w.sum())) / max(len(sites) - 1, 1)
+    site_y = {}
+    cursor = TOP
+    for site in sites:
+        site_y[site] = cursor - float(site_w[site]) / 2
+        cursor -= float(site_w[site]) + gap
 
     def stack(
         order: pd.DataFrame, key: str, centre: Mapping[str, float], total: pd.Series
@@ -338,37 +441,44 @@ def draw(
 
     def node(x: float, y: float, height: float) -> None:
         ax.add_patch(
-            patches.FancyBboxPatch(
-                (x - node_w / 2, y - height / 2),
-                node_w,
+            patches.Rectangle(
+                (x - NODE_WIDTH / 2, y - height / 2),
+                NODE_WIDTH,
                 height,
-                boxstyle=patches.BoxStyle.Round(pad=0.1, rounding_size=0.3),
-                facecolor="#f4f4f4",
+                facecolor="#e6e6e6",
                 edgecolor="#555555",
-                linewidth=1.2,
+                linewidth=0.8,
                 zorder=10,
             )
         )
 
-    for kind, names, centre, widths, x, ha in (
-        ("condition", conditions, cond_y, cond_w, x_cond, "right"),
-        ("display_site", sites, site_y, site_w, x_site, "left"),
+    labels: dict[str, list[Any]] = {"right": [], "left": []}
+    for names, centre, widths, x, ha in (
+        (conditions, cond_y, cond_w, X_CONDITION, "right"),
+        (sites, site_y, site_w, X_SITE, "left"),
     ):
         for name in names:
-            part = links[links[kind] == name]
-            node(x, centre[name], max(float(widths[name]), 0.6))
-            text = (
-                f"{name.replace(chr(10), ' ')}\nlinks={len(part)}, "
-                f"traits={part['trait'].nunique()}, n={int(part['n_profiles'].sum())}"
+            node(x, centre[name], max(float(widths[name]), 0.4))
+            labels[ha].append(
+                ax.text(
+                    x - 1.5 if ha == "right" else x + 1.5,
+                    centre[name],
+                    name.replace(chr(10), " "),
+                    ha=ha,
+                    va="center",
+                    fontsize=LABEL_FONT,
+                )
             )
-            ax.text(
-                x - 1.8 if ha == "right" else x + 1.8,
-                centre[name],
-                text,
-                ha=ha,
-                va="center",
-                fontsize=9.5,
-            )
+    # A name too long for its column is drawn smaller, with the rest of its column, rather
+    # than cut at the canvas edge or run into the keys (#2558)
+    x_key = 81.0
+    canvas_right = ax.transData.transform((x_key - 1.0, 0.0))[0]
+    fonts = {}
+    for ha, room in (("right", (4.0, canvas_right)), ("left", (4.0, canvas_right))):
+        extents = [(box.x0, box.x1) for box in (text.get_window_extent() for text in labels[ha])]
+        fonts[ha] = LABEL_FONT * fitted_font(extents, room)
+        for text in labels[ha]:
+            text.set_fontsize(fonts[ha])
 
     def ribbon(x0: float, lo0: float, hi0: float, x1: float, lo1: float, hi1: float) -> Any:
         dx = (x1 - x0) * 0.5
@@ -399,51 +509,38 @@ def draw(
     for record in links.to_dict("records"):
         lo0, hi0 = at_cond[int(record["_id"])]
         lo1, hi1 = at_site[int(record["_id"])]
-        shade = colors[record["trait"]]
         ax.add_patch(
             patches.PathPatch(
-                ribbon(x_cond + node_w / 2, lo0, hi0, x_site - node_w / 2, lo1, hi1),
-                facecolor=shade,
+                ribbon(X_CONDITION + NODE_WIDTH / 2, lo0, hi0, X_SITE - NODE_WIDTH / 2, lo1, hi1),
+                facecolor=colors[record["trait"]],
                 edgecolor="none",
                 alpha=0.85,
                 zorder=4,
             )
         )
 
-    # A plain colour key: every significant call saturated PR #315's shade scale (#2527)
-    ax.text(83.0, 91.0, "Traits", fontsize=14, fontweight="bold")
+    # The keys sit inside the figure, right of the body-site labels (#2533). A plain colour
+    # key: every significant call saturated PR #315's shade scale (#2527)
+    ax.text(x_key, 85.4, "Trait", fontsize=HEADER_FONT, fontweight="bold")
     for i, trait in enumerate(traits):
-        y = 87.0 - i * 3.2
-        ax.add_patch(patches.Rectangle((83.0, y), 2.4, 1.6, facecolor=trait.color, alpha=0.85))
-        ax.text(86.0, y + 0.8, trait.label, fontsize=11.0, fontweight="bold", va="center")
-
-    # Width legend at the widths the ribbons use
-    ax.text(
-        50.0,
-        5.5,
-        "Ribbon width: enriched profiles per link",
-        fontsize=11.0,
-        fontweight="bold",
-        ha="center",
-    )
-    x_leg = 32.0
-    for n in (2, 10, 50):
-        width = ribbon_width(n)
-        ax.add_patch(patches.Rectangle((x_leg, 3.5 - width / 2), 3.0, width, facecolor="#555555"))
-        ax.text(x_leg + 3.5, 3.5, f"n={n}", va="center", fontsize=9.0)
-        x_leg += 9.5
-    footer = (
-        f"Links need ≥ {MIN_PROFILES} enriched profiles from ≥ {MIN_STUDIES} study; the "
-        f"{MAX_CONDITIONS} conditions with the most supported profiles are drawn, with any tied "
-        "with the last. Node counts are "
-        "profile-trait memberships, not deduplicated profiles.\nProfile-level ORA on curated "
-        "taxon signatures: how often a signature's reported taxa carry the annotation relative to "
-        "the background, not organism abundance, pathway activity or disease causation."
-    )
-    ax.text(3.0, 0.8, footer, fontsize=8.5, color="#555555", va="bottom", linespacing=1.3)
-    fig.savefig(png, dpi=250, bbox_inches="tight")
-    fig.savefig(svg, bbox_inches="tight")
+        y = 81.0 - i * 4.2
+        ax.add_patch(
+            patches.Rectangle((x_key, y - 1.0), 1.6, 2.0, facecolor=trait.color, alpha=0.85)
+        )
+        ax.text(x_key + 2.2, y, trait.label, fontsize=LEGEND_FONT, va="center")
+    y_width = 81.0 - len(traits) * 4.2 - 3.0
+    ax.text(x_key, y_width, "Ribbon width", fontsize=HEADER_FONT, fontweight="bold")
+    for i, n in enumerate(width_key):
+        y = y_width - 4.5 - i * 4.0
+        width = ribbon_width(n) * scale
+        ax.add_patch(patches.Rectangle((x_key, y - width / 2), 3.0, width, facecolor="#555555"))
+        ax.text(
+            x_key + 3.8, y, f"{n} profile{'s' if n != 1 else ''}", va="center", fontsize=LEGEND_FONT
+        )
+    fig.savefig(png, dpi=200)
+    fig.savefig(svg)
     plt.close(fig)
+    return {"condition_font": fonts["right"], "site_font": fonts["left"]}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -504,6 +601,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "fecal_memberships": int(
                 drawn.loc[drawn["display_site"] == "Feces", "n_profiles"].sum()
             ),
+            # What the figure printed beside each node before #2533
+            "nodes": node_counts(drawn),
             "by_trait": {
                 t.column: int(drawn.loc[drawn["trait"] == t.column, "n_profiles"].sum())
                 for t in traits
@@ -513,6 +612,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     staging = Path(
         tempfile.mkdtemp(prefix=f".{output_dir.name}.", suffix=".partial", dir=output_dir.parent)
     )
+    # One ribbon scale and width key for both figures (#2555)
+    scale, width_key = shared_layout([drawn for _stem, drawn in tables.values()])
     try:
         written = []
         for direction, (stem, drawn) in tables.items():
@@ -530,6 +631,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 note,
                 staging / f"{stem}.png",
                 staging / f"{stem}.svg",
+                scale=scale,
+                width_key=width_key,
             )
             written += [
                 staging / f"{stem}_links.tsv",
@@ -539,14 +642,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         provenance = {
             "code_commit": args.code_commit,
             "script_sha256": sha256(Path(__file__).resolve()),
-            "inputs": {
-                name: {"path": str(path.resolve()), "sha256": sha256(path)}
-                for name, path in (
-                    ("enrichment", enrichment),
-                    ("experiments", experiments),
-                    ("column_metadata", column_metadata),
-                )
-            },
+            **portable_inputs(
+                output_dir / PROVENANCE_NAME,
+                {
+                    "enrichment": enrichment,
+                    "experiments": experiments,
+                    "column_metadata": column_metadata,
+                },
+            ),
             "ora_thresholds": thresholds,
             "support": {
                 "min_profiles": MIN_PROFILES,
@@ -554,15 +657,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "max_conditions": MAX_CONDITIONS,
             },
             "traits": [{"column": t.column, "label": t.label, "color": t.color} for t in traits],
+            # Shared by both figures: plot units per ribbon_width unit, and the key (#2555)
+            "layout": {"ribbon_scale": scale, "width_key": width_key},
             "counts": {"input": counts, "figures": figures},
             "outputs": {p.name: sha256(p) for p in written},
             "versions": {
                 name: importlib.metadata.version(name) for name in ("matplotlib", "numpy", "pandas")
             },
         }
-        (staging / PROVENANCE_NAME).write_text(
-            json.dumps(provenance, indent=1) + "\n", encoding="utf-8"
-        )
+        write_provenance(staging / PROVENANCE_NAME, provenance)
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / PROVENANCE_NAME).unlink(missing_ok=True)
         names = {p.name for p in staging.iterdir()}

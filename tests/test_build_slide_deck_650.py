@@ -142,7 +142,10 @@ def exercise_build(module: ModuleType, root: Path, patch: pytest.MonkeyPatch) ->
         "manifest_default",
         "provenance_yaml",
     } <= validation["outputs"].keys()
-    review = Path(validation["outputs"]["review_html_v6"])
+    # Every output is named relative to the validation file's folder (#2543)
+    assert not any(Path(value).is_absolute() for value in validation["outputs"].values())
+    assert str(output) not in json.dumps(validation["outputs"])
+    review = output / validation["outputs"]["review_html_v6"]
     assert review.name == "selected_figures_v6_review.html"
     assert review.read_text() == (output / "selected_figures_v6.html").read_text()
     assert "REVIEW BUILD" in review.read_text()
