@@ -10,19 +10,30 @@ from typing import TYPE_CHECKING, Any, cast
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.backends.backend_agg import RendererAgg
 from matplotlib.colors import Normalize, TwoSlopeNorm
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, PathPatch, Rectangle
 from matplotlib.path import Path as MplPath
+from matplotlib.text import Text
+from matplotlib.transforms import Bbox
 from scipy import stats
 
 from mtp.composition_denominators import load_retained_profiles, trait_fractions
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
     from matplotlib.axes import Axes
 
 from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_key_policy import FACULTATIVE_RAW_LABEL, FACULTATIVE_UNION_LABEL
+
+# Display-pixel point and line segment used by the label placement (#2575).
+Point = tuple[float, float]
+Segment = tuple[Point, Point]
+# A label candidate: its offset in points, padded text box and leader in pixels.
+Candidate = tuple[tuple[float, float], Bbox, Segment | None]
 
 
 def resolve_facultative_display_label(policy: str = "phenotype") -> str:
@@ -66,6 +77,57 @@ FECES = "Feces"
 HUMAN_HOST = "Homo sapiens"
 PD_CONDITION = "Parkinson's disease"
 Q_VALUE_CUTOFF = 0.05
+# Evidence-landscape label placement (#2549): candidate offsets in points, tried in
+# order, starting with the six fixed offsets the labels used before; padding around
+# each text box and the half-width of the box kept clear around each labelled point,
+# both in display pixels.
+LABEL_CANDIDATE_OFFSETS: tuple[tuple[float, float], ...] = (
+    (8, 18),
+    (8, -28),
+    (-8, 20),
+    (-8, -30),
+    (10, 34),
+    (10, -42),
+    (26, 4),
+    (-26, 4),
+    (26, -16),
+    (-26, -16),
+    (14, 58),
+    (-14, 58),
+    (14, -66),
+    (-14, -66),
+    (44, 36),
+    (-44, 36),
+    (44, -48),
+    (-44, -48),
+    (20, 84),
+    (-20, 84),
+    (20, -92),
+    (-20, -92),
+)
+# After those, rings of offsets (points) around the result, nearest ring first, for
+# crowded clusters where every fixed offset overlaps or crosses something (#2575).
+LABEL_RING_OFFSETS: tuple[tuple[float, float], ...] = tuple(
+    (
+        round(radius * math.cos(math.radians(angle)), 1),
+        round(radius * math.sin(math.radians(angle)), 1),
+    )
+    for radius in (40.0, 64.0, 96.0, 128.0, 160.0)
+    for angle in range(0, 360, 15)
+)
+LABEL_PAD_PX = 2.0
+LABEL_POINT_HALF_PX = 4.0
+# Half-height, in display pixels, of the band kept clear around each q threshold line
+# (#2578), and the cost of each placement violation: a label box overlapping another
+# label or a labelled point or leaving the axes, a leader crossing another leader, a
+# label or another labelled point, or a label crossed by an earlier leader (#2575).
+# The violation cost is far above any overlap area, so a candidate with a violation is
+# used only when every candidate has one, and then the one with fewest.
+# A label over a threshold line or axis text costs
+# LINE_CROSSING_COST: less than a violation, more than any overlap area (#2578).
+THRESHOLD_HALF_PX = 2.0
+PLACEMENT_VIOLATION_COST = 1.0e7
+LINE_CROSSING_COST = 1.0e5
 EXPLORATORY_Q_CUTOFF = 0.20
 MIN_PAIRED_STUDIES = 3
 MIN_TAXON_STUDIES = 3
@@ -1246,30 +1308,287 @@ def _label_priority_results(
     rank_column: str | None = None,
     limit: int = 8,
 ) -> None:
-    """Label significant and exploratory results without labeling gray background tests."""
+    """Label significant and exploratory results without labeling gray background tests.
+
+    Labels are placed in q order. Each takes the first candidate offset whose text
+    box, padded by LABEL_PAD_PX, overlaps no earlier label, no labelled point, no
+    threshold line or axis text and nothing outside the axes, whose leader line
+    crosses no earlier leader, label or other labelled point, and which no earlier
+    leader crosses (#2575, #2578). When no candidate is clear, the one with fewest
+    violations (PLACEMENT_VIOLATION_COST), then least overlap area, is used.
+    The axes layout, limits and threshold lines must be final before this is called
+    (#2549).
+    """
     priority = frame[frame["evidence_tier"].isin(["FDR-significant", "exploratory"])].nsmallest(
         limit, "q_value"
     )
-    offsets = [(8, 18), (8, -28), (-8, 20), (-8, -30), (10, 34), (10, -42)]
-    for index, row in enumerate(priority.itertuples(index=False)):
+    figure = ax.get_figure(root=True)
+    if figure is None or priority.empty:
+        return
+    # Text extents measured with an Agg renderer at the figure's size and dpi, so the
+    # measurement does not depend on the interactive backend.
+    width_px, height_px = figure.get_size_inches() * figure.dpi
+    # The Agg stubs are untyped; the cast names the constructor signature used here.
+    make_renderer = cast("Callable[[int, int, float], RendererAgg]", RendererAgg)
+    renderer = make_renderer(int(width_px), int(height_px), figure.dpi)
+    axes_box = ax.get_window_extent(renderer)
+    anchors = list(
+        zip(
+            priority[effect_column].to_numpy(dtype=float).tolist(),
+            priority["negative_log10_q"].to_numpy(dtype=float).tolist(),
+            strict=True,
+        )
+    )
+    anchor_points: list[Point] = [(float(x), float(y)) for x, y in ax.transData.transform(anchors)]
+    point_boxes = [
+        Bbox.from_bounds(
+            x - LABEL_POINT_HALF_PX,
+            y - LABEL_POINT_HALF_PX,
+            2 * LABEL_POINT_HALF_PX,
+            2 * LABEL_POINT_HALF_PX,
+        )
+        for x, y in anchor_points
+    ]
+    line_boxes = _threshold_boxes(ax, axes_box, renderer)
+    texts = []
+    for row in priority.itertuples(index=False):
         label = f"{row.condition}\n{getattr(row, second_label_column)}"
         if rank_column is not None:
             rank = str(getattr(row, rank_column))
             label += f" [{rank[0].upper()}]"
-        label += f"\nq={_format_probability(row.q_value)}"
-        offset = offsets[index % len(offsets)]
-        ax.annotate(
-            label,
-            xy=(getattr(row, effect_column), row.negative_log10_q),
-            xytext=offset,
-            textcoords="offset points",
-            ha="left" if offset[0] >= 0 else "right",
-            va="bottom" if offset[1] >= 0 else "top",
-            fontsize=7.5,
-            color=SLATE_700,
-            arrowprops={"arrowstyle": "-", "color": SLATE_500, "lw": 0.7},
-            zorder=5,
+        texts.append(f"{label}\nq={_format_probability(row.q_value)}")
+    # Each candidate's padded text box and leader, measured once for every label.
+    candidates: list[list[Candidate]] = []
+    for text, anchor, anchor_point in zip(texts, anchors, anchor_points, strict=True):
+        measured = []
+        for offset in (*LABEL_CANDIDATE_OFFSETS, *LABEL_RING_OFFSETS):
+            annotation = _annotate_priority_label(ax, text, anchor, offset)
+            measured.append(
+                (
+                    offset,
+                    _padded_text_box(annotation, renderer),
+                    _leader_segment(annotation, anchor_point, renderer),
+                )
+            )
+            annotation.remove()
+        candidates.append(measured)
+    # Greedy placement in q order; when a label is left with a violation or on a line,
+    # retry with those labels placed first, and keep the plan with fewest violations,
+    # then lowest cost.
+    order = list(range(len(texts)))
+    tried: set[tuple[int, ...]] = set()
+    best_plan: tuple[int, float, list[tuple[float, float]]] | None = None
+    while tuple(order) not in tried:
+        tried.add(tuple(order))
+        offsets, violations, troubled, cost = _greedy_label_plan(
+            order, candidates, point_boxes, line_boxes, axes_box
         )
+        total = sum(violations)
+        if best_plan is None or (total, cost) < best_plan[:2]:
+            best_plan = (total, cost, offsets)
+        if not any(troubled):
+            break
+        order = [index for index in order if troubled[index]] + [
+            index for index in order if not troubled[index]
+        ]
+    if best_plan is None:
+        raise ValueError("no label placement was tried: the label order is empty")
+    for text, anchor, offset in zip(texts, anchors, best_plan[2], strict=True):
+        _annotate_priority_label(ax, text, anchor, offset)
+
+
+def _greedy_label_plan(
+    order: Sequence[int],
+    candidates: Sequence[Sequence[Candidate]],
+    point_boxes: Sequence[Bbox],
+    line_boxes: Sequence[Bbox],
+    axes_box: Bbox,
+) -> tuple[list[tuple[float, float]], list[int], list[bool], float]:
+    """Place labels in ``order``, each at its first clear (else cheapest) candidate.
+
+    Returns, by label index, the chosen offset, its violation count and whether it has
+    a violation or sits on a line, and the summed cost.
+    """
+    obstacles: list[Bbox] = [*point_boxes, *line_boxes]
+    label_boxes: list[Bbox] = []
+    leaders: list[Segment] = []
+    offsets: list[tuple[float, float]] = [(0.0, 0.0)] * len(candidates)
+    violation_counts = [0] * len(candidates)
+    troubled = [False] * len(candidates)
+    total_cost = 0.0
+    for index in order:
+        # A point drawn on top of this one cannot be avoided by its leader, so only
+        # separate points count against the leader.
+        other_points = [
+            box
+            for other, box in enumerate(point_boxes)
+            if other != index and not box.overlaps(point_boxes[index])
+        ]
+        best: tuple[float, int, int, Candidate] | None = None
+        for candidate in candidates[index]:
+            _, box, leader = candidate
+            violations = _placement_violations(
+                box, leader, leaders, label_boxes, point_boxes, other_points, axes_box
+            )
+            lines_crossed = sum(_overlap_area(box, line) > 0.0 for line in line_boxes)
+            cost = (
+                PLACEMENT_VIOLATION_COST * violations
+                + LINE_CROSSING_COST * lines_crossed
+                + _label_overlap_cost(box, obstacles, axes_box)
+            )
+            if best is None or cost < best[0]:
+                best = (cost, violations, lines_crossed, candidate)
+            if cost == 0.0:
+                break
+        if best is None:
+            raise ValueError(f"label {index} has no candidate position")
+        cost, violations, lines_crossed, (offset, box, leader) = best
+        offsets[index] = offset
+        violation_counts[index] = violations
+        troubled[index] = violations > 0 or lines_crossed > 0
+        total_cost += cost
+        obstacles.append(box)
+        label_boxes.append(box)
+        if leader is not None:
+            leaders.append(leader)
+    return offsets, violation_counts, troubled, total_cost
+
+
+def _threshold_boxes(ax: Axes, axes_box: Bbox, renderer: Any) -> list[Bbox]:
+    """Bands around the q threshold lines and the boxes of text already on the axes."""
+    boxes = []
+    for q_cutoff in (Q_VALUE_CUTOFF, EXPLORATORY_Q_CUTOFF):
+        _, y_display = ax.transData.transform((0.0, -math.log10(q_cutoff)))
+        boxes.append(
+            Bbox.from_extents(
+                axes_box.x0,
+                y_display - THRESHOLD_HALF_PX,
+                axes_box.x1,
+                y_display + THRESHOLD_HALF_PX,
+            )
+        )
+    boxes.extend(text.get_window_extent(renderer) for text in ax.texts)
+    return boxes
+
+
+def _leader_segment(annotation: Any, anchor: Point, renderer: Any) -> Segment | None:
+    """The leader matplotlib draws: from the text box edge toward the anchor, in pixels.
+
+    With no bbox patch the arrow starts at the text centre and is clipped to the text
+    box grown by 2 points on each side; None when the anchor lies inside that box.
+    """
+    annotation.update_positions(renderer)
+    text_box = Text.get_window_extent(annotation, renderer)
+    half_pad = renderer.points_to_pixels(4.0) / 2
+    centre_x = (text_box.x0 + text_box.x1) / 2
+    centre_y = (text_box.y0 + text_box.y1) / 2
+    delta_x, delta_y = anchor[0] - centre_x, anchor[1] - centre_y
+    reach = [
+        (half_extent + half_pad) / abs(delta)
+        for half_extent, delta in ((text_box.width / 2, delta_x), (text_box.height / 2, delta_y))
+        if delta != 0.0
+    ]
+    if not reach or min(reach) >= 1.0:
+        return None
+    fraction = min(reach)
+    return ((centre_x + fraction * delta_x, centre_y + fraction * delta_y), anchor)
+
+
+def _placement_violations(
+    box: Bbox,
+    leader: Segment | None,
+    placed_leaders: Sequence[Segment],
+    placed_labels: Sequence[Bbox],
+    point_boxes: Sequence[Bbox],
+    other_points: Sequence[Bbox],
+    axes_box: Bbox,
+) -> int:
+    """Count what a candidate label and its leader would overlap or cross (#2575)."""
+    violations = sum(_overlap_area(box, other) > 0.0 for other in (*placed_labels, *point_boxes))
+    violations += int(box.width * box.height - _overlap_area(box, axes_box) > 0.0)
+    violations += sum(_segment_crosses_box(placed, box) for placed in placed_leaders)
+    if leader is not None:
+        violations += sum(_segments_cross(leader, placed) for placed in placed_leaders)
+        violations += sum(
+            _segment_crosses_box(leader, other) for other in (*placed_labels, *other_points)
+        )
+    return violations
+
+
+def _segments_cross(first: Segment, second: Segment) -> bool:
+    """Whether two segments properly intersect (touching endpoints do not count)."""
+
+    def side(origin: Point, end: Point, point: Point) -> float:
+        return (end[0] - origin[0]) * (point[1] - origin[1]) - (end[1] - origin[1]) * (
+            point[0] - origin[0]
+        )
+
+    (a, b), (c, d) = first, second
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def _segment_crosses_box(segment: Segment, box: Bbox) -> bool:
+    """Whether any part of a segment lies inside a box (Liang-Barsky clipping)."""
+    (x0, y0), (x1, y1) = segment
+    delta_x, delta_y = x1 - x0, y1 - y0
+    low, high = 0.0, 1.0
+    for step, distance in (
+        (-delta_x, x0 - box.x0),
+        (delta_x, box.x1 - x0),
+        (-delta_y, y0 - box.y0),
+        (delta_y, box.y1 - y0),
+    ):
+        if step == 0.0:
+            if distance < 0.0:
+                return False
+            continue
+        ratio = distance / step
+        if step < 0.0:
+            low = max(low, ratio)
+        else:
+            high = min(high, ratio)
+        if low > high:
+            return False
+    return True
+
+
+def _annotate_priority_label(
+    ax: Axes, label: str, anchor: tuple[float, float], offset: tuple[float, float]
+) -> Any:
+    """Draw one priority label at an offset (points) from its result."""
+    return ax.annotate(
+        label,
+        xy=anchor,
+        xytext=offset,
+        textcoords="offset points",
+        ha="left" if offset[0] >= 0 else "right",
+        va="bottom" if offset[1] >= 0 else "top",
+        fontsize=7.5,
+        color=SLATE_700,
+        arrowprops={"arrowstyle": "-", "color": SLATE_500, "lw": 0.7},
+        zorder=5,
+    )
+
+
+def _padded_text_box(annotation: Any, renderer: Any) -> Bbox:
+    """Return an annotation's text box in display pixels, without its leader line."""
+    annotation.update_positions(renderer)
+    box = Text.get_window_extent(annotation, renderer)
+    return Bbox.from_extents(
+        box.x0 - LABEL_PAD_PX, box.y0 - LABEL_PAD_PX, box.x1 + LABEL_PAD_PX, box.y1 + LABEL_PAD_PX
+    )
+
+
+def _overlap_area(first: Bbox, second: Bbox) -> float:
+    width = min(first.x1, second.x1) - max(first.x0, second.x0)
+    height = min(first.y1, second.y1) - max(first.y0, second.y0)
+    return float(max(width, 0.0) * max(height, 0.0))
+
+
+def _label_overlap_cost(box: Bbox, obstacles: Sequence[Bbox], axes_box: Bbox) -> float:
+    """Area a candidate label shares with placed labels and points, plus area off the axes."""
+    outside = box.width * box.height - _overlap_area(box, axes_box)
+    return outside + sum(_overlap_area(box, obstacle) for obstacle in obstacles)
 
 
 def _style_evidence_axis(
@@ -1352,6 +1671,8 @@ def plot_fdr_evidence_landscape(
         facecolor="white",
     )
     ax_taxon, ax_trait, ax_pd = axes
+    # Final layout first: label placement measures text in display space (#2549).
+    fig.subplots_adjust(top=0.82, bottom=0.19, left=0.055, right=0.985, wspace=0.34)
 
     _scatter_evidence_tiers(
         ax_taxon,
@@ -1600,7 +1921,6 @@ def plot_fdr_evidence_landscape(
         fontsize=9.5,
         color=SLATE_700,
     )
-    fig.subplots_adjust(top=0.82, bottom=0.19, left=0.055, right=0.985, wspace=0.34)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=300, bbox_inches="tight", facecolor="white")
     svg_path = output_path.with_suffix(".svg")

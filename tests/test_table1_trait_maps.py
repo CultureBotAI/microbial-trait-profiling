@@ -1631,3 +1631,42 @@ def test_spearman_subtitle_sentence_stays_on_one_line(n_tests: int) -> None:
     sentence = _spearman_subtitle_sentence(n_tests)
     assert f"across {n_tests} tested trait pairs" in sentence
     assert len(textwrap.wrap(sentence, _SUBTITLE_WRAP_WIDTH)) == 1, (len(sentence), sentence)
+
+
+def _write_union_column_metadata(path: Path) -> Path:
+    """One recorded facultative column whose members include the union additions."""
+    path.write_text(
+        "column_id\tobject_id\tobject_name\tcolumn_label\ttrait_member_ids_json\n"
+        "METPO:1000608\tMETPO:1000608\tfacultatively aerobic\tfacultatively aerobic\t"
+        '["METPO:1000608","METPO:1000605","METPO:1000612"]\n',
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_heatmap_axes_use_the_left_panel_display_name_without_the_id(tmp_path: Path) -> None:
+    """Both heatmap axes carry the merged facultative name the left panel shows (#2547)."""
+    result = compute_direction_shifts([], TRAIT_ORDER)
+    columns = _write_union_column_metadata(tmp_path / "columns.tsv")
+
+    figure = build_shift_figure(result, "v1.3.1", TRAIT_ORDER, column_metadata_path=columns)
+    heatmap = next(trace for trace in figure.data if trace.type == "heatmap")
+    scatter = figure.data[0]
+
+    union = "facultative (aerobe or anaerobe)"
+    assert list(heatmap.x) == list(heatmap.y)
+    assert heatmap.x[TRAIT_ORDER.index("facultatively_aerobic")] == union
+    assert scatter.y[TRAIT_ORDER.index("facultatively_aerobic")] == f"{union} (METPO:1000608)"
+    for trait, axis_label, left_label in zip(TRAIT_ORDER, heatmap.x, scatter.y, strict=True):
+        assert left_label == f"{axis_label} ({TABLE1_TRAITS[trait][0]})"
+    assert "facultatively aerobic" not in " ".join(heatmap.x)
+
+
+def test_heatmap_axes_keep_the_raw_name_without_recorded_union_members() -> None:
+    """A run with no recorded members keeps the KG node name on every axis (#1250)."""
+    result = compute_direction_shifts([], TRAIT_ORDER)
+
+    figure = build_shift_figure(result, "v1.3.1", TRAIT_ORDER)
+    heatmap = next(trace for trace in figure.data if trace.type == "heatmap")
+
+    assert list(heatmap.x) == [t.replace("_", " ") for t in TRAIT_ORDER]

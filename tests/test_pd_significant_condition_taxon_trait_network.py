@@ -3,7 +3,9 @@ import importlib.util
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -797,3 +799,113 @@ def test_network_tables_figure_and_methods_label_nominal_p_values(
         "`2` eligible condition-trait comparisons (`1` with finite nominal p; "
         "`1` PD trait comparisons shown in Panel C)."
     ) in methods_text
+
+
+# Effects and heights of the slide 26 Panel B results: a tight cluster (#2549) and the
+# final-run layout, where the PD halophily and arsenate leaders crossed (#2575).
+CROWDED_LANDSCAPES = {
+    "tight-cluster": ([0.30, 0.31, -0.29, 0.32, -0.30, 0.29], [0, 0.01, 0, 0.02, 0.01, 0.03]),
+    "final-run": ([0.52, 0.50, -1.21, 0.43, -0.85, 1.0], [0.0] * 6),
+}
+
+
+def _segments_cross(first: Any, second: Any) -> bool:
+    def side(origin: Any, end: Any, point: Any) -> float:
+        return float(
+            (end[0] - origin[0]) * (point[1] - origin[1])
+            - (end[1] - origin[1]) * (point[0] - origin[0])
+        )
+
+    (a, b), (c, d) = first, second
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def _segment_hits_box(segment: Any, box: Any, steps: int = 200) -> bool:
+    (x0, y0), (x1, y1) = segment
+    return any(
+        box.contains(x0 + (x1 - x0) * step / steps, y0 + (y1 - y0) * step / steps)
+        for step in range(steps + 1)
+    )
+
+
+@pytest.mark.parametrize("landscape", CROWDED_LANDSCAPES, ids=list(CROWDED_LANDSCAPES))
+def test_priority_labels_do_not_overlap_on_a_crowded_landscape(landscape: str) -> None:
+    """Slide 26 Panel B: labels, leaders and threshold lines stay apart (#2549, #2575, #2578)."""
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.text import Annotation, Text
+
+    effects, height_offsets = CROWDED_LANDSCAPES[landscape]
+    frame = pd.DataFrame(
+        {
+            "condition": [
+                "Parkinson's disease",
+                "Colorectal cancer",
+                "COVID-19",
+                "Parkinson's disease",
+                "Colorectal cancer",
+                "COVID-19",
+            ],
+            "trait": [
+                "moderately halophilic",
+                "moderately halophilic",
+                "cellulose catabolic process",
+                "arsenate reduction",
+                "cellulose catabolic process",
+                "facultative (aerobe or anaerobe)",
+            ],
+            "mean_contrast": effects,
+            "q_value": [0.079] * 6,
+            "evidence_tier": ["exploratory"] * 6,
+        }
+    )
+    frame["negative_log10_q"] = -frame["q_value"].map(math.log10) + height_offsets
+    figure, ax = plt.subplots(figsize=(7.0, 6.0))
+    try:
+        figure.subplots_adjust(top=0.82, bottom=0.19, left=0.1, right=0.95)
+        network._style_evidence_axis(
+            ax, frame, effect_column="mean_contrast", x_label="Mean study contrast"
+        )
+        network._label_priority_results(
+            ax, frame, effect_column="mean_contrast", second_label_column="trait"
+        )
+        canvas: Any = FigureCanvasAgg(figure)
+        canvas.draw()
+        renderer = canvas.get_renderer()
+        labels = [text for text in ax.texts if isinstance(text, Annotation)]
+        assert len(labels) == len(frame)
+        boxes = []
+        leaders = []
+        for label in labels:
+            label.update_positions(renderer)
+            boxes.append(Text.get_window_extent(label, renderer))
+            arrow = label.arrow_patch
+            assert arrow is not None
+            vertices = np.asarray(
+                arrow.get_transform().transform_path(arrow.get_path()).vertices, dtype=float
+            )
+            leaders.append((tuple(vertices[0]), tuple(vertices[-1])))
+        names = [label.get_text().replace("\n", " / ") for label in labels]
+        for first in range(len(boxes)):
+            for second in range(len(boxes)):
+                if first == second:
+                    continue
+                assert not boxes[first].overlaps(boxes[second]), (names[first], names[second])
+                assert not _segment_hits_box(leaders[first], boxes[second]), (
+                    f"leader of {names[first]} runs through {names[second]}"
+                )
+                assert not _segments_cross(leaders[first], leaders[second]), (
+                    f"leaders of {names[first]} and {names[second]} cross"
+                )
+        axes_box = ax.get_window_extent(renderer)
+        for box in boxes:
+            assert axes_box.x0 <= box.x0
+            assert box.x1 <= axes_box.x1
+            assert axes_box.y0 <= box.y0
+            assert box.y1 <= axes_box.y1
+        for q_cutoff in (network.Q_VALUE_CUTOFF, network.EXPLORATORY_Q_CUTOFF):
+            _, line_y = ax.transData.transform((0.0, -math.log10(q_cutoff)))
+            for name, box in zip(names, boxes, strict=True):
+                assert not box.y0 <= line_y <= box.y1, f"{name} sits on the q={q_cutoff} line"
+    finally:
+        plt.close(figure)

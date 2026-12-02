@@ -66,6 +66,7 @@ from mtp.trait_guilds import (
     table1_trait_label,
     write_stats_report,
 )
+from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
 if TYPE_CHECKING:
     # plotly is the optional "viz" extra, so it is imported for annotations only;
@@ -609,6 +610,17 @@ def _spearman_subtitle_sentence(n_spearman_tests: int) -> str:
     )
 
 
+def heatmap_axis_label(trait: str, member_ids: Mapping[str, Sequence[str]]) -> str:
+    """Return a Table 1 trait's display name without the "(ID)" suffix (#2547).
+
+    The name comes from the same recorded members as the left panel's
+    ``table1_trait_label``, so a run whose facultative column records the union
+    members reads "facultative (aerobe or anaerobe)" on both panels.
+    """
+    term_id = TABLE1_TRAITS[trait][0]
+    return display_trait_label(term_id, trait.replace("_", " "), member_ids.get(term_id))
+
+
 def build_shift_figure(
     result: ShiftResult,
     vintage: str | None,
@@ -635,9 +647,10 @@ def build_shift_figure(
     by_trait = {shift.trait: shift for shift in result.shifts}
     ordered = [by_trait[t] for t in trait_order]
     # Plot top-to-bottom in Table 1 order; the categorical axis is reversed below.
-    labels = [
-        table1_trait_label(s.trait, column_metadata_path=column_metadata_path) for s in ordered
-    ]
+    # Both panels resolve names from the same recorded members, so the heatmap axes
+    # carry the left panel's display name without its "(ID)" suffix (#2547).
+    member_ids = read_recorded_member_ids(column_metadata_path)
+    labels = [table1_trait_label(s.trait, member_ids_by_trait=member_ids) for s in ordered]
 
     figure = make_subplots(
         rows=1,
@@ -718,7 +731,7 @@ def build_shift_figure(
         heat.append(row)
         text.append(row_text)
 
-    short = [t.replace("_", " ") for t in trait_order]
+    short = [heatmap_axis_label(t, member_ids) for t in trait_order]
     figure.add_trace(
         go.Heatmap(
             z=heat,
