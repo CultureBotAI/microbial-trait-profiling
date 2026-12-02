@@ -28,6 +28,7 @@ import numpy as np
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
+from mtp.download import BUGSIGDB_EXPORTS_DOI, BUGSIGDB_EXPORTS_VERSION
 from mtp.paths import file_sha256
 from mtp.quoted_results import (
     CALIBRATION_CRITERIA,
@@ -93,6 +94,42 @@ GOLD_ACCENT = "#b07d12"
 TEAL_ACCENT = "#157a6e"
 PURPLE_ACCENT = "#6a4c93"
 
+
+# Plate II's and VII's outputs. They were named for the 317-trait run until the plates
+# showed the 342-trait screen (#2459); the deck maps the old names' records to these.
+PLATE2_FILE = "tufte_plate2_trait_guild_dichotomy.png"
+PLATE7_FILE = "tufte_plate7_three_arm_trait_concordance.png"
+
+# Methods Plate II's legacy-rollup bars carry two counts from before the rerun that no
+# table in the run reproduces (#1036). The plate labels them as legacy figures, and the
+# plates' provenance records where each comes from, or that its source was not found.
+# Neither has a known date, threshold or shared trait universe, so the plate claims none:
+# 63,292 is marked as having no recorded source, and 100,999 is what its source calls it,
+# the depletion calls of an earlier 317-trait run, not "false" ones (#2562).
+LEGACY_ORA_FIGURES: dict[str, dict[str, Any]] = {
+    "legacy_rollup_enrichments": {
+        "value": 63292,
+        "drawn_as": "63,292 Enrich. (no recorded source)",
+        "plate": "methods_plate2_three_arm_architecture.png",
+        "source": "source not found",
+        "scope": "unknown",
+        "searched": "git log --all -S'63,292' and -S'63292', before the #2548 branch: only "
+        "451fdfef (2026-10-18), which imported this generator from data/derived with the "
+        "number already in it, carries the count; the other -S'63292' hits are unrelated "
+        "digit runs inside floats or byte sizes",
+    },
+    "legacy_rollup_depletion_calls": {
+        "value": 100999,
+        "drawn_as": "100,999 Depl. calls (317 traits)",
+        "plate": "methods_plate2_three_arm_architecture.png",
+        "source": "c75744aa:data/derived/depletion_summary_top10.txt (2026-08-31), "
+        '"Total Depleted Traits across all profiles: 100,999"',
+        "source_label": "Total Depleted Traits across all profiles",
+        "scope": "317 traits (the source's next line: 'Functional scope: 317 "
+        "metabolic/physiological traits analyzed')",
+    },
+}
+LEGACY_ORA_HEADER = "Legacy Rollup (not rerun):"
 
 # The files the plate being drawn reads; main() records them with their hashes (#637).
 INPUTS_READ: set[Path] = set()
@@ -299,9 +336,11 @@ def check_plate_two_rows(trait_ids: Sequence[str], pooled: dict[str, dict[str, s
 def check_plate_two_directions(
     rows: Sequence[tuple[str, str, str]], pooled: Mapping[str, Mapping[str, str]]
 ) -> None:
-    """Plate II groups its rows by direction and tags the decreased groups "↓", so a row's
-    pooled study contrast must have its group's sign. A trait that changed sides in a rerun
-    stops the plate rather than sitting under the wrong tag (#579)."""
+    """Plate II groups its study-BH rows by direction and tags the decreased groups "↓", so
+    a row's pooled study contrast must have its group's sign. A trait that changed sides in
+    a rerun stops the plate rather than sitting under the wrong tag (#579). The comparators
+    are drawn untagged in a block of their own, so build_plate2 passes only the study-BH
+    rows: a comparator's sign is what the plate shows, not a claim it files (#2564)."""
     wrong = []
     for trait, _, group in rows:
         value = pooled[trait].get("study_mean_increased_minus_decreased")
@@ -346,6 +385,7 @@ def write_plates_provenance(
     code_commit: str,
     outputs: Mapping[str, str] | None = None,
     counts: Mapping[str, int] | None = None,
+    legacy: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Path:
     """Record the commit that drew the plates, each plate's inputs and outputs with their
     hashes, and the counts the slide text quotes.
@@ -363,6 +403,8 @@ def write_plates_provenance(
         "inputs": {plate: dict(sorted(files.items())) for plate, files in sorted(inputs.items())},
         "outputs": dict(sorted((outputs or {}).items())),
         "counts": dict(sorted((counts or {}).items())),
+        # Numbers a plate draws that no input of this run holds, with their sources (#1036)
+        "legacy_figures": {key: dict(value) for key, value in sorted((legacy or {}).items())},
     }
     path.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     return path
@@ -693,7 +735,7 @@ def build_methods_plate1(repo: Path, out_dir: Path) -> Path:
         6.0,
         28.5,
         88.0,
-        "1. BugSigDB Literature Corpus (v1.3.1)",
+        f"1. BugSigDB Literature Corpus ({BUGSIGDB_EXPORTS_VERSION})",
         DEC_COLOR,
         edge=DEC_COLOR,
         lw=1.5,
@@ -1170,7 +1212,7 @@ def build_methods_plate1(repo: Path, out_dir: Path) -> Path:
     fig.text(
         0.03,
         0.025,
-        f"{RERUN_SOURCE} · BugSigDB v1.3.1 (Zenodo 10627578) "
+        f"{RERUN_SOURCE} · BugSigDB {BUGSIGDB_EXPORTS_VERSION} (Zenodo {BUGSIGDB_EXPORTS_DOI}) "
         "\N{MULTIPLICATION SIGN} KG-Microbe 20260120 · taxa_coverage_by_rank.tsv "
         f"({COVERAGE_ANNOTATION_BASIS}, strain_rollup={coverage_scope}, {coverage_pop}), "
         "condition_trait_module_guild_definition_table.tsv.",
@@ -1344,7 +1386,7 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
         30.5,
         69.0,
         "ARM 1 · Continuous Paired Contrasts",
-        "Row/Col Standardized z-Scores & Stratified Contrasts",
+        "Per-Trait z-Scores of Compositional Shares & Stratified Contrasts",
         DEC_COLOR,
     )
 
@@ -1352,8 +1394,11 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     a1_blocks = [
         (
             68.5,
-            f"1. Dual Normalization ({2 * pooled_pairs:,} \N{MULTIPLICATION SIGN} {trait_count:,})",
-            "log1p(assertion count) → profile row z-score\n→ trait column z-score across corpus",
+            # The transform of native_composition.build_zscore_matrix (#2545)
+            f"1. Compositional Normalization ({2 * pooled_pairs:,} \N{MULTIPLICATION SIGN} "
+            f"{trait_count:,})",
+            "share of retained trait counts per profile → log1p(1,000 \N{MULTIPLICATION SIGN} "
+            f"share)\n→ per-trait z-score across the {2 * pooled_pairs:,} paired profiles",
             "#eef5fb",
         ),
         (
@@ -1481,7 +1526,7 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     ax.text(
         37.6,
         55.6,
-        "Legacy Assertion Rollup:",
+        LEGACY_ORA_HEADER,
         fontsize=7.6,
         fontweight="bold",
         color=MUTED,
@@ -1491,14 +1536,22 @@ def build_methods_plate2(repo: Path, out_dir: Path) -> Path:
     ax.add_patch(
         mpatches.Rectangle((37.6, 51.4), 8.2, 2.7, facecolor=TEAL_ACCENT, alpha=0.70, zorder=5)
     )
-    ax.text(46.3, 52.75, "63,292 Enrich.", fontsize=7.3, color=TEAL_ACCENT, va="center", zorder=6)
+    ax.text(
+        46.3,
+        52.75,
+        LEGACY_ORA_FIGURES["legacy_rollup_enrichments"]["drawn_as"],
+        fontsize=7.3,
+        color=TEAL_ACCENT,
+        va="center",
+        zorder=6,
+    )
     ax.add_patch(
         mpatches.Rectangle((37.6, 47.6), 12.6, 2.7, facecolor=INC_COLOR, alpha=0.88, zorder=5)
     )
     ax.text(
         50.7,
         48.95,
-        "100,999 False Depl.",
+        LEGACY_ORA_FIGURES["legacy_rollup_depletion_calls"]["drawn_as"],
         fontsize=7.3,
         fontweight="bold",
         color=INC_COLOR,
@@ -1841,6 +1894,24 @@ CONDITION_SHORT = {
 }
 
 
+def lowest_q_row(rows: Sequence[Mapping[str, str]]) -> tuple[Mapping[str, str], int]:
+    """The tested row with the lowest q, ties broken by the lower nominal p, and how many
+    tested rows share that q (#2550).
+
+    BH often gives several tests the same q; the first row in table order is not the lead.
+    """
+    tested = [r for r in rows if has_value(r.get("q_value"))]
+    if not tested:
+        raise ValueError("no tested row has a q-value")
+
+    def p_value(row: Mapping[str, str]) -> float:
+        return float(row["p_value"]) if has_value(row.get("p_value")) else math.inf
+
+    lowest = min(tested, key=lambda r: (float(r["q_value"]), p_value(r)))
+    q = float(lowest["q_value"])
+    return lowest, sum(float(r["q_value"]) == q for r in tested)
+
+
 def plate1_summary(
     pooled: Mapping[str, dict[str, str]],
     feces: Mapping[str, dict[str, str]],
@@ -1897,9 +1968,7 @@ def plate1_summary(
                 )
                 selected[index].append(f"{table1_short(tid, labels[tid])}: {', '.join(places)}")
     studies = [int(r["paired_study_count"]) for r in wilcoxon]
-    lowest = min(
-        (r for r in wilcoxon if has_value(r.get("q_value"))), key=lambda r: float(r["q_value"])
-    )
+    lowest, shared = lowest_q_row(wilcoxon)
     sign_studies = max(
         int(r["studies_up"]) + int(r["studies_down"]) + int(r["studies_tied"])
         for r in sign.values()
@@ -1930,10 +1999,16 @@ def plate1_summary(
             float(lowest["q_value"]),
             f"{table1_short(lowest['trait_id'], lowest['trait'])} in "
             f"{CONDITION_SHORT.get(lowest['condition'], lowest['condition'])}",
+            shared,
         ),
         "points": points,
         "labels": labels,
     }
+
+
+def plate1_callout(name: str, q: float) -> str:
+    """Panel B's right-hand callout for one Table 1 trait, at most 31 characters a line."""
+    return textwrap.fill(f"{name} · q={fmt_p(q)}", width=31)
 
 
 def plate1_subtitle(summary: Mapping[str, Any]) -> str:
@@ -1954,8 +2029,9 @@ def plate1_subtitle(summary: Mapping[str, Any]) -> str:
                 f"({'; '.join(summary['selected'][index])})"
             )
         elif index == 5:
-            q, where = summary["lowest_wilcoxon"]
-            parts.append(f"none passes Scale 6 (lowest q = {fmt_p(q)}, {where})")
+            q, where, shared = summary["lowest_wilcoxon"]
+            lead = f"shared by {shared} tests; lowest p: {where}" if shared > 1 else where
+            parts.append(f"none passes Scale 6 (lowest q = {fmt_p(q)}, {lead})")
         else:
             parts.append("none passes Scale 5")
     return "; ".join(parts)
@@ -1988,7 +2064,7 @@ def build_plate1(repo: Path, out_dir: Path) -> Path:
 
     fig = plt.figure(figsize=(16.0, 9.0), facecolor=BG_COLOR)
     gs = fig.add_gridspec(
-        1, 2, width_ratios=[0.78, 1.42], wspace=0.18, left=0.145, right=0.985, top=0.84, bottom=0.13
+        1, 2, width_ratios=[0.78, 1.42], wspace=0.17, left=0.15, right=0.985, top=0.84, bottom=0.13
     )
 
     ax_funnel = fig.add_subplot(gs[0, 0])
@@ -2188,8 +2264,10 @@ def build_plate1(repo: Path, out_dir: Path) -> Path:
 
         # Clean right-hand legend callouts with leader lines from Scale 6
         ry = right_y_Explicit[tid]
+        # One trait name per callout, q after a separator (no nested parentheses); a long
+        # name such as the merged facultative label wraps to fit the plate (#2445, #2549)
         ax_slope.annotate(
-            f"{tdisp} (q={fmt_p(wilc_q)})",
+            plate1_callout(tdisp, wilc_q),
             xy=(len(scales) - 1, y_vals[-1]),
             xytext=(len(scales) - 0.85, ry),
             fontsize=7.7,
@@ -2238,67 +2316,119 @@ def build_plate1(repo: Path, out_dir: Path) -> Path:
 
 
 # ==============================================================================
-# PLATE 2: Beyond Table 1 — The 28-Trait Functional Guild Dichotomy & Anatomy
+# PLATE 2: Beyond Table 1 — The Study-BH Trait Guild Dichotomy & Anatomy
 # ==============================================================================
+# Plate II's display map: each trait's row label and display group, in drawing order. It
+# chooses no rows: the rows are every pooled study-BH survivor (study q <= 0.05) and the
+# comparators below (#2548). A group's tag goes on its first drawn row. METPO:1000608's
+# group is a display group of oxygen-related rows, not an oxygen guild: it is in neither
+# guild (#1237); ★ marks a Table 1 trait.
 PLATE2_TRAIT_ROWS: list[tuple[str, str, str]] = [
-    # Increased Guilds
-    # A display group of oxygen-related rows, not an oxygen guild: METPO:1000608
-    # is in neither guild (#1237); its ★ marks it as a Table 1 trait.
-    ("METPO:1000608", "[O₂]  Facultatively aerobic ★", "O₂ / Aerotolerance"),
+    # Increased groups
+    ("METPO:1000608", "Facultatively aerobic ★", "O₂ / Aerotolerance"),
     ("METPO:1000606", "Obligately aerobic", "O₂ / Aerotolerance"),
     ("METPO:1000602", "Aerobic", "O₂ / Aerotolerance"),
-    ("METPO:1000623", "[Halophily]  Moderately halophilic ★", "Halotolerance / Osmotic"),
+    ("METPO:1000623", "Moderately halophilic ★", "Halotolerance / Osmotic"),
+    ("METPO:1000625", "Slightly halophilic", "Halotolerance / Osmotic"),
     ("METPO:1000467", "NaCl optimum mid2", "Halotolerance / Osmotic"),
     ("METPO:1000627", "Euryhaline", "Halotolerance / Osmotic"),
-    (
-        "METPO:2000103|pathways:arsenate_reduction",
-        "[Redox]  Arsenate reduction ★",
-        "Redox",
-    ),
-    (
-        "METPO:2000103|pathways:trithionate_oxidation",
-        "Trithionate oxidation",
-        "Redox",
-    ),
-    (
-        "METPO:2000103|pathways:thiosulfate_oxidation",
-        "Thiosulfate oxidation",
-        "Redox",
-    ),
+    ("METPO:2000103|pathways:arsenate_reduction", "Arsenate reduction ★", "Redox"),
+    ("METPO:2000103|pathways:trithionate_oxidation", "Trithionate oxidation", "Redox"),
+    ("METPO:2000103|pathways:thiosulfate_oxidation", "Thiosulfate oxidation", "Redox"),
     (
         "METPO:2000103|pathways:thiosulfate_oxidation_dark",
         "Thiosulfate oxidation (dark)",
         "Redox",
     ),
     ("METPO:2000103|pathways:nitrate_reduction", "Nitrate reduction", "Redox"),
-    (
-        "METPO:2000103|pathways:methane_oxidation",
-        "Methane oxidation",
-        "Redox",
-    ),
-    ("METPO:1000668", "[Morphology]  Coccus shaped ★", "Morphology"),
+    ("METPO:2000103|pathways:methane_oxidation", "Methane oxidation", "Redox"),
+    ("METPO:1000668", "Coccus shaped ★", "Morphology"),
     ("METPO:1000683", "Sphere shaped ★", "Morphology"),
-    # Carbon sources and lignin catabolism; the tag sits on the shortest label so the
-    # row fits the left margin.
-    ("METPO:2000006|CHEBI:25115", "[Carbon use]  Malate", "Carbon use"),
+    ("METPO:1000690", "Fusiform shaped", "Morphology"),
+    # Carbon sources and lignin catabolism; the shortest label comes first, so the row
+    # that carries the tag fits the left margin.
+    ("METPO:2000006|CHEBI:25115", "Malate", "Carbon use"),
     ("METPO:2000006|CHEBI:28260", "Galactose", "Carbon use"),
     ("METPO:2000006|CHEBI:17596", "Inosine", "Carbon use"),
+    ("METPO:2000006|CHEBI:17748", "Thymidine", "Carbon use"),
+    ("METPO:2000006|CHEBI:29864", "Mannitol", "Carbon use"),
+    ("METPO:2000006|CHEBI:27570", "Histidine", "Carbon use"),
     ("METPO:2000006|CHEBI:16808", "2-Dehydro-D-gluconate", "Carbon use"),
     ("METPO:2000006|CHEBI:320055", "Methyl β-D-glucopyranoside", "Carbon use"),
     ("METPO:2000103|GO:0046274", "Lignin catabolic process", "Carbon use"),
     ("METPO:2000103|pathways:mtbe_degradation", "MTBE degradation", "Carbon use"),
-    # Decreased Guilds
-    (
-        "METPO:2000103|GO:0030245",
-        "[Plant glycan ↓]  Cellulose catabolic process ★",
-        "Plant glycan ↓",
-    ),
+    # Decreased groups
+    ("METPO:2000103|GO:0030245", "Cellulose catabolic process ★", "Plant glycan ↓"),
     ("METPO:2000103|GO:0045493", "Xylan catabolic process", "Plant glycan ↓"),
     ("METPO:2000006|CHEBI:16634", "Raffinose", "Plant glycan ↓"),
-    ("METPO:1000429", "[Anaerobic / low GC ↓]  GC low", "Anaerobic / low GC ↓"),
+    ("METPO:1000429", "GC low", "Anaerobic / low GC ↓"),
     ("METPO:1000607", "Obligately anaerobic", "Anaerobic / low GC ↓"),
     ("METPO:1000845", "Acetogenesis", "Anaerobic / low GC ↓"),
 ]
+PLATE2_GROUP_TAGS = {
+    "O₂ / Aerotolerance": "[O₂]",
+    "Halotolerance / Osmotic": "[Halophily]",
+    "Redox": "[Redox]",
+    "Morphology": "[Morphology]",
+    "Carbon use": "[Carbon use]",
+    "Plant glycan ↓": "[Plant glycan ↓]",
+    "Anaerobic / low GC ↓": "[Anaerobic / low GC ↓]",
+}
+# Traits drawn below the study-BH rows, in their own block, as context: the oxygen
+# guilds' obligate terms, raffinose beside the plant glycans, and nitrate reduction,
+# whose saliva sign slide 5's caveat quotes (#2548). One that passes study BH in a rerun
+# is drawn with the survivors instead.
+PLATE2_COMPARATORS = (
+    "METPO:1000606",
+    "METPO:1000607",
+    "METPO:2000006|CHEBI:16634",
+    "METPO:2000103|pathways:nitrate_reduction",
+)
+# Selection is by the pooled study test: a comparator can pass study BH in one stratum, as
+# three do in Feces, so the label names the pooled test (#2561).
+PLATE2_COMPARATOR_LABEL = "comparators: not significant in the pooled study test"
+
+
+def study_bh_survivors(rows: Mapping[str, Mapping[str, str]]) -> list[str]:
+    """The traits of one stratum's table that pass study-level BH q <= 0.05."""
+    return [
+        trait
+        for trait, row in rows.items()
+        if has_value(row.get("study_q_value")) and float(row["study_q_value"]) <= 0.05
+    ]
+
+
+def plate_two_rows(
+    pooled: Mapping[str, Mapping[str, str]],
+) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """Plate II's study-BH rows and comparator rows, read from the pooled table (#2548).
+
+    The study-BH rows are every pooled survivor, in PLATE2_TRAIT_ROWS order, each group's
+    tag on its first row; the comparators are the PLATE2_COMPARATORS that do not pass. A
+    survivor or comparator without a display row stops the plate rather than being left
+    out, as five survivors were when a rerun changed the list. So the study-BH rows are
+    every survivor by construction.
+    """
+    display = {trait: (label, group) for trait, label, group in PLATE2_TRAIT_ROWS}
+    survivors = set(study_bh_survivors(pooled))
+    unmapped = sorted((survivors | set(PLATE2_COMPARATORS)) - set(display))
+    if unmapped:
+        raise ValueError(
+            f"Plate II has no display row for {unmapped}; add each to PLATE2_TRAIT_ROWS"
+        )
+    bh_rows: list[tuple[str, str, str]] = []
+    tagged: set[str] = set()
+    for trait, label, group in PLATE2_TRAIT_ROWS:
+        if trait not in survivors:
+            continue
+        if group not in tagged:
+            tagged.add(group)
+            label = f"{PLATE2_GROUP_TAGS[group]}  {label}"
+        bh_rows.append((trait, label, group))
+    comparators = [
+        row for row in PLATE2_TRAIT_ROWS if row[0] in PLATE2_COMPARATORS and row[0] not in survivors
+    ]
+    return bh_rows, comparators
 
 
 def build_plate2(repo: Path, out_dir: Path) -> Path:
@@ -2332,9 +2462,13 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     }
 
     labels = trait_labels(repo)
-    trait_rows_spec = list(PLATE2_TRAIT_ROWS)
+    # Every pooled study-BH survivor, then the comparators in a block of their own (#2548)
+    bh_rows, comparator_rows = plate_two_rows(pooled)
+    n_bh, n_comp = len(bh_rows), len(comparator_rows)
+    PLATE_COUNTS.update({"plate2_bh_rows": n_bh, "plate2_comparators": n_comp})
+    trait_rows_spec = [*bh_rows, *comparator_rows]
     check_plate_two_rows([trait for trait, _, _ in trait_rows_spec], pooled)
-    check_plate_two_directions(trait_rows_spec, pooled)
+    check_plate_two_directions(bh_rows, pooled)
     # Every row takes the label its column has in taxa_trait_matrix_columns.tsv (#607).
     trait_rows_spec = [
         (trait_id, canonical_display(display, labels.get(trait_id)), group)
@@ -2354,7 +2488,7 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     )
 
     fig.suptitle(
-        f"TUFTE PLATE 2 · Beyond Table 1: {len(trait_rows_spec)} Traits by Direction of "
+        f"TUFTE PLATE 2 · Beyond Table 1: {n_bh} Study-BH Traits by Direction of "
         "Annotation Shift & Body Site",
         fontsize=15.0,
         fontweight="bold",
@@ -2367,11 +2501,11 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
         0.03,
         0.922,
         "Study-level paired contrasts (mean Δz ± 95% CI) · ** study BH q ≤ 0.005 · * q ≤ 0.05 · "
-        f"† nominal p ≤ 0.05 ({len(trait_rows_spec)} rows shown) · Feces "
+        f"† nominal p ≤ 0.05 ({n_bh} study-BH rows + {n_comp} comparators) · Feces "
         f"({stratum_size(feces)[0]:,} studies) carries most of the pooled signal; "
         f"{study_bh_count(nonfeces)} traits pass BH without Feces and {study_bh_count(saliva)} "
         "in Saliva",
-        fontsize=9.0,
+        fontsize=8.6,
         color=MUTED,
     )
 
@@ -2404,17 +2538,34 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
     ]
 
     n_rows = len(trait_rows_spec)
-    y_positions = np.arange(n_rows)[::-1]
+    # The comparator block sits below the study-BH rows, under a header slot of its own
+    slots = n_bh + (1 + n_comp if n_comp else 0)
+    y_positions = [slots - 1 - i - (i >= n_bh) for i in range(n_rows)]
+    comparator_y = slots - 1 - n_bh
     # The rule between the increased groups and the first decreased (↓) group
-    first_decreased = next(i for i, row in enumerate(trait_rows_spec) if row[2].endswith("↓"))
-    div_y = y_positions[first_decreased] + 0.5
+    first_decreased = next((i for i, row in enumerate(bh_rows) if row[2].endswith("↓")), None)
 
     for col_idx, (col_title, data_dict, xlim) in enumerate(strata):
         ax = fig.add_subplot(gs[0, col_idx])
-        ax.set_ylim(-0.7, n_rows - 0.3)
+        ax.set_ylim(-0.7, slots - 0.3)
         ax.set_xlim(*xlim)
         ax.axvline(0.0, color=INK, linestyle="-", linewidth=0.9, zorder=1)
-        ax.axhline(div_y, color=INK, linestyle="--", linewidth=1.0, zorder=2)
+        if first_decreased is not None:
+            ax.axhline(y_positions[first_decreased] + 0.5, color=INK, linestyle="--", linewidth=1.0)
+        if n_comp:
+            ax.axhline(comparator_y + 0.5, color=MID_RULE, linestyle="-", linewidth=1.4)
+            if col_idx == 0:
+                ax.text(
+                    xlim[0] - 0.03 * (xlim[1] - xlim[0]),
+                    comparator_y,
+                    PLATE2_COMPARATOR_LABEL,
+                    fontsize=8.2,
+                    fontstyle="italic",
+                    fontweight="bold",
+                    color=MUTED,
+                    ha="right",
+                    va="center",
+                )
 
         for idx_r, yp in enumerate(y_positions):
             if idx_r % 2 == 1:
@@ -2515,7 +2666,7 @@ def build_plate2(repo: Path, out_dir: Path) -> Path:
         linespacing=1.5,
     )
 
-    out_path = out_dir / "tufte_plate2_317_trait_guild_dichotomy.png"
+    out_path = out_dir / PLATE2_FILE
     fig.savefig(out_path, dpi=220)
     fig.savefig(out_path.with_suffix(".svg"))
     plt.close(fig)
@@ -3157,7 +3308,10 @@ def build_plate4(repo: Path, out_dir: Path) -> Path:
     ):
         row = by_eco.get((condition, eco_labels[key]), {})
         shown = "Ecological Composite" if key == composite else table1_display(key, labels[key])
-        lead_specs.append((condition, key, f"{short} · {shown} {lead_arrow(row)}"))
+        # A long merged label wraps, so it stays clear of Panel A (#2549)
+        lead_specs.append(
+            (condition, key, textwrap.fill(f"{short} · {shown} {lead_arrow(row)}", width=34))
+        )
     # The sizes its slide quotes (#704)
     PLATE_COUNTS.update(
         {
@@ -3923,7 +4077,8 @@ def build_plate6(repo: Path, out_dir: Path) -> Path:
         and int(r[COVERAGE_TOTAL_TAXA_COL]) > 0
     ]
     y_rk = np.arange(len(ranks_keep))[::-1]
-    ax_rank.set_ylim(-0.5, max(len(ranks_keep) - 0.3, 0.5))
+    # A band below the last rank holds the legend, clear of every point and label (#2549)
+    ax_rank.set_ylim(-1.25, max(len(ranks_keep) - 0.3, 0.5))
     ax_rank.set_xlim(38, 132)
     ax_rank.set_xticks([40, 60, 80, 100])
 
@@ -3988,7 +4143,13 @@ def build_plate6(repo: Path, out_dir: Path) -> Path:
         pad=8,
     )
     ax_rank.legend(
-        loc="lower left", frameon=True, facecolor=PANEL_BG, edgecolor=MID_RULE, fontsize=7.2
+        loc="lower center",
+        ncol=2,
+        frameon=True,
+        facecolor=PANEL_BG,
+        edgecolor=MID_RULE,
+        fontsize=7.2,
+        borderaxespad=0.3,
     )
     despine(ax_rank)
 
@@ -4192,6 +4353,11 @@ def three_arm_traits(
             sh_up = (
                 float(s_row["share_up"]) if s_row.get("share_up") not in (None, "", "NA") else 0.5
             )
+            # The screen's exact (Clopper-Pearson) 95% interval of share_up (#2551)
+            ci = [
+                float(s_row[column]) if has_value(s_row.get(column)) else None
+                for column in ("ci_low", "ci_high")
+            ]
 
             paired_dir = "inc" if a1_diff > 0 else "dec"
             arm3_dir = "inc" if sh_up > 0.5 else "dec"
@@ -4221,6 +4387,8 @@ def three_arm_traits(
                     "dn_st": dn_st,
                     "n_st": n_st,
                     "sh_up": sh_up,
+                    "ci_low": ci[0],
+                    "ci_high": ci[1],
                     "a3_bh_q": a3_bh_q,
                     "a3_by_q": a3_by_q,
                     "paired_dir": paired_dir,
@@ -4238,6 +4406,30 @@ MARKERS = {"table1": "D", "concordant": "o", "ora_inverted": "^", "not_concordan
 PREFIXES = {"table1": "★ ", "concordant": "", "ora_inverted": "▲ ", "not_concordant": "■ "}
 NOTES = {"table1": "", "concordant": "", "ora_inverted": " (ORA inv.)", "not_concordant": ""}
 CELLULOSE_ID = "METPO:2000103|GO:0030245"
+# The span of Panel B's intervals, in % of studies up: each row's statistics start at 73.8%
+PLATE7_CI_AXIS = (30.0, 73.4)
+
+
+def plate7_interval(
+    trait: Mapping[str, Any], axis: tuple[float, float] = PLATE7_CI_AXIS
+) -> tuple[float, float, bool, bool]:
+    """The part of a trait's sign-test interval (in %) that Panel B draws, and whether its
+    lower and upper ends run past the axis (#2551).
+
+    The interval is the screen's exact 95% interval of share_up, not a Wald interval, and
+    it is never shortened silently: an end past the axis is drawn as an arrowhead.
+    """
+    if trait.get("ci_low") is None or trait.get("ci_high") is None:
+        raise ValueError(f"trait_direction_screen.tsv has no ci_low/ci_high for {trait['tid']}")
+    low, high = float(trait["ci_low"]) * 100.0, float(trait["ci_high"]) * 100.0
+    drawn_low, drawn_high = max(low, axis[0]), min(high, axis[1])
+    # An interval wholly past one end would be drawn reversed; widen the axis instead (#2564)
+    if drawn_low > drawn_high:
+        raise ValueError(
+            f"{trait['tid']}'s interval {low:.1f}-{high:.1f}% lies outside Panel B's axis "
+            f"{axis[0]:g}-{axis[1]:g}%; widen PLATE7_CI_AXIS"
+        )
+    return drawn_low, drawn_high, low < axis[0], high > axis[1]
 
 
 def three_arm_counts(selected: Sequence[dict[str, Any]]) -> tuple[int, int]:
@@ -4539,13 +4731,12 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
         if selected_traits[idx]["group"] != selected_traits[idx - 1]["group"]
     ]
     y_labels_for = []
+    truncated = 0
     for idx, tr in enumerate(selected_traits):
         yp = y_pos[idx]
         pct = tr["sh_up"] * 100.0
-        n_s = max(tr["n_st"], 1)
-        se_pct = math.sqrt(tr["sh_up"] * (1.0 - tr["sh_up"]) / n_s) * 100.0
-        ci_lo = max(31.0, pct - 1.96 * se_pct)
-        ci_hi = min(73.0, pct + 1.96 * se_pct)
+        ci_lo, ci_hi, cut_low, cut_high = plate7_interval(tr)
+        truncated += cut_low + cut_high
 
         if idx in boundaries:
             first = idx == boundaries[0]
@@ -4559,6 +4750,9 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
             col = GOLD_ACCENT
 
         ax_for.plot([ci_lo, ci_hi], [yp, yp], color=col, lw=2.2, zorder=3)
+        for cut, end, head in ((cut_low, ci_lo, "<"), (cut_high, ci_hi, ">")):
+            if cut:
+                ax_for.plot([end], [yp], marker=head, color=col, markersize=5, zorder=3)
         mk = MARKERS[tr["group"]]
         ax_for.scatter(
             [pct],
@@ -4617,10 +4811,13 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
 
     ax_for.set_yticks(y_pos)
     ax_for.set_yticklabels(y_labels_for, fontsize=7.5, fontweight="bold")
-    ax_for.set_xticks([35, 45, 50, 55, 65])
-    ax_for.set_xticklabels(["35%", "45%", "50% (Null)", "55%", "65%"], fontsize=8.0)
+    # Ticks 15 points apart, so "50% (Null)" clears its neighbours (#2549)
+    ax_for.set_xticks([35, 50, 65])
+    ax_for.set_xticklabels(["35%", "50% (Null)", "65%"], fontsize=8.0)
     ax_for.set_xlabel(
-        f"Arm 3 Study Sign-Test % Increased (◆/● All {every.tested_studies:,} st. ±95% CI  |  "
+        f"Arm 3 Study Sign-Test % Increased (◆/● All {every.tested_studies:,} st., exact 95% CI"
+        + (" (◂ ▸ runs past the axis)" if truncated else "")
+        + "  |  "
         f"○ Oriented {oriented.tested_studies:,} st. for Table 1)",
         fontsize=8.4,
         fontweight="bold",
@@ -4650,7 +4847,7 @@ def build_plate7(repo: Path, out_dir: Path) -> Path:
         color=MUTED,
     )
 
-    out_path = out_dir / "tufte_plate7_three_arm_317_trait_concordance.png"
+    out_path = out_dir / PLATE7_FILE
     fig.savefig(out_path, dpi=220)
     fig.savefig(out_path.with_suffix(".svg"))
     plt.close(fig)
@@ -4718,7 +4915,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for drawn in (path, path.with_suffix(".svg")):
             outputs[drawn.name] = file_sha256(drawn)
         print(f"Generated: {path} ({path.stat().st_size:,} bytes)")
-    recorded = write_plates_provenance(out_dir, inputs, args.code_commit, outputs, PLATE_COUNTS)
+    recorded = write_plates_provenance(
+        out_dir, inputs, args.code_commit, outputs, PLATE_COUNTS, LEGACY_ORA_FIGURES
+    )
     print(f"Recorded: {recorded}")
     return 0
 

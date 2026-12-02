@@ -192,11 +192,17 @@ PR173_MAPS = frozenset(
         "focus_oral",
     )
 )
+# Plates II's and VII's slides, under the names generate_tufte_plates.py draws them (#2459)
+PLATE2_FIGURE = f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
+PLATE7_FIGURE = f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
 # Figure records whose figure the deck now shows from another path: the records keep
 # the results that cite them (#614).
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
     f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
+    # Plates II and VII lost the 317 of the 317-trait run from their names (#2459)
+    f"{PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": PLATE2_FIGURE,
+    f"{PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": PLATE7_FIGURE,
 }
 # Figure records whose figure the deck no longer shows and nothing redraws: the record goes,
 # and the results that cite it keep their other slides. The redrawn oxygen-group Sankey is
@@ -445,7 +451,7 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
             break
     pd_net_with_q = [r for r in pd_net_tested if _has_finite(r, "q_value")]
     if pd_net_with_q:
-        metrics["pd_net_lead"] = min(pd_net_with_q, key=lambda r: float(r["q_value"]))
+        metrics["pd_net_lead"], metrics["pd_net_lead_shared"] = lowest_q_lead(pd_net_with_q)
     pd_dir = repo / "trait-visualization/trait-profile-investigation/PD-cellulose"
     family = [
         r
@@ -826,18 +832,42 @@ def cover_table1_text(metrics: dict[str, Any]) -> str:
     )
 
 
+def lowest_q_lead(rows: Sequence[dict[str, str]]) -> tuple[dict[str, str], int]:
+    """The row with the lowest q, ties broken by the lower nominal p, and how many rows share
+    that q (#2550): BH gives several tests the same q, and the first in table order is not
+    the lead."""
+    lead = min(
+        rows, key=lambda r: (float(r["q_value"]), float(r["p_value"]) if _has_p(r) else math.inf)
+    )
+    lowest = float(lead["q_value"])
+    return lead, sum(float(r["q_value"]) == lowest for r in rows)
+
+
+def pd_net_lead_tie(metrics: Mapping[str, Any], row: Mapping[str, str] | None) -> tuple[str, str]:
+    """How a lead PD network row leads, and the note that names a shared lowest q (#2550).
+
+    BH gives several tests the same q, so a row that leads only on nominal p says so.
+    """
+    shared = int(metrics.get("pd_net_lead_shared") or 1)
+    if row is None or metrics.get("pd_net_lead") is not row or shared < 2:
+        return "", ""
+    return " on nominal p", f", lowest q shared by {shared} tests"
+
+
 def cover_wilcoxon_text(metrics: Mapping[str, Any]) -> str:
     """The cover's fecal study Wilcoxon sentence, from the PD network table (#1430, #1559)."""
     pd_w = metrics["pd_halo_wilcoxon"]
     pd_w_p = float(pd_w["p_value"])
     pd_w_q = float(pd_w["q_value"])
     verb = "leads" if metrics.get("pd_net_lead") is pd_w else "has"
+    on_p, shared = pd_net_lead_tie(metrics, pd_w)
     return (
         f"In the {metrics['pd_net_total']}-test fecal study Wilcoxon "
         f"screen{_pd_untested_note(metrics)}, PD moderately "
-        f"halophilic {verb} ({float(pd_w['mean_contrast']):+.3f} mean contrast across "
+        f"halophilic {verb}{on_p} ({float(pd_w['mean_contrast']):+.3f} mean contrast across "
         f"{pd_w['paired_study_count']} studies, {pd_w['positive_study_count']}↑:"
-        f"{pd_w['negative_study_count']}↓, nominal p = {pd_w_p:.2e}, BH q = {pd_w_q:.4f})."
+        f"{pd_w['negative_study_count']}↓, nominal p = {pd_w_p:.2e}, BH q = {pd_w_q:.4f}"
+        f"{shared})."
     )
 
 
@@ -1438,7 +1468,13 @@ PLATE_COUNT_KEYS = (
     "plate4_conditions",
     "plate4_traits",
     "plate4_leads",
+    "plate2_bh_rows",
+    "plate2_comparators",
 )
+
+
+# What a plate record drawn before the current generator needs (#2563)
+REDRAW_PLATES = "redraw them with `just figure-review-plates`"
 
 
 def plate_count(metrics: dict[str, Any], key: str) -> str:
@@ -1452,16 +1488,26 @@ def record_problems(
     *,
     matrix_taxa: int | None = None,
     trait_count: int | None = None,
+    study_bh_traits: int | None = None,
+    plate_files: Sequence[str] = (),
 ) -> list[str]:
     """Why the records the slides quote disagree: a plate count the plates did not record
-    (#682), plate matrix/trait counts that disagree with the deck's (#988), or cellulose_decr
-    tables built on another contrast classifier than the Table 1 text (#679). Each is a review
-    reason of its own (#704)."""
+    (#682), plates drawn under file names the slides no longer show (#2459), plate
+    matrix/trait counts that disagree with the deck's (#988), or cellulose_decr tables built
+    on another contrast classifier than the Table 1 text (#679). Each is a review reason of
+    its own (#704). Plates drawn by an older generator name the recipe that redraws them
+    (#2563)."""
     found = [
-        f'the plates record no {key} count, so its slides would print "?" (#682)'
+        f'the plates record no {key} count, so its slides would print "?" (#682); {REDRAW_PLATES}'
         for key in PLATE_COUNT_KEYS
         if key not in counts
     ]
+    retired = sorted(name for name in plate_files if f"{PLATES_DIR}{name}" in RENAMED_FIGURES)
+    if retired:
+        found.append(
+            f"the plates carry the retired file names {', '.join(retired)}, which the slides "
+            f"no longer show (#2459); {REDRAW_PLATES}"
+        )
     if matrix_taxa is not None and "matrix_taxa" in counts and counts["matrix_taxa"] != matrix_taxa:
         found.append(
             f"the plates record matrix_taxa={counts['matrix_taxa']} and the deck "
@@ -1471,6 +1517,12 @@ def record_problems(
         found.append(
             f"the plates record trait_count={counts['trait_count']} and the deck "
             f"reads {trait_count} (#988)"
+        )
+    drawn = counts.get("plate2_bh_rows")
+    if study_bh_traits is not None and drawn is not None and drawn != study_bh_traits:
+        found.append(
+            f"Plate II draws {drawn} study-BH rows and the pooled table has {study_bh_traits} "
+            "study-BH traits (#2548)"
         )
     if cellulose_classifier != contrast_classifier:
         found.append(
@@ -1578,6 +1630,28 @@ def trait_names(
         return f"{label} (carbon source)" if carbon_source else label
 
     return listing([name(r) for r in rows])
+
+
+def pooled_study_bh_count(metrics: Mapping[str, Any]) -> int | None:
+    """The pooled table's study-BH traits, which Plate II must draw (#2548); None when the
+    metrics hold no paired-contrast tables to check against."""
+    pooled = (metrics.get("paired_contrasts") or {}).get("pooled")
+    return None if pooled is None else len(study_bh_rows(pooled))
+
+
+def plate_two_selection_reason(metrics: dict[str, Any]) -> str:
+    """What Plate II draws: every pooled study-BH trait and the comparators the plates
+    record (#2548). A comparator is selected on the pooled test and may pass study BH in a
+    stratum, so the text names the pooled test (#2561)."""
+    passing = len(study_bh_rows(metrics["paired_contrasts"]["pooled"]))
+    comparators = metrics["plate_counts"].get("plate2_comparators")
+    return (
+        "Tufte small-multiples forest plot of all "
+        f"{plural(passing, 'pooled study-BH trait')} (study q ≤ 0.05) plus "
+        f"{'?' if comparators is None else plural(comparators, 'comparator')} not significant "
+        "in the pooled study test (study q > 0.05), drawn in a separate block, across 4 "
+        "anatomical strata."
+    )
 
 
 def paired_contrast_title(metrics: dict[str, Any]) -> str:
@@ -2391,10 +2465,11 @@ def update_previous_slide_text(
                 )
             else:
                 leads = "leads" if metrics.get("pd_net_lead") is w_row else "in"
+                on_p, shared = pd_net_lead_tie(metrics, w_row)
                 title = (
                     f"PD halophily {leads} the {metrics['pd_net_total']}-test study-level fecal "
-                    f"screen ({_pd_untested_note(metrics, prefix='', suffix='; ')}"
-                    f"BH q = {q_val:.3g})"
+                    f"screen{on_p} ({_pd_untested_note(metrics, prefix='', suffix='; ')}"
+                    f"BH q = {q_val:.3g}{shared})"
                 )
                 takeaway = (
                     f"PD moderately halophilic scores change by {mean_c:+.3f} across {n_st} "
@@ -2742,8 +2817,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "owner": "Marcin / Noel",
             "title": paired_contrast_title(metrics),
             "tag": "Tufte synthesis · Plate II",
-            "figure_file_path": "data/derived/tufte_plates/"
-            "tufte_plate2_317_trait_guild_dichotomy.png",
+            "figure_file_path": PLATE2_FIGURE,
             "code_path": "scripts/generate_tufte_plates.py",
             "takeaway": paired_contrast_text(metrics),
             "caveat": paired_contrast_caveat(metrics),
@@ -2753,9 +2827,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "trait_profile_paired_contrast_trait_stats_feces.tsv",
             "deck_section": "Main",
             "analysis": "tufte_plate_2",
-            "selection_reason": "Tufte small-multiples forest plot expanding beyond Table 1 to all "
-            f"{len(study_bh_rows(metrics['paired_contrasts']['pooled']))} study-significant traits "
-            "across 4 anatomical strata.",
+            "selection_reason": plate_two_selection_reason(metrics),
         },
         {
             "owner": "Noel / Marcin",
@@ -2845,8 +2917,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "title": "Tufte Plate VII: Three-arm concordance scatter & "
             f"{plate_count(metrics, 'forest_traits')}-trait study-FDR forest plot",
             "tag": "Tufte synthesis · Plate VII",
-            "figure_file_path": "data/derived/tufte_plates/"
-            "tufte_plate7_three_arm_317_trait_concordance.png",
+            "figure_file_path": PLATE7_FIGURE,
             "code_path": "scripts/generate_tufte_plates.py",
             "takeaway": three_arm_text(metrics),
             "caveat": "Panel B overlays the "
@@ -5396,6 +5467,8 @@ def build_deck(
         metrics["contrast_classifier"],
         matrix_taxa=metrics["matrix_taxa"],
         trait_count=metrics["trait_count"],
+        study_bh_traits=pooled_study_bh_count(metrics),
+        plate_files=plate_record.get("plates", []),
     )
     if gates and not allow_unverified:
         raise SystemExit(

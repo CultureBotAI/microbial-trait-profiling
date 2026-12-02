@@ -4,10 +4,11 @@ Rows are conditions, columns are body sites crossed with the four
 guild-by-direction combinations, so each body site contributes the 2x2
 `{aerobe, anaerobe} x {inc, dec}` table unrolled into four adjacent columns.
 
-Cell values are mean guild trait fractions. Because 55.4% of the figure's 922
-studies contribute more than one experiment (issue #133; measured on the
-committed corpus), profiles are averaged within a study before being averaged
-across studies, and the companion n-matrix counts studies rather than experiments.
+Cell values are mean guild trait fractions. Because 512 of the figure's 923
+studies (55.5%) contribute more than one experiment (issue #133; measured on
+the final rerun's phenotype corpus after the zero-total exclusion, #2459),
+profiles are averaged within a study before being averaged across studies, and
+the companion n-matrix counts studies rather than experiments.
 """
 
 from __future__ import annotations
@@ -618,10 +619,10 @@ def compute_correlation(profiles: list[Profile]) -> CorrelationResult:
     # dropped rather than ranked (#289). The McNemar above already drops these as
     # ties; excluding them here makes both statistics describe one population.
     # Keeping them as identical (0, 0) points attenuates the within-side
-    # correlations. On the committed corpus all 5 of 932 were zero-total pairs,
-    # which the figure, the integrated table and calibration now exclude before
-    # calling this (#783, #730). The rule still covers a study annotated without
-    # any oxygen term.
+    # correlations. The studies this dropped were zero-total pairs, which the
+    # figure, the integrated table and calibration now exclude before calling this
+    # (#783, #730). The rule still covers a study annotated without any oxygen
+    # term.
     direction_keys = [f"{guild}_{d}" for guild in GUILD_ORDER for d in DIRECTIONS]
     per_study: dict[str, dict[str, float]] = {}
     excluded_no_annotation = 0
