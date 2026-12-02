@@ -24,7 +24,9 @@ The figures described here repeat the oxygen guild analysis
 ([`guild_condition_body_site_heatmap.md`](guild_condition_body_site_heatmap.md))
 over the six individual traits named in manuscript Table 1 rather than over the two
 pooled oxygen guilds, with all six traits combined into one figure each. The
-traits are facultatively aerobic (METPO:1000608), cellulose catabolic process
+traits are facultatively aerobic (METPO:1000608; labelled facultative (aerobe or
+anaerobe) in the final-run tables, whose `facultative_union_v1` trait-key policy
+merges METPO:1000605 and METPO:1000612 into it), cellulose catabolic process
 (GO:0030245), coccus shaped (METPO:1000668), sphere shaped (METPO:1000683),
 arsenate reduction (pathways:arsenate_reduction), and moderately halophilic
 (METPO:1000623). Trait slugs, display names, and per-trait colours were taken
@@ -53,7 +55,8 @@ leaving 317 traits (the `off` scope; 342 under `phenotype`), 2,257 experiments,
 same corpus as the composition arm's 2,257 pairs.
 
 The host filter drops 0 rows on the canonical `count_input_16s_wms_v1` profile
-matrix identified below (`519a095b…` / `43b2e230…`, 5,629 profile rows), which
+matrix identified below (`519a095b…` before the final rerun, `dd20b920…` in it;
+5,629 profile rows each), which
 is built upstream from human-host 16S and shotgun profiles only (#656, #742).
 Earlier revisions of this note and the dated log-ratio snapshot named earlier
 all-host wide matrices of 2,653 header columns (2,333 MediaDive, 317 retained)
@@ -65,9 +68,13 @@ non-human (#222).
 The matrix these counts were measured on is
 `data/derived/study_trait_profiles_wide.tsv`, sha256
 `519a095b09e179dc92fb51f9d892984a52dd100dece4dadf6c94b036a5323e6c`, the `off`-scope
-`study_trait_profiles_wide.tsv.gz` committed until the final rerun at 511c891 replaced
-it with the `phenotype` table (`43b2e230…`: 2,637 header columns, 344 retained),
-decompressed: 2,610 header columns (3 identifier, 2,290 MediaDive, 317 retained) over 5,629 profile rows, joined
+`study_trait_profiles_wide.tsv.gz` committed until the rerun at 511c891 replaced
+it with run F's `phenotype` table (`43b2e230…`: 2,637 header columns, 344 retained),
+which the final rerun's inputs replaced in turn (#2397) with `dd20b920…`: 2,635
+header columns (3 identifier, 2,290 MediaDive, 342 retained) over the same 5,629
+profile rows, as that run's `corpus_identity.json` records (code commit
+`3815ec0e`). The `519a095b…` table,
+decompressed, has 2,610 header columns (3 identifier, 2,290 MediaDive, 317 retained) over 5,629 profile rows, joined
 from BugSigDB `2026-04-24_00:41_UTC` and KG-Microbe release 20260120 (nodes md5
 `dd76b4656f9341db25a7c4afa96cd58e`), as the download sidecar
 `data/kg-microbe/provenance.json` declares it. The experiment metadata table is
@@ -93,10 +100,17 @@ the number of pairs excluded, writes it as `excluded_experiment_pairs` on every
 row of `table1_traits_direction_shift.tsv`, and states it in the subtitle of the
 combined figure and of each cut. A cut names a requested condition that only
 such pairs carried. It does not report that condition as absent from the export
-or as cut by width. The map counts quoted below were measured with this
-exclusion on the inputs identified above (matrix `519a095b…`, experiment table
-`16271237…`), where it removes 55 pairs and leaves 922 studies. The final rerun
-re-derives them from its own outputs (#908).
+or as cut by width. Unless a sentence says it states the final run, the map
+counts quoted in the first two figure sections below are a dated record measured
+before the final rerun, with this exclusion, on the inputs identified above
+(matrix `519a095b…`, experiment table `16271237…`), where it removes 55 pairs
+and leaves 922 studies. On the final-rerun matrix (`dd20b920…`, same experiment
+table) it removes 43 pairs and leaves 923 studies; the grid's cell counts, its
+body sites and the cuts' condition counts below were checked against that run's
+`table1_traits_condition_body_site_cell_status.tsv` on 2026-11-30 (#2580), and
+the third figure's section carries its own final-run provenance. The axis-cut
+shares, the dropped-condition list and the condition ranks were not re-derived
+for the final run (#908).
 
 
 ## Resolving the six traits to columns
@@ -164,10 +178,11 @@ dropped (Atopic asthma, Cervical cancer, Head and neck squamous cell carcinoma,
 Helminthiasis, Metabolic toxicity, Phenylketonuria, Population, Psoriasis
 vulgaris, Smoking behaviour measurement).
 
-On this run the grid is 51 conditions by 72 columns; of 3,672 cells, 814 carry a
-value, 419 fall below the study threshold, 147 are sampled with no signal for that
-trait, and 2,292 were never sampled. Before the exclusion it was 51 by 60, with
-806, 399, 151 and 1,704 of 3,060 cells in those states. Condition rows are
+On the final rerun the grid is 51 conditions by 72 columns; of 3,672 cells, 814
+carry a value, 420 fall below the study threshold, 146 are sampled with no signal
+for that trait, and 2,292 were never sampled. On the `519a095b…` corpus it was
+also 51 by 72, with 814, 419, 147 and 2,292 cells in those states; before the
+exclusion there it was 51 by 60, with 806, 399, 151 and 1,704 of 3,060 cells. Condition rows are
 ordered by hierarchical clustering of their value vectors under Euclidean
 distance with Ward linkage, cut into six groups separated by blank rows, with
 masked cells treated as zero for the distance calculation only — the same
@@ -240,7 +255,10 @@ So drawing all four together is not a matter of widening the cut. It needs a
 corpus where gingivitis carries at least three studies in one body site.
 
 **Flagged for the rerun (#908).** This account, like the other map counts in
-this note, was measured on the committed corpus before the final rerun. The
+this note, was measured on the committed corpus before the final rerun. On the
+final rerun periodontitis is still drawn, in Subgingival dental plaque beside
+rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); its
+rank and profile counts there were not re-derived. The
 rerun must re-derive it from its own outputs rather than carry it over: it builds
 its matrix under #828's strain rollup default, and periodontitis sits close
 enough to the width cut that another matrix can move it back out, taking the
@@ -289,53 +307,61 @@ There is no aerobe-against-anaerobe contrast to test here, so each trait is
 tested against itself across the two directions. Every study contributes one value
 per trait, the mean increased fraction minus the mean decreased fraction over that
 study's paired experiments; collapsing to the study first is the correction that
-issue #133 asks for, since 511 of the 922 studies (55.4 per cent) contribute
+issue #133 asks for, since 512 of the 923 studies (55.5 per cent) contribute
 more than one experiment.
 A study counts as shifted up for a trait when that difference is positive and down
 when it is negative; a difference within 1e-12 of zero is treated as a tie, since
 at that magnitude it is floating-point residue of summing fractions rather than a
-direction (exactly one study crosses that line on this corpus). Ties are recorded
+direction (no nonzero study contrast falls inside that band on the final-run
+corpus). Ties are recorded
 in the output table and excluded from the test rather than split between the
 sides, which is why the denominator differs between traits. A trait whose every
 study ties has no defined share: its share, interval, p and q are written blank
 with status `all_tied`, it keeps its place in the six-trait family at p = 1, and
 the figure draws no marker for it rather than a point at 0 that would read as
-every study shifting down. Ties are common for the rarer traits — 316 studies for
-arsenate reduction against 24 for facultatively aerobic — and almost all of them
+every study shifting down. Ties are common for the rarer traits — 317 studies for
+arsenate reduction against 14 for facultative (aerobe or anaerobe) — and almost all of them
 are studies with zero recorded trait annotations on both sides. This does not
 establish biological absence. Each trait then gets a
 two-sided exact binomial test against a half-and-half null with an exact
 binomial 95 per cent interval, and the six p-values are Benjamini-Hochberg
 corrected together as one family.
-This focal family is `mt-supp-table1-direction`, containing every requested
+This focal family is registered as `mt-supp-table1-direction` in
+`methods/multiple_testing_families.yaml` and written to the run's table as
+`family_id` `table1_six_fractions`, containing every requested
 trait-order entry, including unscored slots. The run's
 `table1_traits_direction_shift.tsv` carries `family_id`, `family_size` and
-`correction_method`. All q-values in the following historical six-trait
-paragraph are BH within that family, not full-catalog Noel BY values;
+`correction_method`. All q-values in the six-trait
+paragraph below are BH within that family, not full-catalog Noel BY values;
 unadjusted binomial p-values are nominal.
 
 One boundary case is dropped rather than scored: a profile with no retained
 annotation has no defined fraction, so its whole experiment pair is left out
-(#228), as it is from the maps. Of the 55 such pairs, 24 have an empty decreased
-side only, 10 an empty increased side only and 21 both. Scored as 0, the first
+(#228), as it is from the maps. Of the 43 such pairs, 17 have an empty decreased
+side only, 7 an empty increased side only and 19 both. Scored as 0, the first
 would push their studies toward "up", the second toward "down", and the third
 would add zero contrasts: a small net push toward "up". Dropping them leaves
-2,202 experiments and 922 studies. Scoring them as 0 instead, as this test did
+2,214 experiments and 923 studies. Scoring them as 0 instead, as this test did
 before #228, keeps all 932 studies and changes no conclusion — the largest
-movement is moderately halophilic's share, 0.576 with them against 0.574
+movement is moderately halophilic's share, 0.573 with them against 0.571
 without.
 
 This figure reads the profile table directly rather than the heatmap matrix, so
 it is unaffected by the axis cuts above: every study on the shared basis
 contributes, not only those on a drawn row.
 
-Over 922 studies, five of the six traits sit on the increased side and one on
-the decreased side. Facultatively aerobic shifts up in 521 of 898 scored studies
-(share 0.580, q = 1.0e-05), moderately halophilic in 476 of 829 (0.574,
-q = 6.6e-05), arsenate reduction in 341 of 606 (0.563, q = 0.0027), sphere
-shaped in 463 of 833 (0.556, q = 0.0021), and coccus shaped in 488 of 896
-(0.545, q = 0.0083). Cellulose catabolic process runs the other way, shifting up
-in only 330 of 763 studies (0.433, q = 0.00043). These directions agree
+The counts, shares, q-values and correlations in this section are the final
+rerun's `table1_traits_direction_shift.tsv` and
+`table1_traits_contrast_correlation.tsv` (run at code commit `3815ec0e`,
+matrix sha256 `dd20b920…`), checked against those tables on 2026-11-30 (#2552).
+
+Over 923 studies, five of the six traits sit on the increased side and one on
+the decreased side. Facultative (aerobe or anaerobe) shifts up in 530 of 909 scored
+studies (share 0.583, q = 3.7e-06), moderately halophilic in 473 of 829
+(0.571, q = 0.00016), arsenate reduction in 341 of 606 (0.563, q = 0.0027),
+sphere shaped in 466 of 833 (0.559, q = 0.0010), and coccus shaped in 487 of 897
+(0.543, q = 0.011). Cellulose catabolic process runs the other way, shifting up
+in only 331 of 763 studies (0.434, q = 0.00058). These directions agree
 trait-for-trait with the composition arm's paired t-test on the same matrix,
 which also places cellulose catabolic process alone on the decreased side — the
 same corpus and the same six traits, so this is a robustness check against
@@ -350,15 +376,16 @@ across those per-study contrasts. These still depend on the profile totals:
 differencing and study-level averaging do not remove compositional effects.
 Closure can produce positive as well as negative component correlations, so
 neither sign alone establishes biological association. Coccus shaped and sphere
-shaped correlate at rho = 0.44 over 922
+shaped correlate at rho = 0.47 over 923
 studies, which is high enough to treat them as overlapping evidence rather than
 two independent lines of it. This is descriptive overlap, not proof of semantic
 equivalence or independent mechanisms. Keep their distinct IDs unless source
 evidence justifies a separately defined grouping (#189).
-Facultatively aerobic correlates positively with coccus shaped (0.46),
-arsenate reduction (0.39), and moderately halophilic (0.38), and negatively with
+Facultative (aerobe or anaerobe) correlates positively with coccus shaped (0.46),
+arsenate reduction (0.39), and moderately halophilic (0.39), and negatively with
 cellulose catabolic process (-0.26); arsenate reduction and moderately halophilic
-correlate at 0.34. A pair is omitted rather than written as a
+correlate at 0.36, and cellulose catabolic process and moderately halophilic at
+-0.20. A pair is omitted rather than written as a
 missing value if either series is constant, since Spearman is undefined there.
 The fifteen pairwise Spearman p-values are reported uncorrected, unlike the six
 binomial p-values; they describe the redundancy between traits rather than
@@ -369,7 +396,7 @@ and `n_tests` (the number of finite Spearman p-values in the table).
 The separate [paired log-ratio analysis](table1_paired_log_ratios.md) tests
 reference-explicit relative contrasts for all 15 trait pairs. It reports zero
 exclusions and the resulting conditional study populations. It does not replace
-these historical fraction results or turn them into absolute abundance claims.
+these fraction results or turn them into absolute abundance claims.
 
 ### Exported correction-family columns
 
