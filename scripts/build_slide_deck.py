@@ -41,6 +41,7 @@ import yaml
 from git import Repo
 from git.exc import GitError
 
+from mtp.figure_specificity import guild_specificity
 from mtp.quoted_results import (
     CALIBRATION_CRITERIA,
     COVERAGE_ANNOTATION_BASIS,
@@ -71,6 +72,7 @@ from mtp.table1_directions import (
     SignTest,
     populations,
 )
+from mtp.taxon_contributions import MIN_LARGE_DIRECTION_SHARE_DIFFERENCE
 from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -236,6 +238,10 @@ def sha256_file(path: Path) -> str:
 TABLES_READ: set[Path] = set()
 # Appendix candidates byte-identical to a figure the deck shows, and that figure (#586)
 DUPLICATE_OF: dict[str, str] = {}
+# Carried-over slides whose text picks another figure from its table, as the oral-contrast
+# slide picks the heatmap page that draws its cell: the earlier figure and the one shown
+# (#2544). Their provenance records follow the figure shown.
+REDIRECTED_FIGURES: dict[str, str] = {}
 
 
 def read_tsv(path: Path, quoted: bool = True) -> list[dict[str, str]]:
@@ -401,6 +407,9 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
     grp_sig = [r for r in grp_rows if r.get("selected_after_bh") == "True"]
     metrics["ind_total_tests"] = len(ind_rows)
     metrics["grp_total_tests"] = len(grp_rows)
+    # Untested cells stay in each BH family at p = 1; the slides say how many were tested (#2572)
+    metrics["ind_tested"] = sum(_has_finite(r, "fisher_p_value") for r in ind_rows)
+    metrics["grp_tested"] = sum(_has_finite(r, "fisher_p_value") for r in grp_rows)
     metrics["ind_sig_count"] = len(ind_sig)
     metrics["grp_sig_count"] = len(grp_sig)
     metrics["ind_sig_rows"] = sorted(ind_sig, key=lambda r: float(r.get("fisher_q_value", "1")))
@@ -416,6 +425,7 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
     ]
     pd_net_tested = [r for r in pd_net_rows if _has_p(r)]
     metrics["pd_net_total"] = len(pd_net_family)
+    metrics["pd_net_family_rows"] = pd_net_family
     metrics["pd_net_tested"] = sum(_has_p(r) for r in pd_net_family)
     metrics["pd_net_untested"] = sum(not _has_p(r) for r in pd_net_family)
     for r in pd_net_rows:
@@ -622,6 +632,9 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
     )
     metrics["mcnemar"] = McNemar.from_rows(read_tsv(repo / GUILD_CORRELATION))
     metrics["screening_bias"] = screened_rejection_rate(read_tsv(repo / CALIBRATION_CRITERIA))
+    # 11. The tables behind the Main slides carried over from the September decks, which their
+    # text now quotes instead of the earlier manifests' numbers (#2544)
+    metrics.update(load_inherited_tables(repo))
 
     return metrics
 
@@ -894,6 +907,517 @@ def direction_shift_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
         "annotation total on either side are left out (drop_zero_total_pairs). The oriented "
         f"subset is contrast_class disease_vs_healthy under {metrics['contrast_classifier']}. The "
         "six traits were pre-screened, so these tests are conditional on that selection."
+    )
+    return title, takeaway, caveat
+
+
+# The rerun tables behind the Main slides carried over from the September decks, so that no
+# number on them is inherited from the earlier manifests (#2544). Paths are relative to the
+# input root; each slide lists the ones its text reads as its quoted tables.
+INVESTIGATION_DIR = "trait-visualization/trait-profile-investigation/"
+SIX_DIR = f"{INVESTIGATION_DIR}six-shared-traits/"
+PD_DIR = f"{INVESTIGATION_DIR}PD-cellulose/"
+PAIRED_POOLED = f"{INVESTIGATION_DIR}trait_profile_paired_contrast_trait_stats_pooled.tsv"
+DIRECTION_CONTRASTS = f"{SIX_DIR}six_shared_trait_condition_body_site_direction_contrasts.tsv"
+TRAIT_PATTERN_MATRIX = f"{SIX_DIR}six_shared_trait_condition_body_site_trait_pattern_matrix.tsv"
+ECO_SUMMARY = f"{PD_DIR}pd_ecological_reporter_combined_condition_trait_summary.tsv"
+ECO_SELECTION = f"{PD_DIR}pd_ecological_reporter_combined_condition_selection.tsv"
+PD_TRAIT_TESTS = f"{PD_DIR}pd_condition_taxon_trait_network_condition_trait_tests.tsv"
+PD_TAXON_TESTS = f"{PD_DIR}pd_condition_taxon_trait_network_condition_taxon_tests.tsv"
+SPECIES_HEATMAP = f"{PD_DIR}pd_species_six_traits_influence_heatmap"
+SPECIES_MANIFEST = f"{SPECIES_HEATMAP}_manifest.json"
+SPECIES_CELLS = f"{SPECIES_HEATMAP}_cells.tsv"
+CONTRIBUTOR_TAXA = f"{PD_DIR}pd_trait_contributors_heatmap_taxa.tsv"
+CONTRIBUTOR_CANDIDATES = f"{PD_DIR}pd_trait_contributors_selected_taxa.tsv"
+SIGNED_HEATMAP_PAGE = (
+    f"{SIX_DIR}six_shared_traits_individual_conditions_condition_body_site_signed_direction_"
+    "contrast_heatmap_page_{page:02d}.png"
+)
+# The September oral-contrast slide showed page 4, which does not hold its cell; the slide
+# now shows the page the contrasts table places the cell on (#2544).
+SEPTEMBER_ORAL_PAGE = SIGNED_HEATMAP_PAGE.format(page=4)
+INDIVIDUAL_CONTRAST = "individual_conditions_direction_contrast"
+FACULTATIVE_ID = "METPO:1000608"
+COCCUS_ID = "METPO:1000668"
+CELLULOSE_ID = "METPO:2000103|GO:0030245"
+
+
+def shared_sankey_table(direction: str, kind: str) -> str:
+    """A shared high-support six-trait Sankey's table: its selected pairs or display edges."""
+    return f"{SIX_DIR}six_shared_traits_{direction}_shared_high_support_profile_sankey_{kind}.tsv"
+
+
+def load_inherited_tables(repo: Path) -> dict[str, Any]:
+    """The tables the carried-over Main slides' text reads, beyond the contrasts and test
+    tables load_rerun_metrics reads for other slides (#2544)."""
+    return {
+        "trait_pattern_matrix": read_tsv(repo / TRAIT_PATTERN_MATRIX),
+        "shared_sankeys": {
+            direction: {
+                kind: read_tsv(repo / shared_sankey_table(direction, kind))
+                for kind in ("selected_pairs", "display_edges")
+            }
+            for direction in ("increased", "decreased")
+        },
+        "eco_summary": read_tsv(repo / ECO_SUMMARY),
+        "eco_selection": read_tsv(repo / ECO_SELECTION),
+        "species_heatmap": {
+            "manifest": read_json(repo / SPECIES_MANIFEST),
+            "cells": read_tsv(repo / SPECIES_CELLS),
+        },
+        "contributors": {
+            "heatmap_taxa": read_tsv(repo / CONTRIBUTOR_TAXA),
+            "selected_taxa": read_tsv(repo / CONTRIBUTOR_CANDIDATES),
+        },
+    }
+
+
+def family_cells(total: int, tested: int) -> str:
+    """A BH family's cells and, when not all were tested, how many were: the rest enter the
+    family at p = 1 (#2572)."""
+    untested = "" if tested == total else f", {tested:,} of them tested and the rest held at p = 1"
+    return f"{total:,} cells{untested}"
+
+
+def screen_family(metrics: Mapping[str, Any]) -> str:
+    """The full two-sided individual-condition screen's BH family (#2572)."""
+    return family_cells(metrics["ind_total_tests"], metrics["ind_tested"])
+
+
+# Each carried-over Main slide's figure, by file name, and the tables its text reads (#2544)
+INHERITED_SLIDE_TABLES: dict[str, list[str]] = {
+    "trait_profile_paired_contrast_infographic.png": [PAIRED_POOLED, TRAIT_COLUMNS.as_posix()],
+    **{
+        f"six_shared_traits_{direction}_shared_high_support_profile_sankey.png": [
+            DIRECTION_CONTRASTS,
+            shared_sankey_table(direction, "selected_pairs"),
+            shared_sankey_table(direction, "display_edges"),
+        ]
+        for direction in ("increased", "decreased")
+    },
+    "pd_ecological_reporter_combined.png": [ECO_SUMMARY, ECO_SELECTION],
+    "pd_condition_taxon_trait_network.png": [PD_TRAIT_TESTS, PD_TAXON_TESTS],
+    **{
+        f"six_shared_traits_{direction}_individual_conditions_condition_body_site_trait_"
+        "pattern_heatmap.png": [TRAIT_PATTERN_MATRIX, DIRECTION_CONTRASTS, TRAIT_COLUMNS.as_posix()]
+        for direction in ("increased", "decreased")
+    },
+    Path(SEPTEMBER_ORAL_PAGE).name: [DIRECTION_CONTRASTS],
+    "pd_species_six_traits_influence_heatmap.png": [SPECIES_MANIFEST, SPECIES_CELLS],
+    "pd_trait_contributors_species_family_dot_heatmap.png": [
+        CONTRIBUTOR_TAXA,
+        CONTRIBUTOR_CANDIDATES,
+    ],
+}
+NUMBER_WORDS = (
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+)
+RANK_PLURALS = {"species": "species", "genus": "genera", "family": "families"}
+
+
+def count_word(count: int) -> str:
+    """'Four' for 4, as a sentence starts; digits past fifteen."""
+    return NUMBER_WORDS[count].capitalize() if 0 <= count < len(NUMBER_WORDS) else str(count)
+
+
+def one_row(rows: Iterable[Mapping[str, str]], what: str, **match: str) -> Mapping[str, str]:
+    """The single row matching every given column; a slide that quotes it stops the build
+    when there is none or several (#639)."""
+    found = [r for r in rows if all(r.get(column) == value for column, value in match.items())]
+    if len(found) != 1:
+        raise ValueError(f"{what}: {len(found)} rows match {match}, expected one")
+    return found[0]
+
+
+def only_value(rows: Iterable[Mapping[str, str]], column: str, what: str) -> str:
+    """The value a column holds in every row; rows that disagree stop the build."""
+    values = {r[column] for r in rows}
+    if len(values) != 1:
+        raise ValueError(f"{what}: {column} holds {sorted(values)}, expected one value")
+    return values.pop()
+
+
+def rank_noun(rank: str, count: int) -> str:
+    """'family' or 'families'."""
+    return rank if count == 1 else RANK_PLURALS.get(rank, f"{rank}s")
+
+
+def rank_counts(rows: Iterable[Mapping[str, str]]) -> dict[str, int]:
+    """Taxa by rank, species first."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["rank"]] = counts.get(row["rank"], 0) + 1
+    return {rank: counts[rank] for rank in sorted(counts, key=lambda r: (r != "species", r))}
+
+
+def shown_trait(row: Mapping[str, str], metrics: Mapping[str, Any]) -> str:
+    """A trait as the slides name it: METPO:1000608 by its recorded members (#2471), cellulose
+    and halophily short."""
+    trait_id = row.get("trait_id") or row.get("trait", "")
+    label = row["trait_label"]
+    if trait_id:
+        label = re.sub(rf"\s*\(?{re.escape(trait_id)}\)?$", "", label) or label
+    label = display_trait_label(
+        trait_id, label, (metrics.get("trait_member_ids") or {}).get(trait_id)
+    )
+    return TRAIT_SHORT.get(label, label)
+
+
+def paired_infographic_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
+    """The paired-contrast infographic's slide, from the pooled table it draws (#2544): its
+    pairs, studies and correction family, and which q level each Table 1 trait reaches."""
+    by_id = {r["trait"]: r for r in metrics["paired_contrasts"]["pooled"]}
+    missing = [trait for trait in TABLE1_TRAIT_IDS if trait not in by_id]
+    if missing:
+        raise ValueError(f"{PAIRED_POOLED} has no row for {missing}")
+    rows = [by_id[trait] for trait in TABLE1_TRAIT_IDS]
+    what = PAIRED_POOLED
+    pairs = int(only_value(rows, "pair_count", what))
+    nonzero = int(only_value(rows, "n_nonzero_experiments", what))
+    studies = int(float(only_value(rows, "study_count", what)))
+    family = int(only_value(rows, "correction_family_size", what))
+    member_ids = metrics.get("trait_member_ids")
+    n = len(rows)
+
+    def at_level(column: str) -> tuple[str, list[dict[str, str]]]:
+        passing = [r for r in rows if float(r[column]) <= 0.001]
+        count = f"all {count_word(n).lower()}" if len(passing) == n else f"{len(passing)} of {n}"
+        return count, [r for r in rows if r not in passing]
+
+    experiment, experiment_rest = at_level("q_value")
+    study, study_rest = at_level("study_q_value")
+
+    def rest(others: list[dict[str, str]], column: str) -> str:
+        named = [f"{trait_names([r], member_ids)} q = {p_text(float(r[column]))}" for r in others]
+        return f" ({'; '.join(named)})" if named else ""
+
+    # The title's verb follows the experiment-level calls, and it counts pairs (#2567)
+    differing = sum(float(r["q_value"]) <= 0.05 for r in rows)
+    if differing == n:
+        subject = f"{count_word(n)} traits\N{RIGHT SINGLE QUOTATION MARK} annotation shares differ"
+    elif differing:
+        subject = (
+            f"{differing} of {n} traits\N{RIGHT SINGLE QUOTATION MARK} annotation shares differ"
+        )
+    else:
+        subject = "No trait\N{RIGHT SINGLE QUOTATION MARK}s annotation share differs"
+    title = f"{subject} across {pairs:,} increased/decreased signature pairs"
+    takeaway = (
+        f"Experiment level: {experiment} traits have BH q ≤ 0.001"
+        f"{rest(experiment_rest, 'q_value')} across {pairs:,} increased/decreased experiment "
+        f"pairs ({nonzero:,} with a nonzero annotation total) from {studies:,} studies, BH over "
+        f"{family:,} traits. Study level: {study} have q ≤ 0.001"
+        f"{rest(study_rest, 'study_q_value')}."
+    )
+    caveat = (
+        "Pooled across conditions and body sites, so these comparisons do not isolate "
+        "individual conditions; pairs from one study are not independent, which the "
+        "study-level test addresses by averaging each study's pairs first."
+    )
+    return title, takeaway, caveat
+
+
+def shared_sankey_caveat(metrics: dict[str, Any], direction: str) -> str:
+    """A shared high-support six-trait Sankey's caveat, from its selected pairs and display
+    edges and the grouped BH family of the contrasts table (#2544)."""
+    tables = metrics["shared_sankeys"][direction]
+    pairs, edges = len(tables["selected_pairs"]), tables["display_edges"]
+    if not pairs or not edges:
+        raise ValueError(f"the {direction} shared high-support Sankey has no pairs or links")
+    traits = len({edge["trait_id"] for edge in edges})
+    links = (
+        f"{count_word(traits)} colored trait links per selected condition\N{EN DASH}site pair"
+        if len(edges) == traits * pairs
+        else f"Colored links for {traits} traits"
+    )
+    family = family_cells(metrics["grp_total_tests"], metrics["grp_tested"])
+    return (
+        f"{links}: {pairs} pairs, {len(edges)} links. Width is positive-z profile support; "
+        f"grouped BH family = {family}."
+    )
+
+
+def eco_selection_caveat(metrics: dict[str, Any]) -> str:
+    """The PD ecological-reporter slide's caveat, from the condition-selection table (#2544)."""
+    selected = metrics["eco_selection"]
+    if not selected:
+        raise ValueError(f"{ECO_SELECTION} selects no condition")
+    rules: dict[str, int] = {}
+    for row in selected:
+        rules[row["selection_rule"]] = rules.get(row["selection_rule"], 0) + 1
+    if len(rules) == 1:
+        reason = f"selected because {next(iter(rules))}"
+    else:
+        # Each rule with the conditions it selects, so none reads as met by all (#2573)
+        reason = "selected by one of these rules: " + "; ".join(
+            f"{rule} ({plural(count, 'condition')})" for rule, count in sorted(rules.items())
+        )
+    return (
+        f"Shown: {len(selected)} conditions, {reason}. The intervals "
+        "are unadjusted, and the data-derived composite is exploratory."
+    )
+
+
+ECO_CELLULOSE = "cellulose catabolic process"
+ECO_COMPOSITE = "ecological-reporter composite"
+
+
+def eco_reporter_text(metrics: dict[str, Any]) -> tuple[str, str]:
+    """The PD ecological-reporter slide's title and takeaway: PD's cellulose and composite
+    contrasts, and how many other shown conditions have the same signs, from the condition
+    summary and selection tables (#2569)."""
+    selected = metrics["eco_selection"]
+    pd_rows = [r for r in selected if r["is_parkinsons_disease"] == "True"]
+    if len(pd_rows) != 1:
+        raise ValueError(f"{ECO_SELECTION}: {len(pd_rows)} Parkinson's disease rows, expected one")
+    others = [r["condition"] for r in selected if r["is_parkinsons_disease"] != "True"]
+
+    def pair(condition: str) -> tuple[Mapping[str, str], Mapping[str, str]]:
+        def cell(trait: str) -> Mapping[str, str]:
+            return one_row(metrics["eco_summary"], ECO_SUMMARY, condition=condition, trait=trait)
+
+        return cell(ECO_CELLULOSE), cell(ECO_COMPOSITE)
+
+    def sign(row: Mapping[str, str]) -> int:
+        value = float(row["study_weighted_mean_contrast"])
+        return int(value > 0) - int(value < 0)
+
+    def signs(rows: tuple[Mapping[str, str], Mapping[str, str]]) -> tuple[int, int]:
+        return sign(rows[0]), sign(rows[1])
+
+    pd_cellulose, pd_composite = pair(pd_rows[0]["condition"])
+    pd_signs = signs((pd_cellulose, pd_composite))
+    flipped = (-pd_signs[0], -pd_signs[1])
+    same, opposite, both_exclude = 0, 0, 0
+    for condition in others:
+        rows = pair(condition)
+        if signs(rows) == pd_signs:
+            same += 1
+            both_exclude += all(r["ci_excludes_zero"] == "True" for r in rows)
+        elif signs(rows) == flipped:
+            opposite += 1
+    mixed = len(others) - same - opposite
+    rest = [f"{opposite} the opposite signs"] if opposite else []
+    rest += [f"{mixed} one sign each or a zero contrast"] if mixed else []
+    title = (
+        f"PD\N{RIGHT SINGLE QUOTATION MARK}s cellulose and reporter-composite signs recur in "
+        f"{same} of {len(others)} other shown fecal conditions"
+    )
+    takeaway = (
+        "PD's increased-minus-decreased paired contrast is "
+        f"{float(pd_cellulose['study_weighted_mean_contrast']):+.3f} for cellulose and "
+        f"{float(pd_composite['study_weighted_mean_contrast']):+.3f} for the reporter composite "
+        f"across {pd_cellulose['paired_study_count']} paired studies. Of the {len(others)} other "
+        f"conditions shown, {same} have the same signs{', ' if rest else ''}{listing(rest)}; "
+        f"{both_exclude} of those {same} have both descriptive 95% intervals excluding zero."
+    )
+    return title, takeaway
+
+
+def pd_network_caveat(metrics: dict[str, Any]) -> str:
+    """The PD network slide's caveat, from the condition-trait test family (#2544)."""
+    family = metrics["pd_net_family_rows"]
+    if not family:
+        raise ValueError(f"{PD_TRAIT_TESTS} has no test family")
+    conditions = len({r["condition"] for r in family})
+    traits = len({r.get("trait_id") or r["trait"] for r in family})
+    test = only_value(family, "test", PD_TRAIT_TESTS)
+    grid = (
+        f"{plural(traits, 'trait')} \N{MULTIPLICATION SIGN} {plural(conditions, 'condition')}"
+        if traits * conditions == len(family)
+        else "condition\N{EN DASH}trait pairs"
+    )
+    return (
+        f"Across {plural(conditions, 'fecal condition')}: one study-level {test} per tested "
+        "condition and trait, "
+        f"BH over all {len(family)} ({grid}; {metrics['pd_net_tested']} tested, "
+        f"{metrics['pd_net_untested']} not tested). These are annotation scores."
+    )
+
+
+def narrow_family_text(
+    metrics: dict[str, Any], direction: str, condition: str, trait_id: str
+) -> tuple[str, str, str]:
+    """A one-sided individual-condition trait-pattern view's slide, from its family in the
+    pattern matrix and the full two-sided screen in the contrasts table (#2544)."""
+    view = f"{direction}_individual_conditions"
+    family = [r for r in metrics["trait_pattern_matrix"] if r["view_key"] == view]
+    if not family:
+        raise ValueError(f"{TRAIT_PATTERN_MATRIX} has no {view} rows")
+    where = {"condition": condition, "body_site_group": "Feces", "trait_id": trait_id}
+    cell = one_row(family, f"{TRAIT_PATTERN_MATRIX} {view}", **where)
+    full = one_row(metrics["contrasts"], DIRECTION_CONTRASTS, view_key=INDIVIDUAL_CONTRAST, **where)
+
+    def name(row: Mapping[str, str]) -> str:
+        site = "" if row["body_site_group"] == "Feces" else f" ({row['body_site_group']})"
+        short = CONDITION_SHORT.get(row["condition"], row["condition"])
+        return f"{short} {shown_trait(row, metrics)}{site}"
+
+    def selected(row: Mapping[str, str]) -> bool:
+        return row["selected_after_bh"] == "True"
+
+    def q_of(row: Mapping[str, str]) -> float:
+        return float(row["fisher_q_value"])
+
+    label = name(cell)
+    narrow, wide = selected(cell), selected(full)
+    if narrow and wide:
+        title = f"{label} passes both testing families"
+    elif narrow:
+        title = f"{label} passes only the narrower trait screen"
+    elif wide:
+        title = f"{label} passes only the full two-sided screen"
+    else:
+        title = f"{label} passes neither testing family"
+    survivors = sorted((r for r in family if selected(r)), key=q_of)
+    if not survivors:
+        passing = "no cell passes BH"
+    elif len(survivors) == 1:
+        only = survivors[0]
+        passing = f"the only cell passing BH is {name(only)} (q = {sci(q_of(only))})"
+    else:
+        passing = f"{len(survivors)} cells pass BH: " + listing(
+            [f"{name(r)} (q = {sci(q_of(r))})" for r in survivors]
+        )
+    takeaway = (
+        f"This one-sided view ({direction} signatures, individual conditions) is a "
+        f"{len(family)}-test BH family: {label} has nominal p = "
+        f"{sci(float(cell['fisher_p_value']))}, q = {p_text(q_of(cell))}"
+        f"{', selected' if narrow else ', not selected'}; {passing}."
+    )
+    caveat = (
+        f"In the full two-sided screen (BH over {screen_family(metrics)}), {label} "
+        f"has nominal p = {sci(float(full['fisher_p_value']))}, q = {p_text(q_of(full))}"
+        f"{', selected' if wide else ', not selected'}. These are overlapping analyses; do not "
+        "substitute "
+        "the narrower-family call for the main analysis."
+    )
+    return title, takeaway, caveat
+
+
+def oral_contrast_text(metrics: dict[str, Any]) -> tuple[str, str, str, str]:
+    """The oral coccus contrast's slide and the heatmap page that draws its cell, from the
+    contrasts table (#2544)."""
+    row = one_row(
+        metrics["contrasts"],
+        DIRECTION_CONTRASTS,
+        view_key=INDIVIDUAL_CONTRAST,
+        condition="Squamous cell carcinoma",
+        body_site_group="Oral cavity / dental",
+        trait_id=COCCUS_ID,
+    )
+    page = row.get("heatmap_page", "")
+    if not page.isdigit():
+        raise ValueError(f"{DIRECTION_CONTRASTS}: the oral coccus cell is on no heatmap page")
+    effect = float(row["increased_minus_decreased_positive_fraction"]) * 100
+    sign = "\N{MINUS SIGN}" if effect < 0 else "+"
+    passes = row["selected_after_bh"] == "True"
+    if passes:
+        title = "The oral coccus contrast passes FDR"
+    elif abs(effect) >= 50:
+        title = "The oral coccus contrast is large but misses FDR significance"
+    else:
+        title = "The oral coccus contrast misses FDR significance"
+    takeaway = (
+        f"Squamous cell carcinoma \N{MULTIPLICATION SIGN} oral/dental: coccus effect "
+        f"{sign}{abs(effect):.1f} percentage points (increased minus decreased positive-profile "
+        f"share), {row['study_count']} studies; nominal p = "
+        f"{p_text(float(row['fisher_p_value']))}, "
+        f"BH q = {p_text(float(row['fisher_q_value']))} over {screen_family(metrics)}."
+    )
+    caveat = (
+        "This raw condition label is distinct from \N{LEFT DOUBLE QUOTATION MARK}Oral squamous "
+        "cell carcinoma.\N{RIGHT DOUBLE QUOTATION MARK}"
+        + ("" if passes else " No adjusted oral association is established.")
+    )
+    return title, takeaway, caveat, SIGNED_HEATMAP_PAGE.format(page=int(page))
+
+
+def species_heatmap_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
+    """The PD species influence heatmap's slide, from its manifest and cells (#2544)."""
+    manifest = metrics["species_heatmap"]["manifest"]
+    cells = metrics["species_heatmap"]["cells"]
+    n_cells = int(manifest["cells"])
+    if len(cells) != n_cells:
+        raise ValueError(f"{SPECIES_CELLS} has {len(cells)} cells; its manifest says {n_cells}")
+    species = int(manifest["species"])
+    covering = sum(
+        _has_finite(c, "ci95_low")
+        and _has_finite(c, "ci95_high")
+        and float(c["ci95_low"]) <= 0 <= float(c["ci95_high"])
+        for c in cells
+    )
+    intervals = (
+        f"All {n_cells} descriptive 95% intervals include zero."
+        if covering == n_cells
+        else f"{covering} of {n_cells} descriptive 95% intervals include zero."
+    )
+    # A leave-one-species-out influence check, not an intervention (#2568)
+    title = f"Leaving out any of {count_word(species).lower()} PD species: " + (
+        f"all {n_cells} influence intervals include zero"
+        if covering == n_cells
+        else f"{covering} of {n_cells} influence intervals include zero"
+    )
+    takeaway = (
+        f"{count_word(species)} retained species span {n_cells} trait cells; "
+        f"{manifest['displayed_cells']} exceed the display threshold (|mean influence| > "
+        f"{manifest['absolute_influence_display_threshold_z']} z). {intervals}"
+    )
+    caveat = (
+        "Outlines mark direct annotation. Full-vector taxon removal changes numerator and "
+        "denominator; contributions are not additive."
+    )
+    return title, takeaway, caveat
+
+
+def contributors_heatmap_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
+    """The PD trait-contributor dot heatmap's slide, from its retained and candidate taxa
+    (#2544)."""
+    shown = metrics["contributors"]["heatmap_taxa"]
+    candidates = metrics["contributors"]["selected_taxa"]
+    if not shown or not candidates:
+        raise ValueError(f"{CONTRIBUTOR_TAXA} or {CONTRIBUTOR_CANDIDATES} is empty")
+    points = [100 * float(r["max_absolute_direction_share_difference"]) for r in shown]
+    # The generator's cut, stated so that "large" has a definition (#2566)
+    cut = 100 * MIN_LARGE_DIRECTION_SHARE_DIFFERENCE
+    if min(points) < cut:
+        raise ValueError(f"{CONTRIBUTOR_TAXA} shows a taxon below the {cut:g}-point cut")
+    shown_by_rank = rank_counts(shown)
+    candidates_by_rank = rank_counts(candidates)
+    ranks = listing(
+        [
+            f"{shown_by_rank.get(rank, 0)} of {count} {rank_noun(rank, count)}"
+            for rank, count in candidates_by_rank.items()
+        ]
+    )
+    title = (
+        f"{count_word(len(shown))} taxa differ by ≥ {cut:g} percentage points in PD contributor "
+        "share"
+    )
+    takeaway = (
+        f"{count_word(len(shown))} of {len(candidates)} candidate taxa ({ranks}) are shown: "
+        "those whose largest increased\N{EN DASH}decreased contributor-share difference across "
+        f"the traits is ≥ {cut:g} percentage points (range {min(points):.1f}\N{EN DASH}"
+        f"{max(points):.1f})."
+    )
+    caveat = (
+        "Grey retains unresolved mass. The specificity strip is PD minus other-feces prevalence "
+        "in percentage points; counts remain descriptive."
     )
     return title, takeaway, caveat
 
@@ -1589,6 +2113,17 @@ def moved_figure(row: dict[str, str]) -> None:
     )
 
 
+def redirect_figure(entry: Mapping[str, str], september: str, repo: Path) -> None:
+    """Record that a carried-over slide shows another figure than its September one, which
+    must exist in the input root, so its provenance record follows (#2544)."""
+    shown = entry["figure_file_path"]
+    if shown == september:
+        return
+    if not (figure_root(repo, shown) / shown).exists():
+        raise FileNotFoundError(f"missing {shown}, which the slide of {september} now shows")
+    REDIRECTED_FIGURES[september] = shown
+
+
 def update_previous_slide_text(
     row: dict[str, str], metrics: dict[str, Any]
 ) -> tuple[str, str, str]:
@@ -1812,6 +2347,9 @@ def update_previous_slide_text(
                 f"Infectious-disease group: coccus z > 0 in {inc_p}% of increased and "
                 f"{dec_p}% of decreased fecal profiles (grouped-screen q = {qv:.4f})."
             )
+        else:
+            raise ValueError(f"{DIRECTION_CONTRASTS} has no infectious-disease fecal coccus row")
+        caveat = shared_sankey_caveat(metrics, "increased")
 
     elif fig_path.endswith("six_shared_traits_decreased_shared_high_support_profile_sankey.png"):
         r = by_key.get(
@@ -1830,19 +2368,13 @@ def update_previous_slide_text(
                 f"Neurologic/cognitive group: cellulose z > 0 in {dec_p}% of decreased and "
                 f"{inc_p}% of increased fecal profiles (grouped-screen q = {qv:.5f})."
             )
+        else:
+            raise ValueError(f"{DIRECTION_CONTRASTS} has no neurologic fecal cellulose row")
+        caveat = shared_sankey_caveat(metrics, "decreased")
 
     elif fig_path.endswith("pd_ecological_reporter_combined.png"):
-        c_row = metrics.get("pd_eco_cellulose")
-        r_row = metrics.get("pd_eco_composite")
-        if c_row and r_row:
-            c_val = float(c_row["study_weighted_mean_contrast"])
-            r_val = float(r_row["study_weighted_mean_contrast"])
-            n_st = c_row["paired_study_count"]
-            takeaway = (
-                "PD's increased-minus-decreased paired contrast is "
-                f"{c_val:+.3f} for cellulose and {r_val:+.3f} for the reporter composite across "
-                f"{n_st} paired studies; other conditions share this pattern."
-            )
+        title, takeaway = eco_reporter_text(metrics)
+        caveat = eco_selection_caveat(metrics)
 
     elif fig_path.endswith("pd_condition_taxon_trait_network.png"):
         w_row = metrics.get("pd_halo_wilcoxon")
@@ -1870,9 +2402,39 @@ def update_previous_slide_text(
                     f"{w_row['negative_study_count']} down, nominal p = {p_val:.2e}, BH q = "
                     f"{q_val:.4f}); {taxon_family_text(metrics)}."
                 )
+        else:
+            raise ValueError(f"{PD_TRAIT_TESTS} has no PD moderately halophilic row")
+        caveat = pd_network_caveat(metrics)
 
     elif fig_path.endswith("pd_exploratory_taxa_six_traits_influence_heatmap.png"):
         title, takeaway, caveat = exploratory_heatmap_text(metrics)
+
+    elif fig_path.endswith("trait_profile_paired_contrast_infographic.png"):
+        title, takeaway, caveat = paired_infographic_text(metrics)
+
+    elif fig_path.endswith(
+        "six_shared_traits_increased_individual_conditions_condition_body_site_trait_pattern_"
+        "heatmap.png"
+    ):
+        title, takeaway, caveat = narrow_family_text(
+            metrics, "increased", "Parkinson's disease", FACULTATIVE_ID
+        )
+
+    elif fig_path.endswith(
+        "six_shared_traits_decreased_individual_conditions_condition_body_site_trait_pattern_"
+        "heatmap.png"
+    ):
+        title, takeaway, caveat = narrow_family_text(metrics, "decreased", "COVID-19", CELLULOSE_ID)
+
+    elif fig_path == SEPTEMBER_ORAL_PAGE:
+        # The slide shows the page that draws its cell (#2544)
+        title, takeaway, caveat, row["figure_file_path"] = oral_contrast_text(metrics)
+
+    elif fig_path.endswith("pd_species_six_traits_influence_heatmap.png"):
+        title, takeaway, caveat = species_heatmap_text(metrics)
+
+    elif fig_path.endswith("pd_trait_contributors_species_family_dot_heatmap.png"):
+        title, takeaway, caveat = contributors_heatmap_text(metrics)
 
     elif fig_path == "data/derived/enrichment_infographic.png":
         enriched = metrics["ora_enrichment"]
@@ -1946,7 +2508,16 @@ def update_previous_slide_text(
                 f"exact McNemar nominal p = {sci(test.p_value)}, 1 test."
             )
 
-    return title, takeaway, caveat
+    # A carried-over Main slide quotes only the tables its text is rebuilt from (#2544)
+    quoted = INHERITED_SLIDE_TABLES.get(Path(fig_path).name)
+    if quoted:
+        row["quoted_tables"] = json.dumps(quoted)
+    # The earlier manifests name METPO:1000608 the old way (#2530)
+    return (
+        merged_facultative_text(title, metrics),
+        merged_facultative_text(takeaway, metrics),
+        merged_facultative_text(caveat, metrics),
+    )
 
 
 # The six Table 1 traits, as the paired-contrast tables name them.
@@ -2850,6 +3421,42 @@ TAXA_COVERAGE_FOLDERS = {
 }
 
 
+AEROBE_V2_SELECTION = f"{INVESTIGATION_DIR}aerobe-enrichment-v2/guild_trait_selection.tsv"
+
+
+def guild_members(repo: Path, table: str) -> str:
+    """A guild's traits as its selection table records them, by name and ID (#2565)."""
+    rows = read_tsv(repo / table)
+    guilds = {r["guild"] for r in rows}
+    if len(guilds) != 1:
+        raise ValueError(f"{table} records the guilds {sorted(guilds)}, expected one")
+    return listing([f"{r['trait_name']} {r['trait_id']}" for r in rows])
+
+
+def aerobe_v2_text(rel: str, repo: Path) -> tuple[str, str, str]:
+    """An aerobe v2 appendix slide's title, takeaway and caveat: a guild-specific figure names
+    the guild's traits, as its selection table records them, and the others say they count
+    taxa rather than score the guild (#2565)."""
+    figure = Path(rel)
+    stem = figure.stem.replace("_", " ").replace("-", " ")
+    specific, shows = guild_specificity(figure.relative_to(INVESTIGATION_DIR))
+    shows = shows.rstrip(".")
+    members = guild_members(repo, AEROBE_V2_SELECTION)
+    if specific:
+        return (
+            f"Aerobe guild investigation: {stem}",
+            f"Aerobe v2 guild ({members}): {shows} ({figure.name}, rerun corpus).",
+            "Exploratory guild-level visualization; compare with "
+            "Noel\N{RIGHT SINGLE QUOTATION MARK}s study-level McNemar oxygen-guild test.",
+        )
+    return (
+        f"Aerobe v2 investigation, not a guild view: {stem}",
+        f"Not guild-specific: {shows} ({figure.name}, rerun corpus). The aerobe v2 guild is "
+        f"{members}.",
+        "Descriptive taxon counts; they do not test the guild.",
+    )
+
+
 def get_remaining_appendix_slides(
     already_included: set[str], repo: Path, metrics: dict[str, Any]
 ) -> list[dict[str, str]]:
@@ -3053,15 +3660,7 @@ def get_remaining_appendix_slides(
             owner = "Jed"
             code_path = "scripts/regenerate_trait_profile_investigation.py"
             tag = "Jed · Appendix · Aerobe enrichment v2"
-            title = f"Aerobe guild investigation: {stem}"
-            takeaway = (
-                "Aerobe/facultative-aerobe guild profile and condition-site distribution "
-                f"({png_path.name}) on the rerun corpus."
-            )
-            caveat = (
-                "Exploratory guild-level visualization; compare with "
-                "Noel\N{RIGHT SINGLE QUOTATION MARK}s study-level McNemar oxygen-guild test."
-            )
+            title, takeaway, caveat = aerobe_v2_text(rel, repo)
             evidence_path = "data/derived/study_trait_profiles_wide.tsv"
         elif "/anaerobe-depletion-v2/" in rel:
             owner = "Jed"
@@ -4761,6 +5360,7 @@ def build_deck(
     TABLES_READ.clear()
     DUPLICATE_OF.clear()
     COMMITTED_FIGURES.clear()
+    REDIRECTED_FIGURES.clear()  # a later build would rename another build's records (#2571)
     metrics = load_rerun_metrics(repo)
     cellulose = load_cellulose_captions(REPO_ROOT)
     metrics["cellulose_statements"] = cellulose["statements"]
@@ -4902,6 +5502,7 @@ def build_deck(
             moved_figure(base)
         base["code_path"] = SHIM_CODE.get(base["code_path"], base["code_path"])
         title, takeaway, caveat = update_previous_slide_text(base, metrics)
+        redirect_figure(base, fig_path, repo)
         # The earlier manifests' tags name METPO:1000608 the old way (#2530)
         base["tag"] = merged_facultative_text(base.get("tag", ""), metrics)
         base["title"] = title
@@ -4970,6 +5571,9 @@ def build_deck(
     for fp in prev_main_figs:
         entry = make_prev_entry(fp, "Main")
         ordered_entries.append(entry)
+        # A redirected slide marks both figures as shown, so the September figure leaves the
+        # deck: the oral-contrast slide's heatmap page 4, which does not draw its cell, is in
+        # no appendix either (#2544, #2573)
         already_included.update({fp, entry["figure_file_path"]})
 
     # 3. Remaining Curated New Main slides (7 slides across Publication Deck, Noel, Ilyas, Jed)
@@ -5017,7 +5621,9 @@ def build_deck(
         prov_doc = yaml.safe_load(f)
     # The moved Table 1 maps keep their records and the results that cite them (#614)
     for figure in prov_doc.get("figures", []):
-        moved = RENAMED_FIGURES.get(figure["figure_file_path"])
+        moved = RENAMED_FIGURES.get(figure["figure_file_path"]) or REDIRECTED_FIGURES.get(
+            figure["figure_file_path"]
+        )
         if moved:
             figure["figure_file_path"] = moved
     retire_figure_records(prov_doc, prov_source)
