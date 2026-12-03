@@ -2090,6 +2090,9 @@ def test_the_table1_maps_move_to_mains() -> None:
             assert (REPO / linked).exists(), linked
         # The September record follows the slide to main's map
         assert deck.RENAMED_FIGURES[september] == shown
+        if shown in deck.TABLE1_MAP_FIGURES:
+            assert row["tag"].startswith("Noel · Table 1 trait map · ")
+            assert "enrichment" not in row["tag"]
 
 
 def test_the_table1_maps_are_rerun_on_main() -> None:

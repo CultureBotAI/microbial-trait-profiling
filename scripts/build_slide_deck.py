@@ -2276,6 +2276,16 @@ def moved_figure(row: dict[str, str]) -> None:
         "The September decks showed PR #173's copy of this map from methods/figures/; this "
         "slide shows the one `just table1-trait-maps` draws on main (#614, #2596)."
     )
+    if figure in TABLE1_MAP_FIGURES:
+        # The September tags named PR #173's profile-enrichment outlines (#2596)
+        row["tag"] = table1_map_tag(figure)
+
+
+def table1_map_tag(figure: str) -> str:
+    """A Table 1 map slide's tag: the view main's recipe draws."""
+    panel = TABLE1_MAP_PANELS.get(TABLE1_MAP_FIGURES[figure])
+    view = panel.subtitle if panel is not None else "condition \N{MULTIPLICATION SIGN} body site"
+    return f"Noel · Table 1 trait map · {view}"
 
 
 def redirect_figure(entry: Mapping[str, str], september: str, repo: Path) -> None:
@@ -3021,7 +3031,7 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
         # --- Section B: Distinct Noel Figure (Table 1 Feces vs Other) ---
         {
             "owner": "Noel",
-            "tag": "Noel · Table 1 anatomical focus",
+            "tag": table1_map_tag(f"{TABLE1_MAPS}table1_traits_focus_feces_other.png"),
             "figure_file_path": f"{TABLE1_MAPS}table1_traits_focus_feces_other.png",
             "code_path": "scripts/create_table1_trait_maps.py",
             # Worded from the tables drawn with the map (#2596)
