@@ -180,10 +180,16 @@ ASSESSED_PROCEDURE: dict[str, str] = {
 }
 #: The one procedure #183's scenarios restrict the population of.
 SENSITIVITY_PROCEDURE = "log_ratio_sign_test"
-#: What a procedure reads as when #183's scenarios were supplied: this table maps
-#: them onto the log-ratio procedure only, so no other row carries a sensitivity
-#: assessment. It is a statement about the mapping, not an open issue or a pass.
-SENSITIVITY_NOT_IN_SCENARIOS = "no sensitivity scenario mapped to this procedure"
+#: #183 correction families by their kind (the part after the scenario), mapped to
+#: the procedure whose population the family's scenario restricts. A family of
+#: another kind stays in the side-car and maps onto no row.
+SENSITIVITY_FAMILY_PROCEDURE = {
+    "six_fractions": "fraction_sign_test",
+    "fifteen_ratios": SENSITIVITY_PROCEDURE,
+}
+#: What a procedure reads as when #183's scenarios were supplied and none of them
+#: restricts this procedure's population. It is not a pass and not an open issue.
+SENSITIVITY_NOT_IN_SCENARIOS = "no sensitivity scenario for this procedure"
 
 #: The influence input that a verified profile projection may bind (#1003).
 PROJECTED_INPUT = "study_trait_profiles_wide.tsv"
@@ -1605,16 +1611,27 @@ def _family_status(families: object, issue: str) -> AssessmentStatus:
         detail += [
             ("family", str(family), str(name), str(value)) for name, value in sorted(record.items())
         ]
-    return _scenarios_reported(issue, detail)
+    procedures = {SENSITIVITY_PROCEDURE} | {
+        procedure
+        for family in families
+        if (procedure := SENSITIVITY_FAMILY_PROCEDURE.get(str(family).partition(":")[2]))
+    }
+    return _scenarios_reported(issue, detail, procedures)
 
 
-def _scenarios_reported(issue: str, detail: list[tuple[str, str, str, str]]) -> AssessmentStatus:
-    # The scenarios restrict the log-ratio procedure's population. They report
+def _scenarios_reported(
+    issue: str,
+    detail: list[tuple[str, str, str, str]],
+    procedures: Iterable[str] = (SENSITIVITY_PROCEDURE,),
+) -> AssessmentStatus:
+    # The scenarios restrict the populations of the procedures named. They report
     # what each restriction does; none of them passes or fails anything, so the
-    # row says so instead of carrying a count that reads as cleared.
+    # row says so instead of carrying a count that reads as cleared. Family
+    # records name their kind, so a fraction family reaches the fraction rows;
+    # pooled scenario records do not, so they reach the log-ratio rows only.
     return AssessmentStatus(
         issue,
-        {SENSITIVITY_PROCEDURE: f"scenarios reported, no verdict {issue}"},
+        dict.fromkeys(sorted(procedures), f"scenarios reported, no verdict {issue}"),
         f"{SENSITIVITY_NOT_IN_SCENARIOS} {issue}",
         tuple(detail),
     )
@@ -2416,11 +2433,11 @@ DICTIONARY: tuple[tuple[str, str], ...] = (
         "calibration_status / sensitivity_status / coverage_status / orientation_status / "
         "taxon_influence_status",
         "the state of #182, #183, #184, #188 and #190 for this row's own procedure. "
-        "'pending' means no applicable assessment was supplied or mapped; it does not "
+        "'pending' means no applicable assessment was supplied; it does not "
         "establish that execution has not occurred. 'not_calibrated_here' means it ran "
-        "and excluded this procedure; 'no sensitivity scenario mapped to this procedure' "
-        "means #183's scenarios were read and this table maps them onto the log-ratio "
-        "procedure only; native influence completion reports execution, "
+        "and excluded this procedure; 'no sensitivity scenario for this procedure' "
+        "means #183's scenarios were read and none restricts this procedure; native "
+        "influence completion reports execution, "
         "never a scientific pass. A report with no procedure verdict says so. Per-scenario and "
         "per-contrast-class detail is in integrated_evidence_assessments.tsv",
     ),
@@ -2876,7 +2893,14 @@ def _read_assessment_statuses(
             supplied=supplied["influence_status"],
         ),
     }
-    if projection is not None:
+    influence = statuses["taxon_influence_status"]
+    if (
+        projection is not None
+        and influence.source.get("binding") == "supplied"
+        and not influence.default.startswith(("pending", "unreadable"))
+    ):
+        # Only evidence that was read and bound carries the projection that bound
+        # it; an unavailable source may hold no read metadata (#2608).
         statuses["taxon_influence_status"] = _with_projection(
             statuses["taxon_influence_status"], projection
         )
@@ -2896,7 +2920,6 @@ def _with_projection(
     """Record the verified projection beside the influence evidence it binds (#1003)."""
     source = _object_field(projection, "source")
     target = _object_field(projection, "target")
-    removed_columns = projection["removed_columns"]
     detail = (
         ("projection", PROJECTED_INPUT, "version", str(projection["version"])),
         ("projection", PROJECTED_INPUT, "result", str(projection["result"])),
@@ -2910,7 +2933,7 @@ def _with_projection(
             "projection",
             PROJECTED_INPUT,
             "removed_columns",
-            str(len(removed_columns) if isinstance(removed_columns, list) else removed_columns),
+            str(projection["removed_column_count"]),
         ),
         ("projection", PROJECTED_INPUT, "removed_rows", str(projection["removed_rows"])),
         (
@@ -2959,8 +2982,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.calibration_status = args.calibration_status or DEFAULT_CALIBRATION_STATUS
         args.sensitivity_status = args.sensitivity_status or DEFAULT_SENSITIVITY_STATUS
         args.orientation_provenance = args.orientation_provenance or DEFAULT_ORIENTATION_STATUS
-    if args.influence_profile_source is not None and args.influence_status is None:
-        parser.error("--influence-profile-source needs --influence-status")
+    if args.influence_profile_source is not None and (
+        args.influence_status is None or not args.influence_status.is_file()
+    ):
+        parser.error("--influence-profile-source needs an existing --influence-status file")
     if args.influence_profile_source is not None and not args.influence_profile_source.is_file():
         parser.error(
             f"--influence-profile-source is not an existing file: {args.influence_profile_source}"

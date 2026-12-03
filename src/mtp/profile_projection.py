@@ -26,9 +26,12 @@ The check reports what it compared; it is not a scientific assessment.
 
 from __future__ import annotations
 
+import argparse
 import csv
+import json
+import shutil
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from mtp.paths import file_sha256
@@ -83,7 +86,8 @@ def verify_profile_projection(source: Path, target: Path, experiments: Path) -> 
     source_header = _header(source)
     target_header = _header(target)
     kept = set(target_header)
-    missing = [column for column in target_header if column not in set(source_header)]
+    available = set(source_header)
+    missing = [column for column in target_header if column not in available]
     if missing:
         raise ValueError(f"target columns absent from the source: {', '.join(missing[:5])}")
     if [column for column in source_header if column in kept] != target_header:
@@ -158,6 +162,7 @@ def verify_profile_projection(source: Path, target: Path, experiments: Path) -> 
         "cells_compared": cells,
         "cells_differing": 0,
         "removed_columns": dropped_columns,
+        "removed_column_count": len(dropped_columns),
         "removed_column_rule": (
             f"every removed column contains '{MEDIADIVE_MARKER}' and is zero on every target row"
         ),
@@ -172,3 +177,48 @@ def verify_profile_projection(source: Path, target: Path, experiments: Path) -> 
             "so it reads the same profiles and values from either table"
         ),
     }
+
+
+#: The input name under which a native influence manifest records the profile table.
+PROFILE_INPUT_NAME = "study_trait_profiles_wide.tsv"
+
+
+def stage_source(source: Path, manifest: Path, destination: Path) -> str:
+    """Copy the profile table a native run read, after checking its recorded digest.
+
+    The expected digest comes from the run's own manifest, never from the caller,
+    so only the bytes the influence evidence was computed on can be staged.
+    """
+    content = json.loads(manifest.read_text(encoding="utf-8"))
+    inputs = content.get("input_sha256") if isinstance(content, dict) else None
+    expected = inputs.get(PROFILE_INPUT_NAME) if isinstance(inputs, dict) else None
+    if not isinstance(expected, str) or not expected:
+        raise ValueError(f"{manifest} records no {PROFILE_INPUT_NAME} digest")
+    actual = file_sha256(source)
+    if actual != expected:
+        raise ValueError(f"{source} has sha256 {actual}, but {manifest.name} records {expected}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+    if file_sha256(destination) != expected:
+        raise ValueError(f"copy at {destination} does not match {expected}")
+    return expected
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    stage = commands.add_parser("stage", help="Copy a run's profile table after a digest check")
+    stage.add_argument("source", type=Path)
+    stage.add_argument("--manifest", type=Path, required=True)
+    stage.add_argument("--destination", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        digest = stage_source(args.source, args.manifest, args.destination)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        parser.error(str(error))
+    print(f"{args.destination} sha256 {digest}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

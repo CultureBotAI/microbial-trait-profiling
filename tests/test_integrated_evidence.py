@@ -718,10 +718,11 @@ def test_a_sensitivity_scenario_count_is_not_a_verdict(tmp_path: Path) -> None:
     assert "no verdict" in applied
     assert applied != "2 scenarios reported"
     assert not any(character.isdigit() for character in applied.replace("#183", ""))
-    # A procedure the scenarios are not mapped to says so; it is not pending on #183.
+    # Pooled scenario records name no family kind, so they reach the log-ratio
+    # rows only; another procedure says so and is not pending on #183.
     assert (
         status.for_procedure("fraction_sign_test")
-        == "no sensitivity scenario mapped to this procedure #183"
+        == "no sensitivity scenario for this procedure #183"
     )
     # Without a sensitivity file every procedure is still pending.
     missing = read_status(tmp_path / "absent.json", "sensitivity_status", "#183")
