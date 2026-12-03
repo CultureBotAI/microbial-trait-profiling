@@ -2753,6 +2753,7 @@ def test_cover_date_is_the_rerun_records_date(tmp_path: Path) -> None:
 def test_the_deck_cites_the_final_rerun_record() -> None:
     """RERUN_RECORD is committed at COMMIT, so the cover can date the run by it (#2603)."""
     from git import Repo
+    from git.exc import GitError
 
     with Repo(str(deck.REPO_ROOT), search_parent_directories=False) as repository:
         try:
