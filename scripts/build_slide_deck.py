@@ -81,9 +81,8 @@ from mtp.table1_directions import (
     SignTest,
     populations,
 )
-from mtp.table1_trait_maps import FOCUS_PANELS, TRAIT_ORDER
+from mtp.table1_trait_maps import FOCUS_PANELS, TRAIT_ORDER, heatmap_axis_label
 from mtp.taxon_contributions import MIN_LARGE_DIRECTION_SHARE_DIFFERENCE
-from mtp.trait_guilds import TABLE1_TRAITS
 from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -968,39 +967,43 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
         tallies[trait] = (up, down, compared)
 
     def label(trait: str) -> str:
-        term = TABLE1_TRAITS[trait][0]
-        shown = display_trait_label(term, trait.replace("_", " "), members.get(term))
-        return TRAIT_SHORT.get(shown, shown)
+        # The name the map itself draws, so slide and figure agree (#2618)
+        return heatmap_axis_label(trait, members)
 
-    # The trait whose cells lean furthest to one side; the first in Table 1 order on a tie
-    lead = max(TRAIT_ORDER, key=lambda trait: abs(tallies[trait][0] - tallies[trait][1]))
-    up, down, compared = tallies[lead]
     panel = TABLE1_MAP_PANELS.get(TABLE1_MAP_FIGURES[figure])
     where = (
         f"{panel.subtitle[:1].upper()}{panel.subtitle[1:]}"
         if panel is not None
-        else f"Table 1 traits in {plural(len(conditions), 'condition')} and "
-        f"{plural(len(sites), 'body-site block')}"
+        else "Condition \N{MULTIPLICATION SIGN} body site"
     )
-    if up == down:
-        title = f"{where}: no Table 1 trait's mean share is larger on one side in most cells"
-    else:
-        side = "increased" if up > down else "decreased"
-        title = (
-            f"{where}: the {label(lead)} share is larger in {side} signatures in "
-            f"{max(up, down)} of {plural(compared, 'drawn cell')}"
-            + ("" if compared == len(cells) else " holding both shares")
+    # A neutral title: the view and what it draws; no trait is picked out after looking at
+    # the cells (#2635)
+    title = (
+        f"{where}: Table 1 trait shares in increased and decreased signatures, "
+        f"{plural(len(cells), CELL_NOUN)}"
+    )
+
+    def tally(trait: str) -> str:
+        # Each trait's own denominator: the cells holding both of its shares (#2632)
+        up, down, compared = tallies[trait]
+        equal = compared - up - down
+        return f"{label(trait)} {up} vs {down} of {compared}" + (
+            f" ({equal} equal)" if equal else ""
         )
+
     absent = [c for c in (panel.conditions or ()) if c not in conditions] if panel else []
     takeaway = (
         f"{plural(len(conditions), 'condition')} \N{MULTIPLICATION SIGN} "
         f"{plural(len(sites), 'body-site block')} ({listing(sites)}); "
         f"{plural(len(cells), CELL_NOUN)}, each from "
-        f"{min(studies)}\N{EN DASH}{max(studies)} studies. Cells with the larger mean share in "
-        "increased vs decreased signatures: "
-        + "; ".join(
-            f"{label(trait)} {tallies[trait][0]} vs {tallies[trait][1]}" for trait in TRAIT_ORDER
+        + (
+            f"{min(studies)}\N{EN DASH}{max(studies)}"
+            if min(studies) != max(studies)
+            else str(min(studies))
         )
+        + " studies. Of the cells holding both shares of a "
+        "trait, those with the larger mean share in increased vs decreased signatures: "
+        + "; ".join(tally(trait) for trait in TRAIT_ORDER)
         + "."
         + (f" Not drawn: {listing(absent)} (the figure says why)." if absent else "")
     )

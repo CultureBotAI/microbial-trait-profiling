@@ -7367,33 +7367,42 @@ def test_table1_map_slides_cut_the_matrix_as_the_maps_do() -> None:
 
 
 def test_table1_map_slides_are_worded_from_their_tables() -> None:
-    """The slides that showed PR #173's maps now count main's cells (#2596)."""
+    """The slides that showed PR #173's maps now count main's cells, under a neutral title
+    that picks out no trait (#2596, #2635), with each trait's own denominator (#2632) and
+    the trait names the map draws (#2618)."""
     metrics = _table1_map_metrics()
     title, takeaway, caveat = deck.table1_map_text(_table1_map("focus_cervical"), metrics)
     assert title == (
-        "Cervical neoplasia and papilloma virus infection: the facultative (aerobe or "
-        "anaerobe) share is larger in decreased signatures in 2 of 3 drawn cells"
+        "Cervical neoplasia and papilloma virus infection: Table 1 trait shares in increased "
+        "and decreased signatures, 3 drawn condition\N{EN DASH}site cells"
     )
     assert takeaway == (
         "2 conditions \N{MULTIPLICATION SIGN} 2 body-site blocks (Uterine cervix and Other); 3 "
-        "drawn condition\N{EN DASH}site cells, each from 3\N{EN DASH}5 studies. Cells with the "
-        "larger mean share in increased vs decreased signatures: facultative (aerobe or "
-        "anaerobe) 1 vs 2; cellulose 1 vs 2; coccus shaped 1 vs 2; sphere shaped 1 vs 2; "
-        "arsenate reduction 1 vs 2; halophily 1 vs 2."
+        "drawn condition\N{EN DASH}site cells, each from 3\N{EN DASH}5 studies. Of the cells "
+        "holding both shares of a trait, those with the larger mean share in increased vs "
+        "decreased signatures: facultative (aerobe or anaerobe) 1 vs 2 of 3; cellulose "
+        "catabolic process 1 vs 2 of 3; coccus shaped 1 vs 2 of 3; sphere shaped 1 vs 2 of 3; "
+        "arsenate reduction 1 vs 2 of 3; moderately halophilic 1 vs 2 of 3."
     )
     assert caveat.startswith("Descriptive map, not a test:")
     assert "Other pools the remaining body sites" in caveat
     title = deck.table1_map_text(_table1_map("condition_body_site_heatmap"), metrics)[0]
     assert title == (
-        "Table 1 traits in 3 conditions and 3 body-site blocks: the cellulose share is larger "
-        "in decreased signatures in 3 of 4 drawn cells"
+        "Condition \N{MULTIPLICATION SIGN} body site: Table 1 trait shares in increased and "
+        "decreased signatures, 4 drawn condition\N{EN DASH}site cells"
     )
     feces = deck.table1_map_text(_table1_map("focus_feces"), metrics)
-    assert feces[0] == (
-        "Feces: the facultative (aerobe or anaerobe) share is larger in increased signatures "
-        "in 1 of 1 drawn cell"
-    )
+    assert "1 drawn condition\N{EN DASH}site cell, each from 10 studies." in feces[1]
     assert "Other pools" not in feces[2]
+
+
+def test_table1_map_slides_name_traits_as_the_map_draws_them() -> None:
+    """Slide and figure resolve names through the same function (#2618)."""
+    metrics = _table1_map_metrics()
+    takeaway = deck.table1_map_text(_table1_map("focus_cervical"), metrics)[1]
+    for trait in deck.TRAIT_ORDER:
+        assert deck.heatmap_axis_label(trait, metrics["trait_member_ids"]) in takeaway
+    assert "facultatively aerobic" not in takeaway
 
 
 def test_table1_map_slides_name_what_their_panel_leaves_out() -> None:
@@ -7542,6 +7551,27 @@ def test_uncited_figures_leave_the_deck_with_their_results(tmp_path: Path) -> No
     prov["statistical_results"].append({"result_id": "res_new", "figure_ids": ["fig_slide_037"]})
     with pytest.raises(ValueError, match="res_new"):
         deck.retire_figure_records(prov, tmp_path / "source.yaml")
+    # A listed result that still cites a kept figure stops the build (#2635)
+    prov = {
+        "figures": [
+            {
+                "figure_id": "fig_slide_035",
+                "figure_file_path": "data/derived/enrichment_infographic.png",
+            },
+            {
+                "figure_id": "fig_slide_036",
+                "figure_file_path": "data/derived/depletion_infographic.png",
+            },
+        ],
+        "statistical_results": [
+            {
+                "result_id": "res_arm2_ora_depletion_trait_002",
+                "figure_ids": ["fig_slide_035", "fig_slide_036"],
+            }
+        ],
+    }
+    with pytest.raises(ValueError, match="res_arm2_ora_depletion_trait_002"):
+        deck.retire_figure_records(prov, tmp_path / "source.yaml")
 
 
 def test_uncited_figures_stay_out_of_the_appendix(tmp_path: Path) -> None:
@@ -7553,17 +7583,17 @@ def test_uncited_figures_stay_out_of_the_appendix(tmp_path: Path) -> None:
     assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
 
 
-def test_table1_map_titles_count_only_cells_holding_both_shares() -> None:
-    """A side without trait signal is blank, so that cell is not compared (#2617)."""
+def test_table1_map_tallies_give_each_traits_denominator() -> None:
+    """A side without trait signal is blank, so that cell is not compared, and equal shares
+    are said to be equal rather than left to the reader (#2617, #2632)."""
     metrics = _table1_map_metrics()
     for row in metrics["table1_maps"]["matrix"]:
         if row["condition"] == "Cervical glandular intraepithelial neoplasia":
             row["Other|facultatively_aerobic_inc"] = ""
-    title = deck.table1_map_text(_table1_map("focus_cervical"), metrics)[0]
-    assert title.endswith(
-        "the facultative (aerobe or anaerobe) share is larger in decreased signatures in 2 of 2 "
-        "drawn cells holding both shares"
-    )
+            row["Other|coccus_shaped_dec"] = row["Other|coccus_shaped_inc"]
+    takeaway = deck.table1_map_text(_table1_map("focus_cervical"), metrics)[1]
+    assert "facultative (aerobe or anaerobe) 0 vs 2 of 2;" in takeaway
+    assert "coccus shaped 0 vs 2 of 3 (1 equal);" in takeaway
 
 
 def test_table1_map_records_read_every_table_their_slides_quote() -> None:
