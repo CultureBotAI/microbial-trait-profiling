@@ -1670,3 +1670,69 @@ def test_heatmap_axes_keep_the_raw_name_without_recorded_union_members() -> None
     heatmap = next(trace for trace in figure.data if trace.type == "heatmap")
 
     assert list(heatmap.x) == [t.replace("_", " ") for t in TRAIT_ORDER]
+
+
+def test_the_maps_draw_every_trait_by_its_display_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The combined map and the focus panels named METPO:1000608 by its trait key,
+    "facultatively aerobic", beside a shift figure and slide text that use the merged name.
+    Every figure label now comes from heatmap_axis_label; the tables keep the keys (#2618)."""
+    profiles_path, experiments_path = _single_pair_corpus(tmp_path, ZERO_TOTAL_BLOCKS)
+    columns = _write_union_column_metadata(tmp_path / "columns.tsv")
+    drawn: list[dict[str, str]] = []
+
+    def record(*_args: object, **kwargs: object) -> Path:
+        labels = kwargs["colorbar_labels"]
+        assert isinstance(labels, dict)
+        drawn.append(labels)
+        return tmp_path / "map.png"
+
+    monkeypatch.setattr(table1_trait_maps, "write_figure", record)
+    monkeypatch.setattr(table1_trait_maps, "write_body_site_panels", record)
+    monkeypatch.setattr(
+        table1_trait_maps, "write_shift_figure", lambda *_a, **_kw: tmp_path / "shift.png"
+    )
+    monkeypatch.setattr(table1_trait_maps, "read_bugsigdb_vintage", lambda _path: "fixture")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "table1-trait-maps",
+            "--profile-input",
+            str(profiles_path),
+            "--experiments-input",
+            str(experiments_path),
+            "--columns",
+            str(columns),
+            "--output-dir",
+            str(tmp_path / "output"),
+            "--max-conditions",
+            "10",
+            "--max-body-sites",
+            "10",
+            "--min-site-conditions",
+            "1",
+        ],
+    )
+    assert table1_trait_maps.main() == 0
+    assert drawn, "no map was drawn"
+    for labels in drawn:
+        assert labels["facultatively_aerobic"] == "facultative (aerobe or anaerobe)"
+        assert set(labels) == set(TRAIT_ORDER)
+    # The recorded matrix keeps the trait keys (#1250)
+    header = (tmp_path / "output/table1_traits_condition_body_site_matrix.tsv").read_text(
+        encoding="utf-8"
+    )
+    assert "Feces|facultatively_aerobic_inc" in header
+
+
+def test_the_combined_map_ticks_carry_the_display_names() -> None:
+    """The combined map's column ticks read "site|label direction", with the categories
+    left as the matrix columns (#2618)."""
+    from mtp.guild_maps import _column_tick
+
+    labels = {"facultatively_aerobic": "facultative (aerobe or anaerobe)"}
+    assert _column_tick("Feces|facultatively_aerobic_inc", labels) == (
+        "Feces|facultative (aerobe or anaerobe) inc"
+    )
+    assert _column_tick("Other|coccus_shaped_dec", labels) == "Other|coccus_shaped dec"
