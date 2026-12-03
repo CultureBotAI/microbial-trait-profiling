@@ -121,8 +121,10 @@ by `scripts/build_slide_deck.py` (`just figure-review-deck`), which places the
 methods and Tufte plates drawn by `scripts/generate_tufte_plates.py`
 (`just figure-review-plates`). The figure provenance YAML it starts from is written by
 `src/mtp/figure_provenance.py` (`just figure-provenance <input root>`) from the input
-root's tables at the rerun commit: corpus counts, hashed data artifacts with row counts,
-three-arm rows and statistical results with family sizes from the data (#2594). The deck
+root's tables: corpus counts, hashed data artifacts with row counts, three-arm rows and
+statistical results with family sizes from the data (#2594). It records the deck's pinned
+commit, so it is written again whenever that pin moves (#2621). A result is linked to every
+figure that reads its source table, whichever rows the figure shows (#2620). The deck
 refuses a YAML whose commit, date, hashes, counts or statistics disagree with those tables,
 adds the figure records, validates the result against
 `schema/figure_provenance_schema.yaml` and prints the PDF with headless Chrome

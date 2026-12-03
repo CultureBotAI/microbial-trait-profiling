@@ -575,14 +575,16 @@ deck_slides := "data/derived/figure_review_2026-09-21/slides"
 deck_provenance := "data/derived/figure_review_2026-09-21/provenance"
 deck_schema := "schema/figure_provenance_schema.yaml"
 
-# Write the deck's figure provenance YAML fresh from an input root's final-run tables, at
-# the rerun commit the slides cite: corpus counts from the study metadata, hashed data
-# artifacts with row counts, three-arm rows over every screened trait, and statistical
-# results re-read from their tables with family sizes from the data. It goes to the input
-# root's data/derived/figure_review_2026-09-21/provenance/, where figure-review-deck reads it
-# and stops when it disagrees with the tables (#2594). It is checked against
-# {{deck_schema}} and the tables before it is written. Pass --overwrite to replace it,
-# --output to write elsewhere.
+# Write the deck's figure provenance YAML fresh from an input root's final-run tables:
+# corpus counts from the study metadata, hashed data artifacts with row counts, three-arm
+# rows over every screened trait, and statistical results re-read from their tables with
+# family sizes from the data. It records the deck's pinned COMMIT as git_commit, so write it
+# again whenever that pin moves (#2621). It goes to the input root's
+# data/derived/figure_review_2026-09-21/provenance/, where figure-review-deck reads it and
+# stops when it disagrees with the tables (#2594). It is checked against {{deck_schema}}
+# and the tables before it is written; the 17 October figure_provenance_schema.yaml an
+# older input root holds beside it is not read. Pass --overwrite to replace it, --output to
+# write elsewhere.
 [positional-arguments]
 figure-provenance INPUT_ROOT *ARGS:
 	#!/usr/bin/env bash
