@@ -156,11 +156,11 @@ cellulose_decr tables against the revision their slides cite, using `git ls-tree
 the recipe writes. It refuses when a file differs. `--allow-unverified` builds a review
 deck instead: the files that differ are not linked, their slides say so, and the cover and
 every stamp read "review build" (#637). Slides whose code was never merged into main
-(PRs #148, #173 and #315) stay in the deck: they link that code at the pull request's head
-commit, and their stamp reads "not rerun on main" (#614). PR #173 also committed its Table 1
-maps, whose significance outlines and composition triangles main's `just table1-trait-maps`
-does not draw; the builder reads those five maps from that pull request's head and checks
-them there, so no checkout needs them on disk (#677, #704). The build also stops, or with
+(closed PR #315's) link that code at the pull request's head commit, and their stamp reads
+"not rerun on main" (#614). The Table 1 map slides show the maps `just table1-trait-maps`
+draws on main, and their text is read from the matrix and study-count tables drawn with
+them; PR #173's maps and the PR #148 / #315 figures the paper does not cite have left the
+deck (#2596). The build also stops, or with
 `--allow-unverified` names the reason as a review build, when the plates' record lacks a
 count the slides quote (#682) or the cellulose_decr tables were built on another contrast
 classifier than the Table 1 tables (#679).
