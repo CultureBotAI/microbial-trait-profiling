@@ -21,6 +21,7 @@ schema and prints the PDF with headless Chrome or Chromium.
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import hashlib
 import html
@@ -136,7 +137,12 @@ ORA_SUMMARY_INFOGRAPHIC = ORA_SUMMARY["enrichment_infographic"]
 SEPTEMBER_ORA_SUMMARY = {f"data/derived/{stem}.png": rel for stem, rel in ORA_SUMMARY.items()}
 SEPTEMBER_INFOGRAPHIC = "data/derived/enrichment_infographic.png"
 PROVENANCE_NAME = "figure_provenance_and_results.yaml"
-COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
+# The rerun revision on main the deck cites (#2595): the slide text quotes main's tracked
+# tables at this commit, the stamps name it, the code and figure links point at it, the cover
+# dates the rerun by it, and the committed tables a slide quotes must be the files at it
+# (#637). Advance it, with RERUN_COMMIT in scripts/generate_tufte_plates.py, when main's
+# tables change, then redraw the plates (`just figure-review-plates`) and rebuild the deck.
+COMMIT = "701cc44736d20ccf24d1bf714989dc5c8e33be63"
 SHORT_COMMIT = COMMIT[:12]
 BRANCH = "main"
 GITHUB_BLOB = f"{REPO_URL}/blob/{COMMIT}"
@@ -5082,18 +5088,85 @@ def committed(rel: str, tree: Mapping[str, str] | None = None) -> bool:
     return (tree is not None and rel in tree) or not rel.startswith(GITIGNORED)
 
 
+PLATE_SCRIPT = "scripts/generate_tufte_plates.py"
+
+
+def _mtp_imports(path: Path) -> set[str]:
+    """The mtp modules a Python file imports, by dotted name."""
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names.add(node.module)
+        elif isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+    return {name for name in names if name == "mtp" or name.startswith("mtp.")}
+
+
+def plate_code_files(root: Path = REPO_ROOT) -> list[str]:
+    """The files whose code draws the plates (#2595): PLATE_SCRIPT and the src/mtp modules
+    it imports, directly or through each other."""
+    files = {PLATE_SCRIPT}
+    todo = sorted(_mtp_imports(root / PLATE_SCRIPT))
+    seen: set[str] = set()
+    while todo:
+        module = todo.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        stem = Path("src", *module.split("."))
+        for rel in (stem.with_suffix(".py"), stem / "__init__.py"):
+            if (root / rel).exists():
+                files.add(rel.as_posix())
+                todo.extend(sorted(_mtp_imports(root / rel) - seen))
+                break
+    return sorted(files)
+
+
+def plate_code_problem(
+    record: Mapping[str, Any], trees: Mapping[str, Mapping[str, str]], root: Path = REPO_ROOT
+) -> str | None:
+    """Why the plates were not drawn by this checkout's plate code, or None when they were
+    (#2595).
+
+    The plates record the commit that drew them. Each file plate_code_files names must be
+    the same at that commit as here; one that differs means the plates predate a change to
+    their code (or were drawn by code this checkout does not have). The blobs are compared,
+    not the history, so plates drawn on a branch stay valid after it is squash-merged.
+    """
+    redraw = "run `just figure-review-plates`"
+    drawn = str(record.get("code_commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", drawn):
+        recorded = drawn or "an unrecorded commit"
+        return f"plates drawn by code at {recorded}, not a clean commit; {redraw}"
+    tree = trees.get(drawn)
+    if tree is None:
+        return f"no listing of {drawn[:12]}, the commit that drew the plates; {redraw}"
+    changed = [
+        rel
+        for rel in plate_code_files(root)
+        if tree.get(rel) != (git_blob_id(root / rel) if (root / rel).exists() else None)
+    ]
+    if changed:
+        return (
+            f"plates drawn at {drawn[:12]}, before the last change to {', '.join(changed)}; "
+            f"{redraw}"
+        )
+    return None
+
+
 def plate_problems(
     repo: Path,
     record: Mapping[str, Any],
     trees: Mapping[str, Mapping[str, str]],
     cellulose: str | None,
     plates_dir: Path = REPO_ROOT / PLATES_DIR,
+    code_root: Path = REPO_ROOT,
 ) -> dict[str, list[str]]:
     """Why each plate does not show the rerun its slide stamps, by plate file (#637).
 
-    A plate must be drawn for COMMIT, from inputs that have not changed since, and its
-    committed inputs must be the files at COMMIT, or at the commit that drew the
-    cellulose_decr figures for the cellulose_decr tables.
+    A plate must be drawn for COMMIT, by this checkout's plate code (#2595), from inputs
+    that have not changed since, and its committed inputs must be the files at COMMIT, or
+    at the commit that drew the cellulose_decr figures for the cellulose_decr tables.
     """
     problems: dict[str, list[str]] = {}
     if record.get("rerun_commit") != COMMIT:
@@ -5101,6 +5174,9 @@ def plate_problems(
             f"plates drawn for rerun {str(record.get('rerun_commit'))[:12]}, not {SHORT_COMMIT}"
         )
         return {plate: [reason] for plate in record.get("plates", [])}
+    stale = plate_code_problem(record, trees, code_root)
+    if stale:
+        return {plate: [stale] for plate in record.get("plates", [])}
     outputs = record.get("outputs", {})
     for plate in record.get("plates", []):
         found = []

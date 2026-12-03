@@ -73,9 +73,11 @@ PLATES_DIR = Path("data/derived/tufte_plates")
 CELLULOSE_DIR = Path("data/analysis/cellulose_decr")
 TRAIT_COLUMNS = Path("data/derived/taxa_trait_matrix_columns.tsv")
 TRAIT_MATRIX = Path("data/derived/taxa_trait_matrix.tsv")
-# The rerun the plates' tables come from. The deck stamps and links the plate slides at the
-# same revision and refuses inputs that differ from it (#637); the two move together (#579).
-RERUN_COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
+# The rerun revision on main the plates' tables come from: its short form is every plate's
+# source stamp, and plates_provenance.json records it. It must equal COMMIT in
+# scripts/build_slide_deck.py, which stamps and links the plate slides at the same revision
+# and refuses inputs that differ from it (#637); the two move together (#579, #2595).
+RERUN_COMMIT = "701cc44736d20ccf24d1bf714989dc5c8e33be63"
 RERUN_SOURCE = f"Source: Rerun on main ({RERUN_COMMIT[:7]})"
 
 # Tufte palette: muted, high-contrast, colorblind-safe ink on warm paper/clean white

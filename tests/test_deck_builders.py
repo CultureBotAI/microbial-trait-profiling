@@ -889,7 +889,70 @@ def test_revision_problems_name_what_differs(tmp_path: Path) -> None:
     assert deck.revision_problem(trees, COMMIT, "t/figure.png", tmp_path / "gone") == "missing"
 
 
+DRAWN = "d" * 40
+
+
+def _plate_code(tmp_path: Path) -> Path:
+    """A checkout whose plate script imports src/mtp/a.py, which imports src/mtp/b.py, with
+    the listing of DRAWN holding the same files, so the plates were drawn by this code."""
+    root = tmp_path / "code"
+    files = {
+        deck.PLATE_SCRIPT: "import json\nfrom mtp.a import x\n",
+        "src/mtp/a.py": "from mtp.b import y\n\nx = y\n",
+        "src/mtp/b.py": "y = 1\n",
+        "src/mtp/unused.py": "z = 2\n",
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    _trees(tmp_path, {rel: deck.git_blob_id(root / rel) for rel in files}, DRAWN)
+    return root
+
+
+def test_plate_code_is_the_script_and_the_mtp_modules_it_imports(tmp_path: Path) -> None:
+    root = _plate_code(tmp_path)
+    assert deck.plate_code_files(root) == [deck.PLATE_SCRIPT, "src/mtp/a.py", "src/mtp/b.py"]
+    # The real script imports src/mtp modules, which count as plate code too (#2595).
+    real = deck.plate_code_files()
+    assert real[0] == deck.PLATE_SCRIPT
+    assert "src/mtp/quoted_results.py" in real
+
+
+def test_plates_drawn_before_their_code_changed_must_be_redrawn(tmp_path: Path) -> None:
+    """Plates whose recorded code_commit predates a change to the plate script or a module
+    it imports fail, naming the file and the recipe that redraws them (#2595)."""
+    root = _plate_code(tmp_path)
+    trees = deck.load_git_trees(tmp_path / "trees")
+    record = {"code_commit": DRAWN}
+    assert deck.plate_code_problem(record, trees, root) is None
+    (root / "src/mtp/b.py").write_text("y = 2\n")
+    assert deck.plate_code_problem(record, trees, root) == (
+        f"plates drawn at {DRAWN[:12]}, before the last change to src/mtp/b.py; "
+        "run `just figure-review-plates`"
+    )
+    (root / "src/mtp/b.py").write_text("y = 1\n")
+    (root / "src/mtp/unused.py").write_text("z = 3\n")
+    assert deck.plate_code_problem(record, trees, root) is None
+    # A module the plate code imports now but did not when the plates were drawn.
+    (root / "src/mtp/c.py").write_text("w = 0\n")
+    (root / "src/mtp/b.py").write_text("from mtp.c import w\n\ny = 1\n")
+    assert "src/mtp/b.py, src/mtp/c.py;" in str(deck.plate_code_problem(record, trees, root))
+    assert deck.plate_code_problem({"code_commit": f"{DRAWN}+dirty"}, trees, root) == (
+        f"plates drawn by code at {DRAWN}+dirty, not a clean commit; "
+        "run `just figure-review-plates`"
+    )
+    assert deck.plate_code_problem({}, trees, root) == (
+        "plates drawn by code at an unrecorded commit, not a clean commit; "
+        "run `just figure-review-plates`"
+    )
+    assert deck.plate_code_problem({"code_commit": "e" * 40}, trees, root) == (
+        f"no listing of {'e' * 12}, the commit that drew the plates; "
+        "run `just figure-review-plates`"
+    )
+
+
 def test_plate_problems_need_the_rerun_and_unchanged_inputs(tmp_path: Path) -> None:
+    code = _plate_code(tmp_path)
     table = tmp_path / "trait-visualization" / "t.tsv"
     table.parent.mkdir()
     table.write_text("a\n1\n")
@@ -911,20 +974,29 @@ def test_plate_problems_need_the_rerun_and_unchanged_inputs(tmp_path: Path) -> N
     }
     record = {
         "rerun_commit": deck.COMMIT,
+        "code_commit": DRAWN,
         "plates": ["p.png"],
         "inputs": {"p.png": inputs},
         "outputs": outputs,
     }
     trees = _trees(tmp_path, {"trait-visualization/t.tsv": deck.git_blob_id(table)}, deck.COMMIT)
-    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir) == {}
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {}
     # A gitignored input is checked against the recorded hash only.
     ignored.write_text("changed\n")
-    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir) == {
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {
         "p.png": ["data/derived/d.tsv: changed since the plate was drawn"]
     }
     other = {**record, "rerun_commit": COMMIT}
-    assert deck.plate_problems(tmp_path, other, trees, None, plates_dir) == {
+    assert deck.plate_problems(tmp_path, other, trees, None, plates_dir, code) == {
         "p.png": [f"plates drawn for rerun {COMMIT[:12]}, not {deck.SHORT_COMMIT}"]
+    }
+    # Plates drawn before their code changed fail before their inputs are checked (#2595).
+    (code / deck.PLATE_SCRIPT).write_text("import json\nfrom mtp.a import x  # new\n")
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {
+        "p.png": [
+            f"plates drawn at {DRAWN[:12]}, before the last change to {deck.PLATE_SCRIPT}; "
+            "run `just figure-review-plates`"
+        ]
     }
 
 
@@ -935,13 +1007,15 @@ def test_plates_must_record_their_inputs_and_be_the_plates_drawn(tmp_path: Path)
     plates_dir.mkdir()
     for name in ("p.png", "p.svg"):
         (plates_dir / name).write_text(name)
-    old = {"rerun_commit": deck.COMMIT, "plates": ["p.png"]}
-    assert deck.plate_problems(tmp_path, old, {}, None, plates_dir) == {
+    code = _plate_code(tmp_path)
+    trees = deck.load_git_trees(tmp_path / "trees")
+    old = {"rerun_commit": deck.COMMIT, "code_commit": DRAWN, "plates": ["p.png"]}
+    assert deck.plate_problems(tmp_path, old, trees, None, plates_dir, code) == {
         "p.png": ["no inputs recorded", "PNG: no hash recorded", "SVG: no hash recorded"]
     }
     drawn = {"p.png": "0" * 64, "p.svg": hashlib.sha256(b"p.svg").hexdigest()}
     record = {**old, "inputs": {"p.png": {}}, "outputs": drawn}
-    assert deck.plate_problems(tmp_path, record, {}, None, plates_dir) == {
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {
         "p.png": ["PNG: not the plate that was drawn"]
     }
 
