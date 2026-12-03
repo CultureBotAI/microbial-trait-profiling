@@ -41,10 +41,10 @@
     "root": "../../.."
   },
   "bugsigdb_vintage": "2026-04-24_00:41_UTC",
-  "code_commit": "3e83f535772ae04d20131e7844d69824eda25aea",
+  "code_commit": "a6f69dbf4045b32d341d2b10bfae369f0eda991e",
   "profile_sha256": "dd20b920308d1ab9dd9ff58681e17de2526d2e70cc2cbce0b55e924e0a661ba2",
   "experiments_sha256": "16271237a70f61c8195d9f2acdd16f71e88f65859160f95bb734626bc1328e06",
-  "analysis_source_sha256": "3b047e7d5b1dc793da90c4b8608471d1b1bd9843770e82076aa23bec48e67151",
+  "analysis_source_sha256": "a9629e89b4c99ce660a24c2f6f14db05a2cd2513fe5373608168f6e502c15b5d",
   "core_run_id": null,
   "core_manifest_sha256": null,
   "ora_eligibility_source": null,
@@ -1144,9 +1144,10 @@
     "sensitivity_status": {
       "issue": "#183",
       "verdicts_by_procedure": {
+        "fraction_sign_test": "scenarios reported, no verdict #183",
         "log_ratio_sign_test": "scenarios reported, no verdict #183"
       },
-      "status_for_a_procedure_it_is_silent_about": "no sensitivity scenario mapped to this procedure #183",
+      "status_for_a_procedure_it_is_silent_about": "no sensitivity scenario for this procedure #183",
       "detail_rows": 58,
       "source": {
         "path": "data/derived/table1_composition_sensitivity/sensitivity_status.json",
@@ -1249,6 +1250,7 @@
             "METPO:2000517|mediadive.medium:J320",
             "METPO:2000517|mediadive.medium:J500"
           ],
+          "removed_column_count": 43,
           "removed_column_rule": "every removed column contains 'mediadive.medium' and is zero on every target row",
           "removed_rows": 1482,
           "removed_row_hosts": {

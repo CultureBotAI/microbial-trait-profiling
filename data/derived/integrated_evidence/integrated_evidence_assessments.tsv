@@ -70,13 +70,13 @@ issue	assessment	scope_kind	scope	state_variable	state_value
 #188	orientation_status	source	orientation_status	path	data/derived/contrast_orientation/contrast_orientation_provenance.json
 #188	orientation_status	source	orientation_status	sha256	ed12168d3e0ee0ec3a9595542ab5a03300e420c4f3e434131eb0c0d03cb7e2b3
 #188	orientation_status	source	orientation_status	corpus_binding	matched
-#183	sensitivity_status	procedure	aggregated_profile_support	status_applied	no sensitivity scenario mapped to this procedure #183
-#183	sensitivity_status	procedure	composition_arm_native_transformed_contrast	status_applied	no sensitivity scenario mapped to this procedure #183
-#183	sensitivity_status	procedure	enrichment_arm_profile_hypergeometric	status_applied	no sensitivity scenario mapped to this procedure #183
-#183	sensitivity_status	procedure	fraction_sign_test	status_applied	no sensitivity scenario mapped to this procedure #183
-#183	sensitivity_status	procedure	guild_mcnemar	status_applied	no sensitivity scenario mapped to this procedure #183
+#183	sensitivity_status	procedure	aggregated_profile_support	status_applied	no sensitivity scenario for this procedure #183
+#183	sensitivity_status	procedure	composition_arm_native_transformed_contrast	status_applied	no sensitivity scenario for this procedure #183
+#183	sensitivity_status	procedure	enrichment_arm_profile_hypergeometric	status_applied	no sensitivity scenario for this procedure #183
+#183	sensitivity_status	procedure	fraction_sign_test	status_applied	scenarios reported, no verdict #183
+#183	sensitivity_status	procedure	guild_mcnemar	status_applied	no sensitivity scenario for this procedure #183
 #183	sensitivity_status	procedure	log_ratio_sign_test	status_applied	scenarios reported, no verdict #183
-#183	sensitivity_status	procedure	oxygen_guild_cell_support	status_applied	no sensitivity scenario mapped to this procedure #183
+#183	sensitivity_status	procedure	oxygen_guild_cell_support	status_applied	no sensitivity scenario for this procedure #183
 #183	sensitivity_status	family	S0:six_fractions	correction	Benjamini-Hochberg
 #183	sensitivity_status	family	S0:six_fractions	family_size	6
 #183	sensitivity_status	family	S0:six_fractions	q_at_or_below_0.05	6
