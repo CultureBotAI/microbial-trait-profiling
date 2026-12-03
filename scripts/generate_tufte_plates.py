@@ -3471,7 +3471,7 @@ def plate5_strata(
 
 
 def crc_oxygen_split(rows: Sequence[dict[str, str]]) -> str:
-    """'Feces +0.68 (aerobe↑) vs Lower GI tract -0.79 (anaerobe↑)', or '' without both rows."""
+    """'Feces +0.66 (aerobe↑) vs Lower GI tract -0.94 (anaerobe↑)', or '' without both rows."""
     scores = {
         r["body_site_display"]: float(r["aerobe_up_anaerobe_down_score"])
         for r in rows

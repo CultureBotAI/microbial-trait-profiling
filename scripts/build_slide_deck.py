@@ -2207,7 +2207,7 @@ def plate_six_text(metrics: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def crc_oxygen_text(rows: list[dict[str, str]]) -> str:
-    """'Colorectal cancer splits ... (Feces +0.68 vs Lower GI tract -0.79). ', from the
+    """'Colorectal cancer splits ... (Feces +0.66 vs Lower GI tract -0.94). ', from the
     oxygen-switch table, or '' when either stratum is missing (#641) or the two scores do
     not have opposite signs, which is no split (#2467)."""
     scores = {
