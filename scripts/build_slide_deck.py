@@ -31,7 +31,6 @@ import os
 import re
 import shlex
 import shutil
-import tempfile
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from statistics import median
@@ -50,6 +49,7 @@ from mtp.figure_provenance import (
     verify_provenance,
 )
 from mtp.figure_specificity import guild_specificity
+from mtp.guild_maps import OTHER_LABEL
 from mtp.provenance_paths import PortablePaths
 from mtp.quoted_results import (
     CALIBRATION_CRITERIA,
@@ -81,6 +81,7 @@ from mtp.table1_directions import (
     SignTest,
     populations,
 )
+from mtp.table1_trait_maps import FOCUS_PANELS, TRAIT_ORDER, heatmap_axis_label
 from mtp.taxon_contributions import MIN_LARGE_DIRECTION_SHARE_DIFFERENCE
 from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
@@ -133,18 +134,36 @@ COVER_CODE = "scripts/create_six_shared_trait_cytoscape_heatmaps.py"
 # are not rerun on main, and link the code at the pull request's head commit, which GitHub
 # keeps as refs/pull/<n>/head after the branch goes.
 UNMERGED_ORA_FIGURES = ("closed PR #315", "d500113ffb367d01de80a750d85c60ef38d30b54")
-UNMERGED_GRAM_SANKEY = ("open PR #148", "3778492a7e14e685a39c46f380bd9ab415120a1d")
-UNMERGED_TABLE1_MAPS = ("open PR #173", "bf235552cf58e0400fa24d6fc4836c44bc4a99f4")
 TRAIT_MATRIX = Path("data/derived/taxa_trait_matrix.tsv")
 TRAIT_COLUMNS = Path("data/derived/taxa_trait_matrix_columns.tsv")
 UNMERGED_CODE = {
-    "scripts/create_trait_enrichment_heatmap.py": UNMERGED_ORA_FIGURES,
-    "scripts/generate_cytoscape_diagram.py": UNMERGED_ORA_FIGURES,
-    "scripts/generate_depletion_summary.py": UNMERGED_ORA_FIGURES,
     "scripts/generate_enrichment_summary.py": UNMERGED_ORA_FIGURES,
     "scripts/plot_enrichment_histograms.py": UNMERGED_ORA_FIGURES,
-    "src/bsdbng/gram_sankey.py": UNMERGED_GRAM_SANKEY,
 }
+# Figures from open PR #148 and closed PR #315 that the paper does not cite: they leave the
+# deck (#2596). The generated provenance links results only to figures in the deck (#2594).
+UNCITED_FIGURES = frozenset(
+    {
+        "data/derived/depletion_infographic.png",
+        "data/derived/trait_enrichment_clustered_heatmap.png",
+        *(
+            f"data/derived/noel_analysis_rerun_2026-09-25/pr148/gram_sankey/{name}_sankey.png"
+            for name in (
+                "gram_positive_inc",
+                "gram_positive_dec",
+                "gram_negative_inc",
+                "gram_negative_dec",
+            )
+        ),
+        "data/derived/Cytoscape_Diagrams/cytoscape_six_traits_increased.png",
+        "data/derived/Cytoscape_Diagrams/cytoscape_six_traits_decreased.png",
+        "data/derived/trait_enrichment_category_direction_distance_heatmap.png",
+        *(
+            f"data/derived/trait_enrichment_x_condition_{side}_counts.png"
+            for side in ("all", "dec", "inc")
+        ),
+    }
+)
 # What draws the figures the September decks credited to scripts/create_trait_Heatmaps.py
 # and scripts/create_oral_six_trait_heatmap.py, which were never committed (#614): the
 # scripts of `just trait-heatmaps` and `just oral-six-trait-heatmap`.
@@ -174,33 +193,30 @@ ORAL_HEATMAP_EVIDENCE = (
     "oral_six_trait_cells.tsv"
 )
 # The September decks showed the Table 1 maps that only PR #173's branch committed, in
-# methods/figures/. Their outlines and triangles mark the ORA support and the composition
-# screen, which the maps `just table1-trait-maps` draws on main do not, so those slides
-# show PR #173's maps and are not rerun. The direction-shift slide's text is rebuilt from
-# main's table, so it shows main's map (#614).
+# methods/figures/. The slides now show the same views as `just table1-trait-maps` draws
+# them on main, without PR #173's ORA outlines and screen triangles, and their text is
+# rebuilt from the tables drawn with them (#614, #2596).
 # Code a September slide credited to a compatibility shim of the bsdbng package, replaced
 # by the script its recipe runs, as `just guild-maps` runs create_guild_maps.py (#681).
 SHIM_CODE = {"src/bsdbng/guild_maps.py": "scripts/create_guild_maps.py"}
 TABLE1_MAPS = "data/derived/table1_traits/"
-MOVED_FIGURES = {
-    "methods/figures/table1_traits_direction_shift.png": (
-        f"{TABLE1_MAPS}table1_traits_direction_shift.png"
-    )
+TABLE1_MAPS_METHODS = "methods/table1_trait_condition_body_site_maps.md"
+# The combined condition x body-site map and its focus panels, by the name the recipe gives
+# each figure: table1_traits_<name>.png (#2596)
+TABLE1_MAP_PANELS = {f"focus_{panel.slug}": panel for panel in FOCUS_PANELS}
+TABLE1_MAP_FIGURES = {
+    f"{TABLE1_MAPS}table1_traits_{name}.png": name
+    for name in ("condition_body_site_heatmap", *TABLE1_MAP_PANELS)
 }
-PR173_FECES_OTHER = "methods/figures/table1_traits_focus_feces_other.png"
-PR173_METHODS = "methods/table1_trait_condition_body_site_maps.md"
-# Main keeps src/bsdbng/table1_trait_maps.py only as a shim to its own maps, so PR #173's
-# committed figures, not that path, mark the slides its code drew.
-PR173_MAPS = frozenset(
-    f"methods/figures/table1_traits_{name}.png"
-    for name in (
-        "condition_body_site_heatmap",
-        "focus_cervical",
-        "focus_feces",
-        "focus_feces_other",
-        "focus_oral",
-    )
-)
+# The tables drawn with the maps, which their slides quote
+TABLE1_MAP_TABLES = {
+    kind: f"{TABLE1_MAPS}table1_traits_condition_body_site_{kind}.tsv"
+    for kind in ("matrix", "study_counts")
+}
+MOVED_FIGURES = {
+    f"methods/figures/{Path(figure).name}": figure
+    for figure in (f"{TABLE1_MAPS}table1_traits_direction_shift.png", *TABLE1_MAP_FIGURES)
+}
 # Plates II's and VII's slides, under the names generate_tufte_plates.py draws them (#2459)
 PLATE2_FIGURE = f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
 PLATE7_FIGURE = f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
@@ -208,7 +224,6 @@ PLATE7_FIGURE = f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
 # stop a plate record that still lists them (#2459).
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
-    f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
     # Plates II and VII lost the 317 of the 317-trait run from their names (#2459)
     f"{PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": PLATE2_FIGURE,
     f"{PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": PLATE7_FIGURE,
@@ -293,7 +308,7 @@ def cited_refs() -> list[str]:
     oxygen-group Sankeys (#2464), and the
     pull requests whose unmerged code drew the slides that are not rerun (#614)."""
     refs = [COMMIT]
-    unmerged = [ref for _, ref in (*UNMERGED_CODE.values(), UNMERGED_TABLE1_MAPS)]
+    unmerged = [ref for _, ref in UNMERGED_CODE.values()]
     drawn = (
         cellulose_revision(REPO_ROOT),
         plate_revision(REPO_ROOT),
@@ -564,14 +579,9 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
     metrics["ora_enrichment"] = ora_calls(repo / ORA_ENRICHMENT)
     metrics["ora_depletion"] = ora_calls(repo / ORA_DEPLETION)
     enrichment_rows = read_tsv(repo / ORA_ENRICHMENT)
-    depletion_rows = read_tsv(repo / ORA_DEPLETION)
     metrics["ora_enrichment_sides"] = (
         sum(r["inc_dec"] == "inc" for r in enrichment_rows),
         sum(r["inc_dec"] == "dec" for r in enrichment_rows),
-    )
-    metrics["ora_depletion_sides"] = (
-        sum(r["inc_dec"] == "inc" for r in depletion_rows),
-        sum(r["inc_dec"] == "dec" for r in depletion_rows),
     )
     metrics["mcnemar"] = McNemar.from_rows(read_tsv(repo / GUILD_CORRELATION))
     metrics["screening_bias"] = screened_rejection_rate(read_tsv(repo / CALIBRATION_CRITERIA))
@@ -878,6 +888,146 @@ def direction_shift_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
     return title, takeaway, caveat
 
 
+def table1_map_quoted_tables() -> list[str]:
+    """The tables a Table 1 map slide's text reads: the map's own and the trait labels."""
+    return [*TABLE1_MAP_TABLES.values(), TRAIT_COLUMNS.as_posix()]
+
+
+def table1_map_cut(
+    figure: str, tables: Mapping[str, Sequence[Mapping[str, str]]]
+) -> tuple[list[str], list[str], list[tuple[str, str]]]:
+    """The conditions, body sites and condition x site cells a Table 1 map draws, read from
+    the matrix drawn with it (#2596).
+
+    The combined map draws every row and site block of the matrix. A focus panel fixes one
+    axis, as FOCUS_PANELS defines it, and keeps what it draws on the other, as
+    mtp.guild_maps.subset_matrix cuts it. A cell is drawn when any of its trait columns
+    holds a value.
+    """
+    rows = tables["matrix"]
+    if not rows:
+        raise ValueError(f"{TABLE1_MAP_TABLES['matrix']} has no rows")
+    columns = [column for column in rows[0] if column != "condition"]
+    sites = list(dict.fromkeys(column.split("|")[0] for column in columns))
+    values = {row["condition"]: row for row in rows}
+
+    def drawn(condition: str, site: str) -> bool:
+        return any(
+            values[condition].get(f"{site}|{trait}_{side}")
+            for trait in TRAIT_ORDER
+            for side in ("inc", "dec")
+        )
+
+    panel = TABLE1_MAP_PANELS.get(TABLE1_MAP_FIGURES[figure])
+    if panel is not None and panel.sites:
+        absent = [site for site in panel.sites if site not in sites]
+        if absent:
+            raise ValueError(f"{figure}: {TABLE1_MAP_TABLES['matrix']} has no {absent} block")
+        shown_sites = list(panel.sites)
+        conditions = [c for c in values if any(drawn(c, site) for site in shown_sites)]
+    else:
+        wanted = set(panel.conditions or ()) if panel is not None else set(values)
+        conditions = [c for c in values if c in wanted and any(drawn(c, s) for s in sites)]
+        shown_sites = [site for site in sites if any(drawn(c, site) for c in conditions)]
+    cells = [(c, site) for c in conditions for site in shown_sites if drawn(c, site)]
+    if not cells:
+        raise ValueError(f"{figure}: its tables draw no cell")
+    return conditions, shown_sites, cells
+
+
+CELL_NOUN = "drawn condition\N{EN DASH}site cell"
+
+
+def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, str]:
+    """A Table 1 map slide's title, takeaway and caveat, from the mean shares and study
+    counts drawn with the map (#2596). The maps describe; nothing in them is tested, so the
+    text counts the drawn cells whose increased-signature mean share is the larger one."""
+    tables = metrics["table1_maps"]
+    conditions, sites, cells = table1_map_cut(figure, tables)
+    values = {row["condition"]: row for row in tables["matrix"]}
+    counts = {row["condition"]: row for row in tables["study_counts"]}
+    members = metrics.get("trait_member_ids") or {}
+    studies = [int(counts[condition][f"{site}|{TRAIT_ORDER[0]}_inc"]) for condition, site in cells]
+    # Per trait: cells with the larger mean share in increased signatures, in decreased ones,
+    # and cells holding both shares; a side without trait signal is blank, not zero (#2617)
+    tallies: dict[str, tuple[int, int, int]] = {}
+    for trait in TRAIT_ORDER:
+        up = down = compared = 0
+        for condition, site in cells:
+            inc = values[condition].get(f"{site}|{trait}_inc")
+            dec = values[condition].get(f"{site}|{trait}_dec")
+            if inc and dec:
+                compared += 1
+                up += float(inc) > float(dec)
+                down += float(inc) < float(dec)
+        tallies[trait] = (up, down, compared)
+
+    def label(trait: str) -> str:
+        # The name the map itself draws, so slide and figure agree (#2618)
+        return heatmap_axis_label(trait, members)
+
+    panel = TABLE1_MAP_PANELS.get(TABLE1_MAP_FIGURES[figure])
+    where = (
+        f"{panel.subtitle[:1].upper()}{panel.subtitle[1:]}"
+        if panel is not None
+        else "Condition \N{MULTIPLICATION SIGN} body site"
+    )
+    # A neutral title: the view and what it draws; no trait is picked out after looking at
+    # the cells (#2635)
+    title = (
+        f"{where}: Table 1 trait shares in increased and decreased signatures, "
+        f"{plural(len(cells), CELL_NOUN)}"
+    )
+
+    def tally(trait: str) -> str:
+        # Each trait's own denominator: the cells holding both of its shares (#2632)
+        up, down, compared = tallies[trait]
+        equal = compared - up - down
+        return f"{label(trait)} {up} vs {down} of {compared}" + (
+            f" ({equal} equal)" if equal else ""
+        )
+
+    absent = [c for c in (panel.conditions or ()) if c not in conditions] if panel else []
+    takeaway = (
+        f"{plural(len(conditions), 'condition')} \N{MULTIPLICATION SIGN} "
+        f"{plural(len(sites), 'body-site block')} ({listing(sites)}); "
+        f"{plural(len(cells), CELL_NOUN)}, each from "
+        + (
+            f"{min(studies)}\N{EN DASH}{max(studies)}"
+            if min(studies) != max(studies)
+            else str(min(studies))
+        )
+        + " studies. Of the cells holding both shares of a "
+        "trait, those with the larger mean share in increased vs decreased signatures: "
+        + "; ".join(tally(trait) for trait in TRAIT_ORDER)
+        + "."
+        + (f" Not drawn: {listing(absent)} (the figure says why)." if absent else "")
+    )
+    caveat = (
+        "Descriptive map, not a test: each cell is a study-level mean share of trait "
+        "assertions (taxonomic rollups can count one taxon many times), and the counts compare "
+        "two means without a significance test. Cells from too few studies are blank, and each "
+        "trait has its own colour scale."
+        + (
+            f" {OTHER_LABEL} pools the remaining body sites, so its cells are not one site."
+            if OTHER_LABEL in sites
+            else ""
+        )
+        + " Annotation shares are not measured abundance."
+    )
+    return title, takeaway, caveat
+
+
+def table1_map_slide_text(figure: str, metrics: Mapping[str, Any]) -> dict[str, str]:
+    """table1_map_text as a slide's fields."""
+    title, takeaway, caveat = table1_map_text(figure, metrics)
+    return {
+        "title": merged_facultative_text(title, metrics),
+        "takeaway": merged_facultative_text(takeaway, metrics),
+        "caveat": merged_facultative_text(caveat, metrics),
+    }
+
+
 # The rerun tables behind the Main slides carried over from the September decks, so that no
 # number on them is inherited from the earlier manifests (#2544). Paths are relative to the
 # input root; each slide lists the ones its text reads as its quoted tables.
@@ -936,6 +1086,8 @@ def load_inherited_tables(repo: Path) -> dict[str, Any]:
             "heatmap_taxa": read_tsv(repo / CONTRIBUTOR_TAXA),
             "selected_taxa": read_tsv(repo / CONTRIBUTOR_CANDIDATES),
         },
+        # The Table 1 maps' tables, which replace PR #173's numbers on their slides (#2596)
+        "table1_maps": {kind: read_tsv(repo / rel) for kind, rel in TABLE1_MAP_TABLES.items()},
     }
 
 
@@ -2112,16 +2264,31 @@ def prior_label(url: str, studies: Mapping[str, dict[str, str]]) -> str:
 
 
 def moved_figure(row: dict[str, str]) -> None:
-    """Point the September direction-shift slide at the map `just table1-trait-maps` draws
-    on main, with that recipe's script and the table its text is rebuilt from (#614)."""
-    row["figure_file_path"] = MOVED_FIGURES[row["figure_file_path"]]
+    """Point a September Table 1 map slide at the map `just table1-trait-maps` draws on
+    main, with that recipe's script and the table its text is rebuilt from (#614, #2596)."""
+    figure = MOVED_FIGURES[row["figure_file_path"]]
+    row["figure_file_path"] = figure
     row["code_path"] = "scripts/create_table1_trait_maps.py"
-    row["methods_path"] = "methods/table1_trait_condition_body_site_maps.md"
-    row["evidence_path"] = f"{TABLE1_MAPS}table1_traits_direction_shift.tsv"
+    row["methods_path"] = TABLE1_MAPS_METHODS
+    row["evidence_path"] = (
+        TABLE1_MAP_TABLES["matrix"]
+        if figure in TABLE1_MAP_FIGURES
+        else f"{TABLE1_MAPS}table1_traits_direction_shift.tsv"
+    )
     row["source_note"] = (
         "The September decks showed PR #173's copy of this map from methods/figures/; this "
-        "slide shows the one `just table1-trait-maps` draws on main (#614)."
+        "slide shows the one `just table1-trait-maps` draws on main (#614, #2596)."
     )
+    if figure in TABLE1_MAP_FIGURES:
+        # The September tags named PR #173's profile-enrichment outlines (#2596)
+        row["tag"] = table1_map_tag(figure)
+
+
+def table1_map_tag(figure: str) -> str:
+    """A Table 1 map slide's tag: the view main's recipe draws."""
+    panel = TABLE1_MAP_PANELS.get(TABLE1_MAP_FIGURES[figure])
+    view = panel.subtitle if panel is not None else "condition \N{MULTIPLICATION SIGN} body site"
+    return f"Noel · Table 1 trait map · {view}"
 
 
 def redirect_figure(entry: Mapping[str, str], september: str, repo: Path) -> None:
@@ -2468,41 +2635,12 @@ def update_previous_slide_text(
             "condition test."
         )
 
-    elif fig_path == "data/derived/depletion_infographic.png":
-        depleted = metrics["ora_depletion"]
-        inc_dep, dec_dep = metrics["ora_depletion_sides"]
-        title = (
-            f"{depleted.calls:,} ORA depletion calls pass strict fold ≤ {depleted.fold} and BH "
-            f"q ≤ {depleted.p_threshold}"
-        )
-        takeaway = (
-            f"Under the taxon-level hypergeometric model, only {depleted.calls:,} profile "
-            f"\N{MULTIPLICATION SIGN} trait pairs pass BH q ≤ {depleted.p_threshold} "
-            f"and fold ≤ {depleted.fold} across {depleted.tests:,} tests "
-            f"({inc_dep:,} increased vs {dec_dep:,} decreased)."
-        )
-        caveat = (
-            "Static figure drawn in the September rerun by PR #315's code (showing 23 calls at "
-            "BH q ≤ 0.001, fold ≤ 0.5 across 1,480,390 pre-#742 tests), replacing the legacy "
-            "assertion-level 100,999-call figure; finite signature sizes limit one-sided "
-            "lower-tail power for low-prevalence traits."
-        )
-
-    elif fig_path == "data/derived/trait_enrichment_clustered_heatmap.png":
-        title = "Trait enrichment varies across 850 profiles and 278 traits"
-        takeaway = (
-            "Clustered ORA significance matrix (-log10 q, capped at 10) across 850 filtered human "
-            "profiles "
-            "and 278 traits (min trait prevalence = 14, min profile hits = 12)."
-        )
-        caveat = (
-            "Rows are individual BugSigDB profiles rather than independent cohorts; "
-            "the atlas summarizes profile-level ORA structure without testing paired condition "
-            "contrasts."
-        )
-
     elif fig_path.endswith("table1_traits_direction_shift.png"):
         title, takeaway, caveat = direction_shift_text(metrics)
+
+    elif fig_path in TABLE1_MAP_FIGURES:
+        # Main's map of the September slide's view, worded from its tables (#2596)
+        title, takeaway, caveat = table1_map_text(fig_path, metrics)
 
     elif fig_path == "data/derived/guild_maps/guild_condition_body_site_heatmap.png":
         test = metrics.get("mcnemar")
@@ -2521,7 +2659,11 @@ def update_previous_slide_text(
             )
 
     # A carried-over Main slide quotes only the tables its text is rebuilt from (#2544)
-    quoted = INHERITED_SLIDE_TABLES.get(Path(fig_path).name)
+    quoted = (
+        table1_map_quoted_tables()
+        if fig_path in TABLE1_MAP_FIGURES
+        else INHERITED_SLIDE_TABLES.get(Path(fig_path).name)
+    )
     if quoted:
         row["quoted_tables"] = json.dumps(quoted)
     # The earlier manifests name METPO:1000608 the old way (#2530)
@@ -2889,100 +3031,23 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             "selection_reason": "Uniquely visualizes PC1 annotation-density confounding (other "
             "deck_figures pruned as redundant with core plates).",
         },
-        # --- Section B: Distinct Noel Figures (Table 1 Feces vs Other & PR148 Gram Sankeys) ---
+        # --- Section B: Distinct Noel Figure (Table 1 Feces vs Other) ---
         {
             "owner": "Noel",
-            "title": "Feces vs pooled Other body-site focus for the six Table 1 traits",
-            "tag": "Noel · Table 1 anatomical focus",
-            "figure_file_path": PR173_FECES_OTHER,
-            "code_path": "src/bsdbng/table1_trait_maps.py",
-            "takeaway": "Side-by-side comparison of Feces and pooled Other body sites across the "
-            "51-condition Table 1 atlas.",
-            "caveat": "Solid cell outlines indicate profile-level ORA support; no individual "
-            "condition \N{MULTIPLICATION SIGN} site cell passes the 18,152-test sign "
-            "screen.",
-            # PR #173's methods, at its head, give the outline rule and the screen
-            "methods_path": "methods/table1_trait_condition_body_site_maps.md",
-            "evidence_path": "methods/table1_trait_condition_body_site_maps.md",
+            "tag": table1_map_tag(f"{TABLE1_MAPS}table1_traits_focus_feces_other.png"),
+            "figure_file_path": f"{TABLE1_MAPS}table1_traits_focus_feces_other.png",
+            "code_path": "scripts/create_table1_trait_maps.py",
+            # Worded from the tables drawn with the map (#2596)
+            **table1_map_slide_text(f"{TABLE1_MAPS}table1_traits_focus_feces_other.png", metrics),
+            "methods_path": TABLE1_MAPS_METHODS,
+            "evidence_path": TABLE1_MAP_TABLES["matrix"],
             "deck_section": "Main",
             "analysis": "table1_traits_focus_feces_other",
             "selection_reason": "Retained concise Feces-vs-Other comparison alongside the full "
             "Table 1 condition \N{MULTIPLICATION SIGN} body-site heatmap.",
+            "quoted_tables": table1_map_quoted_tables(),
         },
-        {
-            "owner": "Noel",
-            "title": "Gram-positive trait support across increased microbial signatures",
-            "tag": "Noel · Gram Sankey · increased",
-            "figure_file_path": "data/derived/noel_analysis_rerun_2026-09-25/pr148/gram_sankey/"
-            "gram_positive_inc_sankey.png",
-            "code_path": "src/bsdbng/gram_sankey.py",
-            "takeaway": "Traces condition → body site → Gram-positive trait support in increased "
-            "signatures, drawn in the September rerun by PR #148's code.",
-            "caveat": "Descriptive flow summary of positive trait shares; does not test paired "
-            "within-study sign consistency.",
-            "methods_path": "",
-            "evidence_path": "data/derived/study_trait_profiles_wide.tsv",
-            "deck_section": "Main",
-            "analysis": "gram_positive_inc_sankey",
-            "selection_reason": "PR #148 Gram-stain Sankey suite from its September rerun; not "
-            "rerun on main.",
-        },
-        {
-            "owner": "Noel",
-            "title": "Gram-positive trait support across decreased microbial signatures",
-            "tag": "Noel · Gram Sankey · decreased",
-            "figure_file_path": "data/derived/noel_analysis_rerun_2026-09-25/pr148/gram_sankey/"
-            "gram_positive_dec_sankey.png",
-            "code_path": "src/bsdbng/gram_sankey.py",
-            "takeaway": "Traces condition → body site → Gram-positive trait support in decreased "
-            "signatures, drawn in the September rerun by PR #148's code.",
-            "caveat": "Descriptive flow summary of positive trait shares; compare alongside "
-            "Gram-positive increased flows.",
-            "methods_path": "",
-            "evidence_path": "data/derived/study_trait_profiles_wide.tsv",
-            "deck_section": "Main",
-            "analysis": "gram_positive_dec_sankey",
-            "selection_reason": "PR #148 Gram-stain Sankey suite from its September rerun; not "
-            "rerun on main.",
-        },
-        {
-            "owner": "Noel",
-            "title": "Gram-negative trait support across increased microbial signatures",
-            "tag": "Noel · Gram Sankey · increased",
-            "figure_file_path": "data/derived/noel_analysis_rerun_2026-09-25/pr148/gram_sankey/"
-            "gram_negative_inc_sankey.png",
-            "code_path": "src/bsdbng/gram_sankey.py",
-            "takeaway": "Traces condition → body site → Gram-negative trait support in increased "
-            "signatures, drawn in the September rerun by PR #148's code.",
-            "caveat": "Descriptive flow summary of positive trait shares; does not isolate "
-            "condition-specific FDR effects.",
-            "methods_path": "",
-            "evidence_path": "data/derived/study_trait_profiles_wide.tsv",
-            "deck_section": "Main",
-            "analysis": "gram_negative_inc_sankey",
-            "selection_reason": "PR #148 Gram-stain Sankey suite from its September rerun; not "
-            "rerun on main.",
-        },
-        {
-            "owner": "Noel",
-            "title": "Gram-negative trait support across decreased microbial signatures",
-            "tag": "Noel · Gram Sankey · decreased",
-            "figure_file_path": "data/derived/noel_analysis_rerun_2026-09-25/pr148/gram_sankey/"
-            "gram_negative_dec_sankey.png",
-            "code_path": "src/bsdbng/gram_sankey.py",
-            "takeaway": "Traces condition → body site → Gram-negative trait support in decreased "
-            "signatures, drawn in the September rerun by PR #148's code.",
-            "caveat": "Descriptive flow summary of positive trait shares; compare alongside "
-            "Gram-negative increased flows.",
-            "methods_path": "",
-            "evidence_path": "data/derived/study_trait_profiles_wide.tsv",
-            "deck_section": "Main",
-            "analysis": "gram_negative_dec_sankey",
-            "selection_reason": "PR #148 Gram-stain Sankey suite from its September rerun; not "
-            "rerun on main.",
-        },
-        # --- Section C: Distinct Ilyas Figures (Combined Guild Sankey, Six-Trait ORA Sankeys,
-        # Cytoscape Networks & Category Distance) ---
+        # --- Section C: Distinct Ilyas Figures (Combined Guild Sankey, Six-Trait ORA Sankeys) ---
         {
             # A redrawn Ilyas figure credits both: his design, main's redraw (#2495)
             "owner": "Ilyas / Marcin",
@@ -3030,58 +3095,6 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             }
             for direction, word in (("inc", "increased"), ("dec", "decreased"))
         ),
-        {
-            "owner": "Ilyas",
-            "title": "Multipartite ORA network for six shared traits (increased signatures)",
-            "tag": "Ilyas · Six-trait ORA network · increased",
-            "figure_file_path": "data/derived/Cytoscape_Diagrams/"
-            "cytoscape_six_traits_increased.png",
-            "code_path": "scripts/generate_cytoscape_diagram.py",
-            "takeaway": "Multipartite graph linking conditions, body sites, and the six shared "
-            "traits across increased-signature ORA hits.",
-            "caveat": "Descriptive network topology of ORA co-enrichment; edge weights reflect "
-            "profile hit counts.",
-            "methods_path": "",
-            "evidence_path": "data/derived/trait_enrichment_results.tsv",
-            "deck_section": "Main",
-            "analysis": "cytoscape_six_traits_increased",
-            "selection_reason": "Cytoscape network from Ilyas's ORA visualization suite.",
-        },
-        {
-            "owner": "Ilyas",
-            "title": "Multipartite ORA network for six shared traits (decreased signatures)",
-            "tag": "Ilyas · Six-trait ORA network · decreased",
-            "figure_file_path": "data/derived/Cytoscape_Diagrams/"
-            "cytoscape_six_traits_decreased.png",
-            "code_path": "scripts/generate_cytoscape_diagram.py",
-            "takeaway": "Multipartite graph linking conditions, body sites, and the six shared "
-            "traits across decreased-signature ORA hits.",
-            "caveat": "Descriptive network topology of ORA co-enrichment; edge weights reflect "
-            "profile hit counts.",
-            "methods_path": "",
-            "evidence_path": "data/derived/trait_enrichment_results.tsv",
-            "deck_section": "Main",
-            "analysis": "cytoscape_six_traits_decreased",
-            "selection_reason": "Cytoscape network from Ilyas's ORA visualization suite.",
-        },
-        {
-            "owner": "Ilyas",
-            "title": "Trait-category directional distance heatmap across ORA calls",
-            "tag": "Ilyas · ORA category directional distance",
-            "figure_file_path": "data/derived/"
-            "trait_enrichment_category_direction_distance_heatmap.png",
-            "code_path": "scripts/plot_enrichment_histograms.py",
-            "takeaway": "Quantifies directional separation between increased and decreased ORA "
-            "enrichment profiles across trait categories.",
-            "caveat": "Aggregates profile-level ORA hits across conditions; reflects corpus-wide "
-            "directional asymmetry.",
-            "methods_path": "",
-            "evidence_path": "data/derived/trait_enrichment_results.tsv",
-            "deck_section": "Main",
-            "analysis": "trait_enrichment_category_direction_distance_heatmap",
-            "selection_reason": "ORA category directional distance figure from "
-            "plot_enrichment_histograms.py.",
-        },
         # --- Section D: Distinct Jed Main Figures (Global Heatmaps, PD Cellulose, Oral Atlas) ---
         {
             "owner": "Jed",
@@ -3413,9 +3426,6 @@ PR315_HISTOGRAMS = frozenset(
     f"data/derived/{name}.png"
     for name in (
         "profile_enrichment_y_histogram",
-        "trait_enrichment_x_condition_all_counts",
-        "trait_enrichment_x_condition_dec_counts",
-        "trait_enrichment_x_condition_inc_counts",
         "trait_enrichment_x_histogram",
     )
 )
@@ -3580,7 +3590,7 @@ def get_remaining_appendix_slides(
         # A hidden folder holds no figure: a crashed run's staging, for one (#2496)
         if any(part.startswith(".") for part in Path(rel).parts):
             continue
-        if rel in already_included or rel in excluded_exact:
+        if rel in already_included or rel in excluded_exact or rel in UNCITED_FIGURES:
             continue
         if any(rel.startswith(p) for p in excluded_prefixes):
             continue
@@ -3590,13 +3600,6 @@ def get_remaining_appendix_slides(
         # The full oral heatmap is a Main slide, so any number of its pages is redundant (#641)
         if re.search(r"/oral_six_trait_heatmap_page_\d+\.png$", rel):
             continue
-
-        # Also skip data/derived/table1_traits/* that were already included via methods/figures/* in
-        # v1/v2
-        if rel.startswith("data/derived/table1_traits/"):
-            equiv = "methods/figures/" + png_path.name
-            if equiv in already_included:
-                continue
 
         # Determine owner, code_path, tag, title, takeaway, caveat based on path
         stem = png_path.stem.replace("_", " ").replace("-", " ")
@@ -4166,17 +4169,15 @@ def recipes_by_code(recipes: Mapping[str, str]) -> dict[str, list[str]]:
     return found
 
 
-def unmerged_source(code: str, figure: str) -> tuple[str, str] | None:
+def unmerged_source(code: str) -> tuple[str, str] | None:
     """The pull request whose unmerged code drew a figure, or None when main draws it
     (#614)."""
-    if figure in PR173_MAPS:
-        return UNMERGED_TABLE1_MAPS
     return UNMERGED_CODE.get(code)
 
 
-def drawing_command(code: str, by_code: Mapping[str, Sequence[str]], figure: str = "") -> str:
+def drawing_command(code: str, by_code: Mapping[str, Sequence[str]]) -> str:
     """What draws a figure: the recipes that run its code, or why nothing here does (#622)."""
-    unmerged = unmerged_source(code, figure)
+    unmerged = unmerged_source(code)
     if unmerged:
         name, ref = unmerged
         if (REPO_ROOT / code).exists():
@@ -4224,14 +4225,13 @@ def figure_commands(
     code: str,
     recipes: Mapping[str, str],
     by_code: Mapping[str, Sequence[str]],
-    figure: str = "",
 ) -> list[str]:
     """A figure's command series: the upstream recipes, the carried-over steps that still
     exist in pipeline order, and what draws the figure (#615, #622, #681). A step later in
     the pipeline than the drawing one cannot feed the figure, so a carried-over stand-in
     such as `just trait-profile-investigation` before a heatmap `just trait-heatmaps`
     draws is dropped (#704). A figure that nothing here draws gets only the reason."""
-    drawn = drawing_command(code, by_code, figure)
+    drawn = drawing_command(code, by_code)
     if drawn.startswith("#"):
         return [drawn]
     upstream = [command.split("  #")[0] for command in UPSTREAM_COMMANDS]
@@ -4343,17 +4343,19 @@ def drawn_provenance(
     """
     code = row["code_path"]
     rec["generator_script_path"] = code
-    figure = row["figure_file_path"]
-    rec["command_series"] = figure_commands(
-        rec.get("command_series", []), code, recipes, by_code, figure
-    )
+    rec["command_series"] = figure_commands(rec.get("command_series", []), code, recipes, by_code)
     rec["just_recipe"] = rec["command_series"][-1]
     # A figure drawn by unmerged code comes from no step of main's pipeline
-    unmerged = unmerged_source(code, figure)
+    unmerged = unmerged_source(code)
     rec["pipeline_step_ids"] = [
         step for step in rec.get("pipeline_step_ids", []) if step in STEP_IDS and not unmerged
     ]
-    if row["figure_file_path"] in MOVED_FIGURES.values():
+    if row["figure_file_path"] in TABLE1_MAP_FIGURES:
+        # Every table the slide text reads (#2615)
+        rec["input_data_files"] = table1_map_quoted_tables()
+        rec["input_data_sha256s"] = []
+        rec["methods_doc_path"] = row["methods_path"]
+    elif row["figure_file_path"] in MOVED_FIGURES.values():
         rec["input_data_files"] = [row["evidence_path"]]
         rec["input_data_sha256s"] = []
         rec["methods_doc_path"] = row["methods_path"]
@@ -4786,32 +4788,13 @@ def guild_sankey_problems(
 
 def figure_root(repo: Path, rel: str) -> Path:
     """Where a slide file is read: this checkout for the plates, the cellulose_decr files and
-    the oxygen-group Sankeys, which its own recipes draw; the folder holding a figure read
-    from an unmerged pull request's head (#704); and the input root for everything else
-    (#639)."""
-    if rel in COMMITTED_FIGURES:
-        return COMMITTED_FIGURES[rel]
+    the oxygen-group Sankeys, which its own recipes draw, and the input root for everything
+    else (#639)."""
     return (
         REPO_ROOT
         if rel.startswith((PLATES_DIR, f"{CELLULOSE_DIR}/", GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR))
         else repo
     )
-
-
-# The figures read from an unmerged pull request's head commit, by the folder that holds
-# them. No checkout has PR #173's maps on main, and the main checkout's untracked
-# methods/figures/ holds main's own maps at the same paths (#704).
-COMMITTED_FIGURES: dict[str, Path] = {}
-
-
-def committed_blob(ref: str, rel: str) -> bytes:
-    """A file as commit ``ref`` of this repository holds it. Raises GitError when this
-    clone, or a directory that is not one, lacks the commit, and KeyError when the commit
-    lacks the file."""
-    with Repo(str(REPO_ROOT), search_parent_directories=False, expand_vars=False) as repository:
-        repository.git.cat_file("-e", f"{ref}^{{commit}}")
-        data: bytes = repository.commit(ref).tree[rel].data_stream.read()
-        return data
 
 
 def rerun_commit_date(ref: str) -> str | None:
@@ -4831,23 +4814,6 @@ def cover_date_text(ref: str) -> str:
     so a rebuild never carries a stale fixed date (#2458)."""
     date = rerun_commit_date(ref)
     return f"rerun of {date}" if date else f"rerun {ref[:12]}"
-
-
-def extract_committed_figures(folder: Path) -> None:
-    """Write PR #173's maps from its head commit into ``folder``, where the build reads them
-    (#677, #704). `just figure-review-deck` fetches the commit when the clone lacks it."""
-    name, ref = UNMERGED_TABLE1_MAPS
-    for rel in sorted(PR173_MAPS):
-        try:
-            data = committed_blob(ref, rel)
-        except (GitError, KeyError) as error:
-            raise SystemExit(
-                f"cannot read {rel} at {name}'s head {ref[:12]} ({error!r}): fetch it with "
-                f"`git fetch origin {ref}`, as `just figure-review-deck` does"
-            ) from error
-        (folder / rel).parent.mkdir(parents=True, exist_ok=True)
-        (folder / rel).write_bytes(data)
-        COMMITTED_FIGURES[rel] = folder
 
 
 def git_blob_id(path: Path) -> str:
@@ -5245,20 +5211,15 @@ def copy_asset(png: Path, slides_dir: Path, slide: int) -> str:
 
 def mark_unmerged(entry: dict[str, Any]) -> None:
     """A slide whose code was never merged links it at its pull request's head commit and
-    says it is not rerun on main (#614). A figure the pull request committed, as PR #173
-    did the Table 1 maps, is linked and checked there too, with the slide's table and
-    methods."""
+    says it is not rerun on main (#614)."""
     figure = entry.get("figure_file_path", "")
-    unmerged = unmerged_source(entry.get("code_path", ""), figure)
+    unmerged = unmerged_source(entry.get("code_path", ""))
     if unmerged:
         name, ref = unmerged
         entry["code_ref"] = ref
         entry["not_rerun"] = f"{name} at {ref[:12]}"
         if not figure.startswith(UNLINKED_FIGURES):
             entry["link_ref"] = ref
-        if figure in PR173_MAPS:
-            # Its methods give the outline rule, the screen and the numbers the text quotes
-            entry["methods_path"] = entry["evidence_path"] = PR173_METHODS
 
 
 def revision_stamp(row: dict[str, str]) -> str:
@@ -5403,7 +5364,6 @@ def build_deck(
     if trees is None and not allow_unverified:
         raise SystemExit("no git listings to check the slides against; pass --allow-unverified")
     TABLES_READ.clear()
-    COMMITTED_FIGURES.clear()
     metrics = load_rerun_metrics(repo)
     cellulose = load_cellulose_captions(REPO_ROOT)
     metrics["cellulose_statements"] = cellulose["statements"]
@@ -5450,10 +5410,6 @@ def build_deck(
             "re-pin cellulose_decr (just cellulose-decr), or pass --allow-unverified for a review "
             "build."
         )
-    # PR #173's maps, from its head commit (#704)
-    committed = tempfile.TemporaryDirectory(prefix="deck-pr-figures-")
-    extract_committed_figures(Path(committed.name))
-
     # The September decks' manifests are inputs; slide_manifest.tsv itself is now this
     # script's output, so it must not stand in for a missing v1 manifest.
     previous = repo / DECK_DIR / "slides"
@@ -5511,7 +5467,7 @@ def build_deck(
     for r in v2_rows:
         fp = r["figure_file_path"]
         if r.get("deck_section") == "Main":
-            if fp in pruned_prev_main:
+            if fp in pruned_prev_main or fp in UNCITED_FIGURES:
                 continue
             elif fp in demoted_to_appendix_prev_main:
                 demoted_main_figs.append(fp)
@@ -5524,7 +5480,7 @@ def build_deck(
             and fp not in prev_main_figs
             and fp not in demoted_main_figs
         ):
-            if fp in pruned_prev_main:
+            if fp in pruned_prev_main or fp in UNCITED_FIGURES:
                 continue
             elif fp in demoted_to_appendix_prev_main:
                 demoted_main_figs.append(fp)
@@ -5533,10 +5489,14 @@ def build_deck(
 
     prev_appendix_figs: list[str] = []
     for r in v2_rows:
-        if r.get("deck_section") == "Appendix":
+        if r.get("deck_section") == "Appendix" and r["figure_file_path"] not in UNCITED_FIGURES:
             prev_appendix_figs.append(r["figure_file_path"])
     for r in v1_rows:
-        if r.get("deck_section") == "Appendix" and r["figure_file_path"] not in prev_appendix_figs:
+        if (
+            r.get("deck_section") == "Appendix"
+            and r["figure_file_path"] not in prev_appendix_figs
+            and r["figure_file_path"] not in UNCITED_FIGURES
+        ):
             prev_appendix_figs.append(r["figure_file_path"])
 
     def make_prev_entry(fig_path: str, section_override: str) -> dict[str, str]:
@@ -5559,7 +5519,7 @@ def build_deck(
         # A slide whose code was never merged keeps its September figure (#614, #682)
         updated = (
             "not rerun on main"
-            if unmerged_source(base["code_path"], base["figure_file_path"])
+            if unmerged_source(base["code_path"])
             else "updated with fresh rerun data"
         )
         if v1_num != "NA" and v2_num != "NA":
@@ -5612,7 +5572,7 @@ def build_deck(
         ordered_entries.append(item)
         already_included.add(item["figure_file_path"])
 
-    # 2. Deduplicated Previous Main slides (15 canonical Main slides from v1/v2)
+    # 2. Deduplicated Previous Main slides from v1/v2
     for fp in prev_main_figs:
         entry = make_prev_entry(fp, "Main")
         ordered_entries.append(entry)
@@ -5621,7 +5581,7 @@ def build_deck(
         # no appendix either (#2544, #2573)
         already_included.update({fp, entry["figure_file_path"]})
 
-    # 3. Remaining Curated New Main slides (7 slides across Publication Deck, Noel, Ilyas, Jed)
+    # 3. Remaining Curated New Main slides (Publication Deck, Noel, Ilyas, Jed)
     ordered_entries += placed_slides(
         other_new_main_slides, repo, already_included, "curated Main figure"
     )
@@ -5803,7 +5763,7 @@ def build_deck(
             )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
-            # Main may hold other code at the same path, as its shim of PR #173's module
+            # Main may hold different code at the same path
             what = f"{pull}'s {code_rel}" if (REPO_ROOT / code_rel).exists() else code_rel
             shown = (
                 "the figure committed there"
