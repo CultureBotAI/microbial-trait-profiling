@@ -41,7 +41,16 @@ import yaml
 from git import Repo
 from git.exc import GitError
 
+from mtp.figure_provenance import (
+    DECK_SECTIONS,
+    FIGURE_LINKS,
+    RESULT_LINKS,
+    commit_time,
+    dump,
+    verify_provenance,
+)
 from mtp.figure_specificity import guild_specificity
+from mtp.provenance_paths import PortablePaths
 from mtp.quoted_results import (
     CALIBRATION_CRITERIA,
     COVERAGE_ANNOTATION_BASIS,
@@ -195,8 +204,8 @@ PR173_MAPS = frozenset(
 # Plates II's and VII's slides, under the names generate_tufte_plates.py draws them (#2459)
 PLATE2_FIGURE = f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
 PLATE7_FIGURE = f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
-# Figure records whose figure the deck now shows from another path: the records keep
-# the results that cite them (#614).
+# Figures the deck now shows from another path (#614); the plates' former names here
+# stop a plate record that still lists them (#2459).
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
     f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
@@ -204,18 +213,6 @@ RENAMED_FIGURES = {
     f"{PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": PLATE2_FIGURE,
     f"{PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": PLATE7_FIGURE,
 }
-# Figure records whose figure the deck no longer shows and nothing redraws: the record goes,
-# and the results that cite it keep their other slides. The redrawn oxygen-group Sankey is
-# another analysis, so it does not inherit the September combined guild Sankey's results
-# (#2464, #2474).
-RETIRED_FIGURES = frozenset(
-    {
-        "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png",
-        # PR #315's six-trait Sankeys, redrawn in SIX_SANKEYS_DIR (#2471)
-        "data/derived/Sankey_Diagrams/six_trait_sankey_increased.png",
-        "data/derived/Sankey_Diagrams/six_trait_sankey_decreased.png",
-    }
-)
 # What `just guild-sankeys` reads, by its provenance's input name: by default beside the
 # ORA table (#2464, #2476)
 GUILD_SANKEY_INPUT_FILES = {
@@ -242,12 +239,6 @@ def sha256_file(path: Path) -> str:
 
 # The tables the slide text quotes; build_deck checks the committed ones against COMMIT (#637).
 TABLES_READ: set[Path] = set()
-# Appendix candidates byte-identical to a figure the deck shows, and that figure (#586)
-DUPLICATE_OF: dict[str, str] = {}
-# Carried-over slides whose text picks another figure from its table, as the oral-contrast
-# slide picks the heatmap page that draws its cell: the earlier figure and the one shown
-# (#2544). Their provenance records follow the figure shown.
-REDIRECTED_FIGURES: dict[str, str] = {}
 
 
 def read_tsv(path: Path, quoted: bool = True) -> list[dict[str, str]]:
@@ -294,60 +285,6 @@ def taxon_family_text(metrics: dict[str, Any]) -> str:
     if survivors == 0:
         return f"no taxon survives the separate {family}-test family"
     return f"{survivors} of the separate {family}-test taxon family survive BH"
-
-
-def merge_copies(prov_doc: dict[str, Any]) -> None:
-    """Fold the record of a figure that is a byte-identical copy of one the deck shows into
-    that figure's record, so the results citing the copy stay with the figure (#586, #638).
-    A copy whose shown figure has no record of its own becomes that record."""
-    ids = {
-        figure["figure_file_path"]: figure["figure_id"] for figure in prov_doc.get("figures", [])
-    }
-    folded: dict[str, str] = {}
-    for figure in prov_doc.get("figures", []):
-        shown = DUPLICATE_OF.get(figure["figure_file_path"])
-        if not shown:
-            continue
-        if shown in ids:
-            folded[figure["figure_id"]] = ids[shown]
-        else:
-            figure["figure_file_path"] = shown
-            ids[shown] = figure["figure_id"]
-    if not folded:
-        return
-    by_id = {figure["figure_id"]: figure for figure in prov_doc["figures"]}
-    for copy, shown_id in folded.items():
-        shown_record = by_id[shown_id]
-        merged = [
-            *(shown_record.get("statistical_result_ids") or []),
-            *(by_id[copy].get("statistical_result_ids") or []),
-        ]
-        shown_record["statistical_result_ids"] = list(dict.fromkeys(merged))
-    prov_doc["figures"] = [f for f in prov_doc["figures"] if f["figure_id"] not in folded]
-    for result in prov_doc.get("statistical_results", []):
-        cited = result.get("figure_ids") or []
-        result["figure_ids"] = list(dict.fromkeys(folded.get(fid, fid) for fid in cited))
-
-
-def stale_figure_ids(prov_doc: Mapping[str, Any], in_deck: set[str]) -> list[str]:
-    """Figure ids that statistical results cite but whose figures are not in the deck.
-
-    Renumbering would otherwise attach those results to whichever figure takes the old
-    id's slide number (#638).
-    """
-    kept = {
-        rec["figure_id"]
-        for rec in prov_doc.get("figures", [])
-        if rec["figure_file_path"] in in_deck
-    }
-    return sorted(
-        {
-            fid
-            for result in prov_doc.get("statistical_results", [])
-            for fid in result.get("figure_ids") or []
-            if fid not in kept
-        }
-    )
 
 
 def cited_refs() -> list[str]:
@@ -2188,14 +2125,14 @@ def moved_figure(row: dict[str, str]) -> None:
 
 
 def redirect_figure(entry: Mapping[str, str], september: str, repo: Path) -> None:
-    """Record that a carried-over slide shows another figure than its September one, which
-    must exist in the input root, so its provenance record follows (#2544)."""
+    """Stop when a carried-over slide shows another figure than its September one and that
+    figure is not in the input root (#2544). Its provenance record is built from the figure
+    shown, like every other (#2594)."""
     shown = entry["figure_file_path"]
     if shown == september:
         return
     if not (figure_root(repo, shown) / shown).exists():
         raise FileNotFoundError(f"missing {shown}, which the slide of {september} now shows")
-    REDIRECTED_FIGURES[september] = shown
 
 
 def update_previous_slide_text(
@@ -3649,7 +3586,6 @@ def get_remaining_appendix_slides(
             continue
         digest = sha256_file(png_path)
         if digest in shown:
-            DUPLICATE_OF[rel] = shown[digest]
             continue
         # The full oral heatmap is a Main slide, so any number of its pages is redundant (#641)
         if re.search(r"/oral_six_trait_heatmap_page_\d+\.png$", rel):
@@ -4387,6 +4323,11 @@ def plate_provenance(rec: dict[str, Any], methods_path: str, inputs: Mapping[str
 
 
 STEP_IDS = frozenset(step["step_id"] for step in PIPELINE_STEPS)
+# The ORA Sankeys (slides 44-46) read the ORA table, which the binary profiles feed: their
+# records named only the shared steps 01-05, the two ORA recipes and no methods (#2594)
+SANKEY_STEPS = (*UPSTREAM_STEPS, "step_06_study_trait_profiles_ora", "step_11_arm2_ora_analysis")
+SANKEY_UPSTREAM_COMMANDS = (*UPSTREAM_COMMANDS, "just study-trait-profiles-ora")
+ORA_METHODS = "methods/ora_enrichment.md"
 
 
 def drawn_provenance(
@@ -4422,8 +4363,10 @@ def drawn_provenance(
         # The recipe takes the ORA table's path, so it is not one the Justfile maps (#2475);
         # the inputs carry the hashes the figures were drawn from, so a changed one is
         # reported (#2476)
-        rec["command_series"] = list(GUILD_SANKEY_COMMANDS)
+        rec["command_series"] = [*SANKEY_UPSTREAM_COMMANDS, *GUILD_SANKEY_COMMANDS]
         rec["just_recipe"] = GUILD_SANKEY_COMMANDS[-1]
+        rec["pipeline_step_ids"] = list(SANKEY_STEPS)
+        rec["methods_doc_path"] = ORA_METHODS
         drawn_from = guild_sankey_record().get("inputs", {})
         rec["input_data_files"] = list(GUILD_SANKEY_INPUTS)
         rec["input_data_sha256s"] = [
@@ -4432,8 +4375,10 @@ def drawn_provenance(
         ]
     elif row["figure_file_path"].startswith(SIX_SANKEYS_DIR):
         rec["analytical_arm"] = "arm2_ora_enrichment"
-        rec["command_series"] = list(SIX_SANKEY_COMMANDS)
+        rec["command_series"] = [*SANKEY_UPSTREAM_COMMANDS, *SIX_SANKEY_COMMANDS]
         rec["just_recipe"] = SIX_SANKEY_COMMANDS[-1]
+        rec["pipeline_step_ids"] = list(SANKEY_STEPS)
+        rec["methods_doc_path"] = ORA_METHODS
         drawn_from = six_sankey_record().get("inputs", {})
         rec["input_data_files"] = list(GUILD_SANKEY_INPUTS)
         rec["input_data_sha256s"] = [
@@ -5161,46 +5106,75 @@ def verified_links(
     return checked
 
 
-def retire_figure_records(prov_doc: dict[str, Any], source: Path) -> None:
-    """Drop the records of RETIRED_FIGURES and their citations (#2474).
+def refuse_stale_provenance(doc: Mapping[str, Any], record: Path, repo: Path) -> None:
+    """Stop the build when the figure provenance disagrees with the input root's tables:
+    another commit, a date before it, a changed hash, row count, corpus count or statistic
+    (#2594)."""
+    problems = verify_provenance(doc, record, repo, COMMIT, commit_time(REPO_ROOT, COMMIT))
+    if problems:
+        raise SystemExit(
+            f"{record.name} disagrees with the tables under the input root:\n  "
+            + "\n  ".join(problems[:30])
+            + (f"\n  ... and {len(problems) - 30} more" if len(problems) > 30 else "")
+            + "\nWrite it again with `just figure-provenance <input root>` (#2594)."
+        )
 
-    A result that cites only retired figures would be left describing nothing, so it stops
-    the build instead.
+
+def generated_provenance(source: Path, repo: Path) -> dict[str, Any]:
+    """The figure provenance `just figure-provenance` wrote from the input root's tables.
+
+    The 17 October file this replaced was carried over and edited in place, so its commit,
+    corpus counts, hashes and statistics described an earlier run (#2594); a file that
+    disagrees with the tables now stops the build. The figure records and pipeline steps
+    are the deck's, so an earlier build's are dropped, with the results' figure links.
     """
+    if not source.exists():
+        raise FileNotFoundError(
+            f"missing figure provenance {source}; write it with `just figure-provenance` (#2594)"
+        )
+    doc = yaml.safe_load(source.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict):
+        raise SystemExit(f"{source} is not a YAML mapping")
+    refuse_stale_provenance(doc, source, repo)
+    for section in DECK_SECTIONS:
+        doc.pop(section, None)
+    for result in doc.get("statistical_results", []):
+        result[FIGURE_LINKS] = []
+    return doc
+
+
+def link_figures(prov_doc: dict[str, Any]) -> None:
+    """Link each statistical result to the figures that read its source table, whichever of
+    the table's rows they show (#2620), and give a figure drawn from one arm's tables that
+    arm (#2594)."""
     figures = prov_doc.get("figures", [])
-    retired = {f["figure_id"] for f in figures if f["figure_file_path"] in RETIRED_FIGURES}
-    if not retired:
-        return
-    prov_doc["figures"] = [f for f in figures if f["figure_id"] not in retired]
-    orphaned = []
-    for result in prov_doc.get("statistical_results", []):
-        cited = result.get("figure_ids") or []
-        kept = [fid for fid in cited if fid not in retired]
-        if cited and not kept:
-            orphaned.append(str(result.get("result_id")))
-        result["figure_ids"] = kept
-    if orphaned:
-        raise ValueError(
-            f"statistical results {sorted(orphaned)} cite only retired figures "
-            f"({sorted(retired)}). Edit them in {source}, which has no generator."
-        )
+    results = prov_doc.get("statistical_results", [])
+    arms = {
+        artifact["file_path"]: artifact["analytical_arm"]
+        for artifact in prov_doc.get("data_artifacts", [])
+    }
+    for result in results:
+        result[FIGURE_LINKS] = [
+            figure["figure_id"]
+            for figure in figures
+            if result["source_data_file"] in figure.get("input_data_files", [])
+        ]
+    for figure in figures:
+        figure[RESULT_LINKS] = [
+            result["result_id"] for result in results if figure["figure_id"] in result[FIGURE_LINKS]
+        ]
+        drawn_from = {arms[rel] for rel in figure.get("input_data_files", []) if rel in arms}
+        if figure["analytical_arm"] == "cross_arm_synthesis" and len(drawn_from) == 1:
+            figure["analytical_arm"] = drawn_from.pop()
 
 
-def check_results_cite_the_deck(
-    prov_doc: Mapping[str, Any], in_deck: set[str], source: Path
-) -> None:
-    """Refuse statistical results that cite a figure outside the deck (#638)."""
-    stale = stale_figure_ids(prov_doc, in_deck)
-    if stale:
-        results = sorted(
-            str(result.get("result_id"))
-            for result in prov_doc.get("statistical_results", [])
-            if set(result.get("figure_ids") or []) & set(stale)
-        )
-        raise ValueError(
-            f"statistical results {results} cite figures that are not in the deck ({stale}). "
-            f"Edit them in {source}, which has no generator, or restore the figures."
-        )
+def write_figure_provenance(prov_doc: dict[str, Any], path: Path, repo: Path) -> None:
+    """Write the deck's figure provenance, its paths rooted at the input root, after
+    checking it against the input root's tables again (#2594)."""
+    prov_doc["path_basis"] = PortablePaths.create(path, [], root=repo).declaration
+    refuse_stale_provenance(prov_doc, path, repo)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dump(prov_doc), encoding="utf-8")
 
 
 def refreshed_hashes(
@@ -5429,9 +5403,7 @@ def build_deck(
     if trees is None and not allow_unverified:
         raise SystemExit("no git listings to check the slides against; pass --allow-unverified")
     TABLES_READ.clear()
-    DUPLICATE_OF.clear()
     COMMITTED_FIGURES.clear()
-    REDIRECTED_FIGURES.clear()  # a later build would rename another build's records (#2571)
     metrics = load_rerun_metrics(repo)
     cellulose = load_cellulose_captions(REPO_ROOT)
     metrics["cellulose_statements"] = cellulose["statements"]
@@ -5688,22 +5660,7 @@ def build_deck(
     # before anything is written (#637).
     # Every statistical result must stay with the figure it describes (#638).
     prov_source = repo / DECK_DIR / "provenance" / PROVENANCE_NAME
-    if not prov_source.exists():
-        raise FileNotFoundError(f"missing figure provenance {prov_source}")
-    with prov_source.open("r", encoding="utf-8") as f:
-        prov_doc = yaml.safe_load(f)
-    # The moved Table 1 maps keep their records and the results that cite them (#614)
-    for figure in prov_doc.get("figures", []):
-        moved = RENAMED_FIGURES.get(figure["figure_file_path"]) or REDIRECTED_FIGURES.get(
-            figure["figure_file_path"]
-        )
-        if moved:
-            figure["figure_file_path"] = moved
-    retire_figure_records(prov_doc, prov_source)
-    merge_copies(prov_doc)
-    check_results_cite_the_deck(
-        prov_doc, {entry["figure_file_path"] for entry in ordered_entries}, prov_source
-    )
+    prov_doc = generated_provenance(prov_source, repo)
 
     checks = trees or {}
     # Shared metrics feed slide text through several formatters. Unless a slide
@@ -6185,77 +6142,47 @@ def build_deck(
     if review:
         (slides_dir / "selected_figures_v6_review.html").write_text(html_content, encoding="utf-8")
 
-    # Synchronize figure_provenance_and_results.yaml with all 153 manifest_rows;
-    # `just figure-review-deck` then validates it against its LinkML schema.
+    # The figure records, one per manifest row, added to the YAML `just figure-provenance`
+    # wrote; `just figure-review-deck` then validates it against its LinkML schema (#2594).
     prov_yaml_path = provenance_dir / PROVENANCE_NAME
     cellulose_figures = cellulose_record
-    prov_doc["dataset_id"] = "mtp_v6_three_arm_figure_provenance_2026_10_17"
-    prov_doc["title"] = (
-        "Microbial Trait Profiling v6 Complete Three-Arm Figure Provenance & Standardized "
-        "Statistical Results"
-    )
-
-    existing_by_fp = {rec["figure_file_path"]: rec for rec in prov_doc.get("figures", [])}
     recipes = justfile_recipes((REPO_ROOT / "Justfile").read_text(encoding="utf-8"))
     by_code = recipes_by_code(recipes)
     changed_inputs: list[dict[str, str]] = []
-    old_id_to_new_id: dict[str, str] = {}
     new_figures_list = []
 
     for r in manifest_rows:
         s_num = int(r["slide"])
-        new_fid = f"fig_slide_{s_num:03d}"
         fp = r["figure_file_path"]
-        if fp in existing_by_fp:
-            rec = dict(existing_by_fp[fp])
-            old_id_to_new_id[rec["figure_id"]] = new_fid
-            rec["figure_id"] = new_fid
-            rec["slide_number"] = s_num
-            rec["deck_section"] = r["deck_section"]
-            rec["owner"] = r["owner"]
-            rec["tag"] = r["tag"]
-            rec["title"] = r["title"]
-            rec["figure_file_path"] = fp
-            rec["figure_sha256"] = r["figure_sha256"]
-            rec["slide_asset_path"] = f"data/derived/figure_review_2026-09-21/slides/{r['asset']}"
-            rec["takeaway"] = r["takeaway"]
-            rec["caveat"] = r["caveat"]
-        else:
-            ev_rel = r.get("evidence_path", "")
-            ev_path = figure_root(repo, ev_rel) / ev_rel
-            ev_sha = sha256_file(ev_path) if ev_rel and ev_path.exists() else ""
-            rec = {
-                "figure_id": new_fid,
-                "slide_number": s_num,
-                "deck_section": r["deck_section"],
-                "analytical_arm": "cross_arm_synthesis",
-                "owner": r["owner"],
-                "tag": r["tag"],
-                "title": r["title"],
-                "figure_file_path": fp,
-                "figure_sha256": r["figure_sha256"],
-                "slide_asset_path": f"data/derived/figure_review_2026-09-21/slides/{r['asset']}",
-                "generator_script_path": r["code_path"],
-                "just_recipe": f"uv run python {r['code_path']}",
-                "command_series": [*UPSTREAM_COMMANDS, f"uv run python {r['code_path']}"],
-                "pipeline_step_ids": list(UPSTREAM_STEPS),
-                "upstream_raw_inputs": ["data/raw/full_dump.csv", *KG_INPUTS],
-                "input_data_files": [ev_rel] if ev_rel else [],
-                "input_data_sha256s": [ev_sha] if ev_sha else [],
-                "methods_doc_path": r.get("methods_path", ""),
-                "takeaway": r["takeaway"],
-                "caveat": r["caveat"],
-                "v1_slide_number": r.get("v1_slide", "NA"),
-                "v2_slide_number": r.get("v2_slide", "NA"),
-                "statistical_result_ids": [],
-            }
-        # The source YAML placed the KG files under data/raw, which holds none (#609), and
-        # described the upstream recipes with a nonexistent mtp.cli (#621).
-        rec["upstream_raw_inputs"] = [
-            path.replace("data/raw/merged-kg_", "data/kg-microbe/merged-kg_")
-            for path in rec.get("upstream_raw_inputs", [])
-        ]
-        rec["command_series"] = current_commands(rec.get("command_series", []))
+        ev_rel = r.get("evidence_path", "")
+        ev_path = figure_root(repo, ev_rel) / ev_rel
+        ev_sha = sha256_file(ev_path) if ev_rel and ev_path.exists() else ""
+        rec: dict[str, Any] = {
+            "figure_id": f"fig_slide_{s_num:03d}",
+            "slide_number": s_num,
+            "deck_section": r["deck_section"],
+            "analytical_arm": "cross_arm_synthesis",
+            "owner": r["owner"],
+            "tag": r["tag"],
+            "title": r["title"],
+            "figure_file_path": fp,
+            "figure_sha256": r["figure_sha256"],
+            "slide_asset_path": f"{DECK_DIR.as_posix()}/slides/{r['asset']}",
+            "generator_script_path": r["code_path"],
+            "just_recipe": f"uv run python {r['code_path']}",
+            "command_series": [*UPSTREAM_COMMANDS, f"uv run python {r['code_path']}"],
+            "pipeline_step_ids": list(UPSTREAM_STEPS),
+            "upstream_raw_inputs": ["data/raw/full_dump.csv", *KG_INPUTS],
+            "input_data_files": [ev_rel] if ev_rel else [],
+            "input_data_sha256s": [ev_sha] if ev_sha else [],
+            "methods_doc_path": r.get("methods_path", ""),
+            "takeaway": r["takeaway"],
+            "caveat": r["caveat"],
+            "v1_slide_number": r.get("v1_slide", "NA"),
+            "v2_slide_number": r.get("v2_slide", "NA"),
+            RESULT_LINKS: [],
+        }
+        rec["command_series"] = current_commands(rec["command_series"])
         if fp.startswith(PLATES_DIR):
             plate_provenance(
                 rec,
@@ -6282,13 +6209,8 @@ def build_deck(
 
     prov_doc["figures"] = new_figures_list
     prov_doc["pipeline_steps"] = pipeline_steps()
-    for stat_rec in prov_doc.get("statistical_results", []):
-        if "figure_ids" in stat_rec and isinstance(stat_rec["figure_ids"], list):
-            stat_rec["figure_ids"] = [old_id_to_new_id[fid] for fid in stat_rec["figure_ids"]]
-
-    provenance_dir.mkdir(parents=True, exist_ok=True)
-    with prov_yaml_path.open("w", encoding="utf-8") as f:
-        yaml.safe_dump(prov_doc, f, sort_keys=False, allow_unicode=True, width=120)
+    link_figures(prov_doc)
+    write_figure_provenance(prov_doc, prov_yaml_path, repo)
 
     validation: dict[str, Any] = {
         "version": "v6",
@@ -6310,6 +6232,8 @@ def build_deck(
         # Slides shown as the SVG their generator drew; the others show their PNG (#661)
         "vector_slides": sum(r["asset"].startswith("assets_svg/") for r in manifest_rows),
         "provenance_yaml_written": prov_yaml_path.exists(),
+        # Its commit, date, hashes, counts and statistics agree with the input root (#2594)
+        "provenance_content_verified": True,
         "outputs": {
             # Relative to this file's folder: no absolute local path (#2543)
             "manifest_v6": "slide_manifest_v6.tsv",
@@ -6376,9 +6300,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Print the revisions whose files the slides link or quote, one per line, and exit.",
     )
+    parser.add_argument(
+        "--print-commit",
+        action="store_true",
+        help="Print the deck's pinned commit, which the slides cite and `just "
+        "figure-provenance` records as git_commit (#2594, #2621), and exit.",
+    )
     args = parser.parse_args(argv)
     if args.print_refs:
         print("\n".join(cited_refs()))
+        return 0
+    if args.print_commit:
+        print(COMMIT)
         return 0
     repo = args.input_root.resolve()
     existing = [
