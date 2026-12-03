@@ -52,6 +52,7 @@ def _stats(stratum: str, q: tuple[str, str, str]) -> list[dict[str, Any]]:
             "study_q_value": q_value,
             "study_test_status": "tested",
             "correction_method": "BH",
+            "correction_family_size": sum(value != "NA" for value in q),
             "mean_increased_minus_decreased": 0.1,
             "t_statistic": 1.5,
             "p_value": 0.01,
@@ -356,7 +357,17 @@ def test_statistical_results_take_family_sizes_from_the_data(
     assert families["table1_six_fractions"][0]["trait_curie"] == T1
     (ratio,) = families["arm3_table1_pairwise_log_ratios"]
     assert (ratio["trait_curie"], ratio["reference_trait_curie"]) == (T1, T2)
-    assert all(r["figure_ids"] == [] for r in results)
+    assert all(r["figures_reading_source_table"] == [] for r in results)
+    # One label per trait id, the screen's; each table's own label is kept beside it (#2622)
+    labels: dict[str, set[str]] = {}
+    for result in results:
+        labels.setdefault(result["trait_curie"], set()).add(result["trait_label"])
+    assert labels == {T1: {f"label {T1}"}, T2: {f"label {T2}"}, T3: {f"label {T3}"}}
+    assert ratio["trait_label"] == f"label {T1}"
+    assert ratio["source_trait_label"] == "facultatively_aerobic"
+    assert ratio["reference_trait_label"] == f"label {T2}"
+    assert ratio["source_reference_trait_label"] == "cellulose_catabolic_process"
+    assert "source_trait_label" not in families["arm2_global_profile_x_trait_enrichment"][0]
 
 
 def test_three_arm_rows_cover_every_screened_trait(run: tuple[Path, str, Path]) -> None:
@@ -371,6 +382,28 @@ def test_three_arm_rows_cover_every_screened_trait(run: tuple[Path, str, Path]) 
     # Not in Table 1 and Arm 1 q 0.2: Plate VII does not draw it
     assert rows[T3]["three_arm_status_summary"] == "not_selected"
     assert rows[T3]["arm2_net_ora_direction"] == "decreased"
+
+
+def test_git_branch_comes_from_git(run: tuple[Path, str, Path]) -> None:
+    root, commit, output = run
+    repo = Repo(root)
+    assert _write(root, commit, output)["git_branch"] == repo.active_branch.name
+    repo.git.checkout(commit, detach=True)
+    repo.git.branch("-m", repo.heads[0].name, "work")
+    assert fp.branch_of(root, commit) == "work"
+    repo.git.branch("main", commit)
+    assert fp.branch_of(root, commit) == "main"
+    repo.git.branch("-D", "main", "work")
+    assert fp.branch_of(root, commit) == "detached"
+
+
+def test_arm1_family_size_must_match_its_column(run: tuple[Path, str, Path]) -> None:
+    root, _, _ = run
+    rows = _stats("pooled", ("0.01", "0.04", "0.2"))
+    rows[0]["correction_family_size"] = 9
+    _tsv(root, fp.POOLED, rows)
+    with pytest.raises(ValueError, match="correction_family_size"):
+        fp.statistical_results(root)
 
 
 def test_written_yaml_matches_the_committed_schema(run: tuple[Path, str, Path]) -> None:
@@ -392,8 +425,14 @@ def test_verifier_accepts_a_fresh_file_and_refuses_a_stale_one(
 
     assert problems(doc) == []
     # Figure links are the deck's, so they do not count
-    doc["statistical_results"][0]["figure_ids"] = ["fig_slide_004"]
+    doc["statistical_results"][0]["figures_reading_source_table"] = ["fig_slide_004"]
+    assert any("figures_reading_source_table" in p for p in problems(doc))
+    doc["statistical_results"][0]["figures_reading_source_table"] = []
     assert problems(doc) == []
+    twice = [*doc["statistical_results"], doc["statistical_results"][0]]
+    assert any("result_id repeated" in p for p in problems({**doc, "statistical_results": twice}))
+    assert any("title" in p for p in problems({**doc, "title": "Another"}))
+    assert any("git_branch" in p for p in problems({**doc, "git_branch": "elsewhere"}))
     assert any("git_commit" in p for p in problems({**doc, "git_commit": "402ef5c2" * 5}))
     early = (when - timedelta(days=1)).isoformat()
     assert any("predates commit" in p for p in problems({**doc, "generated_at": early}))
@@ -471,13 +510,19 @@ def test_deck_reads_the_generated_file_and_refuses_a_stale_one(
     monkeypatch.setattr(deck, "REPO_ROOT", root)
     _write(root, commit, output)
     doc = yaml.safe_load(output.read_text(encoding="utf-8"))
-    doc["figures"] = [{"figure_id": "fig_slide_099"}]
-    doc["statistical_results"][0]["figure_ids"] = ["fig_slide_099"]
+    # An earlier build's output, with its figure records and consistent links
+    doc["figures"] = [
+        {"figure_id": "fig_slide_099", "input_data_files": [fp.TABLE1_SHIFT]},
+    ]
+    table1 = [r for r in doc["statistical_results"] if r["source_data_file"] == fp.TABLE1_SHIFT]
+    for result in table1:
+        result["figures_reading_source_table"] = ["fig_slide_099"]
+    doc["figures"][0]["input_table_result_ids"] = [r["result_id"] for r in table1]
     output.write_text(yaml.safe_dump(doc), encoding="utf-8")
     loaded = deck.generated_provenance(output, root)
     # An earlier build's figure records and links are dropped
     assert "figures" not in loaded
-    assert all(r["figure_ids"] == [] for r in loaded["statistical_results"])
+    assert all(r["figures_reading_source_table"] == [] for r in loaded["statistical_results"])
     # Figures link the results of the tables they read and take their arm
     loaded["figures"] = [
         {
@@ -494,8 +539,13 @@ def test_deck_reads_the_generated_file_and_refuses_a_stale_one(
     deck.link_figures(loaded)
     screen = [r for r in loaded["statistical_results"] if r["source_data_file"] == fp.SCREEN]
     assert screen
-    assert all(r["figure_ids"] == ["fig_slide_004"] for r in screen)
-    assert loaded["figures"][0]["statistical_result_ids"] == [r["result_id"] for r in screen]
+    # Every result of a table the figure reads, whichever rows it shows (#2620)
+    assert all(r["figures_reading_source_table"] == ["fig_slide_004"] for r in screen)
+    assert loaded["figures"][0]["input_table_result_ids"] == [r["result_id"] for r in screen]
+    assert fp.link_problems(loaded) == []
+    loaded["figures"][1]["input_table_result_ids"] = [screen[0]["result_id"]]
+    assert fp.link_problems(loaded) == ["figures fig_slide_005: input_table_result_ids"]
+    loaded["figures"][1]["input_table_result_ids"] = []
     assert loaded["figures"][0]["analytical_arm"] == "arm3_sign_and_logratio"
     assert loaded["figures"][1]["analytical_arm"] == "cross_arm_synthesis"
     # The deck's copy, written outside the input root, needs the root supplied

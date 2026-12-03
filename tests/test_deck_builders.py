@@ -956,19 +956,6 @@ def test_gitignored_outputs_are_not_checked_against_a_revision() -> None:
     assert deck.committed("data/derived/x.tsv", {"data/derived/x.tsv": "0" * 40})
 
 
-def test_results_must_cite_figures_in_the_deck() -> None:
-    """A dropped figure's results were re-attached to the next figure's slide (#638)."""
-    doc = {
-        "figures": [
-            {"figure_id": "fig_slide_004", "figure_file_path": "a.png"},
-            {"figure_id": "fig_slide_005", "figure_file_path": "b.png"},
-        ],
-        "statistical_results": [{"figure_ids": ["fig_slide_004"]}, {"figure_ids": []}],
-    }
-    assert deck.stale_figure_ids(doc, {"a.png", "b.png"}) == []
-    assert deck.stale_figure_ids(doc, {"b.png"}) == ["fig_slide_004"]
-
-
 def test_unverified_slides_say_so() -> None:
     row = {"figure_file_path": "trait-visualization/x.png", "commit": deck.COMMIT}
     assert deck.revision_stamp({**row, "unverified": "x.png: differs"}).endswith("NOT VERIFIED")
@@ -1422,16 +1409,6 @@ def test_files_that_differ_stop_the_build_unless_it_is_a_review() -> None:
     assert deck.refuse_or_review(["x.png: differs"], allow_unverified=True) == [
         "1 files differ from the revision their slides cite"
     ]
-
-
-def test_stale_results_are_named(tmp_path: Path) -> None:
-    doc = {
-        "figures": [{"figure_id": "fig_slide_004", "figure_file_path": "a.png"}],
-        "statistical_results": [{"result_id": "res_1", "figure_ids": ["fig_slide_004"]}],
-    }
-    deck.check_results_cite_the_deck(doc, {"a.png"}, tmp_path / "p.yaml")
-    with pytest.raises(ValueError, match=r"res_1.*fig_slide_004.*p\.yaml"):
-        deck.check_results_cite_the_deck(doc, set(), tmp_path / "p.yaml")
 
 
 def test_a_missing_curated_figure_stops_the_build(tmp_path: Path) -> None:
@@ -6885,12 +6862,9 @@ def test_contributor_slide_states_the_generator_cut(monkeypatch: pytest.MonkeyPa
         deck.contributors_heatmap_text(metrics)
 
 
-def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(tmp_path: Path) -> None:
     """The slide showed heatmap page 4, which has no oral/dental row; the table places the cell
     on page 5 (#2544)."""
-    monkeypatch.setattr(deck, "REDIRECTED_FIGURES", {})
     metrics = _inherited_metrics()
     figure = deck.SEPTEMBER_ORAL_PAGE
     row, _ = _carried_over(figure, metrics)
@@ -6901,22 +6875,9 @@ def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(
     shown.parent.mkdir(parents=True)
     shown.write_bytes(b"page 5")
     deck.redirect_figure(row, figure, tmp_path)
-    assert {figure: row["figure_file_path"]} == deck.REDIRECTED_FIGURES
     undrawn = metrics["contrasts"][-1] | {"heatmap_page": "NA"}
     with pytest.raises(ValueError, match="no heatmap page"):
         deck.oral_contrast_text({**metrics, "contrasts": [*metrics["contrasts"][:-1], undrawn]})
-
-
-def test_build_deck_forgets_an_earlier_build_s_redirects(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """REDIRECTED_FIGURES outlived a build, so a later build renamed records it did not
-    redirect (#2571)."""
-    earlier = {"page_04.png": "page_05.png"}
-    monkeypatch.setattr(deck, "REDIRECTED_FIGURES", earlier)
-    with pytest.raises(FileNotFoundError):
-        deck.build_deck(tmp_path / "empty", tmp_path / "slides", tmp_path / "prov", trees={})
-    assert earlier == {}
 
 
 def test_carried_over_slide_text_stops_on_a_missing_table_row() -> None:

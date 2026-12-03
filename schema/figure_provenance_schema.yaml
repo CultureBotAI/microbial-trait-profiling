@@ -100,9 +100,13 @@ classes:
         required: true
       git_commit:
         required: true
-        description: Exact Git commit SHA on main from which all data and figures were generated.
+        description: >-
+          The slide deck's pinned commit (build_slide_deck.py COMMIT), which the
+          slides cite. It may postdate the run that wrote the tables; the file is
+          regenerated whenever the pin moves (#2621).
       git_branch:
         required: true
+        description: The branch git finds for git_commit (the input root's branch, or a local branch holding the commit).
       generated_at:
         required: true
         description: ISO-8601 date/timestamp of provenance generation.
@@ -430,10 +434,12 @@ classes:
         description: Slide number in v1 deck if present, else NA.
       v2_slide_number:
         description: Slide number in v2 deck if present, else NA.
-      statistical_result_ids:
+      input_table_result_ids:
         range: string
         multivalued: true
-        description: IDs of FigureStatisticalResultRecord items presented or cited in this figure.
+        description: >-
+          IDs of FigureStatisticalResultRecord items re-read from a table in this
+          figure's input_data_files. The figure may show only some of them (#2620).
 
   FigureStatisticalResultRecord:
     description: >-
@@ -446,10 +452,12 @@ classes:
       result_id:
         identifier: true
         required: true
-      figure_ids:
+      figures_reading_source_table:
         range: string
         multivalued: true
-        description: FigureProvenanceRecord IDs that display or cite this statistical result.
+        description: >-
+          FigureProvenanceRecord IDs whose input_data_files include this result's
+          source_data_file; a figure may show only some of that table's rows (#2620).
       analytical_arm:
         range: AnalyticalArmEnum
         required: true
@@ -475,10 +483,15 @@ classes:
         description: Primary trait CURIE or identifier.
       trait_label:
         required: true
+        description: The trait screen's label for trait_curie, one label per trait id (#2622).
+      source_trait_label:
+        description: The label the source table records for this row, kept as recorded (#1250, #2300).
       reference_trait_curie:
         description: Denominator trait CURIE for pairwise log-ratio tests or comparator guild.
       reference_trait_label:
         description: Denominator trait label for pairwise log-ratio tests or comparator guild.
+      source_reference_trait_label:
+        description: The denominator label the source table records, kept as recorded.
       direction:
         range: DirectionEnum
         required: true

@@ -89,7 +89,6 @@ def run_build_with_entries(
     guards = {}
     for name in (
         "refuse_or_review",
-        "check_results_cite_the_deck",
         "verified_links",
         "placed_slides",
         "check_slides",

@@ -41,7 +41,14 @@ import yaml
 from git import Repo
 from git.exc import GitError
 
-from mtp.figure_provenance import DECK_SECTIONS, commit_time, dump, verify_provenance
+from mtp.figure_provenance import (
+    DECK_SECTIONS,
+    FIGURE_LINKS,
+    RESULT_LINKS,
+    commit_time,
+    dump,
+    verify_provenance,
+)
 from mtp.figure_specificity import guild_specificity
 from mtp.provenance_paths import PortablePaths
 from mtp.quoted_results import (
@@ -232,10 +239,6 @@ def sha256_file(path: Path) -> str:
 
 # The tables the slide text quotes; build_deck checks the committed ones against COMMIT (#637).
 TABLES_READ: set[Path] = set()
-# Carried-over slides whose text picks another figure from its table, as the oral-contrast
-# slide picks the heatmap page that draws its cell: the earlier figure and the one shown
-# (#2544). Their provenance records follow the figure shown.
-REDIRECTED_FIGURES: dict[str, str] = {}
 
 
 def read_tsv(path: Path, quoted: bool = True) -> list[dict[str, str]]:
@@ -282,27 +285,6 @@ def taxon_family_text(metrics: dict[str, Any]) -> str:
     if survivors == 0:
         return f"no taxon survives the separate {family}-test family"
     return f"{survivors} of the separate {family}-test taxon family survive BH"
-
-
-def stale_figure_ids(prov_doc: Mapping[str, Any], in_deck: set[str]) -> list[str]:
-    """Figure ids that statistical results cite but whose figures are not in the deck.
-
-    Renumbering would otherwise attach those results to whichever figure takes the old
-    id's slide number (#638).
-    """
-    kept = {
-        rec["figure_id"]
-        for rec in prov_doc.get("figures", [])
-        if rec["figure_file_path"] in in_deck
-    }
-    return sorted(
-        {
-            fid
-            for result in prov_doc.get("statistical_results", [])
-            for fid in result.get("figure_ids") or []
-            if fid not in kept
-        }
-    )
 
 
 def cited_refs() -> list[str]:
@@ -2143,14 +2125,14 @@ def moved_figure(row: dict[str, str]) -> None:
 
 
 def redirect_figure(entry: Mapping[str, str], september: str, repo: Path) -> None:
-    """Record that a carried-over slide shows another figure than its September one, which
-    must exist in the input root, so its provenance record follows (#2544)."""
+    """Stop when a carried-over slide shows another figure than its September one and that
+    figure is not in the input root (#2544). Its provenance record is built from the figure
+    shown, like every other (#2594)."""
     shown = entry["figure_file_path"]
     if shown == september:
         return
     if not (figure_root(repo, shown) / shown).exists():
         raise FileNotFoundError(f"missing {shown}, which the slide of {september} now shows")
-    REDIRECTED_FIGURES[september] = shown
 
 
 def update_previous_slide_text(
@@ -5124,23 +5106,6 @@ def verified_links(
     return checked
 
 
-def check_results_cite_the_deck(
-    prov_doc: Mapping[str, Any], in_deck: set[str], source: Path
-) -> None:
-    """Refuse statistical results that cite a figure outside the deck (#638)."""
-    stale = stale_figure_ids(prov_doc, in_deck)
-    if stale:
-        results = sorted(
-            str(result.get("result_id"))
-            for result in prov_doc.get("statistical_results", [])
-            if set(result.get("figure_ids") or []) & set(stale)
-        )
-        raise ValueError(
-            f"statistical results {results} cite figures that are not in the deck ({stale}), "
-            f"from {source}."
-        )
-
-
 def refuse_stale_provenance(doc: Mapping[str, Any], record: Path, repo: Path) -> None:
     """Stop the build when the figure provenance disagrees with the input root's tables:
     another commit, a date before it, a changed hash, row count, corpus count or statistic
@@ -5174,13 +5139,14 @@ def generated_provenance(source: Path, repo: Path) -> dict[str, Any]:
     for section in DECK_SECTIONS:
         doc.pop(section, None)
     for result in doc.get("statistical_results", []):
-        result["figure_ids"] = []
+        result[FIGURE_LINKS] = []
     return doc
 
 
 def link_figures(prov_doc: dict[str, Any]) -> None:
-    """Link each statistical result to the figures drawn from its source table, and give a
-    figure drawn from one arm's tables that arm (#2594)."""
+    """Link each statistical result to the figures that read its source table, whichever of
+    the table's rows they show (#2620), and give a figure drawn from one arm's tables that
+    arm (#2594)."""
     figures = prov_doc.get("figures", [])
     results = prov_doc.get("statistical_results", [])
     arms = {
@@ -5188,14 +5154,14 @@ def link_figures(prov_doc: dict[str, Any]) -> None:
         for artifact in prov_doc.get("data_artifacts", [])
     }
     for result in results:
-        result["figure_ids"] = [
+        result[FIGURE_LINKS] = [
             figure["figure_id"]
             for figure in figures
             if result["source_data_file"] in figure.get("input_data_files", [])
         ]
     for figure in figures:
-        figure["statistical_result_ids"] = [
-            result["result_id"] for result in results if figure["figure_id"] in result["figure_ids"]
+        figure[RESULT_LINKS] = [
+            result["result_id"] for result in results if figure["figure_id"] in result[FIGURE_LINKS]
         ]
         drawn_from = {arms[rel] for rel in figure.get("input_data_files", []) if rel in arms}
         if figure["analytical_arm"] == "cross_arm_synthesis" and len(drawn_from) == 1:
@@ -5438,7 +5404,6 @@ def build_deck(
         raise SystemExit("no git listings to check the slides against; pass --allow-unverified")
     TABLES_READ.clear()
     COMMITTED_FIGURES.clear()
-    REDIRECTED_FIGURES.clear()  # a later build would rename another build's records (#2571)
     metrics = load_rerun_metrics(repo)
     cellulose = load_cellulose_captions(REPO_ROOT)
     metrics["cellulose_statements"] = cellulose["statements"]
@@ -6215,7 +6180,7 @@ def build_deck(
             "caveat": r["caveat"],
             "v1_slide_number": r.get("v1_slide", "NA"),
             "v2_slide_number": r.get("v2_slide", "NA"),
-            "statistical_result_ids": [],
+            RESULT_LINKS: [],
         }
         rec["command_series"] = current_commands(rec["command_series"])
         if fp.startswith(PLATES_DIR):
@@ -6245,9 +6210,6 @@ def build_deck(
     prov_doc["figures"] = new_figures_list
     prov_doc["pipeline_steps"] = pipeline_steps()
     link_figures(prov_doc)
-    check_results_cite_the_deck(
-        prov_doc, {entry["figure_file_path"] for entry in ordered_entries}, prov_source
-    )
     write_figure_provenance(prov_doc, prov_yaml_path, repo)
 
     validation: dict[str, Any] = {
@@ -6341,8 +6303,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--print-commit",
         action="store_true",
-        help="Print the rerun commit the slides cite, which `just figure-provenance` records "
-        "(#2594), and exit.",
+        help="Print the deck's pinned commit, which the slides cite and `just "
+        "figure-provenance` records as git_commit (#2594, #2621), and exit.",
     )
     args = parser.parse_args(argv)
     if args.print_refs:

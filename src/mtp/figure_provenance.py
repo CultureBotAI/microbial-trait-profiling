@@ -16,7 +16,14 @@ Selection rules (declared here, not inherited from an older file):
 - Arm 2 ORA enrichment and depletion: every ranked trait.
 - Arm 3: the six Table 1 sign tests, screen traits with BH q <= 0.05, the 15 log-ratios.
 
-Family sizes are counted from the source tables or read from their family-size columns.
+Family sizes are read from the tables' family-size columns (checked against the rows where
+there is one) or counted from the tables; the ORA families from the tables' test totals.
+Every result is named by the screen's label for its trait id, one label per trait; the
+source table's own label is kept as source_trait_label (#2622).
+
+git_commit is the deck's pinned COMMIT (``build_slide_deck.py --print-commit``), the commit
+the deck cites, which may postdate the run that wrote the tables; regenerate the YAML
+whenever the pin moves (#2621).
 Paths are relative to the input root (``path_basis``, mtp.provenance_paths).
 """
 
@@ -35,6 +42,7 @@ from typing import Any
 
 import yaml
 from git import Repo
+from git.exc import GitError
 from linkml.validator import validate
 
 from mtp.paths import REPO_ROOT, file_sha256
@@ -408,6 +416,12 @@ def arm1_study_tests(root: Path, rel: str, stratum: str) -> list[dict[str, Any]]
     """Study-level paired t-tests passing study q <= 0.05 in one stratum table."""
     rows = read_table(root, rel)
     tested = [row for row in rows if number(row.get("study_q_value")) is not None]
+    sizes = {row["correction_family_size"] for row in rows}
+    if sizes != {str(len(tested))}:
+        raise ValueError(
+            f"{rel} records correction_family_size {sorted(sizes)}, but {len(tested)} traits "
+            "have a study q-value"
+        )
     pooled = stratum == "pooled"
     chosen = sorted(
         (row for row in tested if (number(row["study_q_value"]) or 1.0) <= ALPHA),
@@ -448,7 +462,7 @@ def arm1_study_tests(root: Path, rel: str, stratum: str) -> list[dict[str, Any]]
                     "family_size": len(tested),
                     **passes(q),
                     "source_data_file": rel,
-                    "figure_ids": [],
+                    "figures_reading_source_table": [],
                 }
             )
         )
@@ -502,7 +516,7 @@ def arm1_direction_contrasts(root: Path) -> list[dict[str, Any]]:
                         "family_size": len(family),
                         **passes(q),
                         "source_data_file": CONTRASTS,
-                        "figure_ids": [],
+                        "figures_reading_source_table": [],
                     }
                 )
             )
@@ -556,7 +570,7 @@ def arm1_fecal_condition_tests(root: Path) -> list[dict[str, Any]]:
                     "family_size": int(row["bh_family_size"]),
                     **passes(q),
                     "source_data_file": PD_TESTS,
-                    "figure_ids": [],
+                    "figures_reading_source_table": [],
                 }
             )
         )
@@ -566,7 +580,6 @@ def arm1_fecal_condition_tests(root: Path) -> list[dict[str, Any]]:
 def ora_ranked(root: Path, rel: str, kind: str) -> list[dict[str, Any]]:
     """Every ranked ORA trait; the family is every test the run performed."""
     header = table_header(root, rel)
-    labels = {trait: row["trait_label"] for trait, row in screen_terms(root)[0].items()}
     family_size = int(header["Total-Tests-Performed"])
     testable = int(header["Total-Testable-Profiles"])
     rows = read_table(root, rel)
@@ -586,7 +599,8 @@ def ora_ranked(root: Path, rel: str, kind: str) -> list[dict[str, Any]]:
                     "stratum_label": f"All {testable:,} testable human profiles",
                     "feature_type": "trait",
                     "trait_curie": row["trait"],
-                    "trait_label": labels.get(row["trait"], row["trait"]),
+                    # The ranked table names no label; statistical_results adds the screen's
+                    "trait_label": None,
                     "direction": ORA_DIRECTIONS.get(row["net_direction"], "not_applicable"),
                     "n_profiles": integer(row["n_profiles_tested"]),
                     "n_testable_or_non_tied": integer(row["hit_rows"]),
@@ -604,7 +618,7 @@ def ora_ranked(root: Path, rel: str, kind: str) -> list[dict[str, Any]]:
                     "family_size": family_size,
                     **passes(q),
                     "source_data_file": rel,
-                    "figure_ids": [],
+                    "figures_reading_source_table": [],
                 }
             )
         )
@@ -662,7 +676,7 @@ def sign_test_record(
             "family_size": family_size,
             **passes(q),
             "source_data_file": source,
-            "figure_ids": [],
+            "figures_reading_source_table": [],
         }
     )
 
@@ -754,15 +768,37 @@ def arm3_log_ratios(root: Path) -> list[dict[str, Any]]:
                     "family_size": int(row["family_size"]),
                     **passes(q),
                     "source_data_file": LOG_RATIOS,
-                    "figure_ids": [],
+                    "figures_reading_source_table": [],
                 }
             )
         )
     return results
 
 
+def with_labels(result: Mapping[str, Any], labels: Mapping[str, str]) -> dict[str, Any]:
+    """A result named by one label per trait id, the screen's (#2622); the source table's own
+    label, where it has one, is kept as source_trait_label (#1250, #2300)."""
+    named: dict[str, Any] = {}
+    for key, value in result.items():
+        if key in ("trait_label", "reference_trait_label"):
+            curie = result.get("trait_curie" if key == "trait_label" else "reference_trait_curie")
+            named[key] = labels.get(str(curie), value if value is not None else curie)
+            if value is not None:
+                named[f"source_{key}"] = value
+        else:
+            named[key] = value
+        if key == "trait_curie" and "trait_label" not in result:
+            named["trait_label"] = labels.get(str(value), value)
+    return named
+
+
 def statistical_results(root: Path) -> list[dict[str, Any]]:
     """Every statistical result the YAML records, re-read from its source table."""
+    labels = {trait: row["trait_label"] for trait, row in screen_terms(root)[0].items()}
+    return [with_labels(result, labels) for result in _results(root)]
+
+
+def _results(root: Path) -> list[dict[str, Any]]:
     return [
         *arm1_study_tests(root, POOLED, "pooled"),
         *arm1_study_tests(root, FECES, "Feces"),
@@ -783,8 +819,23 @@ def dataset_id(commit: str) -> str:
     return f"mtp_figure_provenance_{commit[:12]}"
 
 
+def branch_of(root: Path, commit: str) -> str:
+    """The branch the run's commit is on, from git: the input root's checked-out branch;
+    else "main" when main or a remote's main holds the commit, else the first local or
+    remote branch that does; "detached" when none does."""
+    repo = Repo(root, search_parent_directories=True)
+    if not repo.head.is_detached:
+        return repo.active_branch.name
+    listed = repo.git.branch("-a", "--contains", commit, "--format=%(refname:short)").splitlines()
+    # A detached HEAD lists itself as "(HEAD detached at ...)", which is no branch
+    holding = [name.strip() for name in listed if name.strip() and not name.startswith("(")]
+    if any(name == "main" or name.endswith("/main") for name in holding):
+        return "main"
+    return holding[0] if holding else "detached"
+
+
 def build_provenance(
-    root: Path, record: Path, commit: str, generated_at: datetime, branch: str = "main"
+    root: Path, record: Path, commit: str, generated_at: datetime
 ) -> dict[str, Any]:
     """The YAML's content for the run under ``root``, to be written at ``record``."""
     root = root.resolve()
@@ -795,7 +846,7 @@ def build_provenance(
         "dataset_id": dataset_id(commit),
         "title": TITLE,
         "git_commit": commit,
-        "git_branch": branch,
+        "git_branch": branch_of(root, commit),
         "generated_at": generated_at.isoformat(timespec="seconds"),
         "path_basis": paths.declaration,
         "corpus_provenance": corpus_provenance(root),
@@ -816,13 +867,47 @@ def commit_time(repo: Path, commit: str) -> datetime:
     return Repo(repo, search_parent_directories=True).commit(commit).committed_datetime
 
 
+# The deck fills these links; a result and a figure are linked when the figure reads the
+# result's source table, whichever of the table's rows it shows (#2620)
+FIGURE_LINKS = "figures_reading_source_table"
+RESULT_LINKS = "input_table_result_ids"
+
+
+def link_problems(document: Mapping[str, Any]) -> list[str]:
+    """Where the figure records and the results' figure links disagree, both ways."""
+    figures = document.get("figures") or []
+    results = document.get("statistical_results") or []
+    problems = []
+    for result in results:
+        expected = [
+            figure["figure_id"]
+            for figure in figures
+            if result.get("source_data_file") in (figure.get("input_data_files") or [])
+        ]
+        if (result.get(FIGURE_LINKS) or []) != expected:
+            problems.append(f"statistical_results {result.get('result_id')}: {FIGURE_LINKS}")
+    for figure in figures:
+        expected = [
+            result["result_id"]
+            for result in results
+            if figure.get("figure_id") in (result.get(FIGURE_LINKS) or [])
+        ]
+        if (figure.get(RESULT_LINKS) or []) != expected:
+            problems.append(f"figures {figure.get('figure_id')}: {RESULT_LINKS}")
+    return problems
+
+
 def _differences(section: str, recorded: Any, current: Any, key: str) -> list[str]:
     """Records of a list section that differ from disk, by their identifier."""
     if not isinstance(recorded, list):
         return [f"{section}: missing"]
+    ids = [item.get(key) for item in recorded if isinstance(item, Mapping)]
     by_id = {item.get(key): item for item in recorded if isinstance(item, Mapping)}
     expected = {item[key]: item for item in current}
     problems = []
+    repeated = sorted({str(name) for name in ids if ids.count(name) > 1})
+    if repeated:
+        problems.append(f"{section}: {key} repeated, e.g. {repeated[:3]}")
     missing = sorted(set(expected) - set(by_id))
     extra = sorted(str(name) for name in set(by_id) - set(expected))
     if missing:
@@ -830,8 +915,8 @@ def _differences(section: str, recorded: Any, current: Any, key: str) -> list[st
     if extra:
         problems.append(f"{section}: {len(extra)} not produced from disk, e.g. {extra[:3]}")
     for name in sorted(set(expected) & set(by_id)):
-        have = {k: v for k, v in by_id[name].items() if k != "figure_ids"}
-        want = {k: v for k, v in expected[name].items() if k != "figure_ids"}
+        have = {k: v for k, v in by_id[name].items() if k != FIGURE_LINKS}
+        want = {k: v for k, v in expected[name].items() if k != FIGURE_LINKS}
         if have != want:
             fields = sorted(k for k in set(have) | set(want) if have.get(k) != want.get(k))
             problems.append(f"{section} {name}: {', '.join(fields)} differ from disk")
@@ -848,13 +933,30 @@ def verify_provenance(
 ) -> list[str]:
     """Where ``document`` (read from or bound for ``record``) disagrees with disk.
 
-    Beyond the LinkML schema's shape: git_commit is ``commit``; dataset_id is its id;
-    generated_at is a real time between the commit and now; corpus counts, every data
-    artifact's hash, size, rows and columns, every three-arm row and every statistical
-    result equal what this module reads from the tables under ``root`` today.
+    Beyond the LinkML schema's shape: git_commit is ``commit`` (the deck's pinned COMMIT)
+    and dataset_id its id; title is TITLE; git_branch is the branch git finds for the
+    commit; generated_at is a real time between the commit and now; corpus counts, every
+    data artifact's hash, size, rows and columns, every three-arm row and every statistical
+    result equal what this module reads from the tables under ``root`` today, with no
+    identifier repeated; and the figures' and results' links agree.
+
+    What this cannot catch: the content checks rerun the same readers that wrote the file,
+    so they find tables that changed after writing, not a mistake in a reader; at write
+    time only the commit, date, branch and path checks can fail. No table carries a commit
+    stamp, so git_commit is checked against the commit passed in, and generated_at only
+    against that commit's date.
     """
     root = root.resolve()
     problems = []
+    if document.get("title") != TITLE:
+        problems.append(f"title is {document.get('title')!r}, not {TITLE!r}")
+    try:
+        branch = branch_of(root, commit)
+    except (GitError, ValueError) as exc:
+        problems.append(f"git_branch: cannot find {commit[:8]} in git: {exc}")
+    else:
+        if document.get("git_branch") != branch:
+            problems.append(f"git_branch is {document.get('git_branch')!r}, git says {branch!r}")
     if document.get("git_commit") != commit:
         problems.append(f"git_commit is {document.get('git_commit')!r}, not {commit}")
     if document.get("dataset_id") != dataset_id(commit):
@@ -909,6 +1011,7 @@ def verify_provenance(
             "statistical_results", document.get("statistical_results"), results, "result_id"
         )
     )
+    problems.extend(link_problems(document))
     return problems
 
 
@@ -956,7 +1059,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             help="Checkout holding the final run's tables",
         )
         command.add_argument(
-            "--commit", required=True, help="The commit the run's tables come from"
+            "--commit",
+            required=True,
+            help="The deck's pinned commit (scripts/build_slide_deck.py --print-commit), "
+            "which the YAML records as git_commit",
         )
         command.add_argument(
             "--output",
