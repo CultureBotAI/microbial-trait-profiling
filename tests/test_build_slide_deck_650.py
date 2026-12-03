@@ -51,7 +51,6 @@ def run_build_with_entries(
         "cellulose_revision": "test",
         "plate_revision": "test",
         "record_problems": [],
-        "extract_committed_figures": None,
         "cellulose_decr_slides": [],
         "get_remaining_appendix_slides": [],
         "check_coverage_table_sync": None,
