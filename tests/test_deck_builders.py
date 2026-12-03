@@ -2721,19 +2721,45 @@ def test_plate_two_selection_reason_states_the_drawn_rows() -> None:
     assert "plus ? not significant in the pooled" in deck.plate_two_selection_reason(metrics)
 
 
-def test_cover_date_is_the_rerun_commits_date() -> None:
-    """The cover names the cited rerun commit's day, not a fixed date (#2458)."""
+def test_cover_date_is_the_rerun_records_date(tmp_path: Path) -> None:
+    """The cover dates the run by the last commit that changed its record, not by the later
+    commit the deck cites for code and tables (#2458, #2603)."""
+    from git import Actor, Repo
+
+    record = "docs/record.md"
+    who = Actor("Test", "")
+    with Repo.init(tmp_path) as repository:
+        (tmp_path / "docs").mkdir()
+        (tmp_path / record).write_text("run\n")
+        repository.index.add([record])
+        recorded = repository.index.commit(
+            "record", author=who, committer=who, commit_date="Fri, 27 Nov 2026 21:39:17 -0800"
+        ).hexsha
+        (tmp_path / "code.py").write_text("x = 1\n")
+        repository.index.add(["code.py"])
+        cited = repository.index.commit(
+            "later fix", author=who, committer=who, commit_date="Wed, 02 Dec 2026 15:51:07 -0800"
+        ).hexsha
+    assert deck.rerun_record_date(cited, record, tmp_path) == "27 November 2026"
+    assert deck.rerun_record_date(recorded, record, tmp_path) == "27 November 2026"
+    assert deck.cover_date_text(cited, record, tmp_path) == "final rerun recorded 27 November 2026"
+    # No record at the cited commit, or no such commit here: the cover names the record.
+    assert deck.rerun_record_date(cited, "docs/none.md", tmp_path) is None
+    absent = "0" * 40
+    assert deck.rerun_record_date(absent, record, tmp_path) is None
+    assert deck.cover_date_text(absent, record, tmp_path) == "final rerun, record.md"
+
+
+def test_the_deck_cites_the_final_rerun_record() -> None:
+    """RERUN_RECORD is committed at COMMIT, so the cover can date the run by it (#2603)."""
     from git import Repo
 
     with Repo(str(deck.REPO_ROOT), search_parent_directories=False) as repository:
-        head = repository.head.commit
-        expected = f"{head.committed_datetime.day} {head.committed_datetime:%B %Y}"
-        sha = head.hexsha
-    assert deck.rerun_commit_date(sha) == expected
-    assert deck.cover_date_text(sha) == f"rerun of {expected}"
-    absent = "0" * 40
-    assert deck.rerun_commit_date(absent) is None
-    assert deck.cover_date_text(absent) == f"rerun {absent[:12]}"
+        try:
+            repository.commit(deck.COMMIT).tree[deck.RERUN_RECORD]
+        except (GitError, ValueError) as error:
+            pytest.skip(f"no {deck.SHORT_COMMIT} to read here ({error!r})")
+    assert deck.cover_date_text(deck.COMMIT) == "final rerun recorded 27 November 2026"
 
 
 def test_scripts_no_drawing_recipe_runs_are_kept() -> None:

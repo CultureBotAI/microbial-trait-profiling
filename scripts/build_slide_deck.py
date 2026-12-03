@@ -139,12 +139,17 @@ SEPTEMBER_ORA_SUMMARY = {f"data/derived/{stem}.png": rel for stem, rel in ORA_SU
 SEPTEMBER_INFOGRAPHIC = "data/derived/enrichment_infographic.png"
 PROVENANCE_NAME = "figure_provenance_and_results.yaml"
 # The rerun revision on main the deck cites (#2595): the slide text quotes main's tracked
-# tables at this commit, the stamps name it, the code and figure links point at it, the cover
-# dates the rerun by it, and the committed tables a slide quotes must be the files at it
-# (#637). Advance it, with RERUN_COMMIT in scripts/generate_tufte_plates.py, when main's
-# tables change, then redraw the plates (`just figure-review-plates`) and rebuild the deck.
+# tables at this commit, the stamps name it, the code and figure links point at it, and the
+# committed tables a slide quotes must be the files at it (#637). It is not the run's date:
+# the cover dates the run by RERUN_RECORD (#2603). Advance it, with RERUN_COMMIT in
+# scripts/generate_tufte_plates.py, when main's tables change, then redraw the plates
+# (`just figure-review-plates`) and rebuild the deck.
 COMMIT = "701cc44736d20ccf24d1bf714989dc5c8e33be63"
 SHORT_COMMIT = COMMIT[:12]
+# The final rerun's own record. The cover dates the run by the last commit, at COMMIT, that
+# changed it, so advancing COMMIT for later code or table fixes does not move the date
+# (#2603). Point it at the next record when a new final run replaces this one.
+RERUN_RECORD = "docs/reviews/2026-11-27-final-rerun-record.md"
 BRANCH = "main"
 GITHUB_BLOB = f"{REPO_URL}/blob/{COMMIT}"
 # The cover's figure and code links, at COMMIT
@@ -5012,23 +5017,27 @@ def figure_root(repo: Path, rel: str) -> Path:
     )
 
 
-def rerun_commit_date(ref: str) -> str | None:
-    """The committer date of ``ref`` as the cover prints it ("27 November 2026"), or None
-    when this clone lacks the commit (a shallow CI checkout) (#2458)."""
+def rerun_record_date(ref: str, record: str = RERUN_RECORD, root: Path = REPO_ROOT) -> str | None:
+    """The committer date, as the cover prints it ("27 November 2026"), of the last commit
+    at or before ``ref`` that changed the final rerun's record, or None when this clone
+    lacks that history (a shallow CI checkout) or the record (#2458, #2603)."""
     try:
-        with Repo(str(REPO_ROOT), search_parent_directories=False, expand_vars=False) as repository:
+        with Repo(str(root), search_parent_directories=False, expand_vars=False) as repository:
             repository.git.cat_file("-e", f"{ref}^{{commit}}")
-            committed = repository.commit(ref).committed_datetime
+            recorded = next(repository.iter_commits(ref, paths=record, max_count=1), None)
     except GitError:
         return None
+    if recorded is None:
+        return None
+    committed = recorded.committed_datetime
     return f"{committed.day} {committed:%B %Y}"
 
 
-def cover_date_text(ref: str) -> str:
-    """The cover's date: the day the rerun commit the deck cites was made, named as such,
-    so a rebuild never carries a stale fixed date (#2458)."""
-    date = rerun_commit_date(ref)
-    return f"rerun of {date}" if date else f"rerun {ref[:12]}"
+def cover_date_text(ref: str, record: str = RERUN_RECORD, root: Path = REPO_ROOT) -> str:
+    """The cover's date: the day the final rerun was recorded, from its own record, not the
+    later commit the deck cites for code and tables (#2458, #2603)."""
+    date = rerun_record_date(ref, record, root)
+    return f"final rerun recorded {date}" if date else f"final rerun, {Path(record).name}"
 
 
 def git_blob_id(path: Path) -> str:
