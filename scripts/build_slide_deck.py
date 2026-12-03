@@ -118,6 +118,23 @@ SIX_SANKEYS = {
     "inc": f"{SIX_SANKEYS_DIR}six_trait_sankey_increased.png",
     "dec": f"{SIX_SANKEYS_DIR}six_trait_sankey_decreased.png",
 }
+# PR #315's ORA summary infographic and enrichment histograms (manuscript Figures 2B, 4A and
+# 4B), Ilyas's design redrawn into the input root by `just ora-summary-figures` from the same
+# ORA table, by figure stem (#2599)
+ORA_SUMMARY_DIR = "data/derived/ora_summary_figures/"
+ORA_SUMMARY_PROVENANCE = f"{ORA_SUMMARY_DIR}ora_summary_figures_provenance.json"
+ORA_SUMMARY = {
+    stem: f"{ORA_SUMMARY_DIR}{stem}.png"
+    for stem in (
+        "enrichment_infographic",
+        "trait_enrichment_x_histogram",
+        "profile_enrichment_y_histogram",
+    )
+}
+ORA_SUMMARY_INFOGRAPHIC = ORA_SUMMARY["enrichment_infographic"]
+# The September figures PR #315's code drew, which the redrawn ones replace (#2599)
+SEPTEMBER_ORA_SUMMARY = {f"data/derived/{stem}.png": rel for stem, rel in ORA_SUMMARY.items()}
+SEPTEMBER_INFOGRAPHIC = "data/derived/enrichment_infographic.png"
 PROVENANCE_NAME = "figure_provenance_and_results.yaml"
 COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
 SHORT_COMMIT = COMMIT[:12]
@@ -133,13 +150,11 @@ COVER_CODE = "scripts/create_six_shared_trait_cytoscape_heatmaps.py"
 # Figures drawn by code that was never merged into main (#614). Their slides stay, say they
 # are not rerun on main, and link the code at the pull request's head commit, which GitHub
 # keeps as refs/pull/<n>/head after the branch goes.
-UNMERGED_ORA_FIGURES = ("closed PR #315", "d500113ffb367d01de80a750d85c60ef38d30b54")
 TRAIT_MATRIX = Path("data/derived/taxa_trait_matrix.tsv")
 TRAIT_COLUMNS = Path("data/derived/taxa_trait_matrix_columns.tsv")
-UNMERGED_CODE = {
-    "scripts/generate_enrichment_summary.py": UNMERGED_ORA_FIGURES,
-    "scripts/plot_enrichment_histograms.py": UNMERGED_ORA_FIGURES,
-}
+# None is left: PR #315's last two, the ORA summary scripts, were ported to
+# mtp.ora_summary_figures (#2599, #2634)
+UNMERGED_CODE: dict[str, tuple[str, str]] = {}
 # Figures from open PR #148 and closed PR #315 that the paper does not cite: they leave the
 # deck (#2596). The generated provenance links results only to figures in the deck (#2594).
 UNCITED_FIGURES = frozenset(
@@ -302,10 +317,11 @@ def taxon_family_text(metrics: dict[str, Any]) -> str:
     return f"{survivors} of the separate {family}-test taxon family survive BH"
 
 
-def cited_refs() -> list[str]:
+def cited_refs(repo: Path = REPO_ROOT) -> list[str]:
     """The revisions whose committed files the slides link or quote (#637): the rerun,
     the commit that drew the cellulose_decr figures, the ones that drew the plates and the
-    oxygen-group Sankeys (#2464), and the
+    oxygen-group Sankeys (#2464), the one that drew the ORA summary figures in the input root
+    ``repo`` (#2599), and the
     pull requests whose unmerged code drew the slides that are not rerun (#614)."""
     refs = [COMMIT]
     unmerged = [ref for _, ref in UNMERGED_CODE.values()]
@@ -314,6 +330,7 @@ def cited_refs() -> list[str]:
         plate_revision(REPO_ROOT),
         guild_sankey_revision(REPO_ROOT),
         six_sankey_revision(REPO_ROOT),
+        ora_summary_revision(repo),
     )
     for ref in (*drawn, *unmerged):
         if ref and ref not in refs:
@@ -2615,25 +2632,17 @@ def update_previous_slide_text(
     elif fig_path.endswith("pd_trait_contributors_species_family_dot_heatmap.png"):
         title, takeaway, caveat = contributors_heatmap_text(metrics)
 
-    elif fig_path == "data/derived/enrichment_infographic.png":
-        enriched = metrics["ora_enrichment"]
-        inc_hits, dec_hits = metrics["ora_enrichment_sides"]
-        trait_count = int(metrics["trait_count"])
-        ora_profiles = enriched.input_profiles or (2 * int(metrics["pooled_pairs"]))
-        title = f"{enriched.calls:,} ORA enrichment calls describe individual microbial profiles"
-        takeaway = (
-            f"{enriched.calls:,} profile \N{MULTIPLICATION SIGN} trait enrichment calls pass BH "
-            f"q ≤ {enriched.p_threshold} and fold ≥ {enriched.fold} across "
-            f"{enriched.tests:,} testable pairs ({ora_profiles:,} human profiles "
-            f"\N{MULTIPLICATION SIGN} {trait_count:,} traits; "
-            f"{inc_hits:,} inc vs {dec_hits:,} dec)."
-        )
-        caveat = (
-            "Static figure drawn in the September rerun by PR #315's code (showing 66,240 "
-            "calls across 1,480,390 pre-#742 tests; mean 9.63 hits/profile; "
-            "top density: Dental plaque at 224.06 calls/100 samples). Profile ORA is not a paired "
-            "condition test."
-        )
+    elif fig_path == SEPTEMBER_INFOGRAPHIC:
+        # The slide shows the infographic redrawn from the rerun's ORA table, its text from
+        # that figure's provenance; a deck without it stops here (#2599)
+        record = metrics.get("ora_summary_record")
+        if record is None:
+            raise FileNotFoundError(
+                f"missing {ORA_SUMMARY_PROVENANCE} in the input root: the slide of {fig_path} "
+                "shows the figure `just ora-summary-figures` draws (#2599)"
+            )
+        title, takeaway, caveat = ora_summary_text(record, ORA_SUMMARY_INFOGRAPHIC)
+        row.update(ora_summary_fields(record, ORA_SUMMARY_INFOGRAPHIC))
 
     elif fig_path.endswith("table1_traits_direction_shift.png"):
         title, takeaway, caveat = direction_shift_text(metrics)
@@ -3404,11 +3413,9 @@ def check_coverage_table_sync(
         if enriched is not None and getattr(enriched, "input_profiles", None)
         else 2 * pooled_pairs
     )
-    enr_slides = [
-        s for s in slides if s.get("figure_file_path") == "data/derived/enrichment_infographic.png"
-    ]
+    enr_slides = [s for s in slides if s.get("figure_file_path") == ORA_SUMMARY_INFOGRAPHIC]
     if require_enrichment_infographic and not enr_slides:
-        raise ValueError("Missing data/derived/enrichment_infographic.png slide in deck")
+        raise ValueError(f"Missing {ORA_SUMMARY_INFOGRAPHIC} slide in deck")
     for slide in enr_slides:
         expected_enr = (
             f"({ora_profiles:,} human profiles \N{MULTIPLICATION SIGN} {trait_count:,} traits;"
@@ -3418,17 +3425,6 @@ def check_coverage_table_sync(
                 f"enrichment_infographic takeaway out of sync with corpus/trait counts: "
                 f"expected {expected_enr!r} in {slide.get('takeaway')!r}"
             )
-
-
-# The appendix histograms PR #315's scripts/plot_enrichment_histograms.py drew (checked at
-# d500113); not rerun on main (#614)
-PR315_HISTOGRAMS = frozenset(
-    f"data/derived/{name}.png"
-    for name in (
-        "profile_enrichment_y_histogram",
-        "trait_enrichment_x_histogram",
-    )
-)
 
 
 # Coverage-histogram folders under trait-profile-investigation/, with the title suffix
@@ -3506,6 +3502,9 @@ def get_remaining_appendix_slides(
         # PR #315's six-trait Sankeys; SIX_SANKEYS replaces them (#2471)
         "data/derived/Sankey_Diagrams/six_trait_sankey_increased.png",
         "data/derived/Sankey_Diagrams/six_trait_sankey_decreased.png",
+        # PR #315's September copies, which may still sit in the input root: ORA_SUMMARY
+        # replaces them, and no slide shows them (#2599, #2627)
+        *SEPTEMBER_ORA_SUMMARY,
         # Pruned redundant Main figures (consolidated into composite figures or Tufte plates)
         "data/derived/deck_figures/figure1_condition_anatomy_ora_heatmap.png",
         "data/derived/deck_figures/figure2_taxon_calibrated_ora_infographic.png",
@@ -3605,20 +3604,16 @@ def get_remaining_appendix_slides(
         stem = png_path.stem.replace("_", " ").replace("-", " ")
         parent_name = png_path.parent.name
 
-        if rel in PR315_HISTOGRAMS:
-            owner = "Ilyas"
-            code_path = "scripts/plot_enrichment_histograms.py"
-            tag = "Ilyas · Appendix · ORA distribution"
-            title = f"ORA enrichment distribution: {stem}"
-            takeaway = (
-                f"Distribution of taxon-calibrated ORA calls ({png_path.name}), drawn in the "
-                "September rerun by PR #315's code."
-            )
-            caveat = (
-                "Summarizes marginal ORA hit counts across traits, profiles, or conditions; "
-                "not a paired study-level test."
-            )
-            evidence_path = "data/derived/trait_enrichment_results.tsv"
+        extra: dict[str, Any] = {}
+        if rel.startswith(ORA_SUMMARY_DIR):
+            # PR #315's histograms, redrawn from the rerun's ORA table (#2599)
+            record = metrics.get("ora_summary_record")
+            if record is None or rel not in ORA_SUMMARY.values():
+                raise ValueError(f"{rel}: not a figure {ORA_SUMMARY_PROVENANCE} records (#2599)")
+            extra = ora_summary_fields(record, rel)
+            owner, tag, code_path = extra["owner"], extra["tag"], extra["code_path"]
+            title, takeaway, caveat = ora_summary_text(record, rel)
+            evidence_path = extra["evidence_path"]
         elif "/PD-cellulose/" in rel:
             owner = "Jed"
             code_path = "scripts/create_pd_cellulose_analysis.py"
@@ -3825,6 +3820,7 @@ def get_remaining_appendix_slides(
                 "analysis": png_path.stem,
                 "selection_reason": "Included in v3 Appendix after deduplication of "
                 "redundant/superseded views.",
+                **{k: v for k, v in extra.items() if k not in {"figure_file_path", "tag"}},
             }
         )
 
@@ -4375,6 +4371,16 @@ def drawn_provenance(
             f"{rel}:{drawn_from.get(name, {}).get('sha256', '')}"
             for name, rel in GUILD_SANKEY_INPUT_FILES.items()
         ]
+    elif row["figure_file_path"].startswith(ORA_SUMMARY_DIR):
+        rec["analytical_arm"] = "arm2_ora_enrichment"
+        rec["command_series"] = list(ORA_SUMMARY_COMMANDS)
+        rec["just_recipe"] = ORA_SUMMARY_COMMANDS[-1]
+        drawn_from = loaded_ora_summary(row).get("inputs", {})
+        rec["input_data_files"] = list(GUILD_SANKEY_INPUTS)
+        rec["input_data_sha256s"] = [
+            f"{rel}:{drawn_from.get(name, {}).get('sha256', '')}"
+            for name, rel in GUILD_SANKEY_INPUT_FILES.items()
+        ]
     elif row["figure_file_path"].startswith(SIX_SANKEYS_DIR):
         rec["analytical_arm"] = "arm2_ora_enrichment"
         rec["command_series"] = [*SANKEY_UPSTREAM_COMMANDS, *SIX_SANKEY_COMMANDS]
@@ -4679,6 +4685,208 @@ def six_sankey_text(record: Mapping[str, Any] | None, direction: str) -> dict[st
 def six_sankey_revision(repo: Path) -> str | None:
     """The commit that drew the six-trait Sankeys, where their code is linked (#2471)."""
     return recorded_commit(repo / SIX_SANKEYS_PROVENANCE)
+
+
+# What the ORA summary slides' text and checks read from their provenance (#2599)
+ORA_SUMMARY_RECORD_KEYS = (
+    "code_commit",
+    "inputs",
+    "ora_thresholds",
+    "selection",
+    "counts",
+    "top_traits",
+    "outputs",
+)
+ORA_SUMMARY_CODE = "src/mtp/ora_summary_figures.py"
+ORA_SUMMARY_COMMANDS = [
+    "just analyze",
+    f"just ora-summary-figures {GUILD_SANKEY_INPUT} --overwrite",
+]
+ORA_SUMMARY_TAGS = {
+    "enrichment_infographic": "ORA summary infographic",
+    "trait_enrichment_x_histogram": "Trait enrichment frequency",
+    "profile_enrichment_y_histogram": "Taxon-list enrichment depth",
+}
+# The provenance this build read from the input root, for the figure records (#2599)
+ORA_SUMMARY_LOADED: dict[str, Any] = {}
+
+
+def ora_summary_record(repo: Path) -> dict[str, Any]:
+    """The ORA summary figures' provenance in the input root ``repo`` (#2599)."""
+    path = repo / ORA_SUMMARY_PROVENANCE
+    if not path.exists():
+        raise FileNotFoundError(
+            f"missing {path}: draw the figures with `just ora-summary-figures <ORA table> "
+            f"--output-dir <input root>/{ORA_SUMMARY_DIR}` (#2599)"
+        )
+    record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    figures = record.get("counts", {}).get("figures", {})
+    missing = [key for key in ORA_SUMMARY_RECORD_KEYS if key not in record] + [
+        f"counts.figures.{stem}" for stem in ORA_SUMMARY if stem not in figures
+    ]
+    if missing:
+        raise ValueError(
+            f"{path} lacks {missing}: redraw with `just ora-summary-figures <ORA table> "
+            "--overwrite` (#2599)"
+        )
+    ORA_SUMMARY_LOADED.clear()
+    ORA_SUMMARY_LOADED.update(record)
+    return record
+
+
+def loaded_ora_summary(row: Mapping[str, str]) -> Mapping[str, Any]:
+    """The provenance this build read, for the figure record of the slide ``row`` (#2599)."""
+    if not ORA_SUMMARY_LOADED:
+        raise ValueError(f"{row['figure_file_path']}: no {ORA_SUMMARY_PROVENANCE} was read")
+    return ORA_SUMMARY_LOADED
+
+
+def ora_summary_revision(repo: Path) -> str | None:
+    """The commit that drew the ORA summary figures, where their code is linked (#2599)."""
+    return recorded_commit(repo / ORA_SUMMARY_PROVENANCE)
+
+
+def ora_summary_fields(record: Mapping[str, Any], rel: str) -> dict[str, Any]:
+    """What an ORA summary slide shows and links besides its text (#2599): a redrawn Ilyas
+    figure credits both, the design in the caveat and source note (#2495, #2512)."""
+    stem = Path(rel).stem
+    return {
+        "owner": "Ilyas / Marcin",
+        "tag": f"{ORA_SUMMARY_TAGS[stem]}, redrawn from the final rerun",
+        "design_credit": DESIGN_CREDIT_PR315,
+        "figure_file_path": rel,
+        "code_path": ORA_SUMMARY_CODE,
+        "evidence_path": GUILD_SANKEY_INPUT,
+        "code_ref": guild_sankey_commit(record),
+        # The slide text quotes only the figures' provenance (#2492)
+        "quoted_tables": [ORA_SUMMARY_PROVENANCE],
+    }
+
+
+def ora_summary_text(record: Mapping[str, Any], rel: str) -> tuple[str, str, str]:
+    """An ORA summary slide's title, takeaway and caveat, every number from the figure's
+    provenance (#2599). The figures call a profile (one direction of one experiment) a list,
+    as the manuscript does."""
+    c = record["counts"]
+    q, fold = record["ora_thresholds"]["q"], record["ora_thresholds"]["fold"]
+    times = "\N{MULTIPLICATION SIGN}"
+    tested = (
+        f"BH q ≤ {q} and fold ≥ {fold} across {c['tests']:,} testable pairs "
+        f"({c['lists']:,} human profiles {times} {c['traits_tested']:,} traits;"
+    )
+    stem = Path(rel).stem
+    figure = c["figures"][stem]
+    lists_note = "The figure calls a profile, one direction of one experiment, a list."
+    credit = f"Design: {DESIGN_CREDIT_PR315}."
+    plain = "Counts of profile-level ORA calls on reported taxon signatures, not a paired test."
+    if stem == "enrichment_infographic":
+        selection = record["selection"]
+        title = (
+            f"{c['significant_calls']:,} ORA enrichment calls describe individual microbial "
+            "profiles"
+        )
+        takeaway = (
+            f"{c['significant_calls']:,} profile {times} trait enrichment calls pass {tested} "
+            f"{c['calls_inc']:,} inc vs {c['calls_dec']:,} dec); {c['active_lists']:,} profiles "
+            "carry at least one enriched trait."
+        )
+        caveat = (
+            f"Panels: the top {figure['top_traits_drawn']} traits by enriched profiles; the "
+            f"mean enriched traits per profile for the top {figure['conditions_drawn']} of "
+            f"{figure['conditions_qualifying']} BugSigDB conditions with ≥ "
+            f"{selection['min_condition_lists']} profiles "
+            f"({single_study_text(figure['conditions_single_study_drawn'])}) and the top "
+            f"{figure['body_sites_drawn']} of {figure['body_sites_qualifying']} body sites with "
+            f"≥ {selection['min_body_site_lists']}. Profile ORA is not a paired condition test. "
+            f"{lists_note} {credit}"
+        )
+    elif stem == "trait_enrichment_x_histogram":
+        title = (
+            f"{c['active_traits']} of {c['traits_tested']} traits are ORA-enriched in at least "
+            "one profile"
+        )
+        takeaway = (
+            f"{c['significant_calls']:,} profile {times} trait enrichments pass {tested} "
+            f"{c['calls_inc']:,} inc vs {c['calls_dec']:,} dec), binned by each trait's "
+            f"enriched-profile count ({figure['bin_width']} per bin, log scale); the most "
+            f"frequent trait is enriched in {c['max_lists_per_trait']:,} profiles."
+        )
+        caveat = f"{plain} {lists_note} {credit}"
+    else:
+        title = (
+            f"{c['active_lists']:,} of {c['lists']:,} profiles carry at least one ORA-enriched "
+            "trait"
+        )
+        takeaway = (
+            f"Profiles with an enriched trait ({c['active_lists_inc']:,} increased, "
+            f"{c['active_lists_dec']:,} decreased), binned by enriched traits per profile "
+            f"({figure['bin_width']} per bin, log scale); the deepest carries "
+            f"{c['max_traits_per_list']:,} enriched traits. Calls pass {tested} "
+            f"{c['significant_calls']:,} calls)."
+        )
+        caveat = f"{plain} {lists_note} {credit}"
+    return title, takeaway, caveat
+
+
+def single_study_text(count: int) -> str:
+    """How many drawn conditions rest on one study, which the panel notes per row (#2629)."""
+    if count == 0:
+        return "each from at least two studies"
+    return f"{count_word(count).lower()} of them from a single study"
+
+
+def ora_summary_problems(
+    repo: Path, record: Mapping[str, Any], figures: Sequence[str], metrics: Mapping[str, Any]
+) -> list[str]:
+    """Why the ORA summary figures shown are not drawn by committed code from the input
+    root's tables, are not the files that were drawn, or count other tests, calls, profiles
+    or traits than the tables the rest of the deck reads (#2599)."""
+    found = []
+    commit = str(record.get("code_commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        found.append(f"drawn from uncommitted code ({commit or 'no commit recorded'})")
+    inputs = record.get("inputs", {})
+    for name, rel in GUILD_SANKEY_INPUT_FILES.items():
+        table = repo / rel
+        if not table.exists():
+            found.append(f"{rel}: missing")
+        elif sha256_file(table) != inputs.get(name, {}).get("sha256"):
+            found.append(f"{rel}: not the table the ORA summary figures were drawn from")
+    outputs = record.get("outputs", {})
+    for rel in figures:
+        for shown in (rel, rel.removesuffix(".png") + ".svg"):
+            path = repo / shown
+            name = shown.removeprefix(ORA_SUMMARY_DIR)
+            if name not in outputs or not path.exists() or sha256_file(path) != outputs[name]:
+                found.append(f"{shown}: not the file that was drawn")
+    counts = record.get("counts", {})
+    enriched = metrics.get("ora_enrichment")
+    if enriched is None:
+        found.append("no ORA results header to compare its counts with")
+        return found
+    # A reference that is missing is a problem, not a match with the record itself (#2630)
+    expected = {
+        "tests": enriched.tests,
+        "significant_calls": enriched.calls,
+        "lists": enriched.input_profiles,
+        "traits_tested": metrics.get("trait_count"),
+    }
+    for key, value in expected.items():
+        if value is None:
+            found.append(f"the rerun records no {key} to compare with")
+        elif counts.get(key) != value:
+            found.append(f"its {key} count ({counts.get(key)}) is not the rerun's ({value})")
+    thresholds = record.get("ora_thresholds", {})
+    for key, value in (("q", enriched.p_threshold), ("fold", enriched.fold)):
+        try:
+            same = float(thresholds.get(key, "nan")) == float(value)
+        except (TypeError, ValueError):
+            same = False
+        if not same:
+            found.append(
+                f"its {key} threshold ({thresholds.get(key)}) is not the rerun's ({value})"
+            )
+    return found
 
 
 def drawn_source_note(drawn: str, recipe: str, provenance: str, issues: str) -> str:
@@ -5236,7 +5444,7 @@ def base_revision_stamp(row: dict[str, str]) -> str:
         return f"Rerun revision {row['commit'][:12]} · {plates}"
     if row.get("not_rerun"):
         return f"Not rerun on main · code in {row['not_rerun']}"
-    if row["figure_file_path"].startswith((GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR)):
+    if row["figure_file_path"].startswith((GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR, ORA_SUMMARY_DIR)):
         drawn = row.get("code_commit", "")
         sankeys = f"drawn at {drawn[:12]}" if drawn else "drawn without a clean commit"
         return f"Rerun revision {row['commit'][:12]} · {sankeys}"
@@ -5389,6 +5597,12 @@ def build_deck(
     )
     metrics["six_sankey_record"] = (
         six_sankey_record() if (REPO_ROOT / SIX_SANKEYS_PROVENANCE).exists() else None
+    )
+    # What the ORA summary slides quote, from the input root, which their recipe draws into;
+    # the infographic's slide stops the build without it (#2599)
+    ORA_SUMMARY_LOADED.clear()
+    metrics["ora_summary_record"] = (
+        ora_summary_record(repo) if (repo / ORA_SUMMARY_PROVENANCE).exists() else None
     )
     cellulose_classifier = json.loads(
         (REPO_ROOT / CELLULOSE_DIR / "cellulose_decr_provenance.json").read_text(encoding="utf-8")
@@ -5678,6 +5892,15 @@ def build_deck(
         for reason in guild_sankey_problems(repo, six_sankey_record(), six_shown, SIX_SANKEYS_DIR):
             for figure in six_shown:
                 unverified.setdefault(figure, []).append(("six-trait Sankeys", reason))
+    ora_shown = [
+        entry["figure_file_path"]
+        for entry in ordered_entries
+        if entry["figure_file_path"].startswith(ORA_SUMMARY_DIR)
+    ]
+    if ora_shown:
+        for reason in ora_summary_problems(repo, ora_summary_record(repo), ora_shown, metrics):
+            for figure in ora_shown:
+                unverified.setdefault(figure, []).append(("ORA summary figures", reason))
     cover_found = [
         (rel, reason)
         for rel, reason in (
@@ -5760,6 +5983,13 @@ def build_deck(
                 "just six-trait-sankeys",
                 SIX_SANKEYS_PROVENANCE,
                 "#2471",
+            )
+        elif fig_rel.startswith(ORA_SUMMARY_DIR):
+            source_note = drawn_source_note(
+                entry.get("code_ref") or "",
+                "just ora-summary-figures",
+                ORA_SUMMARY_PROVENANCE,
+                "#2599",
             )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
@@ -6268,7 +6498,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.print_refs:
-        print("\n".join(cited_refs()))
+        print("\n".join(cited_refs(args.input_root.resolve())))
         return 0
     if args.print_commit:
         print(COMMIT)
