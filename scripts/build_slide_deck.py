@@ -197,8 +197,8 @@ PR173_MAPS = frozenset(
 # Plates II's and VII's slides, under the names generate_tufte_plates.py draws them (#2459)
 PLATE2_FIGURE = f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
 PLATE7_FIGURE = f"{PLATES_DIR}tufte_plate7_three_arm_trait_concordance.png"
-# Figure records whose figure the deck now shows from another path: the records keep
-# the results that cite them (#614).
+# Figures the deck now shows from another path (#614); the plates' former names here
+# stop a plate record that still lists them (#2459).
 RENAMED_FIGURES = {
     **MOVED_FIGURES,
     f"{TABLE1_MAPS}table1_traits_focus_feces_other.png": PR173_FECES_OTHER,
