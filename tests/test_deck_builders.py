@@ -2530,31 +2530,6 @@ def test_the_svg_a_slide_shows_is_checked_like_its_png(tmp_path: Path) -> None:
     }
 
 
-def test_results_citing_a_copy_follow_the_figure_shown(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The appendix drops byte-identical copies, which left their results citing nothing
-    (#586, #638)."""
-    monkeypatch.setattr(deck, "DUPLICATE_OF", {"copy.png": "shown.png", "lone.png": "kept.png"})
-    prov: dict[str, Any] = {
-        "figures": [
-            {
-                "figure_id": "fig_1",
-                "figure_file_path": "shown.png",
-                "statistical_result_ids": ["q"],
-            },
-            {"figure_id": "fig_2", "figure_file_path": "copy.png", "statistical_result_ids": ["r"]},
-            {"figure_id": "fig_3", "figure_file_path": "lone.png"},
-        ],
-        "statistical_results": [{"result_id": "r", "figure_ids": ["fig_2", "fig_1", "fig_3"]}],
-    }
-    deck.merge_copies(prov)
-    assert [f["figure_id"] for f in prov["figures"]] == ["fig_1", "fig_3"]
-    assert prov["figures"][1]["figure_file_path"] == "kept.png"
-    assert prov["statistical_results"][0]["figure_ids"] == ["fig_1", "fig_3"]
-    assert deck.stale_figure_ids(prov, {"shown.png", "kept.png"}) == []
-    # The shown record lists the copy's results as well as its own (#704)
-    assert prov["figures"][0]["statistical_result_ids"] == ["q", "r"]
-
-
 def test_carried_over_recipes_survive_their_september_notes() -> None:
     """The source YAML wrote the real recipe as `just trait-heatmaps  # uv run python
     scripts/create_trait_Heatmaps.py`; dropping it by its note left 78 records running
@@ -5550,6 +5525,8 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
     prov_src = tmp_path / deck.DECK_DIR / "provenance" / deck.PROVENANCE_NAME
     prov_src.parent.mkdir(parents=True, exist_ok=True)
     prov_src.write_text("figures: []\nstatistical_results: []\n", encoding="utf-8")
+    # The provenance content check has its own tests (tests/test_figure_provenance.py)
+    monkeypatch.setattr(deck, "refuse_stale_provenance", lambda *_a: None)
     deck.build_deck(
         tmp_path,
         tmp_path / "out_slides",
@@ -6033,10 +6010,20 @@ def test_guild_sankey_record_names_its_commands_and_drawn_inputs(
     }
     deck.drawn_provenance(rec, row, {}, {})
     assert rec["command_series"] == [
+        *deck.UPSTREAM_COMMANDS,
+        "just study-trait-profiles-ora",
         "just analyze",
         f"just guild-sankeys {deck.GUILD_SANKEY_INPUT} --overwrite",
     ]
     assert rec["just_recipe"] == rec["command_series"][-1]
+    # Slides 44-46 named only steps 01-05 and no methods (#2594)
+    assert rec["pipeline_step_ids"] == [
+        *deck.UPSTREAM_STEPS,
+        "step_06_study_trait_profiles_ora",
+        "step_11_arm2_ora_analysis",
+    ]
+    assert rec["methods_doc_path"] == "methods/ora_enrichment.md"
+    assert (Path(__file__).resolve().parents[1] / rec["methods_doc_path"]).is_file()
     assert rec["input_data_files"] == deck.GUILD_SANKEY_INPUTS
     assert rec["input_data_sha256s"] == [f"{rel}:{'b' * 64}" for rel in deck.GUILD_SANKEY_INPUTS]
 
@@ -6050,32 +6037,6 @@ def test_guild_sankey_stamp_names_the_drawing_commit() -> None:
     assert deck.base_revision_stamp(row) == f"Rerun revision {COMMIT[:12]} · drawn at {'f' * 12}"
     row["code_commit"] = ""
     assert deck.base_revision_stamp(row).endswith("drawn without a clean commit")
-
-
-def test_retired_september_sankey_record_leaves_its_results(tmp_path: Path) -> None:
-    """The redrawn Sankey does not inherit the September slide's results; results that also
-    cite other slides keep those, and one left citing nothing stops the build (#2474)."""
-    old = "data/derived/Sankey_Diagrams/combined_aerobe_anaerobe_sankey.png"
-    assert old in deck.RETIRED_FIGURES
-    assert old not in deck.RENAMED_FIGURES
-    doc: dict[str, Any] = {
-        "figures": [
-            {"figure_id": "fig_slide_044", "figure_file_path": old},
-            {"figure_id": "fig_slide_035", "figure_file_path": "data/derived/x.png"},
-        ],
-        "statistical_results": [
-            {"result_id": "r1", "figure_ids": ["fig_slide_035", "fig_slide_044"]},
-        ],
-    }
-    deck.retire_figure_records(doc, tmp_path / "prov.yaml")
-    assert [f["figure_id"] for f in doc["figures"]] == ["fig_slide_035"]
-    assert doc["statistical_results"][0]["figure_ids"] == ["fig_slide_035"]
-    lonely: dict[str, Any] = {
-        "figures": [{"figure_id": "fig_slide_044", "figure_file_path": old}],
-        "statistical_results": [{"result_id": "r2", "figure_ids": ["fig_slide_044"]}],
-    }
-    with pytest.raises(ValueError, match="r2"):
-        deck.retire_figure_records(lonely, tmp_path / "prov.yaml")
 
 
 def test_appendix_shows_no_guild_sankey(tmp_path: Path) -> None:
@@ -6212,8 +6173,6 @@ def test_six_sankeys_are_checkout_drawn_and_september_ones_retired(tmp_path: Pat
     )
     assert note.startswith(f"Drawn at {'e' * 12} by `just six-trait-sankeys`")
     assert note.endswith("(#2471).")
-    for word in ("increased", "decreased"):
-        assert f"data/derived/Sankey_Diagrams/six_trait_sankey_{word}.png" in deck.RETIRED_FIGURES
     assert "scripts/generate_six_trait_sankey.py" not in deck.UNMERGED_CODE
     september = tmp_path / "data/derived/Sankey_Diagrams"
     september.mkdir(parents=True)

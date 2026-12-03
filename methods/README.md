@@ -119,8 +119,13 @@ reports repeated-split stability descriptively rather than as independent replic
 The selected-figure slide deck in `data/derived/figure_review_2026-09-21/` is built
 by `scripts/build_slide_deck.py` (`just figure-review-deck`), which places the
 methods and Tufte plates drawn by `scripts/generate_tufte_plates.py`
-(`just figure-review-plates`). `just figure-review-deck` also validates the figure
-provenance YAML against its LinkML schema and prints the PDF with headless Chrome
+(`just figure-review-plates`). The figure provenance YAML it starts from is written by
+`src/mtp/figure_provenance.py` (`just figure-provenance <input root>`) from the input
+root's tables at the rerun commit: corpus counts, hashed data artifacts with row counts,
+three-arm rows and statistical results with family sizes from the data (#2594). The deck
+refuses a YAML whose commit, date, hashes, counts or statistics disagree with those tables,
+adds the figure records, validates the result against
+`schema/figure_provenance_schema.yaml` and prints the PDF with headless Chrome
 (`just html-to-pdf`). The deck, its assets, the plates and the provenance YAML are
 gitignored local outputs, and the builder reads gitignored inputs as well (the
 earlier deck manifests and figures under `data/derived/`), so a fresh clone cannot

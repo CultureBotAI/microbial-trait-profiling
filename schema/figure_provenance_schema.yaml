@@ -1,0 +1,530 @@
+id: https://w3id.org/mtp/figure-provenance
+name: mtp-figure-provenance
+title: Microbial Trait Profiling Three-Arm Figure Provenance and Statistical Results Schema
+description: >-
+  Standardized LinkML schema for end-to-end provenance and statistical result
+  records across all figures presented in the Microbial Trait Profiling (MTP)
+  three-arm slide deck (Arm 1: Paired Trait-Profile Contrasts; Arm 2: Taxon-Level
+  Background-Calibrated Hypergeometric ORA; Arm 3: Study-Level Directional Sign
+  Tests, Guild McNemar Tests, and Compositional Log-Ratios; plus Cross-Arm Tufte
+  Synthesis Plates). Captures raw data inputs, checksums, exact command series
+  (Justfile recipes and CLI invocations), intermediate TSV artifacts, figure
+  generator scripts, figure PNG outputs, and standardized statistical test
+  results.
+license: BSD-3-Clause
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  mtp: https://w3id.org/mtp/
+  mtp_prov: https://w3id.org/mtp/figure-provenance/
+  bsdb: https://bugsigdb.org/
+  NCBITaxon: http://purl.obolibrary.org/obo/NCBITaxon_
+  METPO: https://w3id.org/metpo/
+  GO: http://purl.obolibrary.org/obo/GO_
+  CHEBI: http://purl.obolibrary.org/obo/CHEBI_
+  UBERON: http://purl.obolibrary.org/obo/UBERON_
+  EFO: http://www.ebi.ac.uk/efo/EFO_
+  prov: http://www.w3.org/ns/prov#
+
+default_prefix: mtp_prov
+default_range: string
+
+imports:
+  - linkml:types
+
+enums:
+  AnalyticalArmEnum:
+    description: Which of the three analytical arms (or cross-arm synthesis) produced a step, figure, or statistical result.
+    permissible_values:
+      upstream_shared:
+        description: Shared upstream ingestion, taxonomic closure, and wide trait profile matrix generation.
+      arm1_composition:
+        description: "Arm 1 (Jed): Continuous compositional trait-profile z-scores, paired experiment/study t-tests, profile-level Fisher direction contrasts, and study-level fecal Wilcoxon contrasts."
+      arm2_ora_enrichment:
+        description: "Arm 2 (Ilyas): Taxon-level background-calibrated hypergeometric over-representation and depletion analysis (ORA) across the human profiles and retained traits."
+      arm3_sign_and_logratio:
+        description: "Arm 3 (Noel): Study-level directional sign tests (binomial), paired oxygen-guild McNemar tests, and reference-explicit pairwise trait log-ratios."
+      cross_arm_synthesis:
+        description: "Cross-arm synthesis and triangulation (Tufte plates, publication deck synthesis figures, and integrated evidence)."
+
+  DeckSectionEnum:
+    description: Section of the slide deck where the figure appears.
+    permissible_values:
+      Main:
+        description: Main narrative sequence of the slide deck.
+      Appendix:
+        description: Complete appendix sequence of the slide deck.
+
+  DirectionEnum:
+    description: Biological signature direction or contrast polarity in cases versus controls.
+    permissible_values:
+      increased:
+        description: Shifted toward or enriched in increased-abundance taxon signatures.
+      decreased:
+        description: Shifted toward or enriched in decreased-abundance taxon signatures.
+      bidirectional:
+        description: Jointly contrasts or displays both increased and decreased directions.
+      tied:
+        description: Equal support in increased and decreased directions.
+      not_applicable:
+        description: Non-directional diagnostic (e.g., taxonomic coverage or raw clustering).
+
+  ArtifactRoleEnum:
+    description: Role of a data file in the provenance graph.
+    permissible_values:
+      raw_upstream_input:
+        description: Pinned external release input (BugSigDB dump or KG-Microbe graph).
+      shared_derived_matrix:
+        description: Shared derived taxon-trait or study-trait profile matrix.
+      arm_statistical_table:
+        description: Derived TSV table containing statistical test outputs or edge summaries consumed by figure scripts.
+      figure_image:
+        description: Rendered PNG figure included in the slide deck.
+
+classes:
+  FigureProvenanceDataset:
+    tree_root: true
+    description: >-
+      Root container holding corpus provenance, the ordered pipeline command
+      series, tracked data artifacts, the three-arm comparison table over every
+      screened trait, all slide deck figure provenance records, and the
+      standardized statistical results presented in the figures. Written by
+      mtp.figure_provenance (just figure-provenance) from the run's tables; the
+      deck build adds figures and pipeline_steps (#2594).
+    attributes:
+      dataset_id:
+        identifier: true
+        required: true
+        description: Unique identifier for this provenance dataset release.
+      title:
+        required: true
+      git_commit:
+        required: true
+        description: Exact Git commit SHA on main from which all data and figures were generated.
+      git_branch:
+        required: true
+      generated_at:
+        required: true
+        description: ISO-8601 date/timestamp of provenance generation.
+      path_basis:
+        range: PathBasis
+        required: true
+        inlined: true
+        description: Where the repository-relative file paths are rooted (mtp.provenance_paths).
+      corpus_provenance:
+        range: CorpusProvenance
+        required: true
+        inlined: true
+      pipeline_steps:
+        range: PipelineCommandStep
+        multivalued: true
+        inlined_as_list: true
+        description: Ordered end-to-end command execution series from raw data download to figure rendering.
+      data_artifacts:
+        range: DataArtifactRecord
+        multivalued: true
+        inlined_as_list: true
+        description: Upstream, intermediate, and backing TSV data files with SHA-256 checksums and dimensions.
+      three_arm_trait_comparisons:
+        range: ThreeArmTraitComparisonRecord
+        multivalued: true
+        inlined_as_list: true
+        description: Cross-arm comparison across every screened non-MediaDive KG-Microbe trait.
+      figures:
+        range: FigureProvenanceRecord
+        multivalued: true
+        inlined_as_list: true
+        description: Complete provenance records for every figure in the slide deck (from raw inputs through CLI commands to figure script).
+      statistical_results:
+        range: FigureStatisticalResultRecord
+        multivalued: true
+        inlined_as_list: true
+        description: Standardized statistical test and summary records presented across the figures.
+
+  PathBasis:
+    description: >-
+      Declaration locating the source root of the file paths, as
+      mtp.provenance_paths writes it: root-relative-v1 with a root relative to
+      this file's folder, or supplied-root-v1 when the reader supplies the root.
+    attributes:
+      kind:
+        required: true
+      root:
+        description: The source root relative to this file's folder (root-relative-v1 only).
+
+  CorpusProvenance:
+    description: Pinned upstream corpus versions, hashes, and sample cascade counts shared across the three analytical arms.
+    attributes:
+      bugsigdb_release_tag:
+        required: true
+      bugsigdb_zenodo_doi:
+        required: true
+      bugsigdb_dump_timestamp:
+        required: true
+      kg_microbe_version:
+        required: true
+      kg_nodes_md5:
+        required: true
+      kg_edges_md5:
+        required: true
+      wide_matrix_path:
+        required: true
+      wide_matrix_sha256:
+        required: true
+      ora_matrix_path:
+        required: true
+      ora_matrix_sha256:
+        required: true
+      raw_profile_rows:
+        range: integer
+        required: true
+        description: Data rows of the wide profile matrix (human-host 16S and shotgun profiles since #742).
+      human_profile_rows_all:
+        range: integer
+        required: true
+      human_paired_studies:
+        range: integer
+        required: true
+      human_paired_experiments:
+        range: integer
+        required: true
+      human_paired_profiles:
+        range: integer
+        required: true
+      total_trait_columns_raw:
+        range: integer
+        required: true
+      mediadive_columns_excluded:
+        range: integer
+        required: true
+      retained_biological_traits:
+        range: integer
+        required: true
+
+  PipelineCommandStep:
+    description: One reproducible command step in the pipeline from raw inputs to derived TSVs and figures.
+    attributes:
+      step_id:
+        identifier: true
+        required: true
+      step_order:
+        range: integer
+        required: true
+      analytical_arm:
+        range: AnalyticalArmEnum
+        required: true
+      just_recipe:
+        description: Justfile recipe name if invoked via just.
+      command_line:
+        required: true
+        description: Exact CLI command executed in the repository root.
+      script_or_module:
+        required: true
+        description: Python script or module implementing this step.
+      prerequisite_step_ids:
+        range: string
+        multivalued: true
+        description: Upstream PipelineCommandStep IDs that must run before this step.
+      input_files:
+        range: string
+        multivalued: true
+        description: Repository-relative paths of input files consumed by this step.
+      output_files:
+        range: string
+        multivalued: true
+        description: Repository-relative paths of primary output files produced by this step.
+      description:
+        required: true
+
+  DataArtifactRecord:
+    description: Checksummed data file (raw input, shared matrix, or statistical TSV) in the provenance chain.
+    attributes:
+      artifact_id:
+        identifier: true
+        required: true
+      file_path:
+        required: true
+      artifact_role:
+        range: ArtifactRoleEnum
+        required: true
+      analytical_arm:
+        range: AnalyticalArmEnum
+        required: true
+      sha256:
+        required: true
+      size_bytes:
+        range: integer
+        required: true
+      row_count:
+        range: integer
+        description: Number of data rows (excluding header) for tabular TSV/CSV files.
+      column_count:
+        range: integer
+        description: Number of columns for tabular TSV/CSV files.
+      produced_by_step_id:
+        required: true
+        description: PipelineCommandStep ID that generates this artifact.
+
+  ThreeArmTraitComparisonRecord:
+    description: >-
+      Cross-arm performance of a single KG-Microbe trait across Arm 1 (paired
+      composition contrast), Arm 2 (taxon-level hypergeometric ORA), and Arm 3
+      (study-level binomial sign test).
+    attributes:
+      trait_curie:
+        identifier: true
+        required: true
+      trait_label:
+        required: true
+      in_original_table1:
+        range: boolean
+        required: true
+      concordant_across_all_three_arms:
+        range: boolean
+        required: true
+      significant_all_three_arms_study_bh_q05:
+        range: boolean
+        required: true
+      significant_all_three_arms_strict_by_q05:
+        range: boolean
+        required: true
+      arm1_tested:
+        range: boolean
+        required: true
+      arm1_direction:
+        range: DirectionEnum
+      arm1_exp_n_pairs:
+        range: integer
+      arm1_exp_mean_diff_z:
+        range: float
+      arm1_exp_t_stat:
+        range: float
+      arm1_exp_p_value:
+        range: float
+      arm1_exp_bh_q_value:
+        range: float
+      arm1_study_n_studies:
+        range: integer
+      arm1_study_mean_diff_z:
+        range: float
+      arm1_study_t_stat:
+        range: float
+      arm1_study_p_value:
+        range: float
+      arm1_study_bh_q_value:
+        range: float
+      arm2_inc_enriched_profiles:
+        range: integer
+        required: true
+      arm2_dec_enriched_profiles:
+        range: integer
+        required: true
+      arm2_total_enriched_profiles:
+        range: integer
+        required: true
+      arm2_net_ora_direction:
+        range: DirectionEnum
+        required: true
+      arm2_best_q_value:
+        range: float
+      arm2_mean_fold_enrichment:
+        range: float
+      arm3_direction:
+        range: DirectionEnum
+        required: true
+      arm3_studies_up:
+        range: integer
+        required: true
+      arm3_studies_down:
+        range: integer
+        required: true
+      arm3_studies_tied:
+        range: integer
+        required: true
+      arm3_share_up:
+        range: float
+      arm3_binomial_p_value:
+        range: float
+      arm3_table1_family_bh_q:
+        range: float
+        description: BH q-value within the Table 1 sign-test family (Table 1 traits only).
+      arm3_screen_bh_q:
+        range: float
+        description: BH q-value over the screen's nominal family.
+      arm3_screen_by_q_effective:
+        range: float
+        description: BY q-value over the screen's effective family.
+      arm3_screen_by_q_nominal:
+        range: float
+        description: BY q-value over the screen's nominal family.
+      arm3_screen_family_size_nominal:
+        range: integer
+      arm3_screen_family_size_effective:
+        range: integer
+      three_arm_status_summary:
+        required: true
+        description: >-
+          Plate VII group (table1, concordant, ora_inverted, not_concordant), or
+          not_selected for a trait Plate VII does not draw.
+
+  FigureProvenanceRecord:
+    description: >-
+      End-to-end provenance record for a single figure slide in the deck,
+      linking raw inputs, ordered pipeline commands, consumed TSV data files,
+      figure generation script, SHA-256 checksum, and associated statistical
+      result IDs.
+    attributes:
+      figure_id:
+        identifier: true
+        required: true
+      slide_number:
+        range: integer
+        required: true
+      deck_section:
+        range: DeckSectionEnum
+        required: true
+      analytical_arm:
+        range: AnalyticalArmEnum
+        required: true
+      owner:
+        required: true
+      tag:
+        required: true
+      title:
+        required: true
+      figure_file_path:
+        required: true
+      figure_sha256:
+        required: true
+      slide_asset_path:
+        required: true
+      generator_script_path:
+        required: true
+      just_recipe:
+        required: true
+      command_series:
+        range: string
+        multivalued: true
+        description: Complete ordered series of commands from raw data ingestion to this figure script.
+      pipeline_step_ids:
+        range: string
+        multivalued: true
+        description: Ordered IDs of PipelineCommandStep records executed to produce this figure.
+      upstream_raw_inputs:
+        range: string
+        multivalued: true
+      input_data_files:
+        range: string
+        multivalued: true
+        description: Derived TSV/matrix files directly read to compute or render this figure.
+      input_data_sha256s:
+        range: string
+        multivalued: true
+      methods_doc_path:
+        description: Accompanying markdown methods documentation path if applicable.
+      takeaway:
+        required: true
+      caveat:
+        required: true
+      v1_slide_number:
+        description: Slide number in v1 deck if present, else NA.
+      v2_slide_number:
+        description: Slide number in v2 deck if present, else NA.
+      statistical_result_ids:
+        range: string
+        multivalued: true
+        description: IDs of FigureStatisticalResultRecord items presented or cited in this figure.
+
+  FigureStatisticalResultRecord:
+    description: >-
+      Standardized statistical test or quantitative summary record presented in
+      one or more deck figures. Harmonizes fields across Arm 1 (paired t-test,
+      profile Fisher test, study Wilcoxon test), Arm 2 (taxon-level hypergeometric
+      ORA), Arm 3 (study binomial sign test, guild McNemar test, paired trait
+      log-ratio sign/Wilcoxon test), and Tufte synthesis plates.
+    attributes:
+      result_id:
+        identifier: true
+        required: true
+      figure_ids:
+        range: string
+        multivalued: true
+        description: FigureProvenanceRecord IDs that display or cite this statistical result.
+      analytical_arm:
+        range: AnalyticalArmEnum
+        required: true
+      method_name:
+        required: true
+        description: Statistical test or aggregation method (e.g., study_paired_t_test, profile_fisher_exact, study_wilcoxon_signed_rank, taxon_hypergeometric_ora, study_binomial_sign_test, study_mcnemar_exact, study_paired_log_ratio_binomial).
+      inference_unit:
+        required: true
+        description: Observational unit of inference (study, experiment_pair, profile, taxon_occurrence).
+      stratum_kind:
+        required: true
+        description: Stratification level (pooled_human, body_site, condition_x_body_site, grouped_condition_x_body_site, taxonomic_rank).
+      stratum_label:
+        required: true
+      condition_label:
+        description: Specific condition or disease group if stratified by condition.
+      body_site_label:
+        description: Specific anatomical site or group if stratified by body site.
+      feature_type:
+        required: true
+        description: Feature kind tested (trait, trait_pair_log_ratio, functional_guild, taxon, corpus_summary).
+      trait_curie:
+        description: Primary trait CURIE or identifier.
+      trait_label:
+        required: true
+      reference_trait_curie:
+        description: Denominator trait CURIE for pairwise log-ratio tests or comparator guild.
+      reference_trait_label:
+        description: Denominator trait label for pairwise log-ratio tests or comparator guild.
+      direction:
+        range: DirectionEnum
+        required: true
+      n_studies:
+        range: integer
+      n_experiments_or_pairs:
+        range: integer
+      n_profiles:
+        range: integer
+      n_testable_or_non_tied:
+        range: integer
+      n_up:
+        range: integer
+      n_down:
+        range: integer
+      n_ties:
+        range: integer
+      effect_measure:
+        required: true
+        description: Name/units of the primary effect size (e.g., mean_delta_z, delta_positive_z_fraction, share_studies_up, mean_ln_ratio, mcnemar_odds_ratio, ora_hit_count).
+      effect_value:
+        range: float
+        required: true
+      ci_low:
+        range: float
+      ci_high:
+        range: float
+      test_statistic_name:
+        description: Name of test statistic (e.g., t_stat, wilcoxon_w, fisher_odds_ratio, binomial_k, mcnemar_b_c).
+      test_statistic_value:
+        range: float
+      p_value:
+        range: float
+      q_value:
+        range: float
+      correction_method:
+        description: Multiple-testing correction procedure (BH, BY, none).
+      family_id:
+        description: Identifier of the multiple-testing correction family.
+      family_size:
+        range: integer
+        description: Number of tests in the multiple-testing correction family.
+      passes_fdr_q05:
+        range: boolean
+      passes_fdr_q001:
+        range: boolean
+      source_data_file:
+        required: true
+        description: Repository-relative TSV file from which this exact result row was extracted.

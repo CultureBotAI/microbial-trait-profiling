@@ -64,6 +64,8 @@ def run_build_with_entries(
     }
     for name, value in stubs.items():
         patch.setattr(module, name, Mock(return_value=value))
+    # The provenance content check has its own tests (tests/test_figure_provenance.py)
+    patch.setattr(module, "refuse_stale_provenance", Mock(return_value=None))
     patch.setattr(
         module,
         "revision_problem",
