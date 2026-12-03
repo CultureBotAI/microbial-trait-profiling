@@ -49,8 +49,8 @@ from mtp.figure_provenance import (
     verify_provenance,
 )
 from mtp.figure_specificity import guild_specificity
-from mtp.provenance_paths import PortablePaths
 from mtp.guild_maps import OTHER_LABEL
+from mtp.provenance_paths import PortablePaths
 from mtp.quoted_results import (
     CALIBRATION_CRITERIA,
     COVERAGE_ANNOTATION_BASIS,
@@ -141,8 +141,7 @@ UNMERGED_CODE = {
     "scripts/plot_enrichment_histograms.py": UNMERGED_ORA_FIGURES,
 }
 # Figures from open PR #148 and closed PR #315 that the paper does not cite: they leave the
-# deck (#2596). Their provenance records go with them; the September depletion results that
-# only the depletion infographic showed go too (RETIRED_RESULTS).
+# deck (#2596). The generated provenance links results only to figures in the deck (#2594).
 UNCITED_FIGURES = frozenset(
     {
         "data/derived/depletion_infographic.png",
@@ -165,9 +164,6 @@ UNCITED_FIGURES = frozenset(
         ),
     }
 )
-# The September ORA depletion calls (4,670 profiles) that the provenance attached to the
-# depletion infographic alone; with that slide gone they describe no figure (#2596)
-RETIRED_RESULTS = frozenset(f"res_arm2_ora_depletion_trait_{n:03d}" for n in range(1, 8))
 # What draws the figures the September decks credited to scripts/create_trait_Heatmaps.py
 # and scripts/create_oral_six_trait_heatmap.py, which were never committed (#614): the
 # scripts of `just trait-heatmaps` and `just oral-six-trait-heatmap`.

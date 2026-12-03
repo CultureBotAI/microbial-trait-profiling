@@ -7508,70 +7508,16 @@ def test_pr173_map_slides_keep_no_september_number() -> None:
         assert not re.search(pattern, " ".join(slide.values())), pattern
 
 
-def test_uncited_figures_leave_the_deck_with_their_results(tmp_path: Path) -> None:
-    """The twelve PR #148 / #315 figures the paper does not cite leave the deck, and the
-    September depletion results that only the depletion infographic showed go too (#2596)."""
+def test_uncited_figures_leave_the_deck() -> None:
+    """The twelve PR #148 / #315 figures the paper does not cite leave the deck; the ones it
+    cites stay for #2599 (#2596)."""
     assert len(deck.UNCITED_FIGURES) == 12
-    assert deck.UNCITED_FIGURES <= deck.RETIRED_FIGURES
-    # The ones the paper cites stay (#2599)
     for cited in (
         "data/derived/enrichment_infographic.png",
         "data/derived/profile_enrichment_y_histogram.png",
         "data/derived/trait_enrichment_x_histogram.png",
     ):
         assert cited not in deck.UNCITED_FIGURES
-    prov: dict[str, Any] = {
-        "figures": [
-            {
-                "figure_id": "fig_slide_035",
-                "figure_file_path": "data/derived/enrichment_infographic.png",
-            },
-            {
-                "figure_id": "fig_slide_036",
-                "figure_file_path": "data/derived/depletion_infographic.png",
-            },
-        ],
-        "statistical_results": [
-            {"result_id": "res_arm2_ora_depletion_trait_001", "figure_ids": ["fig_slide_036"]},
-            {"result_id": "res_other", "figure_ids": ["fig_slide_035", "fig_slide_036"]},
-        ],
-    }
-    deck.retire_figure_records(prov, tmp_path / "source.yaml")
-    assert [f["figure_id"] for f in prov["figures"]] == ["fig_slide_035"]
-    assert prov["statistical_results"] == [
-        {"result_id": "res_other", "figure_ids": ["fig_slide_035"]}
-    ]
-    # A result outside RETIRED_RESULTS that cites only a dropped figure still stops the build
-    prov["figures"].append(
-        {
-            "figure_id": "fig_slide_037",
-            "figure_file_path": "data/derived/trait_enrichment_clustered_heatmap.png",
-        }
-    )
-    prov["statistical_results"].append({"result_id": "res_new", "figure_ids": ["fig_slide_037"]})
-    with pytest.raises(ValueError, match="res_new"):
-        deck.retire_figure_records(prov, tmp_path / "source.yaml")
-    # A listed result that still cites a kept figure stops the build (#2635)
-    prov = {
-        "figures": [
-            {
-                "figure_id": "fig_slide_035",
-                "figure_file_path": "data/derived/enrichment_infographic.png",
-            },
-            {
-                "figure_id": "fig_slide_036",
-                "figure_file_path": "data/derived/depletion_infographic.png",
-            },
-        ],
-        "statistical_results": [
-            {
-                "result_id": "res_arm2_ora_depletion_trait_002",
-                "figure_ids": ["fig_slide_035", "fig_slide_036"],
-            }
-        ],
-    }
-    with pytest.raises(ValueError, match="res_arm2_ora_depletion_trait_002"):
-        deck.retire_figure_records(prov, tmp_path / "source.yaml")
 
 
 def test_uncited_figures_stay_out_of_the_appendix(tmp_path: Path) -> None:
@@ -7610,36 +7556,3 @@ def test_table1_map_records_read_every_table_their_slides_quote() -> None:
     assert rec["input_data_files"] == deck.table1_map_quoted_tables()
     assert rec["just_recipe"] == "just table1-trait-maps"
     assert rec["methods_doc_path"] == deck.TABLE1_MAPS_METHODS
-
-
-def test_table1_maps_cite_no_sign_test(tmp_path: Path) -> None:
-    """Main's maps draw no test, so the Table 1 sign-test results leave them (#2616)."""
-    prov: dict[str, Any] = {
-        "figures": [
-            {
-                "figure_id": "fig_slide_021",
-                "figure_file_path": "data/derived/table1_traits/table1_traits_direction_shift.png",
-                "statistical_result_ids": ["res_arm3_table1_sign_01"],
-            },
-            {
-                "figure_id": "fig_slide_024",
-                "figure_file_path": _table1_map("focus_cervical"),
-                "statistical_result_ids": ["res_arm3_table1_sign_01"],
-            },
-        ],
-        "statistical_results": [
-            {
-                "result_id": "res_arm3_table1_sign_01",
-                "figure_ids": ["fig_slide_021", "fig_slide_024"],
-            }
-        ],
-    }
-    deck.uncite_descriptive_maps(prov, tmp_path / "source.yaml")
-    assert prov["statistical_results"][0]["figure_ids"] == ["fig_slide_021"]
-    assert prov["figures"][0]["statistical_result_ids"] == ["res_arm3_table1_sign_01"]
-    assert prov["figures"][1]["statistical_result_ids"] == []
-    prov["statistical_results"].append(
-        {"result_id": "res_map_only", "figure_ids": ["fig_slide_024"]}
-    )
-    with pytest.raises(ValueError, match="res_map_only"):
-        deck.uncite_descriptive_maps(prov, tmp_path / "source.yaml")
