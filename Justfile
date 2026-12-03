@@ -652,7 +652,7 @@ figure-review-deck *ARGS:
 	# fetch slower than 1 kB/s for 30 s gives up, and the build then refuses that ref (#686).
 	trees="$(mktemp -d)"
 	trap 'rm -rf "$trees"' EXIT
-	for ref in $(uv run python scripts/build_slide_deck.py --print-refs); do
+	for ref in $(uv run python scripts/build_slide_deck.py --print-refs "$@"); do
 		git cat-file -e "$ref^{commit}" 2>/dev/null || git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch --quiet origin "$ref" || true
 		git ls-tree -r -z --full-tree "$ref" > "$trees/$ref.tree" || rm -f "$trees/$ref.tree"
 	done
@@ -986,6 +986,18 @@ oxygen-coenrichment enrichment *ARGS:
 [positional-arguments]
 six-trait-sankeys enrichment *ARGS:
 	uv run python -m mtp.six_trait_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
+# The ORA summary infographic and enrichment histograms the manuscript cites as Figures 2B, 4A
+# and 4B (#2599): PR #315's design (Ilyas), redrawn on main from a complete ranked ORA table and,
+# beside it, experiments.tsv and taxa_trait_matrix_columns.tsv. Writes
+# data/derived/ora_summary_figures/ (gitignored; the deck reads it from its input root, so pass
+# --output-dir <input root>/data/derived/ora_summary_figures there) with the tables each figure
+# draws and ora_summary_figures_provenance.json (code commit, input SHA-256s, counts shown).
+# Drawn in a hidden staging folder and moved in at the end; refuses a non-empty output folder
+# without --overwrite.
+[positional-arguments]
+ora-summary-figures enrichment *ARGS:
+	uv run python -m mtp.ora_summary_figures --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
 
 # PNG export (guild-maps, table1-trait-maps) runs through kaleido 1.x, which
 # drives a headless Chrome. This downloads (~170 MB) the version-pinned Chrome

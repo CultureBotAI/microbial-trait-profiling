@@ -1363,15 +1363,36 @@ def test_slides_are_checked_link_by_link(tmp_path: Path) -> None:
     assert checked["methods_url"] == ""
 
 
-def test_a_slide_not_rerun_is_checked_by_its_figure(tmp_path: Path) -> None:
+# Main links no unmerged code since PR #315's last scripts were ported (#2599, #2634); these
+# stand in for one, so the mechanism stays tested
+UNMERGED_EXAMPLE_CODE = "scripts/unmerged_example.py"
+UNMERGED_EXAMPLE = ("closed PR #999", "9" * 40)
+
+
+@pytest.fixture
+def unmerged_example(monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
+    monkeypatch.setitem(deck.UNMERGED_CODE, UNMERGED_EXAMPLE_CODE, UNMERGED_EXAMPLE)
+    return UNMERGED_EXAMPLE
+
+
+def test_no_pr315_code_is_linked_or_fetched() -> None:
+    """PR #315's scripts were ported, so no slide links them and the deck recipe does not
+    fetch PR #315's head for them (#2634)."""
+    assert deck.UNMERGED_CODE == {}
+    assert not [ref for ref in deck.cited_refs() if ref.startswith("d500113")]
+
+
+def test_a_slide_not_rerun_is_checked_by_its_figure(
+    tmp_path: Path, unmerged_example: tuple[str, str]
+) -> None:
     """A figure that unmerged code drew and that is linked must be the pull request's
     committed file (#614)."""
     rel = "trait-visualization/pr_figure.png"
     figure = tmp_path / rel
     figure.parent.mkdir(parents=True)
     figure.write_text("pull request")
-    code = "scripts/plot_enrichment_histograms.py"
-    ref = deck.UNMERGED_ORA_FIGURES[1]
+    code = UNMERGED_EXAMPLE_CODE
+    ref = unmerged_example[1]
     trees = _trees(tmp_path, {rel: deck.git_blob_id(figure), code: "1" * 40}, ref)
     entry: dict[str, Any] = {
         "figure_file_path": rel,
@@ -2125,19 +2146,19 @@ def test_relinked_code_and_evidence_are_on_main() -> None:
             assert (REPO / figure.replace(".png", "_matrix.tsv")).exists(), figure
 
 
-def test_unmerged_code_is_linked_at_its_pull_request() -> None:
+def test_unmerged_code_is_linked_at_its_pull_request(unmerged_example: tuple[str, str]) -> None:
     entry: dict[str, Any] = {
-        "figure_file_path": "data/derived/trait_enrichment_x_histogram.png",
-        "code_path": "scripts/plot_enrichment_histograms.py",
+        "figure_file_path": "data/derived/unmerged_example.png",
+        "code_path": UNMERGED_EXAMPLE_CODE,
     }
     deck.mark_unmerged(entry)
-    name, ref = deck.UNMERGED_ORA_FIGURES
+    name, ref = unmerged_example
     assert entry["code_ref"] == ref
     assert entry["not_rerun"] == f"{name} at {ref[:12]}"
     # A gitignored figure is not linked at the pull request, only its code
     assert "link_ref" not in entry
     assert deck.slide_links(entry, entry["figure_file_path"])["code_url"].endswith(
-        f"/blob/{ref}/scripts/plot_enrichment_histograms.py"
+        f"/blob/{ref}/{UNMERGED_EXAMPLE_CODE}"
     )
     row = {"figure_file_path": entry["figure_file_path"], "commit": deck.COMMIT, **entry}
     assert deck.revision_stamp(row) == f"Not rerun on main · code in {name} at {ref[:12]}"
@@ -2197,7 +2218,7 @@ def test_recipes_are_found_by_the_code_they_run() -> None:
     ]
 
 
-def test_command_series_drop_what_no_longer_exists() -> None:
+def test_command_series_drop_what_no_longer_exists(unmerged_example: tuple[str, str]) -> None:
     recipes = _recipes()
     by_code = deck.recipes_by_code(recipes)
     series = [
@@ -2210,10 +2231,10 @@ def test_command_series_drop_what_no_longer_exists() -> None:
     assert deck.figure_commands(
         series, "scripts/create_taxa_guild_heatmap.py", recipes, by_code
     ) == [*deck.UPSTREAM_COMMANDS, "just trait-heatmaps"]
-    name, ref = deck.UNMERGED_ORA_FIGURES
-    assert deck.figure_commands(
-        series, "scripts/plot_enrichment_histograms.py", recipes, by_code
-    ) == [f"# not rerun on main: scripts/plot_enrichment_histograms.py is only in {name}, at {ref}"]
+    name, ref = unmerged_example
+    assert deck.figure_commands(series, UNMERGED_EXAMPLE_CODE, recipes, by_code) == [
+        f"# not rerun on main: {UNMERGED_EXAMPLE_CODE} is only in {name}, at {ref}"
+    ]
 
 
 def test_command_series_do_not_repeat_the_drawing_step() -> None:
@@ -2227,6 +2248,7 @@ def test_command_series_do_not_repeat_the_drawing_step() -> None:
     ]
 
 
+@pytest.mark.usefixtures("unmerged_example")
 def test_figure_records_name_their_code_and_existing_steps() -> None:
     recipes = _recipes()
     by_code = deck.recipes_by_code(recipes)
@@ -2241,7 +2263,7 @@ def test_figure_records_name_their_code_and_existing_steps() -> None:
     assert rec["generator_script_path"] == row["code_path"]
     assert rec["just_recipe"] == "just trait-heatmaps"
     assert rec["pipeline_step_ids"] == ["step_01_download"]
-    unmerged = {**row, "code_path": "scripts/plot_enrichment_histograms.py"}
+    unmerged = {**row, "code_path": UNMERGED_EXAMPLE_CODE}
     rec = {"pipeline_step_ids": ["step_01_download"]}
     deck.drawn_provenance(rec, unmerged, recipes, by_code)
     assert rec["just_recipe"].startswith("# not rerun on main")
@@ -2437,13 +2459,10 @@ def test_plates_refuse_mixed_contrast_classifiers(tmp_path: Path) -> None:
 
 
 def test_appendix_refuses_a_figure_it_cannot_credit(tmp_path: Path) -> None:
-    """Any data/derived PNG used to be credited to PR #315's histogram script (#686)."""
-    histogram = tmp_path / "data/derived/trait_enrichment_x_histogram.png"
-    histogram.parent.mkdir(parents=True)
-    histogram.write_bytes(b"histogram")
-    (slide,) = deck.get_remaining_appendix_slides(set(), tmp_path, {})
-    assert slide["code_path"] == "scripts/plot_enrichment_histograms.py"
-    assert "September rerun by PR #315" in slide["takeaway"]
+    """Any data/derived PNG used to be credited to PR #315's histogram script (#686); no
+    PNG is credited to that script now (#2634)."""
+    (tmp_path / "data/derived").mkdir(parents=True)
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
     unknown = tmp_path / "data/derived/new_figure.png"
     unknown.write_bytes(b"new")
     with pytest.raises(ValueError, match=r"no generator is known for data/derived/new_figure\.png"):
@@ -4432,7 +4451,7 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         )
     with pytest.raises(
         ValueError,
-        match=r"Missing data/derived/enrichment_infographic\.png slide in deck",
+        match=r"Missing data/derived/ora_summary_figures/enrichment_infographic\.png slide",
     ):
         deck.build_deck(
             tmp_path,
@@ -4519,24 +4538,33 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     )
 
     enr_row: dict[str, str] = {
-        "figure_file_path": "data/derived/enrichment_infographic.png",
+        "figure_file_path": deck.SEPTEMBER_INFOGRAPHIC,
         "title": "",
         "takeaway": "",
         "caveat": "",
     }
+    # The slide shows the infographic redrawn on main and stops without its provenance (#2599)
+    with pytest.raises(FileNotFoundError, match="ora_summary_figures_provenance"):
+        deck.update_previous_slide_text(dict(enr_row), metrics)
+    with_record = {**metrics, "ora_summary_record": _ora_summary_record(4670, 344)}
     enr_row["title"], enr_row["takeaway"], enr_row["caveat"] = deck.update_previous_slide_text(
-        enr_row, metrics
+        enr_row, with_record
     )
+    assert enr_row["figure_file_path"] == deck.ORA_SUMMARY_INFOGRAPHIC
+    assert enr_row["code_path"] == "src/mtp/ora_summary_figures.py"
+    assert deck.unmerged_source(enr_row["code_path"]) is None
+    assert enr_row["code_ref"] == "c" * 40
+    # A redrawn Ilyas figure credits both, the design in the caveat (#2495, #2512)
+    assert enr_row["owner"] == "Ilyas / Marcin"
+    assert "Ilyas" not in enr_row["tag"]
+    assert enr_row["caveat"].endswith("Design: Ilyas, PR #315.")
     assert "(4,670 human profiles \N{MULTIPLICATION SIGN} 344 traits;" in enr_row["takeaway"]
     assert "317" not in enr_row["takeaway"]
-    enr_with_header = {
-        **metrics,
-        "ora_enrichment": deck.OraCalls(
-            calls=62205, tests=2172718, p_threshold=0.001, fold=1.5, input_profiles=4700
-        ),
-    }
-    _, enr_header_takeaway, _ = deck.update_previous_slide_text(dict(enr_row), enr_with_header)
-    assert "(4,700 human profiles \N{MULTIPLICATION SIGN} 344 traits;" in enr_header_takeaway
+    assert "September" not in enr_row["caveat"]
+    # Panel B ranks BugSigDB conditions and says how many rest on one study (#2629)
+    assert "BugSigDB conditions" in enr_row["caveat"]
+    assert "two of them from a single study" in enr_row["caveat"]
+    assert "diseases" not in enr_row["caveat"]
 
     all_slides = [*new_slides, enr_row]
     deck.check_coverage_table_sync(metrics, all_slides, require_enrichment_infographic=True)
@@ -4582,12 +4610,23 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     ):
         broken_enr = [
             {**enr_row, "takeaway": bad_enr_takeaway}
-            if s.get("figure_file_path") == "data/derived/enrichment_infographic.png"
+            if s.get("figure_file_path") == deck.ORA_SUMMARY_INFOGRAPHIC
             else s
             for s in all_slides
         ]
         with pytest.raises(ValueError, match="out of sync"):
             deck.check_coverage_table_sync(metrics, broken_enr, require_enrichment_infographic=True)
+    # A figure drawn from another profile count than the rerun's is out of sync too (#2599)
+    stale_row = deck.update_previous_slide_text(
+        {**enr_row, "figure_file_path": deck.SEPTEMBER_INFOGRAPHIC},
+        {**metrics, "ora_summary_record": _ora_summary_record(4700, 344)},
+    )
+    redrawn = dict(zip(("title", "takeaway", "caveat"), stale_row, strict=True))
+    redrawn["figure_file_path"] = deck.ORA_SUMMARY_INFOGRAPHIC
+    with pytest.raises(ValueError, match="out of sync"):
+        deck.check_coverage_table_sync(
+            metrics, [*new_slides, redrawn], require_enrichment_infographic=True
+        )
 
     # Also verify Methods Plate I and Methods Plate II render dynamic organism (6,120),
     # trait-bearing (3,680), raw (2,677), MediaDive (2,333), and retained trait (344) counts:
@@ -7556,3 +7595,149 @@ def test_table1_map_records_read_every_table_their_slides_quote() -> None:
     assert rec["input_data_files"] == deck.table1_map_quoted_tables()
     assert rec["just_recipe"] == "just table1-trait-maps"
     assert rec["methods_doc_path"] == deck.TABLE1_MAPS_METHODS
+
+
+def _ora_summary_record(lists: int, traits: int, commit: str = "c" * 40) -> dict[str, Any]:
+    """A provenance record of `just ora-summary-figures` with the counts the slides quote
+    (#2599)."""
+    return {
+        "code_commit": commit,
+        "inputs": {},
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "selection": {"min_condition_lists": 12, "min_body_site_lists": 20},
+        "counts": {
+            "tests": lists * traits,
+            "traits_tested": traits,
+            "lists": lists,
+            "significant_calls": 62205,
+            "calls_inc": 35000,
+            "calls_dec": 27205,
+            "active_lists": 1900,
+            "active_lists_inc": 1000,
+            "active_lists_dec": 900,
+            "active_traits": traits - 10,
+            "max_lists_per_trait": 800,
+            "max_traits_per_list": 260,
+            "figures": {
+                "enrichment_infographic": {
+                    "top_traits_drawn": 10,
+                    "conditions_qualifying": 99,
+                    "conditions_drawn": 10,
+                    "conditions_single_study_drawn": 2,
+                    "body_sites_qualifying": 20,
+                    "body_sites_drawn": 10,
+                },
+                "trait_enrichment_x_histogram": {"bins": 30, "bin_width": 27},
+                "profile_enrichment_y_histogram": {"bins": 30, "bin_width": 9},
+            },
+        },
+        "top_traits": [],
+        "outputs": {},
+    }
+
+
+def _drawn_ora_summary(root: Path) -> dict[str, Any]:
+    """The ORA summary figures and their inputs in an input root, with a record that matches
+    them (#2599)."""
+    record = _ora_summary_record(4670, 344)
+    for name, rel in deck.GUILD_SANKEY_INPUT_FILES.items():
+        table = root / rel
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_text(f"{name}\n", encoding="utf-8")
+        record["inputs"][name] = {"path": rel, "sha256": deck.sha256_file(table)}
+    for rel in deck.ORA_SUMMARY.values():
+        for shown in (rel, rel.removesuffix(".png") + ".svg"):
+            path = root / shown
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(shown.encode())
+            record["outputs"][shown.removeprefix(deck.ORA_SUMMARY_DIR)] = deck.sha256_file(path)
+    (root / deck.ORA_SUMMARY_PROVENANCE).write_text(json.dumps(record), encoding="utf-8")
+    return record
+
+
+def test_ora_summary_slides_are_checked_against_their_provenance(tmp_path: Path) -> None:
+    """The redrawn Figures 2B, 4A and 4B must be the files committed code drew from the input
+    root's tables, counting the rerun's tests and calls (#2599)."""
+    with pytest.raises(FileNotFoundError, match="just ora-summary-figures"):
+        deck.ora_summary_record(tmp_path)
+    record = _drawn_ora_summary(tmp_path)
+    assert deck.ora_summary_record(tmp_path) == record
+    assert "c" * 40 in deck.cited_refs(tmp_path)
+    shown = list(deck.ORA_SUMMARY.values())
+    metrics = {
+        "ora_enrichment": deck.OraCalls(
+            calls=62205, tests=4670 * 344, p_threshold=0.001, fold=1.5, input_profiles=4670
+        ),
+        "trait_count": 344,
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, metrics) == []
+    rerun = {
+        **metrics,
+        "ora_enrichment": deck.OraCalls(
+            calls=1, tests=4670 * 344, p_threshold=0.001, fold=1.5, input_profiles=4670
+        ),
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, rerun) == [
+        "its significant_calls count (62205) is not the rerun's (1)"
+    ]
+    # A missing reference is a problem, not the record compared with itself (#2630)
+    unknown = {
+        **metrics,
+        "ora_enrichment": deck.OraCalls(
+            calls=62205, tests=4670 * 344, p_threshold=0.001, fold=1.5, input_profiles=None
+        ),
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, unknown) == [
+        "the rerun records no lists to compare with"
+    ]
+    assert deck.ora_summary_problems(tmp_path, record, shown, {"trait_count": 344}) == [
+        "no ORA results header to compare its counts with"
+    ]
+    # The thresholds the slides print are the rerun's (#2630)
+    looser = {
+        **metrics,
+        "ora_enrichment": deck.OraCalls(
+            calls=62205, tests=4670 * 344, p_threshold=0.05, fold=1.5, input_profiles=4670
+        ),
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, looser) == [
+        "its q threshold (0.001) is not the rerun's (0.05)"
+    ]
+    dirty = {**record, "code_commit": "c" * 40 + "+dirty"}
+    assert "uncommitted" in deck.ora_summary_problems(tmp_path, dirty, shown, metrics)[0]
+    (tmp_path / deck.GUILD_SANKEY_INPUT).write_text("changed\n", encoding="utf-8")
+    (tmp_path / (deck.ORA_SUMMARY_INFOGRAPHIC.removesuffix(".png") + ".svg")).write_text("x")
+    assert deck.ora_summary_problems(tmp_path, record, shown, metrics) == [
+        f"{deck.GUILD_SANKEY_INPUT}: not the table the ORA summary figures were drawn from",
+        f"{deck.ORA_SUMMARY_DIR}enrichment_infographic.svg: not the file that was drawn",
+    ]
+    (tmp_path / deck.ORA_SUMMARY_PROVENANCE).write_text(json.dumps({"code_commit": "c"}))
+    with pytest.raises(ValueError, match="lacks"):
+        deck.ora_summary_record(tmp_path)
+
+
+def test_appendix_shows_the_redrawn_histograms_not_pr315s(tmp_path: Path) -> None:
+    """Slides 76 and 80 show the histograms `just ora-summary-figures` draws, credited and
+    linked at their drawing commit, and PR #315's September copies are no slide (#2599)."""
+    record = _drawn_ora_summary(tmp_path)
+    for september in deck.SEPTEMBER_ORA_SUMMARY:
+        (tmp_path / september).write_bytes(b"september " + september.encode())
+    slides = deck.get_remaining_appendix_slides(
+        {deck.ORA_SUMMARY_INFOGRAPHIC}, tmp_path, {"ora_summary_record": record}
+    )
+    by_figure = {s["figure_file_path"]: s for s in slides}
+    assert set(by_figure) == {
+        deck.ORA_SUMMARY["trait_enrichment_x_histogram"],
+        deck.ORA_SUMMARY["profile_enrichment_y_histogram"],
+    }
+    frequency = by_figure[deck.ORA_SUMMARY["trait_enrichment_x_histogram"]]
+    assert frequency["code_path"] == "src/mtp/ora_summary_figures.py"
+    assert frequency["code_ref"] == "c" * 40
+    assert frequency["quoted_tables"] == [deck.ORA_SUMMARY_PROVENANCE]
+    assert frequency["title"] == "334 of 344 traits are ORA-enriched in at least one profile"
+    assert frequency["caveat"].endswith("Design: Ilyas, PR #315.")
+    depth = by_figure[deck.ORA_SUMMARY["profile_enrichment_y_histogram"]]
+    assert depth["title"] == "1,900 of 4,670 profiles carry at least one ORA-enriched trait"
+    assert "(4,670 human profiles \N{MULTIPLICATION SIGN} 344 traits;" in depth["takeaway"]
+    with pytest.raises(ValueError, match="not a figure"):
+        deck.get_remaining_appendix_slides(set(), tmp_path, {})
