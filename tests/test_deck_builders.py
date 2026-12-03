@@ -7551,3 +7551,65 @@ def test_uncited_figures_stay_out_of_the_appendix(tmp_path: Path) -> None:
         figure.parent.mkdir(parents=True, exist_ok=True)
         figure.write_bytes(rel.encode())
     assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_table1_map_titles_count_only_cells_holding_both_shares() -> None:
+    """A side without trait signal is blank, so that cell is not compared (#2617)."""
+    metrics = _table1_map_metrics()
+    for row in metrics["table1_maps"]["matrix"]:
+        if row["condition"] == "Cervical glandular intraepithelial neoplasia":
+            row["Other|facultatively_aerobic_inc"] = ""
+    title = deck.table1_map_text(_table1_map("focus_cervical"), metrics)[0]
+    assert title.endswith(
+        "the facultative (aerobe or anaerobe) share is larger in decreased signatures in 2 of 2 "
+        "drawn cells holding both shares"
+    )
+
+
+def test_table1_map_records_read_every_table_their_slides_quote() -> None:
+    """The map records listed only the matrix (#2615)."""
+    recipes = _recipes()
+    row = {
+        "code_path": "scripts/create_table1_trait_maps.py",
+        "figure_file_path": _table1_map("focus_oral"),
+        "evidence_path": deck.TABLE1_MAP_TABLES["matrix"],
+        "methods_path": deck.TABLE1_MAPS_METHODS,
+    }
+    rec: dict[str, Any] = {"input_data_files": ["methods/table1_trait_condition_body_site_maps.md"]}
+    deck.drawn_provenance(rec, row, recipes, deck.recipes_by_code(recipes))
+    assert rec["input_data_files"] == deck.table1_map_quoted_tables()
+    assert rec["just_recipe"] == "just table1-trait-maps"
+    assert rec["methods_doc_path"] == deck.TABLE1_MAPS_METHODS
+
+
+def test_table1_maps_cite_no_sign_test(tmp_path: Path) -> None:
+    """Main's maps draw no test, so the Table 1 sign-test results leave them (#2616)."""
+    prov: dict[str, Any] = {
+        "figures": [
+            {
+                "figure_id": "fig_slide_021",
+                "figure_file_path": "data/derived/table1_traits/table1_traits_direction_shift.png",
+                "statistical_result_ids": ["res_arm3_table1_sign_01"],
+            },
+            {
+                "figure_id": "fig_slide_024",
+                "figure_file_path": _table1_map("focus_cervical"),
+                "statistical_result_ids": ["res_arm3_table1_sign_01"],
+            },
+        ],
+        "statistical_results": [
+            {
+                "result_id": "res_arm3_table1_sign_01",
+                "figure_ids": ["fig_slide_021", "fig_slide_024"],
+            }
+        ],
+    }
+    deck.uncite_descriptive_maps(prov, tmp_path / "source.yaml")
+    assert prov["statistical_results"][0]["figure_ids"] == ["fig_slide_021"]
+    assert prov["figures"][0]["statistical_result_ids"] == ["res_arm3_table1_sign_01"]
+    assert prov["figures"][1]["statistical_result_ids"] == []
+    prov["statistical_results"].append(
+        {"result_id": "res_map_only", "figure_ids": ["fig_slide_024"]}
+    )
+    with pytest.raises(ValueError, match="res_map_only"):
+        deck.uncite_descriptive_maps(prov, tmp_path / "source.yaml")

@@ -953,16 +953,19 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
     counts = {row["condition"]: row for row in tables["study_counts"]}
     members = metrics.get("trait_member_ids") or {}
     studies = [int(counts[condition][f"{site}|{TRAIT_ORDER[0]}_inc"]) for condition, site in cells]
-    tallies: dict[str, tuple[int, int]] = {}
+    # Per trait: cells with the larger mean share in increased signatures, in decreased ones,
+    # and cells holding both shares; a side without trait signal is blank, not zero (#2617)
+    tallies: dict[str, tuple[int, int, int]] = {}
     for trait in TRAIT_ORDER:
-        up = down = 0
+        up = down = compared = 0
         for condition, site in cells:
             inc = values[condition].get(f"{site}|{trait}_inc")
             dec = values[condition].get(f"{site}|{trait}_dec")
             if inc and dec:
+                compared += 1
                 up += float(inc) > float(dec)
                 down += float(inc) < float(dec)
-        tallies[trait] = (up, down)
+        tallies[trait] = (up, down, compared)
 
     def label(trait: str) -> str:
         term = TABLE1_TRAITS[trait][0]
@@ -971,7 +974,7 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
 
     # The trait whose cells lean furthest to one side; the first in Table 1 order on a tie
     lead = max(TRAIT_ORDER, key=lambda trait: abs(tallies[trait][0] - tallies[trait][1]))
-    up, down = tallies[lead]
+    up, down, compared = tallies[lead]
     panel = TABLE1_MAP_PANELS.get(TABLE1_MAP_FIGURES[figure])
     where = (
         f"{panel.subtitle[:1].upper()}{panel.subtitle[1:]}"
@@ -985,7 +988,8 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
         side = "increased" if up > down else "decreased"
         title = (
             f"{where}: the {label(lead)} share is larger in {side} signatures in "
-            f"{max(up, down)} of {plural(len(cells), 'drawn cell')}"
+            f"{max(up, down)} of {plural(compared, 'drawn cell')}"
+            + ("" if compared == len(cells) else " holding both shares")
         )
     absent = [c for c in (panel.conditions or ()) if c not in conditions] if panel else []
     takeaway = (
@@ -4347,7 +4351,12 @@ def drawn_provenance(
     rec["pipeline_step_ids"] = [
         step for step in rec.get("pipeline_step_ids", []) if step in STEP_IDS and not unmerged
     ]
-    if row["figure_file_path"] in MOVED_FIGURES.values():
+    if row["figure_file_path"] in TABLE1_MAP_FIGURES:
+        # Every table the slide text reads (#2615)
+        rec["input_data_files"] = table1_map_quoted_tables()
+        rec["input_data_sha256s"] = []
+        rec["methods_doc_path"] = row["methods_path"]
+    elif row["figure_file_path"] in MOVED_FIGURES.values():
         rec["input_data_files"] = [row["evidence_path"]]
         rec["input_data_sha256s"] = []
         rec["methods_doc_path"] = row["methods_path"]
