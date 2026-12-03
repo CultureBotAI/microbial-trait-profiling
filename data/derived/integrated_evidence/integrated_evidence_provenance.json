@@ -38,43 +38,43 @@
   },
   "path_basis": {
     "kind": "root-relative-v1",
-    "root": ".."
+    "root": "../../.."
   },
   "bugsigdb_vintage": "2026-04-24_00:41_UTC",
-  "code_commit": "34fe02c34be03531431e354cd7c320a3d242f9bf",
+  "code_commit": "a6f69dbf4045b32d341d2b10bfae369f0eda991e",
   "profile_sha256": "dd20b920308d1ab9dd9ff58681e17de2526d2e70cc2cbce0b55e924e0a661ba2",
   "experiments_sha256": "16271237a70f61c8195d9f2acdd16f71e88f65859160f95bb734626bc1328e06",
-  "analysis_source_sha256": "bf32fa3ce2d596c68ff086bd4170201b9926d66c3ed2d76318670df82f571f0e",
+  "analysis_source_sha256": "a9629e89b4c99ce660a24c2f6f14db05a2cd2513fe5373608168f6e502c15b5d",
   "core_run_id": null,
   "core_manifest_sha256": null,
   "ora_eligibility_source": null,
   "native_sources": {
     "arm1_pooled_stats": {
-      "path": "trait_profile_paired_contrast_trait_stats_pooled.tsv",
+      "path": "data/derived/trait_profile_paired_contrast_trait_stats_pooled.tsv",
       "sha256": "60615ca6bf682e21e4bd9d37a8741986ae5fc7dedea564b7071ffaec8f4a6125",
       "supplied": false,
       "binding": "present"
     },
     "arm2_enrichment": {
-      "path": "trait_enrichment_all_results.tsv",
+      "path": "data/derived/trait_enrichment_all_results.tsv",
       "sha256": "5696cb52440ed8a9b51fcec66f7e1670a67ffa9ecff4c20e81d2d2456ec592b1",
       "supplied": false,
       "binding": "present"
     },
     "arm2_depletion": {
-      "path": "trait_depletion_all_results.tsv",
+      "path": "data/derived/trait_depletion_all_results.tsv",
       "sha256": "9873d3d1579f16f22517f692ad3bcb5d6d26a51630be100056709c50cc4ee9d4",
       "supplied": false,
       "binding": "present"
     },
     "full_screen": {
-      "path": "trait_screen/trait_direction_screen.tsv",
+      "path": "data/derived/trait_screen/trait_direction_screen.tsv",
       "sha256": "22c6002e3e6709bff714f48fbba42b26af41a68fa3af196a669536d4401cd536",
       "supplied": false,
       "binding": "present"
     },
     "full_screen_provenance": {
-      "path": "trait_screen/trait_screen_provenance.json",
+      "path": "data/derived/trait_screen/trait_screen_provenance.json",
       "sha256": "a3a985704637f774f2e29b3a8529a1ca2064c502d0ee3f3c1d1e0cd177d3834c",
       "supplied": false,
       "binding": "present"
@@ -1055,7 +1055,7 @@
       "status_for_a_procedure_it_is_silent_about": "not_calibrated_here #182",
       "detail_rows": 28,
       "source": {
-        "path": "calibration/calibration_status.json",
+        "path": "data/derived/calibration/calibration_status.json",
         "sha256": "537d6b40cebc7274baf065d1bccacebc6040259f226a42dbdac1627002e37751",
         "producer_version": "calibration-v3",
         "code_commit": "83c90ae5a94aba4ca5e2f0887a8e21b811e0f0a3",
@@ -1110,7 +1110,7 @@
       "status_for_a_procedure_it_is_silent_about": "contrast population described, hand_review_agreed, no verdict #188",
       "detail_rows": 22,
       "source": {
-        "path": "contrast_orientation/contrast_orientation_provenance.json",
+        "path": "data/derived/contrast_orientation/contrast_orientation_provenance.json",
         "sha256": "ed12168d3e0ee0ec3a9595542ab5a03300e420c4f3e434131eb0c0d03cb7e2b3",
         "producer_version": "contrast-orientation-v6",
         "code_commit": "83c90ae5a94aba4ca5e2f0887a8e21b811e0f0a3",
@@ -1144,12 +1144,13 @@
     "sensitivity_status": {
       "issue": "#183",
       "verdicts_by_procedure": {
+        "fraction_sign_test": "scenarios reported, no verdict #183",
         "log_ratio_sign_test": "scenarios reported, no verdict #183"
       },
-      "status_for_a_procedure_it_is_silent_about": "pending #183",
+      "status_for_a_procedure_it_is_silent_about": "no sensitivity scenario for this procedure #183",
       "detail_rows": 58,
       "source": {
-        "path": "table1_composition_sensitivity/sensitivity_status.json",
+        "path": "data/derived/table1_composition_sensitivity/sensitivity_status.json",
         "sha256": "40693a649bb85efc0e2b2fe8ec23d8e7cd5c90f2231f24fc7475194e50f5d0e9",
         "expected_input_sha256": {
           "profile_sha256": "dd20b920308d1ab9dd9ff58681e17de2526d2e70cc2cbce0b55e924e0a661ba2",
@@ -1169,13 +1170,139 @@
     "taxon_influence_status": {
       "issue": "#190",
       "verdicts_by_procedure": {},
-      "status_for_a_procedure_it_is_silent_about": "pending #190: influence evidence not supplied",
-      "detail_rows": 0,
+      "status_for_a_procedure_it_is_silent_about": "native influence results reported; no procedure-level verdict supplied #190",
+      "detail_rows": 1781,
       "source": {
-        "path": null,
-        "binding": "not_supplied",
-        "supplied": false,
-        "input_origin": "absent"
+        "path": "methods/table1-native-results/publication_manifest.json",
+        "sha256": "807cfe1882a522e96c1701ae56c5a19f14e2ed3e3b05f060ac3e15626915a414",
+        "binding": "supplied",
+        "supplied": true,
+        "input_origin": "supplied",
+        "profile_projection": {
+          "version": "profile-row-column-projection-v1",
+          "result": "verified",
+          "source": {
+            "path": "data/derived/table1_native_influence_input/study_trait_profiles_wide.tsv",
+            "sha256": "da0189d4ce173838859139782b7f03a6c31a8882305d36a202aa156322318890",
+            "rows": 7111,
+            "columns": 2678
+          },
+          "target": {
+            "path": "data/derived/study_trait_profiles_wide.tsv",
+            "sha256": "dd20b920308d1ab9dd9ff58681e17de2526d2e70cc2cbce0b55e924e0a661ba2",
+            "rows": 5629,
+            "columns": 2635
+          },
+          "experiments": {
+            "path": "data/derived/experiments.tsv",
+            "sha256": "16271237a70f61c8195d9f2acdd16f71e88f65859160f95bb734626bc1328e06"
+          },
+          "key_columns": [
+            "study_id",
+            "experiment_id",
+            "inc_dec"
+          ],
+          "shared_trait_columns": 2632,
+          "cells_compared": 14815528,
+          "cells_differing": 0,
+          "removed_columns": [
+            "METPO:2000517|mediadive.medium:1083",
+            "METPO:2000517|mediadive.medium:1604",
+            "METPO:2000517|mediadive.medium:946a",
+            "METPO:2000517|mediadive.medium:818",
+            "METPO:2000517|mediadive.medium:834",
+            "METPO:2000517|mediadive.medium:481",
+            "METPO:2000517|mediadive.medium:J760",
+            "METPO:2000517|mediadive.medium:1294",
+            "METPO:2000517|mediadive.medium:1239",
+            "METPO:2000517|mediadive.medium:388",
+            "METPO:2000517|mediadive.medium:501",
+            "METPO:2000517|mediadive.medium:740",
+            "METPO:2000517|mediadive.medium:J449",
+            "METPO:2000517|mediadive.medium:J261",
+            "METPO:2000517|mediadive.medium:1163",
+            "METPO:2000517|mediadive.medium:J982",
+            "METPO:2000517|mediadive.medium:1248",
+            "METPO:2000517|mediadive.medium:J1066",
+            "METPO:2000517|mediadive.medium:904a",
+            "METPO:2000517|mediadive.medium:J1210",
+            "METPO:2000517|mediadive.medium:959a",
+            "METPO:2000517|mediadive.medium:945",
+            "METPO:2000517|mediadive.medium:J494",
+            "METPO:2000517|mediadive.medium:J755",
+            "METPO:2000517|mediadive.medium:J1014",
+            "METPO:2000517|mediadive.medium:718a",
+            "METPO:2000517|mediadive.medium:718",
+            "METPO:2000517|mediadive.medium:J300",
+            "METPO:2000517|mediadive.medium:959",
+            "METPO:2000517|mediadive.medium:1731",
+            "METPO:2000517|mediadive.medium:J724",
+            "METPO:2000517|mediadive.medium:J299",
+            "METPO:2000517|mediadive.medium:J844",
+            "METPO:2000517|mediadive.medium:1299",
+            "METPO:2000517|mediadive.medium:343a",
+            "METPO:2000517|mediadive.medium:1011b",
+            "METPO:2000517|mediadive.medium:J237",
+            "METPO:2000517|mediadive.medium:343",
+            "METPO:2000517|mediadive.medium:913",
+            "METPO:2000517|mediadive.medium:1539",
+            "METPO:2000517|mediadive.medium:613",
+            "METPO:2000517|mediadive.medium:J320",
+            "METPO:2000517|mediadive.medium:J500"
+          ],
+          "removed_column_count": 43,
+          "removed_column_rule": "every removed column contains 'mediadive.medium' and is zero on every target row",
+          "removed_rows": 1482,
+          "removed_row_hosts": {
+            "Aedes aegypti": 14,
+            "Ailuropoda melanoleuca": 12,
+            "Amolops chunganensis": 1,
+            "Anopheles coluzzii": 7,
+            "Anopheles funestus": 12,
+            "Anopheles gambiae": 5,
+            "Argyrosomus regius": 6,
+            "Bos grunniens": 6,
+            "Bos taurus": 23,
+            "Canis lupus familiaris": 111,
+            "Capra hircus": 12,
+            "Chlorocebus pygerythrus": 20,
+            "Desmodus rotundus": 2,
+            "Duttaphrynus melanostictus": 3,
+            "Elephas maximus": 4,
+            "Equus hemionus hemionus": 4,
+            "Felis catus": 5,
+            "Fukomys damarensis": 1,
+            "Gallus gallus": 25,
+            "Gallus gallus domesticus": 12,
+            "Glossina palpalis palpalis": 4,
+            "Glossophaga soricina": 2,
+            "Hoolock tianxing": 3,
+            "Leptobrachella liui": 2,
+            "Macaca fascicularis": 12,
+            "Mesocricetus auratus": 9,
+            "Molossus molossus": 2,
+            "Mus musculus": 857,
+            "Myotis lucifugus": 4,
+            "Nomascus concolor": 3,
+            "Nomascus hainanus": 3,
+            "Oryctolagus cuniculus": 3,
+            "Ovis aries": 40,
+            "Rattus norvegicus": 163,
+            "Rhacophorus minimus": 1,
+            "Salmo salar": 17,
+            "Sturnira lilium": 2,
+            "Sus scrofa domesticus": 51,
+            "Theloderma rhododiscus": 4,
+            "Theropithecus gelada": 8,
+            "Ursus arctos": 1,
+            "Ursus maritimus": 3,
+            "Ursus thibetanus": 1,
+            "Xenopus tropicalis": 2
+          },
+          "removed_row_rule": "every removed row belongs to an experiment whose host is not Homo sapiens",
+          "target_rows_in_source_order": true,
+          "consequence": "the influence producer keeps human paired profiles and non-MediaDive columns, so it reads the same profiles and values from either table"
+        }
       }
     }
   },

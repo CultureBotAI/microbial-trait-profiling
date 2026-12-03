@@ -1145,13 +1145,30 @@ pipeline: download ingest
 presence-depth-sensitivity *ARGS:
 	uv run python -m mtp.presence_depth_sensitivity "$@"
 
+# Native influence evidence (#190) for the integrated table, and the all-host profile
+# table that run read (#1003). Stage the table with integrated-evidence-influence-input.
+# Override for another corpus, e.g. `just influence_profile_source= provenance_root= ...`.
+influence_status := "methods/table1-native-results/publication_manifest.json"
+influence_profile_source := "data/derived/table1_native_influence_input/study_trait_profiles_wide.tsv"
+provenance_root := "."
+
 # The integrated evidence table (#178): one row per method result, each keeping its
 # own family, units and states. Reads the other analyses' status files from
 # data/derived/ when they exist; anything absent is recorded as pending, never as a
-# negative result. Nothing is pooled across methods.
+# negative result. Nothing is pooled across methods. It binds the native influence
+# evidence through a checked projection of the all-host profile table, and stops
+# when that table is missing (#2607).
 [positional-arguments]
 integrated-evidence *ARGS:
-	uv run python -m mtp.integrated_evidence --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" "$@"
+	@if [ -n "{{influence_profile_source}}" ] && [ ! -f "{{influence_profile_source}}" ]; then echo "Missing {{influence_profile_source}}: the all-host profile table the native influence run read. Stage it with: just integrated-evidence-influence-input PATH" >&2; exit 1; fi
+	uv run python -m mtp.integrated_evidence --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" {{ if influence_status != "" { "--influence-status " + quote(influence_status) } else { "" } }} {{ if influence_profile_source != "" { "--influence-profile-source " + quote(influence_profile_source) } else { "" } }} {{ if provenance_root != "" { "--provenance-root " + quote(provenance_root) } else { "" } }} "$@"
+
+# Copy the all-host profile table the native influence run read into place for
+# integrated-evidence, after checking its sha256 against the digest that run's
+# manifest records (#2610). SOURCE is that run's count_profiles output (see
+# methods/integrated_evidence.md, Reproducing).
+integrated-evidence-influence-input SOURCE:
+	uv run python -m mtp.profile_projection stage {{quote(SOURCE)}} --manifest {{quote(replace(influence_status, "publication_manifest.json", "run_manifest.json"))}} --destination {{quote(influence_profile_source)}}
 # --- linkml-store over MongoDB (localhost:27017/bsdbng.studies) ---
 # Run once to populate the collection:
 mongo-load:
