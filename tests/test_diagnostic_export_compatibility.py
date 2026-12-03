@@ -44,7 +44,10 @@ def test_legacy_sensitivity_export_retains_separate_family_evidence() -> None:
     status = read_status(path, "sensitivity_status", "#183")
     assert status.source["sha256"] == hashlib.sha256(before).hexdigest()
     assert status.for_procedure("log_ratio_sign_test") == "scenarios reported, no verdict #183"
-    assert status.for_procedure("fraction_sign_test") == "pending #183"
+    assert (
+        status.for_procedure("fraction_sign_test")
+        == "no sensitivity scenario mapped to this procedure #183"
+    )
     exported = {
         (row["scope"], row["state_variable"], row["state_value"])
         for row in assessment_rows([], {"sensitivity_status": status})

@@ -119,8 +119,9 @@ profiles are sha256
 `16271237a70f61c8195d9f2acdd16f71e88f65859160f95bb734626bc1328e06`, and its
 BugSigDB export `2026-04-24_00:41_UTC` (full dump
 `af84bfca7bfe76913a20c1fedbaadbfad4e4bf78605a2cfd7d00eb0c0fdd5788`). The
-provenance record carries every other input's hash. The current run records code
-commit `34fe02c3`. Main's code at 35ece98 (#808) wrote the earlier files; #810 regenerated
+provenance record carries every other input's hash. The current run (#1003) adds
+the native influence evidence and records its own code commit; the run before it
+recorded code commit `34fe02c3`. Main's code at 35ece98 (#808) wrote the earlier files; #810 regenerated
 them at 68d4e27 with its own change, which reworded one sentence of the view, added
 the provenance fields #813 introduced and changed no number. The record's
 `code_commit` names the branch commit the run was made from, which a squash
@@ -265,7 +266,12 @@ one before that stated the assessments' branch findings as established (#294).
 - **Sensitivity (#183).** The status file, sha256 `40693a64…`, declares profile and
   experiment input hashes, so its binding reads `matched`.
   - It gives a verdict string for the log-ratio sign test only: `scenarios reported,
-    no verdict #183`, on the 15 ratio rows. The other 25 rows read `pending #183`.
+    no verdict #183`, on the 15 ratio rows. The other 25 rows read `no sensitivity
+    scenario mapped to this procedure #183`: the file was read, and this table maps
+    its scenarios onto the log-ratio procedure only. The six fraction rows have
+    scenario counts in the side-car (S0, S1, S4) but no mapped status; the other
+    procedures have no scenarios. Neither is a pass. Earlier runs wrote
+    `pending #183` here, which read as waiting on an issue that is closed.
   - The side-car keeps one record per correction family, with its scenario, size
     and correction. These are read from #237's `family_status` records because its
     `scenario_status` pools the two S4 families (6 fractions under BH, 15 ratios under
@@ -288,9 +294,28 @@ one before that stated the assessments' branch findings as established (#294).
     `data/derived/contrast_orientation/`, which is not imported here.
 - **Coverage (#184).** Nothing produces this assessment yet, so all 40 rows read
   `pending #184`. No row should be read as accounting for annotation coverage.
-- **Influence (#190).** All 40 rows read `pending #190: influence evidence not
-  supplied`, because no influence output was given to this run. No row should be read
-  as accounting for taxonomic concentration.
+- **Influence (#190).** All 40 rows read `native influence results reported; no
+  procedure-level verdict supplied #190`. The evidence is the native influence
+  run's review copy in `methods/table1-native-results/` (protocol `190-native-v2`,
+  25 rule-declared genus/family exclusions, four scopes).
+  - That run read the all-host profile table, sha256 `da0189d4…` (7,111 profiles,
+    2,678 columns), not this table's human profile table `dd20b920…` (5,629
+    profiles, 2,635 columns). Both come from the same count step. The influence
+    status needs an exact input match, so the run before this one left all 40 rows
+    `pending #190: influence evidence not supplied`.
+  - This run binds the evidence through a projection that it checks from both files
+    (`--influence-profile-source`, `mtp.profile_projection`, #1003). Every one of
+    the 5,629 human profiles is in the all-host table, in the same order, with equal
+    cells on all 2,632 shared trait columns (14,815,528 cells, none different). The
+    43 extra columns are MediaDive medium columns and are zero on every human
+    profile. The 1,482 extra profiles all belong to non-human experiments. The
+    influence producer drops MediaDive columns and non-human profiles when it reads
+    a table, so it reads the same profiles and values from either one. The provenance
+    record keeps the check under `assessment_status.taxon_influence_status.source.profile_projection`
+    and the side-car keeps its counts.
+  - What it does not settle: the run reports execution and per-scenario results, not
+    a verdict. No row is assessed as robust or fragile to lineage exclusion, and no
+    row should be read as accounting for taxonomic concentration.
 - **Validation data (#191).** Whether measured inflammation or SCFA data could
   validate the trait directions independently is assessed in
   [`validation_feasibility.md`](validation_feasibility.md). It identifies evidence
@@ -333,7 +358,17 @@ It reads
 `data/derived/table1_composition_sensitivity/sensitivity_status.json` and
 `data/derived/contrast_orientation/contrast_orientation_provenance.json` when they
 exist, and `--coverage-status` and `--influence-status` take the #184 and #190
-outputs once those exist. Under `--require-complete-sources`, which the cross-arm
+outputs once those exist. The committed files were written by
+
+```bash
+just integrated-evidence \
+  --influence-status methods/table1-native-results/publication_manifest.json \
+  --influence-profile-source data/derived/table1_native_influence_input/study_trait_profiles_wide.tsv
+```
+
+where the second file is the all-host profile table (`da0189d4…`) the native
+influence run read, copied from that run's `count_profiles` step. A profile source
+that is not a projection of `--profile-input` stops the run. Under `--require-complete-sources`, which the cross-arm
 comparison stage passes, a native table or a calibration, sensitivity, orientation or
 influence status that is not supplied or does not exist is an error rather than a
 pending row (#814). So is a supplied status that reads as unreadable or whose binding is

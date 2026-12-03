@@ -53,6 +53,7 @@ from mtp.guild_maps import (
     compute_correlation,
 )
 from mtp.paths import DERIVED_DATA_DIR, REPO_ROOT, file_sha256
+from mtp.profile_projection import verify_profile_projection
 from mtp.provenance_paths import PortablePaths, assert_portable_path_text, assert_portable_text
 from mtp.table1_trait_maps import SHIFT_FAMILY_ID, compute_direction_shifts
 from mtp.trait_composition import ANALYSIS_VERSION as LOG_RATIO_VERSION
@@ -179,6 +180,13 @@ ASSESSED_PROCEDURE: dict[str, str] = {
 }
 #: The one procedure #183's scenarios restrict the population of.
 SENSITIVITY_PROCEDURE = "log_ratio_sign_test"
+#: What a procedure reads as when #183's scenarios were supplied: this table maps
+#: them onto the log-ratio procedure only, so no other row carries a sensitivity
+#: assessment. It is a statement about the mapping, not an open issue or a pass.
+SENSITIVITY_NOT_IN_SCENARIOS = "no sensitivity scenario mapped to this procedure"
+
+#: The influence input that a verified profile projection may bind (#1003).
+PROJECTED_INPUT = "study_trait_profiles_wide.tsv"
 
 #: Assessments that belong to other issues. Absent input means pending, not clear.
 ASSESSMENTS = {
@@ -1607,7 +1615,7 @@ def _scenarios_reported(issue: str, detail: list[tuple[str, str, str, str]]) -> 
     return AssessmentStatus(
         issue,
         {SENSITIVITY_PROCEDURE: f"scenarios reported, no verdict {issue}"},
-        f"pending {issue}",
+        f"{SENSITIVITY_NOT_IN_SCENARIOS} {issue}",
         tuple(detail),
     )
 
@@ -2410,7 +2418,9 @@ DICTIONARY: tuple[tuple[str, str], ...] = (
         "the state of #182, #183, #184, #188 and #190 for this row's own procedure. "
         "'pending' means no applicable assessment was supplied or mapped; it does not "
         "establish that execution has not occurred. 'not_calibrated_here' means it ran "
-        "and excluded this procedure; native influence completion reports execution, "
+        "and excluded this procedure; 'no sensitivity scenario mapped to this procedure' "
+        "means #183's scenarios were read and this table maps them onto the log-ratio "
+        "procedure only; native influence completion reports execution, "
         "never a scientific pass. A report with no procedure verdict says so. Per-scenario and "
         "per-contrast-class detail is in integrated_evidence_assessments.tsv",
     ),
@@ -2699,6 +2709,13 @@ def _build_parser(
     parser.add_argument("--coverage-status", type=Path)
     parser.add_argument("--influence-status", type=Path)
     parser.add_argument(
+        "--influence-profile-source",
+        type=Path,
+        help="Profile table the supplied influence evidence was computed from, when it is "
+        "not the --profile-input bytes. The run verifies that --profile-input is a row and "
+        "column projection of it before binding the evidence, and records the check (#1003).",
+    )
+    parser.add_argument(
         "--arm1-pooled-stats",
         type=Path,
         help="Native pooled t-test table; defaults beside profile input, "
@@ -2802,12 +2819,20 @@ def _read_assessment_statuses(
     not a raw JSON scan. Influence readers also validate native/review artifacts;
     this preparation is not restricted to reading the status JSON itself.
     """
+    influence_profile_sha256 = _sha256(profile_input)
+    projection: dict[str, object] | None = None
+    projection_source = getattr(args, "influence_profile_source", None)
+    if projection_source is not None:
+        # Evidence computed on a larger table binds only through a projection that
+        # is recomputed here from both files, never through a declared digest alone.
+        projection = verify_profile_projection(projection_source, profile_input, experiments_input)
+        influence_profile_sha256 = str(_object_field(projection, "source")["sha256"])
     assessment_inputs = {
         "profile_sha256": _sha256(profile_input),
         "experiments_sha256": _sha256(experiments_input),
         "full_dump_sha256": _sha256(full_dump_input) if full_dump_input.is_file() else "",
     }
-    return {
+    statuses = {
         "calibration_status": read_status(
             args.calibration_status,
             "calibration_status",
@@ -2845,12 +2870,62 @@ def _read_assessment_statuses(
             "taxon_influence_status",
             "#190",
             expected_input_sha256={
-                "study_trait_profiles_wide.tsv": _sha256(profile_input),
+                "study_trait_profiles_wide.tsv": influence_profile_sha256,
                 "experiments.tsv": _sha256(experiments_input),
             },
             supplied=supplied["influence_status"],
         ),
     }
+    if projection is not None:
+        statuses["taxon_influence_status"] = _with_projection(
+            statuses["taxon_influence_status"], projection
+        )
+    return statuses
+
+
+def _object_field(value: Mapping[str, object], key: str) -> Mapping[str, object]:
+    item = value[key]
+    if not isinstance(item, Mapping):
+        raise ValueError(f"{key} must be an object")
+    return item
+
+
+def _with_projection(
+    status: AssessmentStatus, projection: Mapping[str, object]
+) -> AssessmentStatus:
+    """Record the verified projection beside the influence evidence it binds (#1003)."""
+    source = _object_field(projection, "source")
+    target = _object_field(projection, "target")
+    removed_columns = projection["removed_columns"]
+    detail = (
+        ("projection", PROJECTED_INPUT, "version", str(projection["version"])),
+        ("projection", PROJECTED_INPUT, "result", str(projection["result"])),
+        ("projection", PROJECTED_INPUT, "source_sha256", str(source["sha256"])),
+        ("projection", PROJECTED_INPUT, "target_sha256", str(target["sha256"])),
+        ("projection", PROJECTED_INPUT, "source_rows", str(source["rows"])),
+        ("projection", PROJECTED_INPUT, "target_rows", str(target["rows"])),
+        ("projection", PROJECTED_INPUT, "cells_compared", str(projection["cells_compared"])),
+        ("projection", PROJECTED_INPUT, "cells_differing", str(projection["cells_differing"])),
+        (
+            "projection",
+            PROJECTED_INPUT,
+            "removed_columns",
+            str(len(removed_columns) if isinstance(removed_columns, list) else removed_columns),
+        ),
+        ("projection", PROJECTED_INPUT, "removed_rows", str(projection["removed_rows"])),
+        (
+            "projection",
+            PROJECTED_INPUT,
+            "removed_column_rule",
+            str(projection["removed_column_rule"]),
+        ),
+        ("projection", PROJECTED_INPUT, "removed_row_rule", str(projection["removed_row_rule"])),
+    )
+    return replace(
+        status,
+        detail=status.detail + detail,
+        source={**status.source, "profile_projection": dict(projection)},
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -2884,6 +2959,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.calibration_status = args.calibration_status or DEFAULT_CALIBRATION_STATUS
         args.sensitivity_status = args.sensitivity_status or DEFAULT_SENSITIVITY_STATUS
         args.orientation_provenance = args.orientation_provenance or DEFAULT_ORIENTATION_STATUS
+    if args.influence_profile_source is not None and args.influence_status is None:
+        parser.error("--influence-profile-source needs --influence-status")
+    if args.influence_profile_source is not None and not args.influence_profile_source.is_file():
+        parser.error(
+            f"--influence-profile-source is not an existing file: {args.influence_profile_source}"
+        )
     args.profile_input = args.profile_input or DEFAULT_PROFILE_PATH
     args.experiments_input = args.experiments_input or DEFAULT_EXPERIMENTS_PATH
     args.full_dump_input = args.full_dump_input or DEFAULT_FULL_DUMP_PATH
@@ -2927,6 +3008,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.orientation_provenance,
             args.coverage_status,
             args.influence_status,
+            args.influence_profile_source,
         ),
     )
 
