@@ -144,7 +144,7 @@ PROVENANCE_NAME = "figure_provenance_and_results.yaml"
 # the cover dates the run by RERUN_RECORD (#2603). Advance it, with RERUN_COMMIT in
 # scripts/generate_tufte_plates.py, when main's tables change, then redraw the plates
 # (`just figure-review-plates`) and rebuild the deck.
-COMMIT = "701cc44736d20ccf24d1bf714989dc5c8e33be63"
+COMMIT = "397147b37b080f8b283c30892aa792cfb54f37fd"
 SHORT_COMMIT = COMMIT[:12]
 # The final rerun's own record. The cover dates the run by the last commit, at COMMIT, that
 # changed it, so advancing COMMIT for later code or table fixes does not move the date
