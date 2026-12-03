@@ -265,13 +265,14 @@ one before that stated the assessments' branch findings as established (#294).
     family criterion reached this table as a pass (#240 review, 2026-10-03).
 - **Sensitivity (#183).** The status file, sha256 `40693a64…`, declares profile and
   experiment input hashes, so its binding reads `matched`.
-  - It gives a verdict string for the log-ratio sign test only: `scenarios reported,
-    no verdict #183`, on the 15 ratio rows. The other 25 rows read `no sensitivity
-    scenario mapped to this procedure #183`: the file was read, and this table maps
-    its scenarios onto the log-ratio procedure only. The six fraction rows have
-    scenario counts in the side-car (S0, S1, S4) but no mapped status; the other
-    procedures have no scenarios. Neither is a pass. Earlier runs wrote
-    `pending #183` here, which read as waiting on an issue that is closed.
+  - Each correction family names its kind, and the table maps a kind onto the
+    procedure whose population its scenario restricts: `six_fractions` onto the
+    fraction sign test and `fifteen_ratios` onto the log-ratio sign test. So the
+    6 fraction rows (families S0, S1, S4) and the 15 ratio rows read `scenarios
+    reported, no verdict #183`. The other 19 rows read `no sensitivity scenario for
+    this procedure #183`: the file was read and none of its scenarios restricts
+    those procedures. Neither is a pass. Earlier runs wrote `pending #183` on 25
+    rows, which read as waiting on an issue that is closed.
   - The side-car keeps one record per correction family, with its scenario, size
     and correction. These are read from #237's `family_status` records because its
     `scenario_status` pools the two S4 families (6 fractions under BH, 15 ratios under
@@ -358,17 +359,32 @@ It reads
 `data/derived/table1_composition_sensitivity/sensitivity_status.json` and
 `data/derived/contrast_orientation/contrast_orientation_provenance.json` when they
 exist, and `--coverage-status` and `--influence-status` take the #184 and #190
-outputs once those exist. The committed files were written by
+outputs once those exist. The recipe passes the native influence evidence by default
+(#2607), so the committed files are written by
 
 ```bash
-just integrated-evidence \
-  --influence-status methods/table1-native-results/publication_manifest.json \
-  --influence-profile-source data/derived/table1_native_influence_input/study_trait_profiles_wide.tsv
+just integrated-evidence-influence-input PATH   # once, see below
+just integrated-evidence
 ```
 
-where the second file is the all-host profile table (`da0189d4…`) the native
-influence run read, copied from that run's `count_profiles` step. A profile source
-that is not a projection of `--profile-input` stops the run. Under `--require-complete-sources`, which the cross-arm
+The recipe gives `--influence-status methods/table1-native-results/publication_manifest.json`,
+`--influence-profile-source data/derived/table1_native_influence_input/study_trait_profiles_wide.tsv`
+and `--provenance-root .`, so every recorded path is relative to the repository root
+whatever inputs a run is given. It stops with a message when the all-host table is
+missing, and a profile source that is not a projection of `--profile-input` stops the
+run too. For another corpus, clear the defaults, for example
+`just influence_status= influence_profile_source= provenance_root= integrated-evidence --profile-input ...`.
+
+The all-host table is gitignored. It is the `count_profiles` output of the
+full-phenotype core run `run-c06d9783cd8a41c9bc904cfd5abf55a9` (code 559ab0b, the
+run the native influence bundle in `methods/table1-native-results/` read), at
+`runs/full-phenotype/core/run-c06d9783cd8a41c9bc904cfd5abf55a9/steps/count_profiles/derived/study_trait_profiles_wide.tsv`
+under the `P-358485d` run root, also archived under
+`C2-final-559ab0b-assembled-20261123/archives/native/full-phenotype/`. The P2 canary
+run copied the same bytes to `runs/full-phenotype/arms/*/inputs/`.
+`just integrated-evidence-influence-input PATH` copies it into place only if its
+sha256 equals the `study_trait_profiles_wide.tsv` digest in
+`methods/table1-native-results/run_manifest.json` (`da0189d4…`) (#2610). Under `--require-complete-sources`, which the cross-arm
 comparison stage passes, a native table or a calibration, sensitivity, orientation or
 influence status that is not supplied or does not exist is an error rather than a
 pending row (#814). So is a supplied status that reads as unreadable or whose binding is
