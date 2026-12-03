@@ -901,6 +901,10 @@ def _site_of_column(column: str) -> str:
     return column.split("|", 1)[0]
 
 
+# Characters a horizontal colour-bar title holds before it runs into the next bar's (#2618)
+COLORBAR_TITLE_WIDTH = 24
+
+
 def _wrapped(label: str, width: int = 16) -> str:
     """Break a long body-site name at the space nearest its middle.
 
@@ -1500,7 +1504,12 @@ def write_body_site_panels(
                     colorbar={
                         # The unit is in the subtitle: three bars across a narrow
                         # figure leave no room to repeat it under each one.
-                        "title": {"text": labels.get(guild, guild), "side": "bottom"},
+                        # A long display name is broken in two so it does not run into the
+                        # next bar's title (#2618)
+                        "title": {
+                            "text": _wrapped(labels.get(guild, guild), COLORBAR_TITLE_WIDTH),
+                            "side": "bottom",
+                        },
                         "orientation": "h",
                         "x": 0.07 + column * (0.88 / legend_columns),
                         "xanchor": "left",

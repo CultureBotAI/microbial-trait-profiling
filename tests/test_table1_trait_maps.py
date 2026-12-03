@@ -1736,3 +1736,13 @@ def test_the_combined_map_ticks_carry_the_display_names() -> None:
         "Feces|facultative (aerobe or anaerobe) inc"
     )
     assert _column_tick("Other|coccus_shaped_dec", labels) == "Other|coccus_shaped dec"
+
+
+def test_long_colour_bar_titles_break_in_two() -> None:
+    """The merged facultative name ran into the next colour bar's title (#2618)."""
+    from mtp.guild_maps import COLORBAR_TITLE_WIDTH, _wrapped
+
+    assert _wrapped("facultative (aerobe or anaerobe)", COLORBAR_TITLE_WIDTH) == (
+        "facultative (aerobe<br>or anaerobe)"
+    )
+    assert _wrapped("moderately halophilic", COLORBAR_TITLE_WIDTH) == "moderately halophilic"
