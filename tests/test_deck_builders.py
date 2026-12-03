@@ -898,9 +898,12 @@ def _plate_code(tmp_path: Path) -> Path:
     root = tmp_path / "code"
     files = {
         deck.PLATE_SCRIPT: "import json\nfrom mtp.a import x\n",
+        "src/mtp/__init__.py": "",
         "src/mtp/a.py": "from mtp.b import y\n\nx = y\n",
         "src/mtp/b.py": "y = 1\n",
         "src/mtp/unused.py": "z = 2\n",
+        "pyproject.toml": "[project]\n",
+        "uv.lock": "version = 1\n",
     }
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -911,11 +914,41 @@ def _plate_code(tmp_path: Path) -> Path:
 
 def test_plate_code_is_the_script_and_the_mtp_modules_it_imports(tmp_path: Path) -> None:
     root = _plate_code(tmp_path)
-    assert deck.plate_code_files(root) == [deck.PLATE_SCRIPT, "src/mtp/a.py", "src/mtp/b.py"]
+    assert deck.plate_code_files(root) == [
+        "pyproject.toml",
+        deck.PLATE_SCRIPT,
+        "src/mtp/__init__.py",
+        "src/mtp/a.py",
+        "src/mtp/b.py",
+        "uv.lock",
+    ]
     # The real script imports src/mtp modules, which count as plate code too (#2595).
     real = deck.plate_code_files()
-    assert real[0] == deck.PLATE_SCRIPT
+    assert deck.PLATE_SCRIPT in real
     assert "src/mtp/quoted_results.py" in real
+    assert {"pyproject.toml", "uv.lock", "src/mtp/__init__.py"} <= set(real)
+
+
+def test_plate_code_follows_every_import_form(tmp_path: Path) -> None:
+    """`from mtp import mod`, relative imports and the package __init__ files that importing
+    a submodule runs are plate code too (#2602)."""
+    files = {
+        deck.PLATE_SCRIPT: "from mtp import a\nfrom mtp.pkg.sub import z, helper_name\n",
+        "src/mtp/__init__.py": "",
+        "src/mtp/a.py": "",
+        "src/mtp/pkg/__init__.py": "from .init_dep import w\n",
+        "src/mtp/pkg/init_dep.py": "w = 0\n",
+        "src/mtp/pkg/sub.py": "from . import helper\nfrom ..b import y\nz = 1\n",
+        "src/mtp/pkg/helper.py": "",
+        "src/mtp/b.py": "y = 1\n",
+        "src/mtp/unused.py": "",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    assert deck.plate_code_files(tmp_path) == sorted(
+        {*deck.PLATE_ENVIRONMENT, *files} - {"src/mtp/unused.py"}
+    )
 
 
 def test_plates_drawn_before_their_code_changed_must_be_redrawn(tmp_path: Path) -> None:
@@ -933,6 +966,10 @@ def test_plates_drawn_before_their_code_changed_must_be_redrawn(tmp_path: Path) 
     (root / "src/mtp/b.py").write_text("y = 1\n")
     (root / "src/mtp/unused.py").write_text("z = 3\n")
     assert deck.plate_code_problem(record, trees, root) is None
+    # A dependency upgrade redraws the plates too (#2604).
+    (root / "uv.lock").write_text("version = 2\n")
+    assert "before the last change to uv.lock;" in str(deck.plate_code_problem(record, trees, root))
+    (root / "uv.lock").write_text("version = 1\n")
     # A module the plate code imports now but did not when the plates were drawn.
     (root / "src/mtp/c.py").write_text("w = 0\n")
     (root / "src/mtp/b.py").write_text("from mtp.c import w\n\ny = 1\n")

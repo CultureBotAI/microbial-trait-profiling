@@ -25,6 +25,7 @@ import ast
 import csv
 import hashlib
 import html
+import importlib.util
 import itertools
 import json
 import math
@@ -5089,36 +5090,61 @@ def committed(rel: str, tree: Mapping[str, str] | None = None) -> bool:
 
 
 PLATE_SCRIPT = "scripts/generate_tufte_plates.py"
+# The dependency pins the plates are drawn with: a matplotlib or numpy upgrade redraws them
+# too, as the plates recipe's +dirty check already assumes (#2604).
+PLATE_ENVIRONMENT = ("pyproject.toml", "uv.lock")
 
 
-def _mtp_imports(path: Path) -> set[str]:
-    """The mtp modules a Python file imports, by dotted name."""
+def _imported_modules(path: Path, module: str | None) -> set[str]:
+    """The dotted names a Python file may import as modules: ``import a.b``, the module of
+    ``from a import b`` and ``a.b`` itself (b may be a submodule), with relative imports
+    resolved against ``module``, the file's own dotted name (None for a script) (#2602)."""
+    is_package = path.name == "__init__.py"
     names = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names.add(node.module)
-        elif isinstance(node, ast.Import):
+        if isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if module is None:
+                    continue
+                package = module if is_package else module.rpartition(".")[0]
+                base = importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+            else:
+                base = node.module or ""
+            names.add(base)
+            names.update(f"{base}.{alias.name}" for alias in node.names if alias.name != "*")
     return {name for name in names if name == "mtp" or name.startswith("mtp.")}
 
 
+def _module_file(root: Path, module: str) -> str | None:
+    """The file under src/ that defines ``module``, or None when it is not a module (an
+    attribute imported with ``from``)."""
+    stem = Path("src", *module.split("."))
+    for rel in (stem.with_suffix(".py"), stem / "__init__.py"):
+        if (root / rel).is_file():
+            return rel.as_posix()
+    return None
+
+
 def plate_code_files(root: Path = REPO_ROOT) -> list[str]:
-    """The files whose code draws the plates (#2595): PLATE_SCRIPT and the src/mtp modules
-    it imports, directly or through each other."""
-    files = {PLATE_SCRIPT}
-    todo = sorted(_mtp_imports(root / PLATE_SCRIPT))
+    """The files whose content draws the plates (#2595): PLATE_SCRIPT, the src/mtp modules
+    it imports directly or through each other, in any import form, with the package
+    __init__.py files that importing them runs (#2602), and PLATE_ENVIRONMENT (#2604)."""
+    files = {PLATE_SCRIPT, *PLATE_ENVIRONMENT}
+    todo = sorted(_imported_modules(root / PLATE_SCRIPT, None))
     seen: set[str] = set()
     while todo:
         module = todo.pop()
         if module in seen:
             continue
         seen.add(module)
-        stem = Path("src", *module.split("."))
-        for rel in (stem.with_suffix(".py"), stem / "__init__.py"):
-            if (root / rel).exists():
-                files.add(rel.as_posix())
-                todo.extend(sorted(_mtp_imports(root / rel) - seen))
-                break
+        rel = _module_file(root, module)
+        if rel is None:
+            continue
+        files.add(rel)
+        parents = [module.rsplit(".", depth)[0] for depth in range(1, module.count(".") + 1)]
+        todo.extend(sorted((_imported_modules(root / rel, module) | set(parents)) - seen))
     return sorted(files)
 
 
