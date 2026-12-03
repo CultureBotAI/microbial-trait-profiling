@@ -21,9 +21,11 @@ schema and prints the PDF with headless Chrome or Chromium.
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import hashlib
 import html
+import importlib.util
 import itertools
 import json
 import math
@@ -136,8 +138,18 @@ ORA_SUMMARY_INFOGRAPHIC = ORA_SUMMARY["enrichment_infographic"]
 SEPTEMBER_ORA_SUMMARY = {f"data/derived/{stem}.png": rel for stem, rel in ORA_SUMMARY.items()}
 SEPTEMBER_INFOGRAPHIC = "data/derived/enrichment_infographic.png"
 PROVENANCE_NAME = "figure_provenance_and_results.yaml"
-COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
+# The rerun revision on main the deck cites (#2595): the slide text quotes main's tracked
+# tables at this commit, the stamps name it, the code and figure links point at it, and the
+# committed tables a slide quotes must be the files at it (#637). It is not the run's date:
+# the cover dates the run by RERUN_RECORD (#2603). Advance it, with RERUN_COMMIT in
+# scripts/generate_tufte_plates.py, when main's tables change, then redraw the plates
+# (`just figure-review-plates`) and rebuild the deck.
+COMMIT = "397147b37b080f8b283c30892aa792cfb54f37fd"
 SHORT_COMMIT = COMMIT[:12]
+# The final rerun's own record. The cover dates the run by the last commit, at COMMIT, that
+# changed it, so advancing COMMIT for later code or table fixes does not move the date
+# (#2603). Point it at the next record when a new final run replaces this one.
+RERUN_RECORD = "docs/reviews/2026-11-27-final-rerun-record.md"
 BRANCH = "main"
 GITHUB_BLOB = f"{REPO_URL}/blob/{COMMIT}"
 # The cover's figure and code links, at COMMIT
@@ -2201,7 +2213,7 @@ def plate_six_text(metrics: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def crc_oxygen_text(rows: list[dict[str, str]]) -> str:
-    """'Colorectal cancer splits ... (Feces +0.68 vs Lower GI tract -0.79). ', from the
+    """'Colorectal cancer splits ... (Feces +0.66 vs Lower GI tract -0.94). ', from the
     oxygen-switch table, or '' when either stratum is missing (#641) or the two scores do
     not have opposite signs, which is no split (#2467)."""
     scores = {
@@ -5005,23 +5017,27 @@ def figure_root(repo: Path, rel: str) -> Path:
     )
 
 
-def rerun_commit_date(ref: str) -> str | None:
-    """The committer date of ``ref`` as the cover prints it ("27 November 2026"), or None
-    when this clone lacks the commit (a shallow CI checkout) (#2458)."""
+def rerun_record_date(ref: str, record: str = RERUN_RECORD, root: Path = REPO_ROOT) -> str | None:
+    """The committer date, as the cover prints it ("27 November 2026"), of the last commit
+    at or before ``ref`` that changed the final rerun's record, or None when this clone
+    lacks that history (a shallow CI checkout) or the record (#2458, #2603)."""
     try:
-        with Repo(str(REPO_ROOT), search_parent_directories=False, expand_vars=False) as repository:
+        with Repo(str(root), search_parent_directories=False, expand_vars=False) as repository:
             repository.git.cat_file("-e", f"{ref}^{{commit}}")
-            committed = repository.commit(ref).committed_datetime
+            recorded = next(repository.iter_commits(ref, paths=record, max_count=1), None)
     except GitError:
         return None
+    if recorded is None:
+        return None
+    committed = recorded.committed_datetime
     return f"{committed.day} {committed:%B %Y}"
 
 
-def cover_date_text(ref: str) -> str:
-    """The cover's date: the day the rerun commit the deck cites was made, named as such,
-    so a rebuild never carries a stale fixed date (#2458)."""
-    date = rerun_commit_date(ref)
-    return f"rerun of {date}" if date else f"rerun {ref[:12]}"
+def cover_date_text(ref: str, record: str = RERUN_RECORD, root: Path = REPO_ROOT) -> str:
+    """The cover's date: the day the final rerun was recorded, from its own record, not the
+    later commit the deck cites for code and tables (#2458, #2603)."""
+    date = rerun_record_date(ref, record, root)
+    return f"final rerun recorded {date}" if date else f"final rerun, {Path(record).name}"
 
 
 def git_blob_id(path: Path) -> str:
@@ -5082,18 +5098,110 @@ def committed(rel: str, tree: Mapping[str, str] | None = None) -> bool:
     return (tree is not None and rel in tree) or not rel.startswith(GITIGNORED)
 
 
+PLATE_SCRIPT = "scripts/generate_tufte_plates.py"
+# The dependency pins the plates are drawn with: a matplotlib or numpy upgrade redraws them
+# too, as the plates recipe's +dirty check already assumes (#2604).
+PLATE_ENVIRONMENT = ("pyproject.toml", "uv.lock")
+
+
+def _imported_modules(path: Path, module: str | None) -> set[str]:
+    """The dotted names a Python file may import as modules: ``import a.b``, the module of
+    ``from a import b`` and ``a.b`` itself (b may be a submodule), with relative imports
+    resolved against ``module``, the file's own dotted name (None for a script) (#2602)."""
+    is_package = path.name == "__init__.py"
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if module is None:
+                    continue
+                package = module if is_package else module.rpartition(".")[0]
+                base = importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+            else:
+                base = node.module or ""
+            names.add(base)
+            names.update(f"{base}.{alias.name}" for alias in node.names if alias.name != "*")
+    return {name for name in names if name == "mtp" or name.startswith("mtp.")}
+
+
+def _module_file(root: Path, module: str) -> str | None:
+    """The file under src/ that defines ``module``, or None when it is not a module (an
+    attribute imported with ``from``)."""
+    stem = Path("src", *module.split("."))
+    for rel in (stem.with_suffix(".py"), stem / "__init__.py"):
+        if (root / rel).is_file():
+            return rel.as_posix()
+    return None
+
+
+def plate_code_files(root: Path = REPO_ROOT) -> list[str]:
+    """The files whose content draws the plates (#2595): PLATE_SCRIPT, the src/mtp modules
+    it imports directly or through each other, in any import form, with the package
+    __init__.py files that importing them runs (#2602), and PLATE_ENVIRONMENT (#2604)."""
+    files = {PLATE_SCRIPT, *PLATE_ENVIRONMENT}
+    todo = sorted(_imported_modules(root / PLATE_SCRIPT, None))
+    seen: set[str] = set()
+    while todo:
+        module = todo.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        rel = _module_file(root, module)
+        if rel is None:
+            continue
+        files.add(rel)
+        parents = [module.rsplit(".", depth)[0] for depth in range(1, module.count(".") + 1)]
+        todo.extend(sorted((_imported_modules(root / rel, module) | set(parents)) - seen))
+    return sorted(files)
+
+
+def plate_code_problem(
+    record: Mapping[str, Any], trees: Mapping[str, Mapping[str, str]], root: Path = REPO_ROOT
+) -> str | None:
+    """Why the plates were not drawn by this checkout's plate code, or None when they were
+    (#2595).
+
+    The plates record the commit that drew them. Each file plate_code_files names must be
+    the same at that commit as here; one that differs means the plates predate a change to
+    their code (or were drawn by code this checkout does not have). The blobs are compared,
+    not the history, so plates drawn on a branch stay valid after it is squash-merged.
+    """
+    redraw = "run `just figure-review-plates`"
+    drawn = str(record.get("code_commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", drawn):
+        recorded = drawn or "an unrecorded commit"
+        return f"plates drawn by code at {recorded}, not a clean commit; {redraw}"
+    tree = trees.get(drawn)
+    if tree is None:
+        return f"no listing of {drawn[:12]}, the commit that drew the plates; {redraw}"
+    changed = [
+        rel
+        for rel in plate_code_files(root)
+        if tree.get(rel) != (git_blob_id(root / rel) if (root / rel).exists() else None)
+    ]
+    if changed:
+        return (
+            f"plates drawn at {drawn[:12]}, before the last change to {', '.join(changed)}; "
+            f"{redraw}"
+        )
+    return None
+
+
 def plate_problems(
     repo: Path,
     record: Mapping[str, Any],
     trees: Mapping[str, Mapping[str, str]],
     cellulose: str | None,
     plates_dir: Path = REPO_ROOT / PLATES_DIR,
+    code_root: Path = REPO_ROOT,
 ) -> dict[str, list[str]]:
     """Why each plate does not show the rerun its slide stamps, by plate file (#637).
 
-    A plate must be drawn for COMMIT, from inputs that have not changed since, and its
-    committed inputs must be the files at COMMIT, or at the commit that drew the
-    cellulose_decr figures for the cellulose_decr tables.
+    A plate must be drawn for COMMIT, by this checkout's plate code (#2595), from inputs
+    that have not changed since, and its committed inputs must be the files at COMMIT, or
+    at the commit that drew the cellulose_decr figures for the cellulose_decr tables.
     """
     problems: dict[str, list[str]] = {}
     if record.get("rerun_commit") != COMMIT:
@@ -5101,6 +5209,9 @@ def plate_problems(
             f"plates drawn for rerun {str(record.get('rerun_commit'))[:12]}, not {SHORT_COMMIT}"
         )
         return {plate: [reason] for plate in record.get("plates", [])}
+    stale = plate_code_problem(record, trees, code_root)
+    if stale:
+        return {plate: [stale] for plate in record.get("plates", [])}
     outputs = record.get("outputs", {})
     for plate in record.get("plates", []):
         found = []
