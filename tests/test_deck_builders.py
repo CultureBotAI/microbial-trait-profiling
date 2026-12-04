@@ -7513,6 +7513,9 @@ def _table1_map_tables() -> dict[str, list[dict[str, str]]]:
 def _table1_map_record() -> dict[str, Any]:
     """What the slides quote of table1_map_slides_provenance.json (#2637)."""
     figure = {
+        "conditions": 2,
+        "body_sites": ["Uterine cervix", "Other"],
+        "layout": {"label_px": 17.5, "height_px": 570},
         "saturated": 2,
         "other_drawn": True,
         "missing_note": None,
@@ -7522,7 +7525,7 @@ def _table1_map_record() -> dict[str, Any]:
         },
     }
     figures = dict.fromkeys(deck.TABLE1_MAP_FIGURES.values(), figure)
-    figures["focus_feces"] = {**figure, "other_drawn": False}
+    figures["focus_feces"] = {**figure, "body_sites": ["Feces"], "other_drawn": False}
     return {
         "code_commit": "c" * 40,
         "range_quantile": 0.98,
@@ -7595,12 +7598,15 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
     for statement in (
         "study-level mean share of trait assertions",
         "not abundance or a patient trait",
-        "cut at its 98% quantile (2 drawn shares above it)",
+        "cut at its 98% quantile (2 shares above it)",
         "43 experiment pairs without retained annotations on a side are excluded",
-        "Not drawn: 369 rarer conditions (40% of profiles)",
-        "Other pools 139 rarer body sites (21%), so its cells are not one site",
+        # What the map draws, of everything the corpus holds (#2640)
+        "Drawn: 2 of 429 conditions and 1 of 147 body sites.",
+        "369 rarer conditions (40% of profiles) are on no map",
+        "Other pools 139 rarer sites (21%), so it is not one site",
     ):
         assert statement in caveat
+    assert "Gaps" not in caveat
     unread = deck.table1_map_text(
         _table1_map("focus_cervical"), {**metrics, "table1_map_record": None}
     )
@@ -7613,7 +7619,9 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
     feces = deck.table1_map_text(_table1_map("focus_feces"), metrics)
     assert "1 drawn condition\N{EN DASH}site cell, each from 10 studies." in feces[1]
     assert "Other pools" not in feces[2]
-    assert "(40% of profiles) and 139 rarer body sites (21%)." in feces[2]
+    assert "are on no map; 139 rarer sites (21%) are not drawn." in feces[2]
+    # The maps that keep one row per condition separate the row clusters (#2641)
+    assert "Gaps separate clusters of rows." in feces[2]
 
 
 def test_table1_map_slides_name_traits_as_the_map_draws_them() -> None:
@@ -7841,6 +7849,80 @@ def test_table1_maps_drawn_by_older_code_must_be_redrawn(tmp_path: Path) -> None
     assert {f"src/mtp/{m}.py" for m in ("table1_trait_maps", "guild_maps", "trait_guilds")} <= (
         closure
     )
+
+
+def test_longer_slide_text_must_not_shrink_a_maps_labels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One more line of text leaves the image less room, and its labels fall under the caveat's
+    size (#2643). Widths are counted in characters, so any font agrees."""
+    monkeypatch.setattr(deck, "table1_map_text_width", lambda text, size, _weight: len(text) * size)
+    line = "x" * 80  # 1360 of the note's 1486 px
+    title = " ".join(["y" * 40] * 2)  # two lines of 1520 px
+    drawn = {"layout": {"label_px": 17.5, "height_px": 570.0}}
+
+    def entry(lines: int) -> dict[str, str]:
+        return {
+            "title": title,
+            "takeaway": " ".join([line] * 3),
+            "caveat": " ".join([line] * lines),
+        }
+
+    assert deck.figure_box_height(**entry(3)) == pytest.approx(573, abs=1)
+    assert deck.table1_label_problem(entry(3), drawn) is None
+    assert "labels are 16.9 px on the slide, under the caveat's 17 px" in str(
+        deck.table1_label_problem(entry(4), drawn)
+    )
+    # A one-line title leaves room for the seventh line
+    assert deck.table1_label_problem({**entry(4), "title": "y"}, drawn) is None
+    # The sizes the box is worked out from are the slide's own
+    source = (REPO / "scripts/build_slide_deck.py").read_text(encoding="utf-8")
+    for css in (
+        "@page{size:1600px 1000px",
+        "padding:28px ",
+        "86px;gap:10px;",
+        ".tag{font-size:13px;",
+        "margin-bottom:7px}",
+        "h1{font-size:32px;line-height:1.13;",
+        ".note{font-size:17px;line-height:1.35;border-left:4px solid #16798e;padding:9px ",
+        ".note p+p{margin-top:3px;",
+    ):
+        assert css in source, css
+
+
+def test_stale_table1_maps_are_reported_for_every_slide_that_shows_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tables drawn by older code are reported for the five maps and the direction-shift
+    figure, and only for those the deck shows (#2619, #2644)."""
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: [])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: None)
+    monkeypatch.setattr(deck, "table1_map_record", lambda _repo: _table1_map_record())
+    monkeypatch.setattr(deck, "table1_map_revision", lambda _repo: "c" * 40)
+    monkeypatch.setattr(deck, "table1_tables_revision", lambda _repo: "d" * 40)
+    stale = {"mtp.table1_trait_maps": "tables predate their code"}
+    monkeypatch.setattr(deck, "table1_code_problem", lambda _drawn, module, *_a: stale.get(module))
+    figures = [*deck.TABLE1_MAP_FIGURES, deck.TABLE1_SHIFT_FIGURE]
+    entries = [{"figure_file_path": figure} for figure in (*figures, "other.png")]
+    reason = ("Table 1 trait maps", "tables predate their code")
+    assert deck.table1_map_unverified(tmp_path, entries, {}) == {
+        figure: [reason] for figure in figures
+    }
+    assert deck.table1_map_unverified(tmp_path, entries[-1:], {}) == {}
+    # Older slide images, replaced files and small labels are reported for the maps only
+    stale.clear()
+    stale["mtp.table1_map_slides"] = "images predate their code"
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: ["changed"])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: "small")
+    found = deck.table1_map_unverified(tmp_path, entries, {})
+    assert found.keys() == deck.TABLE1_MAP_FIGURES.keys()
+    assert [text for _what, text in found[figures[0]]] == [
+        "changed",
+        "images predate their code",
+        "small",
+    ]
+    stale.clear()
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: [])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: None)
+    assert deck.table1_map_unverified(tmp_path, entries, {}) == {}
 
 
 def test_table1_map_images_stay_out_of_the_appendix(tmp_path: Path) -> None:

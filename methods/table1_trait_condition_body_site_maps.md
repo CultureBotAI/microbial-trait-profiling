@@ -318,15 +318,17 @@ are the publication maps'. Only the layout differs:
 - `condition_body_site_heatmap`, `focus_cervical` and `focus_oral` draw one row per drawn
   condition and body site, grouped by site, so undrawn combinations take no room. The
   combined map wraps into three panels; the two small cuts print each share in its cell.
-- Columns are numbered, with `+` for increased and `−` for decreased signatures, and a key
-  under the cells names the traits and their colour ranges.
+- Columns are numbered by trait, or named on the two small cuts, with `+` for increased and
+  `−` for decreased signatures. A key under the cells gives each trait's name and colour range.
 
 Every label is at least as large as the slide's caveat text (17 slide pixels); the recipe
-stops when one does not fit. The statements in the publication maps' headers are in the
+stops when one does not fit, as the combined map's do not in DejaVu Sans, so it needs Arial or
+Liberation Sans. The deck build refuses a slide whose text leaves the image too little room. The statements in the publication maps' headers are in the
 slide's caveat and in `table1_map_slides_provenance.json`, with the code commit, the inputs'
-SHA-256s and what each map draws. The deck build reports the slides when the images are
-missing, were drawn from other tables, or were drawn by older code, and does the same when
-the tables predate the code of `just table1-trait-maps` (#2619).
+SHA-256s and what each map draws. The deck build stops when the images are
+missing. It refuses, or marks as a review build with `--allow-unverified`, images that changed,
+were drawn from other tables or were drawn by older code, and does the same when the tables
+predate the code of `just table1-trait-maps` (#2619).
 
 ## Third figure: paired directional shift
 

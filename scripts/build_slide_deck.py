@@ -83,11 +83,13 @@ from mtp.table1_directions import (
     SignTest,
     populations,
 )
+from mtp.table1_map_slides import CAVEAT_PX as TABLE1_MAP_CAVEAT_PX
 from mtp.table1_map_slides import INPUT_FILES as TABLE1_MAP_INPUTS
 from mtp.table1_map_slides import LAYOUTS as TABLE1_MAP_LAYOUTS
 from mtp.table1_map_slides import PROVENANCE_NAME as TABLE1_MAP_PROVENANCE_NAME
 from mtp.table1_map_slides import SLIDES_DIR as TABLE1_MAP_SLIDES
 from mtp.table1_map_slides import figure_name as table1_map_figure_name
+from mtp.table1_map_slides import text_width as table1_map_text_width
 from mtp.table1_trait_maps import FOCUS_PANELS, TRAIT_ORDER, heatmap_axis_label
 from mtp.taxon_contributions import MIN_LARGE_DIRECTION_SHARE_DIFFERENCE
 from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
@@ -1052,29 +1054,69 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
     )
     if record is None:
         return title, takeaway, "Not drawn: run `just table1-map-slides` (#2637)."
-    return title, takeaway, table1_map_caveat(record, drawn)
+    grouped = not TABLE1_MAP_LAYOUTS[TABLE1_MAP_FIGURES[figure]].listed
+    return title, takeaway, table1_map_caveat(record, drawn, grouped=grouped)
 
 
-def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any]) -> str:
+def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any], *, grouped: bool) -> str:
     """What the publication maps state in their headers, for a slide whose image has none
-    (#2637). The full sentences and the BugSigDB vintage are in the image's provenance."""
+    (#2637). ``grouped`` maps separate the row clusters by gaps. The full sentences and the
+    BugSigDB vintage are in the image's provenance. table1_label_problem limits the length."""
     conditions, sites = drawn["left_out"]["condition"], drawn["left_out"]["body_site"]
-    rare_sites = f"{sites['labels']} rarer body sites ({sites['profile_percent']}%)"
+    rare_sites = f"{sites['labels']} rarer sites ({sites['profile_percent']}%)"
+    named_sites = sum(site != OTHER_LABEL for site in drawn["body_sites"])
     return (
         "Descriptive map, not a test: each cell is a study-level mean share of trait assertions "
         "(taxonomic rollups can count one taxon many times), not abundance or a patient trait. "
         "Blank: not sampled, too few studies or no trait signal. Each trait has its own colour "
-        f"scale, cut at its {record['range_quantile']:.0%} quantile ({drawn['saturated']} drawn "
-        f"{'share' if drawn['saturated'] == 1 else 'shares'} above it). "
-        f"{record['excluded_pairs']} experiment pairs without retained annotations on a side "
+        f"scale, cut at its {record['range_quantile']:.0%} quantile "
+        f"({plural(drawn['saturated'], 'share')} above it). "
+        + ("Gaps separate clusters of rows. " if grouped else "")
+        + f"{record['excluded_pairs']} experiment pairs without retained annotations on a side "
         "are excluded. "
-        f"Not drawn: {conditions['labels']} rarer conditions ({conditions['profile_percent']}% of "
-        "profiles)"
+        f"Drawn: {drawn['conditions']} of {conditions['total']} conditions and {named_sites} of "
+        f"{sites['total']} body sites. {conditions['labels']} rarer conditions "
+        f"({conditions['profile_percent']}% of profiles) are on no map; "
         + (
-            f"; {OTHER_LABEL} pools {rare_sites}, so its cells are not one site."
+            f"{OTHER_LABEL} pools {rare_sites}, so it is not one site."
             if drawn["other_drawn"]
-            else f" and {rare_sites}."
+            else f"{rare_sites} are not drawn."
         )
+    )
+
+
+def wrapped_lines(text: str, size: float, width: float, weight: str = "normal") -> int:
+    """How many lines a text takes on a slide, breaking at spaces."""
+    count, line = 1, ""
+    for word in text.split():
+        longer = f"{line} {word}".strip()
+        if line and table1_map_text_width(longer, size, weight) > width:
+            count, line = count + 1, word
+        else:
+            line = longer
+    return count
+
+
+def figure_box_height(title: str, takeaway: str, caveat: str) -> float:
+    """The height a slide's CSS leaves its figure, in px: the page less its padding, gaps and
+    footer, the header (tag and title) and the note (takeaway and caveat)."""
+    header = 2 + 15 + 7 + 32 * 1.13 * wrapped_lines(title, 32, 1520, "bold")
+    notes = wrapped_lines(takeaway, 17, 1486) + wrapped_lines(caveat, 17, 1486)
+    note = 2 * 9 + 3 + 17 * 1.35 * notes
+    return 1000 - 2 * 28 - 3 * 10 - 86 - max(70.0, header) - max(70.0, note)
+
+
+def table1_label_problem(entry: Mapping[str, Any], drawn: Mapping[str, Any]) -> str | None:
+    """Why a Table 1 map's labels are smaller on its slide than the caveat, or None: longer
+    text leaves the image less room (#2643)."""
+    layout = drawn["layout"]
+    box = figure_box_height(entry["title"], entry["takeaway"], entry["caveat"])
+    label = layout["label_px"] * min(1.0, box / layout["height_px"])
+    if label >= TABLE1_MAP_CAVEAT_PX:
+        return None
+    return (
+        f"its labels are {label:.1f} px on the slide, under the caveat's "
+        f"{TABLE1_MAP_CAVEAT_PX:g} px: shorten the slide's text or split the map"
     )
 
 
@@ -1121,6 +1163,37 @@ def table1_map_problems(repo: Path, record: Mapping[str, Any], figures: Sequence
             if name not in outputs or not path.exists() or sha256_file(path) != outputs[name]:
                 found.append(f"{shown}: not the file that was drawn")
     return found
+
+
+def table1_map_unverified(
+    repo: Path, entries: Sequence[Mapping[str, Any]], trees: Mapping[str, Mapping[str, str]]
+) -> dict[str, list[tuple[str, str]]]:
+    """Why the Table 1 slides shown do not show current maps, by figure: the slide images
+    (#2637), and the tables and direction-shift figure `just table1-trait-maps` draws
+    (#2619)."""
+    found: dict[str, list[tuple[str, str]]] = {}
+    shown = {entry["figure_file_path"]: entry for entry in entries}
+    maps = [rel for rel in TABLE1_MAP_FIGURES if rel in shown]
+    if maps:
+        record = table1_map_record(repo)
+        reasons = table1_map_problems(repo, record, maps)
+        stale = table1_code_problem(
+            table1_map_revision(repo), "mtp.table1_map_slides", "just table1-map-slides", trees
+        )
+        for figure in maps:
+            small = table1_label_problem(
+                shown[figure], record["figures"][TABLE1_MAP_FIGURES[figure]]
+            )
+            found[figure] = [
+                ("Table 1 map slides", reason) for reason in (*reasons, stale, small) if reason
+            ]
+    stale = table1_code_problem(
+        table1_tables_revision(repo), "mtp.table1_trait_maps", "just table1-trait-maps", trees
+    )
+    if stale:
+        for figure in (*maps, *({TABLE1_SHIFT_FIGURE} & shown.keys())):
+            found.setdefault(figure, []).append(("Table 1 trait maps", stale))
+    return {figure: reasons for figure, reasons in found.items() if reasons}
 
 
 def table1_map_slide_text(figure: str, metrics: Mapping[str, Any]) -> dict[str, str]:
@@ -6156,23 +6229,8 @@ def build_deck(
         for reason in ora_summary_problems(repo, ora_summary_record(repo), ora_shown, metrics):
             for figure in ora_shown:
                 unverified.setdefault(figure, []).append(("ORA summary figures", reason))
-    # The slide images (#2637), and the tables and shift figure their recipe reads (#2619)
-    shown_figures = {entry["figure_file_path"] for entry in ordered_entries}
-    map_shown = [rel for rel in TABLE1_MAP_FIGURES if rel in shown_figures]
-    if map_shown:
-        map_found = table1_map_problems(repo, table1_map_record(repo), map_shown)
-        stale = table1_code_problem(
-            table1_map_revision(repo), "mtp.table1_map_slides", "just table1-map-slides", checks
-        )
-        for reason in [*map_found, *([stale] if stale else [])]:
-            for figure in map_shown:
-                unverified.setdefault(figure, []).append(("Table 1 map slides", reason))
-    stale = table1_code_problem(
-        table1_tables_revision(repo), "mtp.table1_trait_maps", "just table1-trait-maps", checks
-    )
-    if stale:
-        for figure in sorted(shown_figures & {*map_shown, TABLE1_SHIFT_FIGURE}):
-            unverified.setdefault(figure, []).append(("Table 1 trait maps", stale))
+    for figure, reasons in table1_map_unverified(repo, ordered_entries, checks).items():
+        unverified.setdefault(figure, []).extend(reasons)
     cover_found = [
         (rel, reason)
         for rel, reason in (

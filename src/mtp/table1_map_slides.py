@@ -14,9 +14,11 @@ wrote; otherwise nothing is drawn. The colour ranges and the row selection are t
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.metadata
 import itertools
 import json
+import math
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -83,8 +85,10 @@ WIDTH, HEIGHT = 1520.0, 570.0
 CAVEAT_PX = 17.0
 GUTTER = 26.0
 MARGIN = 3.0
-# Narrow enough for the condition names; matplotlib ships only the last
+# Arial is what the maps are laid out for. Liberation Sans has its widths; matplotlib ships
+# DejaVu Sans, which is too wide for the combined map, so the recipe refuses it there (#2651)
 FONTS = ("Arial", "Liberation Sans", "DejaVu Sans")
+INK = "#142335"
 DIRECTIONS = (("inc", "+"), ("dec", "\N{MINUS SIGN}"))
 
 
@@ -206,10 +210,25 @@ def cell_colour(trait: str, value: float, top: float) -> str:
 
 
 def percent(value: float) -> str:
-    """Two significant digits, zeros kept: 0.50%, not 0.5%."""
-    return f"{100 * value:#.2g}".removesuffix(".") + "%"
+    """Two significant digits without an exponent, zeros kept: 0.50%, not 0.5%."""
+    share = float(f"{100 * value:.1e}")
+    decimals = max(0, 1 - math.floor(math.log10(share))) if share else 0
+    return f"{share:.{decimals}f}%"
 
 
+def contrast(colour: str, other: str) -> float:
+    """The WCAG contrast ratio of two hex colours."""
+
+    def luminance(value: str) -> float:
+        parts = [channel / 255 for channel in bytes.fromhex(value.removeprefix("#"))]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    dark, light = sorted((luminance(colour), luminance(other)))
+    return (light + 0.05) / (dark + 0.05)
+
+
+@functools.cache
 def font_family() -> str:
     from matplotlib.font_manager import get_font_names
 
@@ -219,10 +238,10 @@ def font_family() -> str:
 
 def text_width(text: str, size: float, weight: str = "normal") -> float:
     from matplotlib.font_manager import FontProperties
-    from matplotlib.textpath import TextPath
+    from matplotlib.textpath import text_to_path
 
-    prop = FontProperties(family=font_family(), weight=weight)
-    return float(TextPath((0, 0), text, size=size, prop=prop).get_extents().width)
+    prop = FontProperties(family=font_family(), weight=weight, size=size)
+    return float(text_to_path.get_text_width_height_descent(text, prop, ismath=False)[0])
 
 
 def draw(
@@ -266,7 +285,7 @@ def draw(
         ax.axis("off")
 
         def write(x: float, y: float, text: str, ha: str = "center", **style: Any) -> None:
-            style = {"fontsize": size, "color": "#142335", **style}
+            style = {"fontsize": size, "color": INK, **style}
             ax.text(x, y, text, ha=ha, va="center_baseline", **style)
 
         for index, panel in enumerate(panels):
@@ -311,13 +330,12 @@ def draw(
                         )
                     )
                     if layout.printed:
-                        dark = sum(bytes.fromhex(colour[1:])) < 380
                         write(
                             x + cell / 2,
                             centre,
                             percent(value),
                             fontsize=size - 2,
-                            color="white" if dark else "#142335",
+                            color=max((INK, "#ffffff"), key=lambda ink: contrast(ink, colour)),
                         )
                 y += row_height
 
@@ -504,7 +522,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         png = output / figure_name(name)
         drawn = draw(maps.cuts[name], layout, ranges, labels, png)
         if not drawn.pop("fits") or drawn["label_px"] < CAVEAT_PX:
-            parser.error(f"{name}: its labels do not fit a slide at {CAVEAT_PX:g} px: {drawn}")
+            parser.error(
+                f"{name}: its labels do not fit a slide at {CAVEAT_PX:g} px in {font_family()}; "
+                f"install {FONTS[0]} if it is another font: {drawn}"
+            )
         figures[name] = {
             **map_counts(maps.cuts[name], ranges),
             "missing_note": maps.missing.get(name),
@@ -531,6 +552,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "rollups can count one reported taxon many times), not of its taxa.",
                 "Each trait has its own colour range, the one the publication maps use, cut at "
                 f"the {RANGE_QUANTILE:.0%} quantile of observed cells; cells above it saturate.",
+                "Rows keep the publication map's order, clustered by Euclidean distance into "
+                f"{len(set(maps.matrix.row_clusters))} groups. Gaps separate the groups where rows "
+                "are not listed by body site.",
                 pair_exclusion_note(maps.exclusion),
                 "Annotation shares do not measure patient traits or exposure.",
                 "Directions are curated signature labels.",

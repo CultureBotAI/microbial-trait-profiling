@@ -1025,7 +1025,8 @@ table1-trait-maps:
 # Slide-shaped versions of five of those maps for the review deck (#2637), drawn from the
 # tables `just table1-trait-maps` wrote, which must be the ones this code builds. Writes PNG,
 # SVG and table1_map_slides_provenance.json to data/derived/table1_map_slides/ of this
-# checkout, or of the deck's input root with --input-root <root>. Needs no Chrome.
+# checkout, or of the deck's input root with --input-root <root>. Needs no Chrome, but needs
+# Arial (or Liberation Sans, which has its widths): it stops when the labels do not fit (#2651).
 [positional-arguments]
 table1-map-slides *ARGS:
 	uv run python -m mtp.table1_map_slides --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" "$@"
