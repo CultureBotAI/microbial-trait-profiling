@@ -188,8 +188,9 @@ def drop_zero_total_pairs(profiles: Sequence[Profile]) -> PairExclusion:
     of #178 forbids (#294).
 
     The whole experiment goes, not the offending side, so the corpus stays
-    paired. On the pinned corpus this removes 55 of 2,257 experiments and takes
-    the study count from 932 to 922.
+    paired. The run reports how many experiments and studies this removes
+    (``zero_total_experiments`` and ``studies_lost``; the Table 1 maps write the
+    count as ``excluded_experiment_pairs``).
     """
     by_experiment: defaultdict[tuple[str, str], list[Profile]] = defaultdict(list)
     for profile in profiles:

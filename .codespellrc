@@ -8,4 +8,6 @@ ignore-regex = 10\.\d{4,9}/\S+
 # verbatim, so correcting it here would make the fixture stop matching the corpus.
 # "FPR" (false-positive rate) is printed on NCASM plate VIII and in its speaker note,
 # which src/mtp/ncasm_tufte_plates/ reproduces as drawn (#2264).
-ignore-words-list = infarction,homogenous,protectin,fpr
+# "nAMD" (neovascular age-related macular degeneration) is BugSigDB's own wording in an
+# experiment description that the enrichment-infographic-followup READMEs copy verbatim (#2460).
+ignore-words-list = infarction,homogenous,protectin,fpr,namd
