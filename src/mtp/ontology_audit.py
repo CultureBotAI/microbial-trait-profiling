@@ -413,7 +413,8 @@ def run_ontology_redundancy_audit(
     pairs_out = output_dir / "ontology_redundancy_pairs.tsv"
     df_pairs.to_csv(pairs_out, sep="\t", index=False)
 
-    # 2. Compute baseline metrics on full non-media trait matrix (317 traits)
+    # 2. Compute baseline metrics on the full non-media trait matrix (its width is
+    #    recorded as n_traits in the comparison table, not in the label; #2435)
     raw_matrix = profiles_df[non_media_cols].values.astype(float)
     raw_metrics = compute_correlation_metrics(raw_matrix, non_media_cols, method="pearson")
 
@@ -435,12 +436,14 @@ def run_ontology_redundancy_audit(
         adj_collapsed_mat, cols_max, method="pearson"
     )
 
-    # 6. Save Comparison Summary TSV
+    # 6. Save Comparison Summary TSV. The labels name the configuration only; the
+    #    trait count of each row is its n_traits column, so a regenerated matrix of
+    #    another width cannot leave a label contradicting its own row (#2435).
     comparison_rows = [
-        {"configuration": "raw_uncollapsed_317", **asdict(raw_metrics)},
-        {"configuration": "collapsed_native_survivor_301", **asdict(native_metrics)},
-        {"configuration": "collapsed_deduplicated_max_301", **asdict(max_metrics)},
-        {"configuration": "collapsed_max_plus_pc1_adjusted_301", **asdict(adj_collapsed_metrics)},
+        {"configuration": "raw_uncollapsed", **asdict(raw_metrics)},
+        {"configuration": "collapsed_native_survivor", **asdict(native_metrics)},
+        {"configuration": "collapsed_deduplicated_max", **asdict(max_metrics)},
+        {"configuration": "collapsed_max_plus_pc1_adjusted", **asdict(adj_collapsed_metrics)},
     ]
     df_comparison = pd.DataFrame(comparison_rows)
     comparison_out = output_dir / "ontology_collapsing_comparison.tsv"

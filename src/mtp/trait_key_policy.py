@@ -16,7 +16,7 @@ from __future__ import annotations
 import csv
 import gzip
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -296,6 +296,24 @@ def display_trait_label(
     )
 
 
+def display_trait_labels(
+    trait_ids: Iterable[object],
+    recorded_labels: Iterable[object],
+    member_ids: Mapping[str, Sequence[str]],
+) -> list[str]:
+    """Return figure labels for paired trait IDs and recorded labels (#2547, #2576).
+
+    ``member_ids`` is ``read_recorded_member_ids`` of the run's column metadata.
+    Every label passes through ``display_trait_label``, so only a facultative column
+    whose recorded members include the union additions changes. Callers relabel a
+    copy for drawing; written tables keep the recorded label (#1250).
+    """
+    return [
+        display_trait_label(str(trait_id), str(label), member_ids.get(str(trait_id)))
+        for trait_id, label in zip(trait_ids, recorded_labels, strict=True)
+    ]
+
+
 @dataclass(frozen=True)
 class RecordedMemberEvidence:
     """Parsed member aliases and the number of usable source rows, not changed labels."""
@@ -393,6 +411,7 @@ __all__ = [
     "canonical_object",
     "canonical_trait_object_id",
     "display_trait_label",
+    "display_trait_labels",
     "expected_trait_display_label",
     "get_trait_key_policy_definition",
     "parse_trait_key_policy",

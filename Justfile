@@ -260,6 +260,12 @@ format:
 trait-profile-investigation:
 	uv run python scripts/regenerate_trait_profile_investigation.py
 
+# The taxa-oxygen-switches folder alone (trait-profile-investigation also runs it). Reads
+# data/derived/{bugsigdb_taxa,taxa_trait_matrix,taxa_trait_matrix_columns}.tsv and the
+# committed study metadata; METPO:1000608 is its own facultative class (#2437).
+taxa-oxygen-switches:
+	uv run python scripts/investigate_taxa_oxygen_switches.py
+
 # Native pooled statistics only, with explicit zero-total eligibility (#551).
 [positional-arguments]
 trait-profile-pooled-stats *ARGS:
@@ -567,23 +573,43 @@ figure-review-plates *ARGS:
 
 deck_slides := "data/derived/figure_review_2026-09-21/slides"
 deck_provenance := "data/derived/figure_review_2026-09-21/provenance"
-deck_schema := "data/derived/figure_review_2026-09-21/provenance/figure_provenance_schema.yaml"
+deck_schema := "schema/figure_provenance_schema.yaml"
+
+# Write the deck's figure provenance YAML fresh from an input root's final-run tables:
+# corpus counts from the study metadata, hashed data artifacts with row counts, three-arm
+# rows over every screened trait, and statistical results re-read from their tables with
+# family sizes from the data. It records the deck's pinned COMMIT as git_commit, so write it
+# again whenever that pin moves (#2621). It goes to the input root's
+# data/derived/figure_review_2026-09-21/provenance/, where figure-review-deck reads it and
+# stops when it disagrees with the tables (#2594). It is checked against {{deck_schema}}
+# and the tables before it is written; the 17 October figure_provenance_schema.yaml an
+# older input root holds beside it is not read. Pass --overwrite to replace it, --output to
+# write elsewhere.
+[positional-arguments]
+figure-provenance INPUT_ROOT *ARGS:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	root="$1"
+	shift
+	commit="$(uv run python scripts/build_slide_deck.py --print-commit)"
+	uv run python -m mtp.figure_provenance write --input-root "$root" --commit "$commit" "$@"
 
 # The selected-figure deck: the HTML, slide manifest and assets in {{deck_slides}}, the
-# figure provenance YAML in {{deck_provenance}} (validated against its LinkML schema),
+# figure provenance YAML in {{deck_provenance}} (validated against its LinkML schema and,
+# like the one `just figure-provenance` wrote into the input root, against the tables),
 # the PDF, and deck_build_status.json recording that validation and printing succeeded.
 # Many inputs are gitignored local outputs (earlier deck manifests, data/derived figures),
 # so a fresh clone cannot build it. The build refuses to replace an existing deck without
 # --overwrite (back up slides/ and provenance/ first) (#573, #592). The slide text reads
-# its numbers from the rerun's tables (#579). The plates and cellulose_decr figures come
-# from this checkout, where their recipes draw them; the rest from --input-root. Slides
+# its numbers from the rerun's tables (#579). The plates, cellulose_decr figures and
+# oxygen-group Sankeys come from this checkout, where their recipes draw them (#2502); the
+# rest from --input-root. Slides
 # whose code was never merged link it at its pull request (#614). The build checks every
 # committed file a slide links or quotes against the revision the slide cites, from
 # `git ls-tree` listings written here, and refuses when one differs; --allow-unverified
 # builds a marked review deck instead (#637). Choose other folders with the variables, e.g.
 # `just deck_slides=/tmp/s deck_provenance=/tmp/p figure-review-deck`, so that every
-# step uses them; --output-dir and --provenance-dir are refused here. A worktree has no
-# data/derived, so there also set deck_schema= to the schema beside the input root's YAML.
+# step uses them; --output-dir and --provenance-dir are refused here.
 [positional-arguments]
 figure-review-deck *ARGS:
 	#!/usr/bin/env bash
@@ -626,7 +652,7 @@ figure-review-deck *ARGS:
 	# fetch slower than 1 kB/s for 30 s gives up, and the build then refuses that ref (#686).
 	trees="$(mktemp -d)"
 	trap 'rm -rf "$trees"' EXIT
-	for ref in $(uv run python scripts/build_slide_deck.py --print-refs); do
+	for ref in $(uv run python scripts/build_slide_deck.py --print-refs "$@"); do
 		git cat-file -e "$ref^{commit}" 2>/dev/null || git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch --quiet origin "$ref" || true
 		git ls-tree -r -z --full-tree "$ref" > "$trees/$ref.tree" || rm -f "$trees/$ref.tree"
 	done
@@ -646,7 +672,7 @@ figure-review-deck *ARGS:
 		cp "$slides/$pdf" "$slides/selected_figures.pdf"
 	fi
 	pdf_bytes="$(wc -c < "$slides/$pdf" | tr -d ' ')"
-	printf '{"provenance_linkml_validated": true, "review_build": %s, "pdf": "%s", "pdf_bytes": %s, "finished_utc": "%s"}\n' "$review" "$pdf" "$pdf_bytes" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$slides/deck_build_status.json"
+	printf '{"provenance_linkml_validated": true, "provenance_content_verified": true, "review_build": %s, "pdf": "%s", "pdf_bytes": %s, "finished_utc": "%s"}\n' "$review" "$pdf" "$pdf_bytes" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$slides/deck_build_status.json"
 
 # Print an HTML page to PDF with headless Chrome: $CHROME if set (it must be executable),
 # else Playwright's Chromium, Google Chrome, or a chromium / google-chrome on PATH.
@@ -929,6 +955,50 @@ analyze-site SITE: study-trait-profiles-ora
 table1-log-ratio-sensitivity *ARGS:
 	uv run python -m mtp.log_ratio_sensitivity --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" "$@"
 
+# The oxygen-group ORA Sankeys (#2464): condition -> body site, one panel each for the aerobe
+# and anaerobe guilds of mtp.trait_guilds.OXYGEN_GUILDS and the merged facultative column
+# (METPO:1000608), from a ranked ORA table (trait_enrichment_trait_study_pairs_ranked.tsv,
+# `just analyze`), with experiments.tsv and taxa_trait_matrix_columns.tsv read beside it
+# unless --experiments / --column-metadata say otherwise. Writes data/derived/guild_sankeys/
+# (gitignored) with the per-figure tables and guild_sankeys_provenance.json (code commit,
+# input paths and SHA-256s). Refuses a non-empty output folder without --overwrite. Draws in a
+# hidden staging folder beside the output folder, removed whether or not the run finishes, and
+# moves the run in at the end (#2485, #2496). PNG export needs a headless Chrome for kaleido
+# (`just get-chrome`, #2457).
+[positional-arguments]
+guild-sankeys enrichment *ARGS:
+	uv run python -m mtp.guild_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
+# Test whether three-group oxygen co-enrichment in the oxygen-group Sankeys tracks annotation
+# depth (#2506): association with depth and hit count, a conditional null that redraws each
+# profile's significant traits (--permutations, default 1000), and depth quartiles. Reads the
+# ranked ORA table and, beside it, study_trait_profiles_ora_wide.tsv, experiments.tsv and
+# taxa_trait_matrix_columns.tsv; writes data/derived/oxygen_coenrichment/ (gitignored).
+[positional-arguments]
+oxygen-coenrichment enrichment *ARGS:
+	uv run python -m mtp.oxygen_coenrichment --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
+# The six-trait ORA Sankeys (#2471): PR #315's design (Ilyas), redrawn on main with the merged
+# facultative label, from a complete ranked ORA table and, beside it, experiments.tsv and
+# taxa_trait_matrix_columns.tsv. Writes data/derived/six_trait_sankeys/ (gitignored) with link
+# tables and six_trait_sankeys_provenance.json; drawn in a hidden staging folder and moved in at
+# the end. Refuses a non-empty output folder without --overwrite.
+[positional-arguments]
+six-trait-sankeys enrichment *ARGS:
+	uv run python -m mtp.six_trait_sankeys --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
+# The ORA summary infographic and enrichment histograms the manuscript cites as Figures 2B, 4A
+# and 4B (#2599): PR #315's design (Ilyas), redrawn on main from a complete ranked ORA table and,
+# beside it, experiments.tsv and taxa_trait_matrix_columns.tsv. Writes
+# data/derived/ora_summary_figures/ (gitignored; the deck reads it from its input root, so pass
+# --output-dir <input root>/data/derived/ora_summary_figures there) with the tables each figure
+# draws and ora_summary_figures_provenance.json (code commit, input SHA-256s, counts shown).
+# Drawn in a hidden staging folder and moved in at the end; refuses a non-empty output folder
+# without --overwrite.
+[positional-arguments]
+ora-summary-figures enrichment *ARGS:
+	uv run python -m mtp.ora_summary_figures --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --enrichment "$1" "${@:2}"
+
 # PNG export (guild-maps, table1-trait-maps) runs through kaleido 1.x, which
 # drives a headless Chrome. This downloads (~170 MB) the version-pinned Chrome
 # for Testing build into choreographer's data directory; kaleido prefers that
@@ -951,6 +1021,15 @@ guild-maps:
 # Needs a local Chrome for the PNG files (`just get-chrome`).
 table1-trait-maps:
 	just timed table1-trait-maps "uv run python scripts/create_table1_trait_maps.py --code-commit \"$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)\""
+
+# Slide-shaped versions of five of those maps for the review deck (#2637), drawn from the
+# tables `just table1-trait-maps` wrote, which must be the ones this code builds. Writes PNG,
+# SVG and table1_map_slides_provenance.json to data/derived/table1_map_slides/ of this
+# checkout, or of the deck's input root with --input-root <root>. Needs no Chrome, but needs
+# Arial (or Liberation Sans, which has its widths): it stops when the labels do not fit (#2651).
+[positional-arguments]
+table1-map-slides *ARGS:
+	uv run python -m mtp.table1_map_slides --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" "$@"
 
 # Generate modern publication-ready figures inspired by the project slide deck (#347, #354).
 # Renders Figures 1-5 with zero synthetic data and dynamic M universe calculations.
@@ -1106,13 +1185,30 @@ pipeline: download ingest
 presence-depth-sensitivity *ARGS:
 	uv run python -m mtp.presence_depth_sensitivity "$@"
 
+# Native influence evidence (#190) for the integrated table, and the all-host profile
+# table that run read (#1003). Stage the table with integrated-evidence-influence-input.
+# Override for another corpus, e.g. `just influence_profile_source= provenance_root= ...`.
+influence_status := "methods/table1-native-results/publication_manifest.json"
+influence_profile_source := "data/derived/table1_native_influence_input/study_trait_profiles_wide.tsv"
+provenance_root := "."
+
 # The integrated evidence table (#178): one row per method result, each keeping its
 # own family, units and states. Reads the other analyses' status files from
 # data/derived/ when they exist; anything absent is recorded as pending, never as a
-# negative result. Nothing is pooled across methods.
+# negative result. Nothing is pooled across methods. It binds the native influence
+# evidence through a checked projection of the all-host profile table, and stops
+# when that table is missing (#2607).
 [positional-arguments]
 integrated-evidence *ARGS:
-	uv run python -m mtp.integrated_evidence --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" "$@"
+	@if [ -n "{{influence_profile_source}}" ] && [ ! -f "{{influence_profile_source}}" ]; then echo "Missing {{influence_profile_source}}: the all-host profile table the native influence run read. Stage it with: just integrated-evidence-influence-input PATH" >&2; exit 1; fi
+	uv run python -m mtp.integrated_evidence --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" {{ if influence_status != "" { "--influence-status " + quote(influence_status) } else { "" } }} {{ if influence_profile_source != "" { "--influence-profile-source " + quote(influence_profile_source) } else { "" } }} {{ if provenance_root != "" { "--provenance-root " + quote(provenance_root) } else { "" } }} "$@"
+
+# Copy the all-host profile table the native influence run read into place for
+# integrated-evidence, after checking its sha256 against the digest that run's
+# manifest records (#2610). SOURCE is that run's count_profiles output (see
+# methods/integrated_evidence.md, Reproducing).
+integrated-evidence-influence-input SOURCE:
+	uv run python -m mtp.profile_projection stage {{quote(SOURCE)}} --manifest {{quote(replace(influence_status, "publication_manifest.json", "run_manifest.json"))}} --destination {{quote(influence_profile_source)}}
 # --- linkml-store over MongoDB (localhost:27017/bsdbng.studies) ---
 # Run once to populate the collection:
 mongo-load:

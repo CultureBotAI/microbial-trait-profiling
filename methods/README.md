@@ -11,9 +11,11 @@ BugSigDB vintage the numbers came from.
 | `table1_traits_condition_body_site_heatmap.png`, with evidence marks from `src/mtp/table1_evidence.py` (tables `table1_traits_cell_support.tsv`, `table1_traits_composition_contrasts.tsv`, `table1_traits_composition_screen.tsv`, `table1_traits_evidence_provenance.json`) | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_first_last_body_site_panels.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_direction_shift.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
+| `table1_map_<name>.png`, `.svg` (the review deck's slide versions) | `src/mtp/table1_map_slides.py` | `just table1-map-slides` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md#slide-versions-of-the-maps) |
 | Matched-corpus Table 1-trait analog source contributions and genus/family influence TSVs | `src/mtp/taxon_contributions.py` | `just table1-taxon-influence` | [`table1_taxon_influence.md`](table1_taxon_influence.md); [measured results and cross-scale interpretation flags](table1_taxon_influence_results.md) |
 | Additional lineage exclusions, removed annotation mass and study omissions (no figure) | `src/mtp/influence_extension.py` | `just table1-influence-extension` | [`table1_influence_extension.md`](table1_influence_extension.md) |
 | `trait_direction_screen.tsv` (no figure) | `src/mtp/trait_screen.py` | `just trait-direction-screen` | [`trait_direction_screen.md`](trait_direction_screen.md) |
+| `oxygen_coenrichment_report.md`, `null_comparison.tsv`, `by_depth_quartile.tsv` (no figure) | `src/mtp/oxygen_coenrichment.py` | `just oxygen-coenrichment` | [`oxygen_coenrichment.md`](oxygen_coenrichment.md) |
 | `trait_coupling_loto_matrix.tsv`, `trait_coupling_lco_summary.tsv`, `trait_coupling_report.txt` (no figure) | `src/mtp/coupling.py` | `just audit-trait-coupling` | [`trait_coupling_sensitivity.md`](trait_coupling_sensitivity.md) |
 
 Figures write to `data/derived/guild_maps/` and `data/derived/table1_traits/`
@@ -67,7 +69,7 @@ was made are recorded in its `amendments` array rather than edited in quietly.
 other two arms would need to be measured on the same null (#263).
 [`calibration_screen.md`](calibration_screen.md) documents
 `just calibration-screen`: the full-trait directional screen (317 traits under `off`
-in the run it documents; 344 under `phenotype`) run under that same
+in the run it documents; 342 under `phenotype`) run under that same
 study-flip null, counting the traits each correction calls when nothing is there.
 
 [`calibration_composition.md`](calibration_composition.md) documents
@@ -118,8 +120,15 @@ reports repeated-split stability descriptively rather than as independent replic
 The selected-figure slide deck in `data/derived/figure_review_2026-09-21/` is built
 by `scripts/build_slide_deck.py` (`just figure-review-deck`), which places the
 methods and Tufte plates drawn by `scripts/generate_tufte_plates.py`
-(`just figure-review-plates`). `just figure-review-deck` also validates the figure
-provenance YAML against its LinkML schema and prints the PDF with headless Chrome
+(`just figure-review-plates`). The figure provenance YAML it starts from is written by
+`src/mtp/figure_provenance.py` (`just figure-provenance <input root>`) from the input
+root's tables: corpus counts, hashed data artifacts with row counts, three-arm rows and
+statistical results with family sizes from the data (#2594). It records the deck's pinned
+commit, so it is written again whenever that pin moves (#2621). A result is linked to every
+figure that reads its source table, whichever rows the figure shows (#2620). The deck
+refuses a YAML whose commit, date, hashes, counts or statistics disagree with those tables,
+adds the figure records, validates the result against
+`schema/figure_provenance_schema.yaml` and prints the PDF with headless Chrome
 (`just html-to-pdf`). The deck, its assets, the plates and the provenance YAML are
 gitignored local outputs, and the builder reads gitignored inputs as well (the
 earlier deck manifests and figures under `data/derived/`), so a fresh clone cannot
@@ -148,11 +157,12 @@ cellulose_decr tables against the revision their slides cite, using `git ls-tree
 the recipe writes. It refuses when a file differs. `--allow-unverified` builds a review
 deck instead: the files that differ are not linked, their slides say so, and the cover and
 every stamp read "review build" (#637). Slides whose code was never merged into main
-(PRs #148, #173 and #315) stay in the deck: they link that code at the pull request's head
-commit, and their stamp reads "not rerun on main" (#614). PR #173 also committed its Table 1
-maps, whose outlines and composition triangles main's `just table1-trait-maps` did not
-draw before the #172 rebuild; the builder still reads those five maps from that pull request's head and checks
-them there, so no checkout needs them on disk (#677, #704). The build also stops, or with
+(closed PR #315's) link that code at the pull request's head commit, and their stamp reads
+"not rerun on main" (#614). Five Table 1 map slides show the maps `just table1-map-slides`
+draws for the slide's shape from the tables of `just table1-trait-maps`, so run both before a
+build (#2637); the direction-shift slide shows `just table1-trait-maps`'s own figure. Their
+text is read from the tables; PR #173's maps and the PR #148 / #315 figures the paper does not cite have left the
+deck (#2596). The build also stops, or with
 `--allow-unverified` names the reason as a review build, when the plates' record lacks a
 count the slides quote (#682) or the cellulose_decr tables were built on another contrast
 classifier than the Table 1 tables (#679).

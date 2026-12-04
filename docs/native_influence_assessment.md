@@ -91,10 +91,12 @@ inventory rows and both existing interpretation flags. The procedure-verdict
 mapping remained empty, while standing correctly reported completed native
 results with no procedure-level verdict.
 
-Reproduce the bounded check with the completed run's paths:
+Reproduce the bounded check with the completed run's paths. The recipe's own
+influence and projection defaults belong to the committed corpus (#2607), so
+clear them first:
 
 ```bash
-just integrated-evidence \
+just influence_status= influence_profile_source= provenance_root= integrated-evidence \
   --profile-input "$NOEL_RUN/inputs/study_trait_profiles_wide.tsv" \
   --experiments-input "$NOEL_RUN/inputs/experiments.tsv" \
   --full-dump-input "$NOEL_RUN/inputs/full_dump.csv" \

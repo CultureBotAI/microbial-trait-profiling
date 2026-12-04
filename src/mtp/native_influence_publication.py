@@ -237,6 +237,12 @@ def publish(source: Path, destination: Path) -> dict[str, object]:
         raise ValueError("Review bundles cannot be published from a dirty or unrecorded tree")
     if digest(source / "manifest.json") != native["contribution_manifest_sha256"]:
         raise ValueError("The parent contribution manifest has changed")
+    denominator_columns = audit.get("denominator_columns")
+    if not isinstance(denominator_columns, list) or not denominator_columns:
+        raise ValueError(
+            "The contribution manifest records no denominator_columns, so the "
+            "composition table's trait count cannot be stated"
+        )
     source_reconciliation = reconcile_exported_source_counts(source)
     for group in ("input_sha256", "output_sha256"):
         for filename, expected in native["results"][group].items():
@@ -325,7 +331,8 @@ def publish(source: Path, destination: Path) -> dict[str, object]:
         "collapsing their scales or tests. "
         "`scenarios.tsv` supplies lineage names, support and selection status for "
         "the full genus/family inventory, including lineages outside the rule-declared panel.\n\n"
-        "The full 317-trait composition table, profile-level ORA results and source "
+        f"The full {len(denominator_columns)}-trait composition table, profile-level "
+        "ORA results and source "
         "ledger are generated under `data/derived/table1_taxon_influence/`, following "
         "the repository's untracked generated-data convention. Regenerate the default "
         "input chain with `just table1-taxon-influence`, or use `just table1-taxon-influence-from "

@@ -30,6 +30,11 @@ from mtp.trait_key_policy import DEFAULT_TRAIT_KEY_POLICY, TRAIT_KEY_POLICIES
 
 Record = dict[str, Any]
 
+# The smallest increased-decreased contributor-share difference, in any one trait, that puts a
+# taxon on the PD trait-contributor heatmap (scripts/create_pd_trait_contributors.py); the deck
+# states the same rule on that figure's slide (#2566).
+MIN_LARGE_DIRECTION_SHARE_DIFFERENCE = 0.05
+
 
 def write_table(path: Path, fields: list[str], records: Iterable[Record]) -> int:
     """Write explicit headers even for empty results; gzip large relational tables."""
@@ -371,6 +376,7 @@ if __name__ == "__main__":
 
 
 __all__ = [
+    "MIN_LARGE_DIRECTION_SHARE_DIFFERENCE",
     "PROFILE_FIELDS",
     "Ledger",
     "Record",

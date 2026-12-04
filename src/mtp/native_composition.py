@@ -7,7 +7,7 @@ evaluate test probabilities or change its all-retained-annotation denominator.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 
 from mtp.composition_denominators import retained_trait_counts, trait_fractions
 from mtp.trait_guilds import load_profiles
+from mtp.trait_key_policy import display_trait_label
 
 PROFILE_METADATA_COLUMNS = ["study_id", "experiment_id", "inc_dec"]
 
@@ -34,6 +35,11 @@ def full_trait_label(value: object) -> str:
 
 
 def format_trait_label(column_id: str, row: pd.Series) -> str:
+    """Return the recorded label: the raw KG node name and short ID (#1250, #2300).
+
+    Stats tables keep this label unchanged. Figures pass it through
+    ``figure_trait_label`` instead, which applies the display name.
+    """
     name = clean_text(row.get("object_name", "")).replace("_", " ")
     if name == "unknown":
         name = clean_text(row.get("column_label", "")).replace("_", " ")
@@ -41,6 +47,34 @@ def format_trait_label(column_id: str, row: pd.Series) -> str:
     if short_id.startswith("pathways:"):
         short_id = short_id.replace("pathways:", "")
     return full_trait_label(f"{name} {short_id}")
+
+
+def figure_trait_label(
+    trait_id: str, recorded_label: object, member_ids: Mapping[str, Sequence[str]]
+) -> str:
+    """Return the figure label for a recorded trait label from its recorded members (#2547).
+
+    ``member_ids`` is ``read_recorded_member_ids`` of the run's column metadata. A
+    facultative column whose members include the union additions is drawn as
+    "facultative (aerobe or anaerobe)"; every other label is returned as recorded.
+    """
+    return display_trait_label(trait_id, full_trait_label(recorded_label), member_ids.get(trait_id))
+
+
+def with_figure_trait_labels(
+    trait_stats: pd.DataFrame, member_ids: Mapping[str, Sequence[str]]
+) -> pd.DataFrame:
+    """Return a copy of a stats table whose ``trait_label`` is the figure label (#2547).
+
+    For rendering only: the recorded stats TSVs are written from the unchanged
+    table and keep the raw KG label (#1250).
+    """
+    relabeled = trait_stats.copy()
+    relabeled["trait_label"] = [
+        figure_trait_label(str(trait_id), label, member_ids)
+        for trait_id, label in zip(relabeled["trait"], relabeled["trait_label"], strict=True)
+    ]
+    return relabeled
 
 
 def load_trait_labels(path: Path) -> pd.DataFrame:

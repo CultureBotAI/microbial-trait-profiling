@@ -73,6 +73,7 @@ from mtp.trait_guilds import (
     table1_trait_label,
     write_stats_report,
 )
+from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
 
 if TYPE_CHECKING:
     # plotly is the optional "viz" extra, so it is imported for annotations only;
@@ -350,10 +351,10 @@ def study_trait_contrasts(
 ) -> dict[str, dict[str, float]]:
     """Per study, the increased minus decreased mean fraction for each trait.
 
-    Collapsing to one value per study first is the fix issue #133 asks for: 55.4%
-    of the 922 studies left on the committed corpus after the zero-total
-    exclusion contribute more than one experiment, so treating experiments as
-    independent overstates the sample size.
+    Collapsing to one value per study first is the fix issue #133 asks for: more
+    than half of the studies left after the zero-total exclusion contribute more
+    than one experiment, so treating experiments as independent overstates the
+    sample size.
 
     By default, experiments whose retained-annotation total is zero on either
     side are excluded via ``drop_zero_total_pairs`` to satisfy the shared
@@ -618,6 +619,17 @@ def _spearman_subtitle_sentence(n_spearman_tests: int) -> str:
     )
 
 
+def heatmap_axis_label(trait: str, member_ids: Mapping[str, Sequence[str]]) -> str:
+    """Return a Table 1 trait's display name without the "(ID)" suffix (#2547).
+
+    The name comes from the same recorded members as the left panel's
+    ``table1_trait_label``, so a run whose facultative column records the union
+    members reads "facultative (aerobe or anaerobe)" on both panels.
+    """
+    term_id = TABLE1_TRAITS[trait][0]
+    return display_trait_label(term_id, trait.replace("_", " "), member_ids.get(term_id))
+
+
 def build_shift_figure(
     result: ShiftResult,
     vintage: str | None,
@@ -644,9 +656,10 @@ def build_shift_figure(
     by_trait = {shift.trait: shift for shift in result.shifts}
     ordered = [by_trait[t] for t in trait_order]
     # Plot top-to-bottom in Table 1 order; the categorical axis is reversed below.
-    labels = [
-        table1_trait_label(s.trait, column_metadata_path=column_metadata_path) for s in ordered
-    ]
+    # Both panels resolve names from the same recorded members, so the heatmap axes
+    # carry the left panel's display name without its "(ID)" suffix (#2547).
+    member_ids = read_recorded_member_ids(column_metadata_path)
+    labels = [table1_trait_label(s.trait, member_ids_by_trait=member_ids) for s in ordered]
 
     figure = make_subplots(
         rows=1,
@@ -727,7 +740,7 @@ def build_shift_figure(
         heat.append(row)
         text.append(row_text)
 
-    short = [t.replace("_", " ") for t in trait_order]
+    short = [heatmap_axis_label(t, member_ids) for t in trait_order]
     figure.add_trace(
         go.Heatmap(
             z=heat,
@@ -1032,6 +1045,11 @@ def main() -> int:
     print("\n".join(report_lines(evidence, matrix)))
 
     written = write_matrix_outputs(matrix, args.output_dir, OUTPUT_PREFIX)
+    # The figures name each trait by its display label from the recorded members, as the
+    # shift figure does; the written tables keep the trait keys and raw labels (#1250,
+    # #2300, #2618)
+    member_ids = read_recorded_member_ids(args.column_labels)
+    display_labels = {trait: heatmap_axis_label(trait, member_ids) for trait in TRAIT_ORDER}
     written.extend(
         write_evidence_tables(
             evidence,
@@ -1062,7 +1080,7 @@ def main() -> int:
             group_noun="trait",
             value_phrase="trait fraction",
             shared_range=False,
-            colorbar_labels={t: t.replace("_", " ") for t in TRAIT_ORDER},
+            colorbar_labels=display_labels,
             range_quantile=0.98,
             separate_body_sites=True,
             mark_no_signal=args.mark_no_signal,
@@ -1176,7 +1194,7 @@ def main() -> int:
                 title=f"{ANALYSIS_LABEL}: {panel.subtitle}",
                 group_noun="trait",
                 value_phrase="trait fraction",
-                colorbar_labels={t: t.replace("_", " ") for t in TRAIT_ORDER},
+                colorbar_labels=display_labels,
                 range_quantile=0.98,
                 mark_no_signal=args.mark_no_signal,
                 scale_reference=matrix,
