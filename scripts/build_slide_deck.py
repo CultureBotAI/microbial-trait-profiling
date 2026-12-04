@@ -1222,7 +1222,7 @@ HIV_SLIDE_NOTE = "HIV infection: HIV-vs-control contrasts only; other conditions
 HIV_FIGURES = re.compile(
     r"tufte_plate[45]_|six_shared_traits_.*individual_conditions_|"
     r"pd_condition_taxon_trait_network|guild_condition_body_site_heatmap|"
-    r"table1_traits_(condition_body_site_heatmap|focus_feces)|"
+    r"table1_(traits|map)_(condition_body_site_heatmap|focus_feces)|"
     r"oxygen_guild_sankey_combined|six_trait_sankey_|"
     r"condition_(trait_module|taxon)_clustered_heatmap|"
     r"(aerobe-enrichment|anaerobe-depletion)-v2/.*(guild_map_v2|target_taxa|breakdown)|"
