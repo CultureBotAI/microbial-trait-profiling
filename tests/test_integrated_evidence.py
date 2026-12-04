@@ -718,8 +718,15 @@ def test_a_sensitivity_scenario_count_is_not_a_verdict(tmp_path: Path) -> None:
     assert "no verdict" in applied
     assert applied != "2 scenarios reported"
     assert not any(character.isdigit() for character in applied.replace("#183", ""))
-    # A procedure the scenarios say nothing about stays pending.
-    assert status.for_procedure("fraction_sign_test") == "pending #183"
+    # Pooled scenario records name no family kind, so they reach the log-ratio
+    # rows only; another procedure says so and is not pending on #183.
+    assert (
+        status.for_procedure("fraction_sign_test")
+        == "no sensitivity scenario for this procedure #183"
+    )
+    # Without a sensitivity file every procedure is still pending.
+    missing = read_status(tmp_path / "absent.json", "sensitivity_status", "#183")
+    assert missing.for_procedure("fraction_sign_test") == "pending #183"
     # The per-scenario numbers are kept, attached to the scenario they describe.
     assert ("scenario", "zero_exclusion", "tested", "9") in status.detail
     assert ("scenario", "reference_choice", "tested", "15") in status.detail
@@ -1985,7 +1992,14 @@ def test_matched_historical_calibration_does_not_certify_different_guild_eligibi
     assert ("procedure", "guild_mcnemar", "overall", "fail") in status.detail
 
 
-def test_cli_binds_imported_assessments_to_its_actual_inputs(tmp_path: Path) -> None:
+def test_cli_binds_imported_assessments_to_its_actual_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The sensitivity status is not supplied; point its default at an absent tmp file so a
+    # local data/derived status cannot join the bound sources (#2434).
+    monkeypatch.setattr(
+        "mtp.integrated_evidence.DEFAULT_SENSITIVITY_STATUS", tmp_path / "sensitivity_status.json"
+    )
     profiles, experiments = _corpus(tmp_path)
     dump = tmp_path / "dump.csv"
     dump.write_text("unversioned test dump\n", encoding="utf-8")

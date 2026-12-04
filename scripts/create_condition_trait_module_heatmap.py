@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import math
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from textwrap import fill
 from typing import TYPE_CHECKING, cast
@@ -24,6 +24,7 @@ from mtp.composition_denominators import (
     trait_fractions,
 )
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
+from mtp.trait_key_policy import display_trait_labels, read_recorded_member_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = REPO_ROOT / "trait-visualization"
@@ -104,7 +105,11 @@ def load_trait_labels(columns_path: Path) -> pd.DataFrame:
 
 
 def format_trait_label(column_id: str, row: pd.Series) -> str:
-    """Build a compact two-line trait label."""
+    """Build the recorded compact two-line trait label from the raw KG node name.
+
+    The written matrix and trait metadata keep this label (#1250); the drawn heatmap
+    relabels it through ``display_trait_labels`` (#2576).
+    """
     name = row.get("object_name", "") or row.get("column_label", "") or column_id
     name = compact_label(str(name).replace("_", " "), 34)
     short_id = column_id.split("|")[-1].replace("pathways:", "").replace("carbon_substrates:", "")
@@ -413,9 +418,19 @@ def save_heatmap(
     group_metadata: pd.DataFrame,
     trait_metadata: pd.DataFrame,
     output_path: Path,
+    *,
+    member_ids: Mapping[str, Sequence[str]] | None = None,
 ) -> None:
-    """Render and save the condition trait module heatmap."""
+    """Render and save the condition trait module heatmap.
+
+    The drawn trait columns take figure labels from the run's recorded ``member_ids``
+    (#2576); the caller's matrix, which ``write_outputs`` records, is not changed.
+    """
     sns.set_theme(style="white")
+    display_matrix = display_matrix.set_axis(
+        display_trait_labels(trait_metadata.index, display_matrix.columns, member_ids or {}),
+        axis=1,
+    )
     display_to_module_id = dict(zip(display_matrix.index, group_metadata.index, strict=True))
     display_to_trait_id = dict(zip(display_matrix.columns, trait_metadata.index, strict=True))
 
@@ -931,6 +946,7 @@ def main() -> None:
     ).astype(str)
 
     trait_labels = load_trait_labels(args.trait_columns_input)
+    member_ids = read_recorded_member_ids(args.trait_columns_input)
     selected_traits, trait_metadata = select_traits(
         group_matrix,
         trait_labels,
@@ -941,7 +957,7 @@ def main() -> None:
     )
     plot_matrix = build_plot_matrix(group_matrix, selected_traits)
     display_matrix = build_display_matrix(plot_matrix, group_metadata, trait_metadata)
-    save_heatmap(display_matrix, group_metadata, trait_metadata, args.output)
+    save_heatmap(display_matrix, group_metadata, trait_metadata, args.output, member_ids=member_ids)
     save_guild_definition_table(
         group_metadata.loc[plot_matrix.index],
         trait_metadata.loc[plot_matrix.columns],

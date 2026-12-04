@@ -15,6 +15,7 @@ import argparse
 import io
 import math
 import sys
+import textwrap
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack
 from pathlib import Path
@@ -24,7 +25,10 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from mtp.density_adjustment import SIGNIFICANT_POST_ADJUSTMENT_STATUSES
+from mtp.density_adjustment import (
+    NOMINAL_P_UNDERFLOW_BOUND,
+    SIGNIFICANT_POST_ADJUSTMENT_STATUSES,
+)
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES, HUMAN_HOST_SPECIES
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.quoted_results import refuse_nominal_ora
@@ -76,6 +80,30 @@ EXPLORATORY_LEADS = [
         "expected_direction": "Increased",
     },
 ]
+
+
+# Panel B tick labels of Figure 4 wrap at this many characters so the longest line
+# stays inside the gap between Panels A and B (#2549).
+FIGURE4_PANEL_B_LABEL_WIDTH = 20
+FIGURE4_PANEL_B_TICK_FONT_PX = 11
+
+
+def format_nominal_p(p_value: float, *, separator: str = " = ") -> str:
+    """Return "nominal p<sep><value>", with an underflowed 0.0 written as a bound (#2549).
+
+    The bound keeps the separator's spacing: " = " gives "nominal p < 1e-300" and "="
+    gives "nominal p<1e-300", so it matches the other p values in the same text (#2578).
+    """
+    if p_value == 0.0:
+        return f"nominal p{separator.replace('=', '<')}{NOMINAL_P_UNDERFLOW_BOUND}"
+    if p_value < 0.001:
+        return f"nominal p{separator}{p_value:.2e}"
+    return f"nominal p{separator}{p_value:.4f}"
+
+
+def wrap_tick_label(label: str, width: int = FIGURE4_PANEL_B_LABEL_WIDTH) -> str:
+    """Wrap a Plotly tick label onto <br>-separated lines of at most width characters."""
+    return "<br>".join(textwrap.wrap(label, width, break_long_words=False)) or label
 
 
 def clean_trait_label(name: str) -> str:
@@ -850,7 +878,7 @@ def generate_figure3_lead_findings_ora_evidence(
             frac = success / non_ties
             low = float(ci.low)
             high = float(ci.high)
-            p_str = f"nominal p={pval:.2e}" if pval < 0.001 else f"nominal p={pval:.4f}"
+            p_str = format_nominal_p(pval, separator="=")
         else:
             pval = math.nan
             frac = math.nan
@@ -866,7 +894,7 @@ def generate_figure3_lead_findings_ora_evidence(
             n_wilcoxon_tests += 1
             wilcoxon_res = stats.wilcoxon(non_zero_shifts)
             w_pval = float(wilcoxon_res.pvalue)
-            w_p_str = f"nominal p={w_pval:.2e}" if w_pval < 0.001 else f"nominal p={w_pval:.4f}"
+            w_p_str = format_nominal_p(w_pval, separator="=")
         else:
             w_pval = math.nan
             w_p_str = "not tested"
@@ -1061,9 +1089,7 @@ def generate_figure4_annotation_density_pc1_landscape(
     rho_res = stats.spearmanr(log_counts, pc1_loadings)
     spearman_rho = float(rho_res.statistic)
     spearman_p = float(rho_res.pvalue)
-    p_str = (
-        f"nominal p = {spearman_p:.2e}" if spearman_p < 0.001 else f"nominal p = {spearman_p:.4f}"
-    )
+    p_str = format_nominal_p(spearman_p)
 
     # Fit linear regression trendline for visualization
     slope, intercept = np.polyfit(log_counts, pc1_loadings, 1)
@@ -1197,8 +1223,10 @@ def generate_figure4_annotation_density_pc1_landscape(
 
     # Panel B: Dumbbell plot
     y_pos = list(range(len(t1_df)))
+    # Wrapped so the longest label ("facultative (aerobe or anaerobe)") stays in
+    # the gap between Panels A and B instead of reaching into Panel A (#2549).
     t1_labels = [
-        display_trait_label(str(tid), str(lbl), members.get(str(tid)))
+        wrap_tick_label(display_trait_label(str(tid), str(lbl), members.get(str(tid))))
         for tid, lbl in zip(t1_df["trait_id"], t1_df["trait_label"], strict=False)
     ]
     raw_diffs = list(t1_df["raw_mean_diff"])
@@ -1303,7 +1331,14 @@ def generate_figure4_annotation_density_pc1_landscape(
     fig.update_yaxes(title_text="Trait Loading on Dominant Axis (PC1)", row=1, col=1)
 
     fig.update_xaxes(title_text="Directional Mean Difference (Inc - Dec)", row=1, col=2)
-    fig.update_yaxes(tickvals=y_pos, ticktext=t1_labels, autorange="reversed", row=1, col=2)
+    fig.update_yaxes(
+        tickvals=y_pos,
+        ticktext=t1_labels,
+        tickfont={"size": FIGURE4_PANEL_B_TICK_FONT_PX},
+        autorange="reversed",
+        row=1,
+        col=2,
+    )
 
     fig.update_xaxes(title_text="Taxon Set Jaccard Similarity (%)", range=[0, 115], row=1, col=3)
 

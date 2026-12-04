@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -150,3 +152,47 @@ def test_added_nominal_text_stays_inside_the_figure_and_story_box(
     box = story_axis.patches[0].get_window_extent()
     assert box.contains(extent.x0, extent.y0)
     assert box.contains(extent.x1, extent.y1)
+
+
+FACULTATIVE_LABEL = "facultative (aerobe or anaerobe) METPO:1000608"
+
+
+def test_long_trait_labels_are_drawn_whole_in_panel_a_and_the_story_box() -> None:
+    """Slide 17: the merged facultative label keeps its ID on the bar and in the bullet (#2574)."""
+    frame = _stats(study=True)
+    frame.loc[0, "trait_label"] = FACULTATIVE_LABEL
+    frame.loc[1, "trait_label"] = "methyl beta-D-glucopyranoside CHEBI:320055"
+    figure, axis = _panel(0, 0)
+    infographic.plot_top_traits(axis, frame)
+    # FigureCanvasAgg's methods are untyped, so its instance is Any (as elsewhere in tests)
+    canvas: Any = FigureCanvasAgg(figure)
+    canvas.draw()
+    renderer = canvas.get_renderer()
+    ticks = [label for label in axis.get_yticklabels() if label.get_text()]
+    drawn = [label.get_text().replace("\n", " ") for label in ticks]
+    assert FACULTATIVE_LABEL in drawn
+    assert "methyl beta-D-glucopyranoside CHEBI:320055" in drawn
+    assert not any("..." in text for text in drawn)
+    boxes = sorted((label.get_window_extent(renderer) for label in ticks), key=lambda b: b.y0)
+    for lower, upper in pairwise(boxes):
+        assert lower.y1 <= upper.y0, "wrapped Panel A tick labels overlap"
+
+    story_figure, story_axis = _panel(1, 1)
+    infographic.plot_story_box(
+        story_axis,
+        frame,
+        pd.DataFrame({"condition": ["Condition A"]}),
+        pd.DataFrame({"body_site_group": ["Feces"]}),
+        pair_count=999,
+        study_count=111,
+        trait_count=len(frame),
+    )
+    story_figure.canvas.draw()
+    split = next(item for item in story_axis.texts if "Strongest split" in item.get_text())
+    assert FACULTATIVE_LABEL in " ".join(split.get_text().split())
+    assert "..." not in split.get_text()
+    box = story_axis.patches[0].get_window_extent()
+    for item in story_axis.texts:
+        extent = item.get_window_extent()
+        assert box.contains(extent.x0, extent.y0)
+        assert box.contains(extent.x1, extent.y1)

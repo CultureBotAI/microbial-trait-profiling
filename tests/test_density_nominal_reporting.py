@@ -164,10 +164,19 @@ def render_report(
     return render
 
 
+def _expected_nominal_p(p: float) -> str:
+    """The report's nominal p text: NA, the underflow bound for 0.0 (#2578), else 2 decimals."""
+    if math.isnan(p):
+        return "nominal p=NA"
+    if p == 0.0:
+        return "nominal p < 1e-300"
+    return f"nominal p={p:.2e}"
+
+
 @pytest.mark.parametrize(
     ("p", "q", "expected"),
     [
-        (0.0, 0.0, "nominal p=0.00e+00, q=0.00e+00"),
+        (0.0, 0.0, "nominal p < 1e-300, q=0.00e+00"),
         (0.01, 0.05004, "nominal p=1.00e-02, q=5.004e-02"),
         (1.0, 0.05, "nominal p=1.00e+00, q=5.00e-02"),
         (float("nan"), float("nan"), "nominal p=NA, q=NA"),
@@ -248,12 +257,12 @@ def test_reports_count_finite_nominal_wilcoxon_values_in_each_displayed_column(
     assert "PAIRED EXPERIMENTS N=23" in report
     for effect in effects:
         line = next(line for line in report.splitlines() if f"{effect.trait_label:<30s} |" in line)
-        raw_text = "NA" if math.isnan(effect.raw_wilcoxon_p) else f"{effect.raw_wilcoxon_p:.2e}"
-        adj_text = "NA" if math.isnan(effect.adj_wilcoxon_p) else f"{effect.adj_wilcoxon_p:.2e}"
         raw_q = "5.004e-02" if math.isfinite(effect.raw_wilcoxon_p) else "NA"
         adj_q = "5.00e-02" if math.isfinite(effect.adj_wilcoxon_p) else "NA"
-        assert f"Raw mean: {effect.raw_mean_diff:+.3f} (nominal p={raw_text}, q={raw_q})" in line
-        assert f"Adj mean: {effect.adj_mean_diff:+.3f} (nominal p={adj_text}, q={adj_q})" in line
+        raw_p = _expected_nominal_p(effect.raw_wilcoxon_p)
+        adj_p = _expected_nominal_p(effect.adj_wilcoxon_p)
+        assert f"Raw mean: {effect.raw_mean_diff:+.3f} ({raw_p}, q={raw_q})" in line
+        assert f"Adj mean: {effect.adj_mean_diff:+.3f} ({adj_p}, q={adj_q})" in line
         assert line.endswith(f" | {effect.status}")
 
 
