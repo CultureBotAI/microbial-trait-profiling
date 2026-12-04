@@ -284,6 +284,7 @@ def test_oxygen_switch_set_is_labelled_as_its_own_construct(
         switch_summary=pd.DataFrame(),
         conflicts=pd.DataFrame(),
         labels=OXYGEN_TERM_LABELS,
+        hiv_sensitivity=pd.DataFrame({"aerobe_up_anaerobe_down_score": pd.Series(dtype=float)}),
     )
     report_text = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "not the shared oxygen guild" in report_text
@@ -334,6 +335,24 @@ def _oxygen_columns_table(path: Path, facultative_members: str) -> Path:
     return path
 
 
+def test_oxygen_switches_group_hiv_by_contrast_scope_and_keep_pooled_rows() -> None:
+    occurrences = pd.DataFrame(
+        {
+            "experiment_id": ["bsdb:39854172-1", "bsdb:26962942-3", "bsdb:1-1"],
+            "condition": ["Human immunodeficiency virus"] * 2 + ["Asthma"],
+            "condition_display": ["old"] * 3,
+            "condition_rollup_rule": ["old"] * 3,
+        }
+    )
+    before = occurrences.copy()
+    strata = oxygen_switches.condition_occurrences(occurrences)
+    assert strata["condition"].tolist() == ["HIV infection", "Asthma"]
+    assert "old" not in set(strata["condition_display"])
+    everything = oxygen_switches.condition_occurrences(occurrences, all_contrasts=True)
+    assert everything["condition"].tolist() == ["HIV infection", "HIV infection", "Asthma"]
+    pd.testing.assert_frame_equal(occurrences, before)
+
+
 def test_oxygen_switch_labels_name_the_merged_facultative_column(tmp_path: Path) -> None:
     merged = _oxygen_columns_table(
         tmp_path / "merged.tsv", '["METPO:1000605","METPO:1000608","METPO:1000612"]'
@@ -365,6 +384,7 @@ def test_oxygen_switch_report_keeps_facultative_off_the_aerobic_side(
         switch_summary=pd.DataFrame(),
         conflicts=pd.DataFrame(),
         labels=OXYGEN_TERM_LABELS,
+        hiv_sensitivity=pd.DataFrame({"aerobe_up_anaerobe_down_score": pd.Series(dtype=float)}),
     )
     report_text = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "aerobic = aerobic, microaerophilic, obligately aerobic;" in report_text

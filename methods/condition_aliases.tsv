@@ -1,0 +1,4 @@
+harmonized_condition	condition	efo_id	relation	note
+HIV infection	HIV infection	EFO:0000764	canonical	the infection; current EFO retires this ID in favor of MONDO:0005109 (HIV infectious disease)
+HIV infection	Human immunodeficiency virus	NCBITAXON:12721	synonym	the virus, recorded as the condition of people living with HIV
+HIV infection	HIV-1 infection	EFO:0000180	subtype	a child of HIV infectious disease in EFO; both its experiments compare HIV-positive groups

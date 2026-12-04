@@ -16,6 +16,7 @@ from create_condition_body_site_guild_maps import (
     v3_body_site_display_label,
     v3_fully_grouped_condition_display_label,
 )
+from mtp.condition_harmonization import condition_strata
 from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_lists import trait_labels
 
@@ -79,6 +80,13 @@ MIN_SWITCH_SIDE_CONDITIONS = 1
 MIN_CONDITION_CLASS_OCCURRENCES = 12
 MIN_CONDITION_STUDIES = 2
 TOP_ROWS = 15
+HIV_CONDITION = "HIV infection"
+HIV_STRATUM_NOTE = (
+    "`HIV infection` holds the HIV-vs-control experiments recorded as HIV infection or Human "
+    "immunodeficiency virus; every other condition holds all its contrasts (#2605). "
+    "Experiments comparing people with HIV among themselves, or groups that do not differ in "
+    "HIV status, belong to no condition here and count only in the global balance."
+)
 
 NON_DISEASE_EXACT_LABELS = {
     *FACULTATIVE_CONFIG.excluded_condition_labels,
@@ -383,6 +391,36 @@ def load_taxa_occurrences(metadata: pd.DataFrame, annotations: pd.DataFrame) -> 
             .astype(int)
         )
     return occurrences
+
+
+def condition_occurrences(
+    occurrences: pd.DataFrame, *, all_contrasts: bool = False
+) -> pd.DataFrame:
+    """The occurrences that condition-keyed summaries group, under harmonized names (#2605).
+
+    Pooled summaries read ``occurrences`` itself, which keeps every experiment and its
+    recorded condition.
+    """
+    strata = condition_strata(occurrences, all_contrasts=all_contrasts)
+    pairs = strata["condition"].map(v3_fully_grouped_condition_display_label)
+    strata["condition_display"] = [label for label, _rule in pairs]
+    strata["condition_rollup_rule"] = [rule for _label, rule in pairs]
+    return strata
+
+
+def hiv_contrast_sensitivity(occurrences: pd.DataFrame) -> pd.DataFrame:
+    """HIV switch scores from HIV-vs-control contrasts and from all HIV contrasts (#2605)."""
+    tables = []
+    for name, all_contrasts in (("hiv_vs_control", False), ("all", True)):
+        scores = build_condition_switch_scores(
+            summarize_condition_oxygen(
+                condition_occurrences(occurrences, all_contrasts=all_contrasts)
+            )
+        )
+        scores = scores[scores["condition"] == HIV_CONDITION].copy()
+        scores.insert(0, "hiv_contrasts", name)
+        tables.append(scores)
+    return pd.concat(tables, ignore_index=True)
 
 
 def direction_counts(group: pd.DataFrame, direction: str) -> int:
@@ -816,6 +854,7 @@ def write_report(
     conflicts: pd.DataFrame,
     *,
     labels: dict[str, str],
+    hiv_sensitivity: pd.DataFrame,
 ) -> None:
     """Write the investigation README; ``labels`` names the oxygen terms (`oxygen_term_labels`)."""
     top_aerobe_up = condition_scores.nlargest(TOP_ROWS, "aerobe_up_anaerobe_down_score").copy()
@@ -862,6 +901,7 @@ def write_report(
             "labels, measurements, exposures, diet/intervention response labels, and other "
             "non-disease metadata labels."
         ),
+        f"- {HIV_STRATUM_NOTE}",
         "",
         "## Global Direction Balance by Oxygen Class",
         "",
@@ -923,6 +963,28 @@ def write_report(
             max_rows=8,
         ),
         "",
+        "## HIV Infection: HIV-vs-Control and All Contrasts",
+        "",
+        (
+            f"A score needs {MIN_CONDITION_CLASS_OCCURRENCES} taxon-profile occurrences of each "
+            "oxygen class; one resting on no more than that is fragile."
+        ),
+        "",
+        *markdown_table(
+            hiv_sensitivity.assign(
+                aerobe_up_anaerobe_down_score=hiv_sensitivity["aerobe_up_anaerobe_down_score"].map(
+                    lambda value: f"{value:.3f}"
+                )
+            ),
+            [
+                "hiv_contrasts",
+                "body_site_display",
+                "aerobe_up_anaerobe_down_score",
+                "aerobic_only_taxon_profile_count",
+                "anaerobic_only_taxon_profile_count",
+            ],
+        ),
+        "",
         "## Top Cross-Disease Taxon Switches",
         "",
         (
@@ -959,6 +1021,7 @@ def write_report(
         "- `global_oxygen_direction_summary.tsv`",
         "- `condition_oxygen_direction_summary.tsv`",
         "- `condition_oxygen_switch_scores.tsv`",
+        "- `hiv_contrast_sensitivity.tsv`",
         "- `taxon_condition_direction_summary.tsv`",
         "- `taxa_cross_disease_switch_summary.tsv`",
         "- `taxa_within_condition_direction_conflicts.tsv`",
@@ -977,9 +1040,11 @@ def main() -> None:
     occurrences = load_taxa_occurrences(metadata, annotations)
 
     global_oxygen = summarize_global_oxygen(occurrences)
-    condition_oxygen = summarize_condition_oxygen(occurrences)
+    by_condition = condition_occurrences(occurrences)
+    condition_oxygen = summarize_condition_oxygen(by_condition)
     condition_scores = build_condition_switch_scores(condition_oxygen)
-    taxon_condition = summarize_taxon_condition_direction(occurrences)
+    hiv_sensitivity = hiv_contrast_sensitivity(occurrences)
+    taxon_condition = summarize_taxon_condition_direction(by_condition)
     switch_summary = summarize_taxon_switches(taxon_condition)
     conflicts = summarize_within_condition_conflicts(taxon_condition)
 
@@ -994,6 +1059,7 @@ def main() -> None:
         sep="\t",
         index=False,
     )
+    hiv_sensitivity.to_csv(OUTPUT_DIR / "hiv_contrast_sensitivity.tsv", sep="\t", index=False)
     taxon_condition.to_csv(
         OUTPUT_DIR / "taxon_condition_direction_summary.tsv",
         sep="\t",
@@ -1018,6 +1084,7 @@ def main() -> None:
         switch_summary,
         conflicts,
         labels=labels,
+        hiv_sensitivity=hiv_sensitivity,
     )
 
     print(f"Wrote investigation: {OUTPUT_DIR}")
