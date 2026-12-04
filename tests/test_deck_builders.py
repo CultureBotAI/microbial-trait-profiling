@@ -7,6 +7,7 @@ import itertools
 import json
 import re
 import shutil
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
@@ -6994,48 +6995,84 @@ def test_grouped_hiv_text_follows_the_choice_of_experiments(
     )
 
 
-#: Endings of the committed tables that list the rows or nodes a figure draws, and the endings of
-#: their figures' names
-DRAWN_ROWS = {
-    "_display_edges": "",
-    "_nodes": "",
-    "_heatmap_matrix": "_heatmap",
-    "_top40x100_matrix": "_top40x100",
-    "_scatter": "_scatter",
-    "_six_trait_rows": "_six_trait_heatmap",
-}
+def _draws_hiv(rows: pd.DataFrame) -> bool:
+    """Whether a table of drawn rows or nodes names HIV infection."""
+    labels = rows.drop(columns="raw_conditions", errors="ignore").astype(str)
+    return bool(labels.apply(lambda c: c.str.startswith("HIV infection")).any(axis=None))
 
 
-def test_every_figure_whose_table_holds_an_hiv_row_is_noted() -> None:
-    """HIV_FIGURES had missed the oral heatmap, which a list of chosen names cannot show (#2658)."""
-    noted = set()
-    for table in (deck.REPO_ROOT / "trait-visualization").rglob("*.tsv"):
-        ending = next((e for e in DRAWN_ROWS if table.stem.endswith(e)), None)
+def _drawn_rows() -> Iterator[tuple[str, pd.DataFrame]]:
+    """Each figure whose drawn rows a committed table lists, by folder and name, and those rows."""
+    root = deck.REPO_ROOT / "trait-visualization"
+    endings = {
+        "_display_edges": "",
+        "_map_edges": "_map",
+        "_map_v2_edges": "_map_v2",
+        "_map_v3_individual_edges": "_map_v3_individual",
+        "_nodes": "",
+        "_heatmap_matrix": "_heatmap",
+        "_top40x100_matrix": "_top40x100",
+        "_scatter": "_scatter",
+        "_six_trait_rows": "_six_trait_heatmap",
+    }
+    for table in root.rglob("*.tsv"):
+        ending = next((e for e in endings if table.stem.endswith(e)), None)
         if ending is None:
             continue
-        rows = pd.read_csv(table, sep="\t", dtype=str, keep_default_na=False)
-        labels = rows.drop(columns="raw_conditions", errors="ignore")
-        if labels.apply(lambda column: column.str.startswith("HIV infection")).any(axis=None):
-            figure = table.with_name(f"{table.stem.removesuffix(ending)}{DRAWN_ROWS[ending]}.png")
-            assert deck.HIV_FIGURES.search(figure.as_posix()), figure
-            noted.add(figure.name)
-    assert {"oral_six_trait_heatmap.png", "condition_trait_module_clustered_heatmap.png"} <= noted
+        figure = f"{table.stem.removesuffix(ending)}{endings[ending]}.png"
+        rows = pd.read_csv(table, sep="\t")
+        if "_map" in ending:
+            rows = rows[rows["displayed_in_map"]]
+        elif ending == "_six_trait_rows":
+            rows = rows[rows["in_main_figure"]]
+        if table.with_name(figure).exists() and len(rows):
+            yield f"{table.parent.name}/{figure}", rows
+
+    prefix = "six-shared-traits/six_shared_traits_"
+    suffix = "individual_conditions_condition_body_site_"
+    folder = root / "trait-profile-investigation/six-shared-traits"
+    cells = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_trait_pattern_matrix.tsv", sep="\t"
+    )
+    for direction in ("increased", "decreased"):
+        view = cells[cells["view_key"] == f"{direction}_individual_conditions"]
+        figure = f"{prefix}{direction}_{suffix}trait_pattern_heatmap.png"
+        yield figure, view[view["displayed_in_heatmap"]]
+    cells = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_direction_contrasts.tsv", sep="\t"
+    )
+    cells = cells[cells["view_key"] == "individual_conditions_direction_contrast"]
+    cells = cells[cells["heatmap_page"].notna()]
+    figure = f"{prefix}{suffix}signed_direction_contrast_"
+    yield f"{figure}heatmap.png", cells
+    yield f"{figure}clustered_heatmap.png", cells
+    for page, rows in cells.groupby("heatmap_page"):
+        yield f"{figure}heatmap_page_{page:02.0f}.png", rows
 
 
-def test_single_condition_figures_that_draw_hiv_are_noted() -> None:
-    """Their slides say HIV holds HIV-vs-control contrasts only; grouped figures do not (#2605)."""
-    six = "six-shared-traits/six_shared_traits_"
-    for figure in (
-        "data/derived/tufte_plates/tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
-        "data/derived/table1_map_slides/table1_map_focus_feces.png",
-        f"{six}decreased_individual_conditions_profile_sankey.png",
-    ):
-        assert deck.HIV_FIGURES.search(figure)
-    for figure in (
-        f"{six}grouped_condition_body_site_signed_direction_contrast_heatmap.png",
-        "data/derived/table1_map_slides/table1_map_focus_oral.png",
-    ):
-        assert not deck.HIV_FIGURES.search(figure)
+def test_slides_note_hiv_where_their_figure_draws_it() -> None:
+    """HIV_FIGURES missed the oral heatmap and noted figures without an HIV row (#2658, #2667)."""
+    drawn = {figure: _draws_hiv(rows) for figure, rows in _drawn_rows()}
+    assert {figure for figure in deck.HIV_FIGURES if figure in drawn} == {
+        figure for figure, hiv in drawn.items() if hiv
+    }
+    # No committed table lists what these draw
+    assert deck.HIV_FIGURES - drawn.keys() == {
+        "PD-cellulose/pd_condition_taxon_trait_network.png",
+        "aerobe-enrichment-v2/condition_target_taxa_stacked_bar.png",
+        "aerobe-enrichment-v2/target_taxa_condition_breakdown_bar.png",
+        "anaerobe-depletion-v2/target_taxa_condition_breakdown_bar.png",
+        "guild_maps/guild_condition_body_site_heatmap.png",
+        "guild_sankeys/oxygen_guild_sankey_combined.png",
+        "profile-condition-bars/condition_depleted_profile_signal_diagram.png",
+        "six_trait_sankeys/six_trait_sankey_decreased.png",
+        "six_trait_sankeys/six_trait_sankey_increased.png",
+        "table1_map_slides/table1_map_condition_body_site_heatmap.png",
+        "table1_map_slides/table1_map_focus_feces.png",
+        "table1_map_slides/table1_map_focus_feces_other.png",
+        "tufte_plates/tufte_plate4_diverging_condition_trait_triangulation.png",
+        "tufte_plates/tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
+    }
 
 
 def test_no_carried_over_main_slide_keeps_inherited_numbers() -> None:

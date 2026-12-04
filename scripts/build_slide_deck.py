@@ -1218,17 +1218,66 @@ PAIRED_POOLED = f"{INVESTIGATION_DIR}trait_profile_paired_contrast_trait_stats_p
 DIRECTION_CONTRASTS = f"{SIX_DIR}six_shared_trait_condition_body_site_direction_contrasts.tsv"
 TRAIT_PATTERN_MATRIX = f"{SIX_DIR}six_shared_trait_condition_body_site_trait_pattern_matrix.tsv"
 GROUP_HIV_TABLE = f"{SIX_DIR}six_shared_trait_grouped_hiv_sensitivity.tsv"
-# Figures that draw HIV infection beside other conditions; their slides say HIV_SHORT_NOTE (#2605)
-HIV_FIGURES = re.compile(
-    r"tufte_plate[45]_|six_shared_traits_.*individual_conditions_|"
-    r"pd_condition_taxon_trait_network|guild_condition_body_site_heatmap|"
-    r"table1_(traits|map)_(condition_body_site_heatmap|focus_feces)|"
-    r"oxygen_guild_sankey_combined|six_trait_sankey_|"
-    r"condition_(trait_module|taxon)_clustered_heatmap|"
-    r"(aerobe-enrichment|anaerobe-depletion)-v2/.*(guild_map_v2|target_taxa|breakdown)|"
-    r"anaerobe-depletion-v2/condition_body_site_guild_map\.|"
-    r"all_bugsigdb_(in|de)creased_profile_condition_body_site_map(_v2)?\.|"
-    r"profile-condition-bars/condition_depleted_|oral_six_trait_heatmap"
+# Figures that draw HIV infection beside other conditions, by folder and name; their slides say
+# HIV_SHORT_NOTE (#2605). The tests read most of them from the committed tables of drawn rows.
+HIV_FIGURES = frozenset(
+    f"{folder}/{name}.png"
+    for folder, names in {
+        "tufte_plates": (
+            "tufte_plate4_diverging_condition_trait_triangulation",
+            "tufte_plate5_anatomical_oxygen_polarity_and_switchers",
+        ),
+        "guild_maps": ("guild_condition_body_site_heatmap",),
+        "guild_sankeys": ("oxygen_guild_sankey_combined",),
+        "six_trait_sankeys": ("six_trait_sankey_increased", "six_trait_sankey_decreased"),
+        "table1_map_slides": (
+            "table1_map_condition_body_site_heatmap",
+            "table1_map_focus_feces",
+            "table1_map_focus_feces_other",
+        ),
+        "trait-visualization": ("condition_trait_module_clustered_heatmap",),
+        "bsdb-taxa-only": ("condition_taxon_clustered_heatmap_top40x100",),
+        "PD-cellulose": ("pd_condition_taxon_trait_network",),
+        "oral": ("oral_six_trait_heatmap",),
+        "six-shared-traits": (
+            "six_shared_traits_increased_individual_conditions_profile_sankey",
+            "six_shared_traits_decreased_individual_conditions_profile_sankey",
+            "six_shared_traits_increased_individual_conditions_cytoscape_hub_graph",
+            "six_shared_traits_decreased_individual_conditions_cytoscape_hub_graph",
+            "six_shared_traits_decreased_individual_conditions_condition_body_site_trait_pattern_heatmap",
+            *(
+                "six_shared_traits_individual_conditions_condition_body_site_signed_direction_"
+                f"contrast_{page}"
+                for page in (
+                    "heatmap",
+                    "clustered_heatmap",
+                    "heatmap_page_01",
+                    "heatmap_page_04",
+                    "heatmap_page_06",
+                )
+            ),
+        ),
+        "aerobe-enrichment-v2": (
+            "condition_body_site_guild_map_v2",
+            "condition_target_taxa_stacked_bar",
+            "target_taxa_condition_breakdown_bar",
+        ),
+        "anaerobe-depletion-v2": (
+            "condition_body_site_guild_map",
+            "condition_body_site_guild_map_v2",
+            "target_taxa_condition_breakdown_bar",
+        ),
+        "all-bugsigdb-condition-body-site-maps": (
+            "all_bugsigdb_increased_profile_condition_body_site_map_v2",
+            "all_bugsigdb_decreased_profile_condition_body_site_map_v2",
+        ),
+        "profile-condition-bars": (
+            "condition_depleted_profile_signal_diagram",
+            "condition_depleted_signal_vs_coverage_scatter",
+            "condition_depleted_trait_signal_heatmap",
+        ),
+    }.items()
+    for name in names
 )
 ECO_SUMMARY = f"{PD_DIR}pd_ecological_reporter_combined_condition_trait_summary.tsv"
 ECO_SELECTION = f"{PD_DIR}pd_ecological_reporter_combined_condition_selection.tsv"
@@ -6223,7 +6272,7 @@ def build_deck(
 
     for entry in ordered_entries:
         mark_unmerged(entry)
-        if HIV_FIGURES.search(entry["figure_file_path"]):
+        if "/".join(Path(entry["figure_file_path"]).parts[-2:]) in HIV_FIGURES:
             entry["caveat"] = f"{entry['caveat']} {HIV_SHORT_NOTE}".strip()
         if entry["figure_file_path"] in TABLE1_MAP_FIGURES:
             entry["code_ref"] = table1_map_revision(repo) or ""
