@@ -1,9 +1,9 @@
 {
   "source_table": "six_shared_trait_condition_body_site_direction_contrasts.tsv",
-  "source_table_sha256": "6f8c731bf44720671bd9653d608d82c56efaf73f97c9e235a83de0d88f2ad2f4",
+  "source_table_sha256": "c7188db1e26d05c7e823d4c930ada864f34b262f66784f9b6c4c11f8fccb0087",
   "source_trait_table": "six_shared_trait_selection.tsv",
   "source_trait_table_sha256": "7ef813ba327b583da0806aa2145c53b9973bef29670976d76cc557267cf84b65",
-  "source_artifact_commit": "d38e4badf3a170570bbef44ea2abf9460a3a1a85",
+  "source_artifact_commit": "453329e6c14555558c2c738ee3ac3a1fea34b034",
   "selection": "oral_site OR oral_disease; individual condition labels only",
   "oral_body_site_groups": [
     "Oral cavity / dental"
@@ -23,7 +23,7 @@
     "periodontitis",
     "root caries"
   ],
-  "source_individual_bh_family_size": 3060,
+  "source_individual_bh_family_size": 3046,
   "inference": "source Fisher p and BH q retained; no subset refit or correction",
   "clustering": "not clustered; source trait order and deterministic row order",
   "main_row_rule": "at least one finite non-zero displayed source effect before rounding",
