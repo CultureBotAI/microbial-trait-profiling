@@ -1073,13 +1073,13 @@ def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any], *, gr
         f"scale, cut at its {record['range_quantile']:.0%} quantile "
         f"({plural(drawn['saturated'], 'share')} above it). "
         + ("Gaps separate clusters of rows. " if grouped else "")
-        + f"{record['excluded_pairs']} experiment pairs without retained annotations on a side "
-        "are excluded. "
+        + f"Excluded: {record['excluded_pairs']} experiment pairs without retained annotations on "
+        "a side. "
         f"Drawn: {drawn['conditions']} of {conditions['total']} conditions and {named_sites} of "
         f"{sites['total']} body sites. {conditions['labels']} rarer conditions "
         f"({conditions['profile_percent']}% of profiles) are on no map; "
         + (
-            f"{OTHER_LABEL} pools {rare_sites}, so it is not one site."
+            f"{OTHER_LABEL} pools {rare_sites}."
             if drawn["other_drawn"]
             else f"{rare_sites} are not drawn."
         )
@@ -1218,7 +1218,7 @@ DIRECTION_CONTRASTS = f"{SIX_DIR}six_shared_trait_condition_body_site_direction_
 TRAIT_PATTERN_MATRIX = f"{SIX_DIR}six_shared_trait_condition_body_site_trait_pattern_matrix.tsv"
 GROUP_HIV_TABLE = f"{SIX_DIR}six_shared_trait_grouped_hiv_sensitivity.tsv"
 # Figures that draw HIV infection beside other conditions, and what their slides say (#2605)
-HIV_SLIDE_NOTE = "HIV infection: HIV-vs-control contrasts only; other conditions: all contrasts."
+HIV_SLIDE_NOTE = "HIV: HIV-vs-control contrasts only; others: all."
 HIV_FIGURES = re.compile(
     r"tufte_plate[45]_|six_shared_traits_.*individual_conditions_|"
     r"pd_condition_taxon_trait_network|guild_condition_body_site_heatmap|"

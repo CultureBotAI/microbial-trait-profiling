@@ -7620,11 +7620,11 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
         "study-level mean share of trait assertions",
         "not abundance or a patient trait",
         "cut at its 98% quantile (2 shares above it)",
-        "43 experiment pairs without retained annotations on a side are excluded",
+        "Excluded: 43 experiment pairs without retained annotations on a side",
         # What the map draws, of everything the corpus holds (#2640)
         "Drawn: 2 of 429 conditions and 1 of 147 body sites.",
         "369 rarer conditions (40% of profiles) are on no map",
-        "Other pools 139 rarer sites (21%), so it is not one site",
+        "Other pools 139 rarer sites (21%)",
     ):
         assert statement in caveat
     assert "Gaps" not in caveat
