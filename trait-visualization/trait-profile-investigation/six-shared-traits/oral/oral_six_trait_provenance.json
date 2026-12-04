@@ -3,7 +3,7 @@
   "source_table_sha256": "05dd3646376600cbce9a71d9ed028095e1b1f18fb0bf2216bc227d178ea4db39",
   "source_trait_table": "six_shared_trait_selection.tsv",
   "source_trait_table_sha256": "7ef813ba327b583da0806aa2145c53b9973bef29670976d76cc557267cf84b65",
-  "source_artifact_commit": "187d742649d17133bdab1f7b03a4b8d408d6c9df",
+  "source_artifact_commit": "3645b6b4ee65cc2fe3a5b3d74f97dc8c02c4f93d",
   "selection": "oral_site OR oral_disease; individual condition labels only",
   "oral_body_site_groups": [
     "Oral cavity / dental"
