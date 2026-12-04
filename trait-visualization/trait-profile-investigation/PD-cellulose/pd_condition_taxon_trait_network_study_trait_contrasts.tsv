@@ -911,12 +911,12 @@ Epilepsy	bsdb:33713890	METPO:1000668	coccus shaped	0.65357532	mean z increased -
 Epilepsy	bsdb:33713890	METPO:1000683	sphere shaped	2.4949674	mean z increased - mean z decreased
 Epilepsy	bsdb:33713890	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	2.6773121	mean z increased - mean z decreased
 Epilepsy	bsdb:33713890	METPO:1000623	moderately halophilic	0.51205855	mean z increased - mean z decreased
-HIV infection	bsdb:38045684	METPO:1000608	facultative (aerobe or anaerobe)	0.099238714	mean z increased - mean z decreased
-HIV infection	bsdb:38045684	METPO:2000103|GO:0030245	cellulose catabolic process	-0.41706113	mean z increased - mean z decreased
-HIV infection	bsdb:38045684	METPO:1000668	coccus shaped	-0.36904176	mean z increased - mean z decreased
-HIV infection	bsdb:38045684	METPO:1000683	sphere shaped	-0.14382681	mean z increased - mean z decreased
-HIV infection	bsdb:38045684	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.87669999	mean z increased - mean z decreased
-HIV infection	bsdb:38045684	METPO:1000623	moderately halophilic	0.60210224	mean z increased - mean z decreased
+HIV infection	bsdb:38045684	METPO:1000608	facultative (aerobe or anaerobe)	0.36081114	mean z increased - mean z decreased
+HIV infection	bsdb:38045684	METPO:2000103|GO:0030245	cellulose catabolic process	-1.5464896	mean z increased - mean z decreased
+HIV infection	bsdb:38045684	METPO:1000668	coccus shaped	0.90913693	mean z increased - mean z decreased
+HIV infection	bsdb:38045684	METPO:1000683	sphere shaped	1.6727604	mean z increased - mean z decreased
+HIV infection	bsdb:38045684	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.95905072	mean z increased - mean z decreased
+HIV infection	bsdb:38045684	METPO:1000623	moderately halophilic	0.36907479	mean z increased - mean z decreased
 Irritable bowel syndrome	bsdb:36624530	METPO:1000608	facultative (aerobe or anaerobe)	2.3234672	mean z increased - mean z decreased
 Irritable bowel syndrome	bsdb:36624530	METPO:2000103|GO:0030245	cellulose catabolic process	0	mean z increased - mean z decreased
 Irritable bowel syndrome	bsdb:36624530	METPO:1000668	coccus shaped	1.1988575	mean z increased - mean z decreased

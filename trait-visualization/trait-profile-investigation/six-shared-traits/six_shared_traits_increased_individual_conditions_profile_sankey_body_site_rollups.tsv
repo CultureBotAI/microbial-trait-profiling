@@ -1,5 +1,5 @@
 analysis	trait_id	trait_label	trait_slug	trait_color	focus_direction	raw_body_site	raw_body_site_group	body_site_group	body_site_rollup_rule	profile_count	study_count	focus_profile_count	selected_guild_enriched_profile_count
-facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1627
+facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Feces	Feces	Feces	feces/stool rollup	3463	659	1789	1624
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	247
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	81
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	51
@@ -170,7 +170,7 @@ facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative 
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1434
+cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Feces	Feces	Feces	feces/stool rollup	3463	659	1789	1432
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	39
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	26
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	14
@@ -341,7 +341,7 @@ cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:003
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1525
+coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Feces	Feces	Feces	feces/stool rollup	3463	659	1789	1523
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	188
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	68
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	43
@@ -512,7 +512,7 @@ coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1398
+sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Feces	Feces	Feces	feces/stool rollup	3463	659	1789	1396
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	159
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	52
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	36
@@ -683,7 +683,7 @@ sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	0
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	886
+arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Feces	Feces	Feces	feces/stool rollup	3463	659	1789	884
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	70
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	29
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	22
@@ -854,7 +854,7 @@ arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsena
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1469
+moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Feces	Feces	Feces	feces/stool rollup	3463	659	1789	1467
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	168
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	64
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	52

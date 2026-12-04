@@ -276,7 +276,7 @@ Infectious disease	Coinfection,Age	Oral cavity / dental	aerobic_only	1	1	1	1	0	1
 Infectious disease	Coinfection,Age	Oral cavity / dental	anaerobic_only	3	1	3	1	2	1	1	Saliva	-0.3333333333333333
 Infectious disease	Gonorrhea	Vaginal / reproductive	anaerobic_only	1	1	1	0	1	0	1	Vagina	-1.0
 Infectious disease	HIV infection	Feces	aerobic_only	12	6	12	5	7	4	3	Feces	-0.16666666666666666
-Infectious disease	HIV infection	Feces	anaerobic_only	240	16	141	126	114	16	16	Feces	0.05
+Infectious disease	HIV infection	Feces	anaerobic_only	234	16	139	121	113	16	16	Feces	0.03418803418803419
 Infectious disease	HIV infection	Feces	facultative_only	1	1	1	1	0	1	0	Feces	1.0
 Infectious disease	HIV infection	Lower GI tract	anaerobic_only	18	3	12	7	11	3	3	Colonic mucosa; Rectum; Colon; Ileum	-0.2222222222222222
 Infectious disease	HIV infection	Oral cavity / dental	aerobic_only	9	2	6	5	4	2	1	Saliva	0.1111111111111111

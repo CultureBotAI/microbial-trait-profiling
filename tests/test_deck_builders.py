@@ -6996,7 +6996,8 @@ def test_grouped_hiv_text_follows_the_choice_of_experiments(
 DRAWN_ROWS = {
     "_display_edges": "",
     "_nodes": "",
-    "_matrix": "",
+    "_heatmap_matrix": "_heatmap",
+    "_top40x100_matrix": "_top40x100",
     "_scatter": "_scatter",
     "_six_trait_rows": "_six_trait_heatmap",
 }

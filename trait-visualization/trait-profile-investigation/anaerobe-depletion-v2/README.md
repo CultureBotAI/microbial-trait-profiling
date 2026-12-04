@@ -88,8 +88,8 @@ The enrichment-filtered histogram counts non-excluded conditions (`is_excluded_c
 
 | direction | conditions with retained profiles | retained profiles | zero-enriched profiles | retained / total profiles |
 | --- | ---: | ---: | ---: | ---: |
-| decreased profiles | 345 | 1615 | 750 | 0.683 |
-| increased profiles | 340 | 1633 | 975 | 0.626 |
+| decreased profiles | 345 | 1615 | 748 | 0.683 |
+| increased profiles | 340 | 1632 | 974 | 0.626 |
 
 ## Trait Enriched-Profile Histogram
 

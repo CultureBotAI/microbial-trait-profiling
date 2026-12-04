@@ -1,290 +1,289 @@
 condition	taxon_id	taxon_name	taxonomic_rank	paired_study_count	reported_study_count	increased_reported_studies	decreased_reported_studies	increased_only_studies	decreased_only_studies	both_directions_studies	neither_direction_studies	discordant_study_count	directional_difference_fraction	direction	p_value	passes_min_taxon_studies	test	p_value_type	q_value	n_tests	bh_family_size	selected_after_bh
-Parkinson's disease	NCBITaxon:841	Roseburia	genus	45	21	3	19	2	18	1	24	20	-0.35555556	decreased	0.00040245056	True	exact McNemar/binomial test on discordant paired studies	nominal	0.11510086	2695	286	False
-Parkinson's disease	NCBITaxon:216851	Faecalibacterium	genus	45	15	2	14	1	13	1	30	14	-0.26666667	decreased	0.0018310547	True	exact McNemar/binomial test on discordant paired studies	nominal	0.26184082	2695	286	False
-Parkinson's disease	NCBITaxon:572511	Blautia	genus	45	14	2	13	1	12	1	31	13	-0.24444444	decreased	0.0034179688	True	exact McNemar/binomial test on discordant paired studies	nominal	0.32584635	2695	286	False
-HIV infection	NCBITaxon:816	Bacteroides	genus	16	9	1	9	0	8	1	7	8	-0.5	decreased	0.0078125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.55859375	2695	286	False
-Age	NCBITaxon:580596	Butyricicoccus	genus	8	4	4	0	4	0	0	4	4	0.5	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Age	NCBITaxon:1578	Lactobacillus	genus	8	4	4	1	3	0	1	4	3	0.375	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Antimicrobial agent	NCBITaxon:1350	Enterococcus	genus	16	4	4	1	3	0	1	12	3	0.1875	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Antimicrobial agent	NCBITaxon:1578	Lactobacillus	genus	16	7	6	1	6	1	0	9	7	0.3125	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Antimicrobial agent	NCBITaxon:1301	Streptococcus	genus	16	4	1	4	0	3	1	12	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:1380	Atopobium	genus	12	5	5	1	4	0	1	7	4	0.33333333	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:572511	Blautia	genus	12	5	1	5	0	4	1	7	4	-0.33333333	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:33042	Coprococcus	genus	12	5	0	5	0	5	0	7	5	-0.41666667	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:1350	Enterococcus	genus	12	5	5	0	5	0	0	7	5	0.41666667	increased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:216851	Faecalibacterium	genus	12	7	1	7	0	6	1	5	6	-0.5	decreased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:117563	Granulicatella	genus	12	3	3	0	3	0	0	9	3	0.25	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:28050	Lachnospira	genus	12	3	0	3	0	3	0	9	3	-0.25	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:841	Roseburia	genus	12	6	0	6	0	6	0	6	6	-0.5	decreased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:1263	Ruminococcus	genus	12	6	1	6	0	5	1	6	5	-0.41666667	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:40520	Blautia obeum	species	12	4	0	4	0	4	0	8	4	-0.33333333	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:853	Faecalibacterium prausnitzii	species	12	4	0	4	0	4	0	8	4	-0.33333333	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:33038	Mediterraneibacter gnavus	species	12	3	3	0	3	0	0	9	3	0.25	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-COVID-19	NCBITaxon:40518	Ruminococcus bromii	species	12	3	0	3	0	3	0	9	3	-0.25	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic constipation	NCBITaxon:1485	Clostridium	genus	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic constipation	NCBITaxon:39948	Dialister	genus	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic constipation	NCBITaxon:28050	Lachnospira	genus	14	4	4	1	3	0	1	10	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic constipation	NCBITaxon:1578	Lactobacillus	genus	14	4	1	4	0	3	1	10	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic constipation	NCBITaxon:40544	Sutterella	genus	14	4	4	1	3	0	1	10	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic constipation	NCBITaxon:39492	[Eubacterium] siraeum	species	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic kidney disease	NCBITaxon:1350	Enterococcus	genus	9	3	3	0	3	0	0	6	3	0.33333333	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic kidney disease	NCBITaxon:216851	Faecalibacterium	genus	9	4	0	4	0	4	0	5	4	-0.44444444	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic kidney disease	NCBITaxon:28050	Lachnospira	genus	9	3	0	3	0	3	0	6	3	-0.33333333	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic kidney disease	NCBITaxon:841	Roseburia	genus	9	3	0	3	0	3	0	6	3	-0.33333333	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Chronic kidney disease	NCBITaxon:1301	Streptococcus	genus	9	4	4	0	4	0	0	5	4	0.44444444	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:1678	Bifidobacterium	genus	28	4	0	4	0	4	0	24	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:572511	Blautia	genus	28	7	1	6	1	6	0	21	7	-0.17857143	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:33042	Coprococcus	genus	28	6	1	5	1	5	0	22	6	-0.14285714	decreased	0.21875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:1350	Enterococcus	genus	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:216851	Faecalibacterium	genus	28	4	0	4	0	4	0	24	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:1378	Gemella	genus	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:570	Klebsiella	genus	28	3	0	3	0	3	0	25	3	-0.10714286	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:28050	Lachnospira	genus	28	5	1	5	0	4	1	23	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:543311	Parvimonas	genus	28	6	6	0	6	0	0	22	6	0.21428571	increased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:1257	Peptostreptococcus	genus	28	7	7	0	7	0	0	21	7	0.25	increased	0.015625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:841	Roseburia	genus	28	5	0	5	0	5	0	23	5	-0.17857143	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:562	Escherichia coli	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:853	Faecalibacterium prausnitzii	species	28	4	0	4	0	4	0	24	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:29391	Gemella morbillorum	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:33039	Mediterraneibacter torques	species	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:33033	Parvimonas micra	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:1261	Peptostreptococcus anaerobius	species	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Colorectal cancer	NCBITaxon:341694	Peptostreptococcus stomatis	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Diet	NCBITaxon:39948	Dialister	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Diet	NCBITaxon:28050	Lachnospira	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Gastric cancer	NCBITaxon:561	Escherichia	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Gastric cancer	NCBITaxon:1301	Streptococcus	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Gestational diabetes	NCBITaxon:841	Roseburia	genus	7	4	4	1	3	0	1	3	3	0.42857143	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:239759	Alistipes	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:207244	Anaerostipes	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:1678	Bifidobacterium	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:33042	Coprococcus	genus	16	5	1	5	0	4	1	11	4	-0.25	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:561	Escherichia	genus	16	3	3	0	3	0	0	13	3	0.1875	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:216851	Faecalibacterium	genus	16	8	1	7	1	7	0	8	8	-0.375	decreased	0.0703125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:28050	Lachnospira	genus	16	4	0	4	0	4	0	12	4	-0.25	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-HIV infection	NCBITaxon:853	Faecalibacterium prausnitzii	species	16	4	0	4	0	4	0	12	4	-0.25	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Irritable bowel syndrome	NCBITaxon:1678	Bifidobacterium	genus	13	7	2	6	1	5	1	6	6	-0.30769231	decreased	0.21875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Multiple sclerosis	NCBITaxon:28050	Lachnospira	genus	6	3	0	3	0	3	0	3	3	-0.5	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Obesity	NCBITaxon:239759	Alistipes	genus	33	6	0	6	0	6	0	27	6	-0.18181818	decreased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Obesity	NCBITaxon:1578	Lactobacillus	genus	33	3	3	0	3	0	0	30	3	0.090909091	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Obesity	NCBITaxon:821	Phocaeicola vulgatus	species	33	3	0	3	0	3	0	30	3	-0.090909091	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Obesity	NCBITaxon:1308	Streptococcus thermophilus	species	33	3	0	3	0	3	0	30	3	-0.090909091	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:239759	Alistipes	genus	45	6	6	0	6	0	0	39	6	0.13333333	increased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:1678	Bifidobacterium	genus	45	11	10	2	9	1	1	34	10	0.17777778	increased	0.021484375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:574697	Butyricimonas	genus	45	9	7	2	7	2	0	36	9	0.11111111	increased	0.1796875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:33042	Coprococcus	genus	45	9	1	8	1	8	0	36	9	-0.15555556	decreased	0.0390625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:1350	Enterococcus	genus	45	6	6	1	5	0	1	39	5	0.11111111	increased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:1578	Lactobacillus	genus	45	13	10	5	8	3	2	32	11	0.11111111	increased	0.2265625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:2172	Methanobrevibacter	genus	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:577310	Parasutterella	genus	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:613	Serratia	genus	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:216816	Bifidobacterium longum	species	45	4	4	0	4	0	0	41	4	0.088888889	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:853	Faecalibacterium prausnitzii	species	45	7	0	7	0	7	0	38	7	-0.15555556	decreased	0.015625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:573	Klebsiella pneumoniae	species	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:2173	Methanobrevibacter smithii	species	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:301302	Roseburia faecis	species	45	5	0	5	0	5	0	40	5	-0.11111111	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:572511	Blautia	genus	11	3	3	0	3	0	0	8	3	0.27272727	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:28050	Lachnospira	genus	11	6	5	1	5	1	0	5	6	0.36363636	increased	0.21875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Response to immunochemotherapy	NCBITaxon:40518	Ruminococcus bromii	species	9	3	3	0	3	0	0	6	3	0.33333333	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Rheumatoid arthritis	NCBITaxon:1301	Streptococcus	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Schizophrenia	NCBITaxon:33042	Coprococcus	genus	14	3	0	3	0	3	0	11	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Schizophrenia	NCBITaxon:39948	Dialister	genus	14	3	0	3	0	3	0	11	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Schizophrenia	NCBITaxon:1578	Lactobacillus	genus	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Schizophrenia	NCBITaxon:906	Megasphaera	genus	14	5	5	2	3	0	2	9	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Schizophrenia	NCBITaxon:841	Roseburia	genus	14	3	0	3	0	3	0	11	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Stroke	NCBITaxon:1578	Lactobacillus	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Type I diabetes mellitus	NCBITaxon:816	Bacteroides	genus	6	3	3	0	3	0	0	3	3	0.5	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Type II diabetes mellitus	NCBITaxon:906	Megasphaera	genus	11	3	3	0	3	0	0	8	3	0.27272727	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Ulcerative colitis	NCBITaxon:239759	Alistipes	genus	7	3	0	3	0	3	0	4	3	-0.42857143	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Ulcerative colitis	NCBITaxon:1678	Bifidobacterium	genus	7	3	3	0	3	0	0	4	3	0.42857143	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.72959184	2695	286	False
-Parkinson's disease	NCBITaxon:872	Desulfovibrio	genus	45	8	6	2	6	2	0	37	8	0.088888889	increased	0.2890625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.82671875	2695	286	False
-Parkinson's disease	NCBITaxon:1263	Ruminococcus	genus	45	8	2	6	2	6	0	37	8	-0.088888889	decreased	0.2890625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.82671875	2695	286	False
-Parkinson's disease	NCBITaxon:1485	Clostridium	genus	45	10	3	7	3	7	0	35	10	-0.088888889	decreased	0.34375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.97339109	2695	286	False
-COVID-19	NCBITaxon:32207	Rothia	genus	12	5	4	1	4	1	0	7	5	0.25	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Colorectal cancer	NCBITaxon:1301	Streptococcus	genus	28	5	4	1	4	1	0	23	5	0.10714286	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-HIV infection	NCBITaxon:906	Megasphaera	genus	16	5	4	1	4	1	0	11	5	0.1875	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-HIV infection	NCBITaxon:1263	Ruminococcus	genus	16	5	1	4	1	4	0	11	5	-0.1875	decreased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Obesity	NCBITaxon:33042	Coprococcus	genus	33	7	6	3	4	1	2	26	5	0.090909091	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Obesity	NCBITaxon:216851	Faecalibacterium	genus	33	5	4	1	4	1	0	28	5	0.090909091	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Obesity	NCBITaxon:1301	Streptococcus	genus	33	5	4	1	4	1	0	28	5	0.090909091	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Parkinson's disease	NCBITaxon:816	Bacteroides	genus	45	7	3	6	1	4	2	38	5	-0.066666667	decreased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Parkinson's disease	NCBITaxon:570	Klebsiella	genus	45	5	4	1	4	1	0	40	5	0.066666667	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.975	2695	286	False
-Age	NCBITaxon:1678	Bifidobacterium	genus	8	4	2	3	1	2	1	4	3	-0.125	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Age	NCBITaxon:39948	Dialister	genus	8	3	2	1	2	1	0	5	3	0.125	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Age	NCBITaxon:1506553	Lachnoclostridium	genus	8	3	2	1	2	1	0	5	3	0.125	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Age	NCBITaxon:841	Roseburia	genus	8	3	2	1	2	1	0	5	3	0.125	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Age-related macular degeneration	NCBITaxon:816	Bacteroides	genus	3	3	1	2	1	2	0	0	3	-0.33333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Alzheimer's disease	NCBITaxon:816	Bacteroides	genus	5	4	2	3	1	2	1	1	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Alzheimer's disease	NCBITaxon:216851	Faecalibacterium	genus	5	3	1	2	1	2	0	2	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Alzheimer's disease	NCBITaxon:1263	Ruminococcus	genus	5	3	1	2	1	2	0	2	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:816	Bacteroides	genus	16	7	3	4	3	4	0	9	7	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:1678	Bifidobacterium	genus	16	3	2	2	1	1	1	13	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:572511	Blautia	genus	16	7	2	5	2	5	0	9	7	-0.1875	decreased	0.453125	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:1485	Clostridium	genus	16	6	4	3	3	2	1	10	5	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:33042	Coprococcus	genus	16	3	2	1	2	1	0	13	3	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:216851	Faecalibacterium	genus	16	5	2	4	1	3	1	11	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:28050	Lachnospira	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:841	Roseburia	genus	16	5	2	3	2	3	0	11	5	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:1263	Ruminococcus	genus	16	4	1	3	1	3	0	12	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Antimicrobial agent	NCBITaxon:29465	Veillonella	genus	16	4	3	2	2	1	1	12	3	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:165779	Anaerococcus	genus	12	3	3	1	2	0	1	9	2	0.16666667	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:207244	Anaerostipes	genus	12	6	2	4	2	4	0	6	6	-0.16666667	decreased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:194	Campylobacter	genus	12	3	2	2	1	1	1	9	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:1485	Clostridium	genus	12	3	2	3	0	1	2	9	1	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:39948	Dialister	genus	12	3	1	3	0	2	1	9	2	-0.16666667	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:561	Escherichia	genus	12	3	3	1	2	0	1	9	2	0.16666667	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:724	Haemophilus	genus	12	3	1	2	1	2	0	9	3	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:1578	Lactobacillus	genus	12	4	3	1	3	1	0	8	4	0.16666667	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:577310	Parasutterella	genus	12	3	1	2	1	2	0	9	3	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:1301	Streptococcus	genus	12	4	3	1	3	1	0	8	4	0.16666667	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:40544	Sutterella	genus	12	3	1	3	0	2	1	9	2	-0.16666667	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:29465	Veillonella	genus	12	3	2	1	2	1	0	9	3	0.083333333	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-COVID-19	NCBITaxon:821	Phocaeicola vulgatus	species	12	3	1	2	1	2	0	9	3	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:239759	Alistipes	genus	14	3	1	2	1	2	0	11	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:207244	Anaerostipes	genus	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:816	Bacteroides	genus	14	7	5	3	4	2	1	7	6	0.14285714	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:1678	Bifidobacterium	genus	14	5	3	3	2	2	1	9	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:547	Enterobacter	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:216851	Faecalibacterium	genus	14	4	3	2	2	1	1	10	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:570	Klebsiella	genus	14	4	2	3	1	2	1	10	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:1506553	Lachnoclostridium	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:841	Roseburia	genus	14	5	2	4	1	3	1	9	4	-0.14285714	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:1263	Ruminococcus	genus	14	4	4	2	2	0	2	10	2	0.14285714	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:1301	Streptococcus	genus	14	4	2	3	1	2	1	10	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:29465	Veillonella	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:562	Escherichia coli	species	14	3	1	3	0	2	1	11	2	-0.14285714	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:33038	Mediterraneibacter gnavus	species	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic constipation	NCBITaxon:821	Phocaeicola vulgatus	species	14	3	1	2	1	2	0	11	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic kidney disease	NCBITaxon:239759	Alistipes	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic kidney disease	NCBITaxon:724	Haemophilus	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic kidney disease	NCBITaxon:1578	Lactobacillus	genus	9	3	1	2	1	2	0	6	3	-0.11111111	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic kidney disease	NCBITaxon:577310	Parasutterella	genus	9	4	1	3	1	3	0	5	4	-0.22222222	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic kidney disease	NCBITaxon:1263	Ruminococcus	genus	9	3	2	2	1	1	1	6	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Chronic kidney disease	NCBITaxon:33039	Mediterraneibacter torques	species	9	3	1	2	1	2	0	6	3	-0.11111111	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:46123	Abiotrophia	genus	28	3	3	1	2	0	1	25	2	0.071428571	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1654	Actinomyces	genus	28	3	2	1	2	1	0	25	3	0.035714286	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:207244	Anaerostipes	genus	28	3	1	2	1	2	0	25	3	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:816	Bacteroides	genus	28	3	2	2	1	1	1	25	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:580596	Butyricicoccus	genus	28	3	1	3	0	2	1	25	2	-0.071428571	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1485	Clostridium	genus	28	7	3	5	2	4	1	21	6	-0.071428571	decreased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1716	Corynebacterium	genus	28	4	3	1	3	1	0	24	4	0.071428571	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:561	Escherichia	genus	28	3	3	1	2	0	1	25	2	0.071428571	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1730	Eubacterium	genus	28	5	2	3	2	3	0	23	5	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:204475	Gemmiger	genus	28	3	1	2	1	2	0	25	3	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1578	Lactobacillus	genus	28	4	2	2	2	2	0	24	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:577310	Parasutterella	genus	28	5	2	3	2	3	0	23	5	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1263	Ruminococcus	genus	28	7	3	4	3	4	0	21	7	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:620	Shigella	genus	28	3	3	1	2	0	1	25	2	0.071428571	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:1279	Staphylococcus	genus	28	3	1	2	1	2	0	25	3	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Colorectal cancer	NCBITaxon:29465	Veillonella	genus	28	3	2	1	2	1	0	25	3	0.035714286	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Constipation	NCBITaxon:570	Klebsiella	genus	7	3	2	1	2	1	0	4	3	0.14285714	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Crohn's disease	NCBITaxon:33038	Mediterraneibacter gnavus	species	7	3	2	2	1	1	1	4	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diarrhea	NCBITaxon:1678	Bifidobacterium	genus	3	3	2	2	1	1	1	0	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:239759	Alistipes	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:816	Bacteroides	genus	16	6	3	4	2	3	1	10	5	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:1678	Bifidobacterium	genus	16	6	3	5	1	3	2	10	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:572511	Blautia	genus	16	6	4	2	4	2	0	10	6	0.125	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:1485	Clostridium	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:33042	Coprococcus	genus	16	4	3	1	3	1	0	12	4	0.125	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:216851	Faecalibacterium	genus	16	6	5	3	3	1	2	10	4	0.125	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:841	Roseburia	genus	16	4	2	2	2	2	0	12	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet	NCBITaxon:1263	Ruminococcus	genus	16	4	2	2	2	2	0	12	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Diet measurement	NCBITaxon:33039	Mediterraneibacter torques	species	6	3	1	3	0	2	1	3	2	-0.33333333	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Endometriosis	NCBITaxon:28050	Lachnospira	genus	5	3	2	2	1	1	1	2	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Endometriosis	NCBITaxon:1578	Lactobacillus	genus	5	3	3	1	2	0	1	2	2	0.4	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Epilepsy	NCBITaxon:39948	Dialister	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Food allergy	NCBITaxon:29465	Veillonella	genus	5	3	1	2	1	2	0	2	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gastric cancer	NCBITaxon:1485	Clostridium	genus	4	3	2	2	1	1	1	1	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gastric cancer	NCBITaxon:39948	Dialister	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gastric cancer	NCBITaxon:216851	Faecalibacterium	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gastric cancer	NCBITaxon:1506553	Lachnoclostridium	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gestational diabetes	NCBITaxon:239759	Alistipes	genus	7	3	2	3	0	1	2	4	1	-0.14285714	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gestational diabetes	NCBITaxon:572511	Blautia	genus	7	3	2	2	1	1	1	4	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gestational diabetes	NCBITaxon:872	Desulfovibrio	genus	7	3	2	2	1	1	1	4	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gestational diabetes	NCBITaxon:1578	Lactobacillus	genus	7	3	3	1	2	0	1	4	2	0.28571429	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gestational diabetes	NCBITaxon:248744	Marvinbryantia	genus	7	3	2	1	2	1	0	4	3	0.14285714	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Gestational diabetes	NCBITaxon:1301	Streptococcus	genus	7	3	1	2	1	2	0	4	3	-0.14285714	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:1654	Actinomyces	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:1485	Clostridium	genus	16	7	3	4	3	4	0	9	7	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:39948	Dialister	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:1350	Enterococcus	genus	16	4	3	1	3	1	0	12	4	0.125	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:117563	Granulicatella	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:724	Haemophilus	genus	16	4	1	3	1	3	0	12	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:1578	Lactobacillus	genus	16	4	2	2	2	2	0	12	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:841	Roseburia	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-HIV infection	NCBITaxon:1301	Streptococcus	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:572511	Blautia	genus	13	3	1	2	1	2	0	10	3	-0.076923077	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:830	Butyrivibrio	genus	13	3	2	2	1	1	1	10	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:216851	Faecalibacterium	genus	13	5	2	4	1	3	1	8	4	-0.15384615	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:28050	Lachnospira	genus	13	3	2	2	1	1	1	10	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:1578	Lactobacillus	genus	13	3	2	2	1	1	1	10	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:841	Roseburia	genus	13	4	2	3	1	2	1	9	3	-0.076923077	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:1263	Ruminococcus	genus	13	4	3	2	2	1	1	9	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:1301	Streptococcus	genus	13	3	2	1	2	1	0	10	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:29465	Veillonella	genus	13	3	2	1	2	1	0	10	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:562	Escherichia coli	species	13	3	2	1	2	1	0	10	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Irritable bowel syndrome	NCBITaxon:821	Phocaeicola vulgatus	species	13	3	1	3	0	2	1	10	2	-0.15384615	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Milk allergic reaction	NCBITaxon:1263	Ruminococcus	genus	4	3	2	1	2	1	0	1	3	0.25	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:207244	Anaerostipes	genus	33	4	1	3	1	3	0	29	4	-0.060606061	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:816	Bacteroides	genus	33	7	5	5	2	2	3	26	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:1678	Bifidobacterium	genus	33	3	2	1	2	1	0	30	3	0.03030303	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:572511	Blautia	genus	33	3	1	2	1	2	0	30	3	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:1485	Clostridium	genus	33	6	3	5	1	3	2	27	4	-0.060606061	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:39948	Dialister	genus	33	3	2	2	1	1	1	30	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:28050	Lachnospira	genus	33	7	5	5	2	2	3	26	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:906	Megasphaera	genus	33	3	2	1	2	1	0	30	3	0.03030303	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:1263	Ruminococcus	genus	33	5	3	4	1	2	2	28	3	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:40544	Sutterella	genus	33	3	2	2	1	1	1	30	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:191303	Turicibacter	genus	33	3	2	2	1	1	1	30	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:29465	Veillonella	genus	33	3	1	2	1	2	0	30	3	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:410072	Allocoprococcus comes	species	33	3	2	1	2	1	0	30	3	0.03030303	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:562	Escherichia coli	species	33	3	2	3	0	1	2	30	1	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:853	Faecalibacterium prausnitzii	species	33	8	6	4	4	2	2	25	6	0.060606061	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:33038	Mediterraneibacter gnavus	species	33	3	3	1	2	0	1	30	2	0.060606061	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Obesity	NCBITaxon:29466	Veillonella parvula	species	33	4	1	3	1	3	0	29	4	-0.060606061	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:1654	Actinomyces	genus	45	3	1	2	1	2	0	42	3	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:207244	Anaerostipes	genus	45	3	1	2	1	2	0	42	3	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:580596	Butyricicoccus	genus	45	4	1	3	1	3	0	41	4	-0.044444444	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:830	Butyrivibrio	genus	45	4	2	2	2	2	0	41	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:561	Escherichia	genus	45	7	5	2	5	2	0	38	7	0.066666667	increased	0.453125	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:28050	Lachnospira	genus	45	7	2	5	2	5	0	38	7	-0.066666667	decreased	0.453125	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:1357	Lactococcus	genus	45	3	2	1	2	1	0	42	3	0.022222222	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:1301	Streptococcus	genus	45	12	8	5	7	4	1	33	11	0.066666667	increased	0.54882812	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:40544	Sutterella	genus	45	5	2	3	2	3	0	40	5	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:29465	Veillonella	genus	45	6	4	2	4	2	0	39	6	0.044444444	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:562	Escherichia coli	species	45	3	1	2	1	2	0	42	3	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:33039	Mediterraneibacter torques	species	45	4	3	1	3	1	0	41	4	0.044444444	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Parkinson's disease	NCBITaxon:40518	Ruminococcus bromii	species	45	3	2	1	2	1	0	42	3	0.022222222	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:239759	Alistipes	genus	11	5	2	3	2	3	0	6	5	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:816	Bacteroides	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:283	Comamonas	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:33042	Coprococcus	genus	11	3	2	2	1	1	1	8	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:547	Enterobacter	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:216851	Faecalibacterium	genus	11	4	1	3	1	3	0	7	4	-0.18181818	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:1506553	Lachnoclostridium	genus	11	4	3	1	3	1	0	7	4	0.18181818	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:1578	Lactobacillus	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:286	Pseudomonas	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:841	Roseburia	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:1263	Ruminococcus	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Polycystic ovary syndrome	NCBITaxon:40544	Sutterella	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Response to immunochemotherapy	NCBITaxon:1578	Lactobacillus	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Response to immunochemotherapy	NCBITaxon:162289	Peptoniphilus	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Response to immunochemotherapy	NCBITaxon:1263	Ruminococcus	genus	9	4	3	1	3	1	0	5	4	0.22222222	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Response to immunochemotherapy	NCBITaxon:853	Faecalibacterium prausnitzii	species	9	4	3	1	3	1	0	5	4	0.22222222	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:572511	Blautia	genus	14	4	1	3	1	3	0	10	4	-0.14285714	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:580596	Butyricicoccus	genus	14	3	1	2	1	2	0	11	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:1485	Clostridium	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:1350	Enterococcus	genus	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:1263	Ruminococcus	genus	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:1301	Streptococcus	genus	14	4	2	2	2	2	0	10	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Schizophrenia	NCBITaxon:29465	Veillonella	genus	14	5	4	2	3	1	1	9	4	0.14285714	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Socioeconomic status	NCBITaxon:1730	Eubacterium	genus	9	4	3	1	3	1	0	5	4	0.22222222	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Stroke	NCBITaxon:216851	Faecalibacterium	genus	4	3	1	3	0	2	1	1	2	-0.5	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Stroke	NCBITaxon:841	Roseburia	genus	4	3	1	3	0	2	1	1	2	-0.5	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Type II diabetes mellitus	NCBITaxon:816	Bacteroides	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Type II diabetes mellitus	NCBITaxon:572511	Blautia	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Type II diabetes mellitus	NCBITaxon:216851	Faecalibacterium	genus	11	3	1	3	0	2	1	8	2	-0.18181818	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
-Type II diabetes mellitus	NCBITaxon:841	Roseburia	genus	11	3	1	3	0	2	1	8	2	-0.18181818	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	286	False
+Parkinson's disease	NCBITaxon:841	Roseburia	genus	45	21	3	19	2	18	1	24	20	-0.35555556	decreased	0.00040245056	True	exact McNemar/binomial test on discordant paired studies	nominal	0.11469841	2695	285	False
+Parkinson's disease	NCBITaxon:216851	Faecalibacterium	genus	45	15	2	14	1	13	1	30	14	-0.26666667	decreased	0.0018310547	True	exact McNemar/binomial test on discordant paired studies	nominal	0.26092529	2695	285	False
+Parkinson's disease	NCBITaxon:572511	Blautia	genus	45	14	2	13	1	12	1	31	13	-0.24444444	decreased	0.0034179688	True	exact McNemar/binomial test on discordant paired studies	nominal	0.32470703	2695	285	False
+HIV infection	NCBITaxon:816	Bacteroides	genus	16	9	1	9	0	8	1	7	8	-0.5	decreased	0.0078125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.55664062	2695	285	False
+Age	NCBITaxon:580596	Butyricicoccus	genus	8	4	4	0	4	0	0	4	4	0.5	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Age	NCBITaxon:1578	Lactobacillus	genus	8	4	4	1	3	0	1	4	3	0.375	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Antimicrobial agent	NCBITaxon:1350	Enterococcus	genus	16	4	4	1	3	0	1	12	3	0.1875	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Antimicrobial agent	NCBITaxon:1578	Lactobacillus	genus	16	7	6	1	6	1	0	9	7	0.3125	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Antimicrobial agent	NCBITaxon:1301	Streptococcus	genus	16	4	1	4	0	3	1	12	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:1380	Atopobium	genus	12	5	5	1	4	0	1	7	4	0.33333333	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:572511	Blautia	genus	12	5	1	5	0	4	1	7	4	-0.33333333	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:33042	Coprococcus	genus	12	5	0	5	0	5	0	7	5	-0.41666667	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:1350	Enterococcus	genus	12	5	5	0	5	0	0	7	5	0.41666667	increased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:216851	Faecalibacterium	genus	12	7	1	7	0	6	1	5	6	-0.5	decreased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:117563	Granulicatella	genus	12	3	3	0	3	0	0	9	3	0.25	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:28050	Lachnospira	genus	12	3	0	3	0	3	0	9	3	-0.25	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:841	Roseburia	genus	12	6	0	6	0	6	0	6	6	-0.5	decreased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:1263	Ruminococcus	genus	12	6	1	6	0	5	1	6	5	-0.41666667	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:40520	Blautia obeum	species	12	4	0	4	0	4	0	8	4	-0.33333333	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:853	Faecalibacterium prausnitzii	species	12	4	0	4	0	4	0	8	4	-0.33333333	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:33038	Mediterraneibacter gnavus	species	12	3	3	0	3	0	0	9	3	0.25	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+COVID-19	NCBITaxon:40518	Ruminococcus bromii	species	12	3	0	3	0	3	0	9	3	-0.25	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic constipation	NCBITaxon:1485	Clostridium	genus	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic constipation	NCBITaxon:39948	Dialister	genus	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic constipation	NCBITaxon:28050	Lachnospira	genus	14	4	4	1	3	0	1	10	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic constipation	NCBITaxon:1578	Lactobacillus	genus	14	4	1	4	0	3	1	10	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic constipation	NCBITaxon:40544	Sutterella	genus	14	4	4	1	3	0	1	10	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic constipation	NCBITaxon:39492	[Eubacterium] siraeum	species	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic kidney disease	NCBITaxon:1350	Enterococcus	genus	9	3	3	0	3	0	0	6	3	0.33333333	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic kidney disease	NCBITaxon:216851	Faecalibacterium	genus	9	4	0	4	0	4	0	5	4	-0.44444444	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic kidney disease	NCBITaxon:28050	Lachnospira	genus	9	3	0	3	0	3	0	6	3	-0.33333333	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic kidney disease	NCBITaxon:841	Roseburia	genus	9	3	0	3	0	3	0	6	3	-0.33333333	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Chronic kidney disease	NCBITaxon:1301	Streptococcus	genus	9	4	4	0	4	0	0	5	4	0.44444444	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:1678	Bifidobacterium	genus	28	4	0	4	0	4	0	24	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:572511	Blautia	genus	28	7	1	6	1	6	0	21	7	-0.17857143	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:33042	Coprococcus	genus	28	6	1	5	1	5	0	22	6	-0.14285714	decreased	0.21875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:1350	Enterococcus	genus	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:216851	Faecalibacterium	genus	28	4	0	4	0	4	0	24	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:1378	Gemella	genus	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:570	Klebsiella	genus	28	3	0	3	0	3	0	25	3	-0.10714286	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:28050	Lachnospira	genus	28	5	1	5	0	4	1	23	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:543311	Parvimonas	genus	28	6	6	0	6	0	0	22	6	0.21428571	increased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:1257	Peptostreptococcus	genus	28	7	7	0	7	0	0	21	7	0.25	increased	0.015625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:841	Roseburia	genus	28	5	0	5	0	5	0	23	5	-0.17857143	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:562	Escherichia coli	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:853	Faecalibacterium prausnitzii	species	28	4	0	4	0	4	0	24	4	-0.14285714	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:29391	Gemella morbillorum	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:33039	Mediterraneibacter torques	species	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:33033	Parvimonas micra	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:1261	Peptostreptococcus anaerobius	species	28	3	3	0	3	0	0	25	3	0.10714286	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Colorectal cancer	NCBITaxon:341694	Peptostreptococcus stomatis	species	28	4	4	0	4	0	0	24	4	0.14285714	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Diet	NCBITaxon:39948	Dialister	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Diet	NCBITaxon:28050	Lachnospira	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Gastric cancer	NCBITaxon:561	Escherichia	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Gastric cancer	NCBITaxon:1301	Streptococcus	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Gestational diabetes	NCBITaxon:841	Roseburia	genus	7	4	4	1	3	0	1	3	3	0.42857143	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:239759	Alistipes	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:207244	Anaerostipes	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:1678	Bifidobacterium	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:33042	Coprococcus	genus	16	5	1	5	0	4	1	11	4	-0.25	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:561	Escherichia	genus	16	3	3	0	3	0	0	13	3	0.1875	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:216851	Faecalibacterium	genus	16	8	1	7	1	7	0	8	8	-0.375	decreased	0.0703125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:724	Haemophilus	genus	16	3	0	3	0	3	0	13	3	-0.1875	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:28050	Lachnospira	genus	16	4	0	4	0	4	0	12	4	-0.25	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+HIV infection	NCBITaxon:853	Faecalibacterium prausnitzii	species	16	4	0	4	0	4	0	12	4	-0.25	decreased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Irritable bowel syndrome	NCBITaxon:1678	Bifidobacterium	genus	13	7	2	6	1	5	1	6	6	-0.30769231	decreased	0.21875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Multiple sclerosis	NCBITaxon:28050	Lachnospira	genus	6	3	0	3	0	3	0	3	3	-0.5	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Obesity	NCBITaxon:239759	Alistipes	genus	33	6	0	6	0	6	0	27	6	-0.18181818	decreased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Obesity	NCBITaxon:1578	Lactobacillus	genus	33	3	3	0	3	0	0	30	3	0.090909091	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Obesity	NCBITaxon:821	Phocaeicola vulgatus	species	33	3	0	3	0	3	0	30	3	-0.090909091	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Obesity	NCBITaxon:1308	Streptococcus thermophilus	species	33	3	0	3	0	3	0	30	3	-0.090909091	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:239759	Alistipes	genus	45	6	6	0	6	0	0	39	6	0.13333333	increased	0.03125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:1678	Bifidobacterium	genus	45	11	10	2	9	1	1	34	10	0.17777778	increased	0.021484375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:574697	Butyricimonas	genus	45	9	7	2	7	2	0	36	9	0.11111111	increased	0.1796875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:33042	Coprococcus	genus	45	9	1	8	1	8	0	36	9	-0.15555556	decreased	0.0390625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:1350	Enterococcus	genus	45	6	6	1	5	0	1	39	5	0.11111111	increased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:1578	Lactobacillus	genus	45	13	10	5	8	3	2	32	11	0.11111111	increased	0.2265625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:2172	Methanobrevibacter	genus	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:577310	Parasutterella	genus	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:613	Serratia	genus	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:216816	Bifidobacterium longum	species	45	4	4	0	4	0	0	41	4	0.088888889	increased	0.125	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:853	Faecalibacterium prausnitzii	species	45	7	0	7	0	7	0	38	7	-0.15555556	decreased	0.015625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:573	Klebsiella pneumoniae	species	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:2173	Methanobrevibacter smithii	species	45	3	3	0	3	0	0	42	3	0.066666667	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:301302	Roseburia faecis	species	45	5	0	5	0	5	0	40	5	-0.11111111	decreased	0.0625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:572511	Blautia	genus	11	3	3	0	3	0	0	8	3	0.27272727	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:28050	Lachnospira	genus	11	6	5	1	5	1	0	5	6	0.36363636	increased	0.21875	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Response to immunochemotherapy	NCBITaxon:40518	Ruminococcus bromii	species	9	3	3	0	3	0	0	6	3	0.33333333	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Rheumatoid arthritis	NCBITaxon:1301	Streptococcus	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Schizophrenia	NCBITaxon:33042	Coprococcus	genus	14	3	0	3	0	3	0	11	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Schizophrenia	NCBITaxon:39948	Dialister	genus	14	3	0	3	0	3	0	11	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Schizophrenia	NCBITaxon:1578	Lactobacillus	genus	14	3	3	0	3	0	0	11	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Schizophrenia	NCBITaxon:906	Megasphaera	genus	14	5	5	2	3	0	2	9	3	0.21428571	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Schizophrenia	NCBITaxon:841	Roseburia	genus	14	3	0	3	0	3	0	11	3	-0.21428571	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Stroke	NCBITaxon:1578	Lactobacillus	genus	4	3	3	0	3	0	0	1	3	0.75	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Type I diabetes mellitus	NCBITaxon:816	Bacteroides	genus	6	3	3	0	3	0	0	3	3	0.5	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Type II diabetes mellitus	NCBITaxon:906	Megasphaera	genus	11	3	3	0	3	0	0	8	3	0.27272727	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Ulcerative colitis	NCBITaxon:239759	Alistipes	genus	7	3	0	3	0	3	0	4	3	-0.42857143	decreased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Ulcerative colitis	NCBITaxon:1678	Bifidobacterium	genus	7	3	3	0	3	0	0	4	3	0.42857143	increased	0.25	True	exact McNemar/binomial test on discordant paired studies	nominal	0.71969697	2695	285	False
+Parkinson's disease	NCBITaxon:872	Desulfovibrio	genus	45	8	6	2	6	2	0	37	8	0.088888889	increased	0.2890625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.81567141	2695	285	False
+Parkinson's disease	NCBITaxon:1263	Ruminococcus	genus	45	8	2	6	2	6	0	37	8	-0.088888889	decreased	0.2890625	True	exact McNemar/binomial test on discordant paired studies	nominal	0.81567141	2695	285	False
+Parkinson's disease	NCBITaxon:1485	Clostridium	genus	45	10	3	7	3	7	0	35	10	-0.088888889	decreased	0.34375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96047794	2695	285	False
+COVID-19	NCBITaxon:32207	Rothia	genus	12	5	4	1	4	1	0	7	5	0.25	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Colorectal cancer	NCBITaxon:1301	Streptococcus	genus	28	5	4	1	4	1	0	23	5	0.10714286	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+HIV infection	NCBITaxon:906	Megasphaera	genus	16	5	4	1	4	1	0	11	5	0.1875	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+HIV infection	NCBITaxon:1263	Ruminococcus	genus	16	5	1	4	1	4	0	11	5	-0.1875	decreased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Obesity	NCBITaxon:33042	Coprococcus	genus	33	7	6	3	4	1	2	26	5	0.090909091	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Obesity	NCBITaxon:216851	Faecalibacterium	genus	33	5	4	1	4	1	0	28	5	0.090909091	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Obesity	NCBITaxon:1301	Streptococcus	genus	33	5	4	1	4	1	0	28	5	0.090909091	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Parkinson's disease	NCBITaxon:816	Bacteroides	genus	45	7	3	6	1	4	2	38	5	-0.066666667	decreased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Parkinson's disease	NCBITaxon:570	Klebsiella	genus	45	5	4	1	4	1	0	40	5	0.066666667	increased	0.375	True	exact McNemar/binomial test on discordant paired studies	nominal	0.96283784	2695	285	False
+Age	NCBITaxon:1678	Bifidobacterium	genus	8	4	2	3	1	2	1	4	3	-0.125	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Age	NCBITaxon:39948	Dialister	genus	8	3	2	1	2	1	0	5	3	0.125	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Age	NCBITaxon:1506553	Lachnoclostridium	genus	8	3	2	1	2	1	0	5	3	0.125	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Age	NCBITaxon:841	Roseburia	genus	8	3	2	1	2	1	0	5	3	0.125	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Age-related macular degeneration	NCBITaxon:816	Bacteroides	genus	3	3	1	2	1	2	0	0	3	-0.33333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Alzheimer's disease	NCBITaxon:816	Bacteroides	genus	5	4	2	3	1	2	1	1	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Alzheimer's disease	NCBITaxon:216851	Faecalibacterium	genus	5	3	1	2	1	2	0	2	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Alzheimer's disease	NCBITaxon:1263	Ruminococcus	genus	5	3	1	2	1	2	0	2	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:816	Bacteroides	genus	16	7	3	4	3	4	0	9	7	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:1678	Bifidobacterium	genus	16	3	2	2	1	1	1	13	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:572511	Blautia	genus	16	7	2	5	2	5	0	9	7	-0.1875	decreased	0.453125	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:1485	Clostridium	genus	16	6	4	3	3	2	1	10	5	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:33042	Coprococcus	genus	16	3	2	1	2	1	0	13	3	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:216851	Faecalibacterium	genus	16	5	2	4	1	3	1	11	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:28050	Lachnospira	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:841	Roseburia	genus	16	5	2	3	2	3	0	11	5	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:1263	Ruminococcus	genus	16	4	1	3	1	3	0	12	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Antimicrobial agent	NCBITaxon:29465	Veillonella	genus	16	4	3	2	2	1	1	12	3	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:165779	Anaerococcus	genus	12	3	3	1	2	0	1	9	2	0.16666667	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:207244	Anaerostipes	genus	12	6	2	4	2	4	0	6	6	-0.16666667	decreased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:194	Campylobacter	genus	12	3	2	2	1	1	1	9	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:1485	Clostridium	genus	12	3	2	3	0	1	2	9	1	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:39948	Dialister	genus	12	3	1	3	0	2	1	9	2	-0.16666667	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:561	Escherichia	genus	12	3	3	1	2	0	1	9	2	0.16666667	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:724	Haemophilus	genus	12	3	1	2	1	2	0	9	3	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:1578	Lactobacillus	genus	12	4	3	1	3	1	0	8	4	0.16666667	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:577310	Parasutterella	genus	12	3	1	2	1	2	0	9	3	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:1301	Streptococcus	genus	12	4	3	1	3	1	0	8	4	0.16666667	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:40544	Sutterella	genus	12	3	1	3	0	2	1	9	2	-0.16666667	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:29465	Veillonella	genus	12	3	2	1	2	1	0	9	3	0.083333333	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+COVID-19	NCBITaxon:821	Phocaeicola vulgatus	species	12	3	1	2	1	2	0	9	3	-0.083333333	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:239759	Alistipes	genus	14	3	1	2	1	2	0	11	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:207244	Anaerostipes	genus	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:816	Bacteroides	genus	14	7	5	3	4	2	1	7	6	0.14285714	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:1678	Bifidobacterium	genus	14	5	3	3	2	2	1	9	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:547	Enterobacter	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:216851	Faecalibacterium	genus	14	4	3	2	2	1	1	10	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:570	Klebsiella	genus	14	4	2	3	1	2	1	10	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:1506553	Lachnoclostridium	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:841	Roseburia	genus	14	5	2	4	1	3	1	9	4	-0.14285714	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:1263	Ruminococcus	genus	14	4	4	2	2	0	2	10	2	0.14285714	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:1301	Streptococcus	genus	14	4	2	3	1	2	1	10	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:29465	Veillonella	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:562	Escherichia coli	species	14	3	1	3	0	2	1	11	2	-0.14285714	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:33038	Mediterraneibacter gnavus	species	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic constipation	NCBITaxon:821	Phocaeicola vulgatus	species	14	3	1	2	1	2	0	11	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic kidney disease	NCBITaxon:239759	Alistipes	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic kidney disease	NCBITaxon:724	Haemophilus	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic kidney disease	NCBITaxon:1578	Lactobacillus	genus	9	3	1	2	1	2	0	6	3	-0.11111111	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic kidney disease	NCBITaxon:577310	Parasutterella	genus	9	4	1	3	1	3	0	5	4	-0.22222222	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic kidney disease	NCBITaxon:1263	Ruminococcus	genus	9	3	2	2	1	1	1	6	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Chronic kidney disease	NCBITaxon:33039	Mediterraneibacter torques	species	9	3	1	2	1	2	0	6	3	-0.11111111	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:46123	Abiotrophia	genus	28	3	3	1	2	0	1	25	2	0.071428571	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1654	Actinomyces	genus	28	3	2	1	2	1	0	25	3	0.035714286	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:207244	Anaerostipes	genus	28	3	1	2	1	2	0	25	3	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:816	Bacteroides	genus	28	3	2	2	1	1	1	25	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:580596	Butyricicoccus	genus	28	3	1	3	0	2	1	25	2	-0.071428571	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1485	Clostridium	genus	28	7	3	5	2	4	1	21	6	-0.071428571	decreased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1716	Corynebacterium	genus	28	4	3	1	3	1	0	24	4	0.071428571	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:561	Escherichia	genus	28	3	3	1	2	0	1	25	2	0.071428571	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1730	Eubacterium	genus	28	5	2	3	2	3	0	23	5	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:204475	Gemmiger	genus	28	3	1	2	1	2	0	25	3	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1578	Lactobacillus	genus	28	4	2	2	2	2	0	24	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:577310	Parasutterella	genus	28	5	2	3	2	3	0	23	5	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1263	Ruminococcus	genus	28	7	3	4	3	4	0	21	7	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:620	Shigella	genus	28	3	3	1	2	0	1	25	2	0.071428571	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:1279	Staphylococcus	genus	28	3	1	2	1	2	0	25	3	-0.035714286	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Colorectal cancer	NCBITaxon:29465	Veillonella	genus	28	3	2	1	2	1	0	25	3	0.035714286	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Constipation	NCBITaxon:570	Klebsiella	genus	7	3	2	1	2	1	0	4	3	0.14285714	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Crohn's disease	NCBITaxon:33038	Mediterraneibacter gnavus	species	7	3	2	2	1	1	1	4	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diarrhea	NCBITaxon:1678	Bifidobacterium	genus	3	3	2	2	1	1	1	0	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:239759	Alistipes	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:816	Bacteroides	genus	16	6	3	4	2	3	1	10	5	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:1678	Bifidobacterium	genus	16	6	3	5	1	3	2	10	4	-0.125	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:572511	Blautia	genus	16	6	4	2	4	2	0	10	6	0.125	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:1485	Clostridium	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:33042	Coprococcus	genus	16	4	3	1	3	1	0	12	4	0.125	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:216851	Faecalibacterium	genus	16	6	5	3	3	1	2	10	4	0.125	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:841	Roseburia	genus	16	4	2	2	2	2	0	12	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet	NCBITaxon:1263	Ruminococcus	genus	16	4	2	2	2	2	0	12	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Diet measurement	NCBITaxon:33039	Mediterraneibacter torques	species	6	3	1	3	0	2	1	3	2	-0.33333333	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Endometriosis	NCBITaxon:28050	Lachnospira	genus	5	3	2	2	1	1	1	2	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Endometriosis	NCBITaxon:1578	Lactobacillus	genus	5	3	3	1	2	0	1	2	2	0.4	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Epilepsy	NCBITaxon:39948	Dialister	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Food allergy	NCBITaxon:29465	Veillonella	genus	5	3	1	2	1	2	0	2	3	-0.2	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gastric cancer	NCBITaxon:1485	Clostridium	genus	4	3	2	2	1	1	1	1	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gastric cancer	NCBITaxon:39948	Dialister	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gastric cancer	NCBITaxon:216851	Faecalibacterium	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gastric cancer	NCBITaxon:1506553	Lachnoclostridium	genus	4	3	1	2	1	2	0	1	3	-0.25	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gestational diabetes	NCBITaxon:239759	Alistipes	genus	7	3	2	3	0	1	2	4	1	-0.14285714	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gestational diabetes	NCBITaxon:572511	Blautia	genus	7	3	2	2	1	1	1	4	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gestational diabetes	NCBITaxon:872	Desulfovibrio	genus	7	3	2	2	1	1	1	4	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gestational diabetes	NCBITaxon:1578	Lactobacillus	genus	7	3	3	1	2	0	1	4	2	0.28571429	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gestational diabetes	NCBITaxon:248744	Marvinbryantia	genus	7	3	2	1	2	1	0	4	3	0.14285714	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Gestational diabetes	NCBITaxon:1301	Streptococcus	genus	7	3	1	2	1	2	0	4	3	-0.14285714	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:1485	Clostridium	genus	16	7	3	4	3	4	0	9	7	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:39948	Dialister	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:1350	Enterococcus	genus	16	4	3	1	3	1	0	12	4	0.125	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:117563	Granulicatella	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:1578	Lactobacillus	genus	16	3	2	1	2	1	0	13	3	0.0625	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:841	Roseburia	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+HIV infection	NCBITaxon:1301	Streptococcus	genus	16	3	1	2	1	2	0	13	3	-0.0625	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:572511	Blautia	genus	13	3	1	2	1	2	0	10	3	-0.076923077	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:830	Butyrivibrio	genus	13	3	2	2	1	1	1	10	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:216851	Faecalibacterium	genus	13	5	2	4	1	3	1	8	4	-0.15384615	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:28050	Lachnospira	genus	13	3	2	2	1	1	1	10	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:1578	Lactobacillus	genus	13	3	2	2	1	1	1	10	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:841	Roseburia	genus	13	4	2	3	1	2	1	9	3	-0.076923077	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:1263	Ruminococcus	genus	13	4	3	2	2	1	1	9	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:1301	Streptococcus	genus	13	3	2	1	2	1	0	10	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:29465	Veillonella	genus	13	3	2	1	2	1	0	10	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:562	Escherichia coli	species	13	3	2	1	2	1	0	10	3	0.076923077	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Irritable bowel syndrome	NCBITaxon:821	Phocaeicola vulgatus	species	13	3	1	3	0	2	1	10	2	-0.15384615	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Milk allergic reaction	NCBITaxon:1263	Ruminococcus	genus	4	3	2	1	2	1	0	1	3	0.25	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:207244	Anaerostipes	genus	33	4	1	3	1	3	0	29	4	-0.060606061	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:816	Bacteroides	genus	33	7	5	5	2	2	3	26	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:1678	Bifidobacterium	genus	33	3	2	1	2	1	0	30	3	0.03030303	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:572511	Blautia	genus	33	3	1	2	1	2	0	30	3	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:1485	Clostridium	genus	33	6	3	5	1	3	2	27	4	-0.060606061	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:39948	Dialister	genus	33	3	2	2	1	1	1	30	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:28050	Lachnospira	genus	33	7	5	5	2	2	3	26	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:906	Megasphaera	genus	33	3	2	1	2	1	0	30	3	0.03030303	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:1263	Ruminococcus	genus	33	5	3	4	1	2	2	28	3	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:40544	Sutterella	genus	33	3	2	2	1	1	1	30	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:191303	Turicibacter	genus	33	3	2	2	1	1	1	30	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:29465	Veillonella	genus	33	3	1	2	1	2	0	30	3	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:410072	Allocoprococcus comes	species	33	3	2	1	2	1	0	30	3	0.03030303	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:562	Escherichia coli	species	33	3	2	3	0	1	2	30	1	-0.03030303	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:853	Faecalibacterium prausnitzii	species	33	8	6	4	4	2	2	25	6	0.060606061	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:33038	Mediterraneibacter gnavus	species	33	3	3	1	2	0	1	30	2	0.060606061	increased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Obesity	NCBITaxon:29466	Veillonella parvula	species	33	4	1	3	1	3	0	29	4	-0.060606061	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:1654	Actinomyces	genus	45	3	1	2	1	2	0	42	3	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:207244	Anaerostipes	genus	45	3	1	2	1	2	0	42	3	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:580596	Butyricicoccus	genus	45	4	1	3	1	3	0	41	4	-0.044444444	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:830	Butyrivibrio	genus	45	4	2	2	2	2	0	41	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:561	Escherichia	genus	45	7	5	2	5	2	0	38	7	0.066666667	increased	0.453125	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:28050	Lachnospira	genus	45	7	2	5	2	5	0	38	7	-0.066666667	decreased	0.453125	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:1357	Lactococcus	genus	45	3	2	1	2	1	0	42	3	0.022222222	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:1301	Streptococcus	genus	45	12	8	5	7	4	1	33	11	0.066666667	increased	0.54882812	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:40544	Sutterella	genus	45	5	2	3	2	3	0	40	5	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:29465	Veillonella	genus	45	6	4	2	4	2	0	39	6	0.044444444	increased	0.6875	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:562	Escherichia coli	species	45	3	1	2	1	2	0	42	3	-0.022222222	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:33039	Mediterraneibacter torques	species	45	4	3	1	3	1	0	41	4	0.044444444	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Parkinson's disease	NCBITaxon:40518	Ruminococcus bromii	species	45	3	2	1	2	1	0	42	3	0.022222222	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:239759	Alistipes	genus	11	5	2	3	2	3	0	6	5	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:816	Bacteroides	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:283	Comamonas	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:33042	Coprococcus	genus	11	3	2	2	1	1	1	8	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:547	Enterobacter	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:216851	Faecalibacterium	genus	11	4	1	3	1	3	0	7	4	-0.18181818	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:1506553	Lachnoclostridium	genus	11	4	3	1	3	1	0	7	4	0.18181818	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:1578	Lactobacillus	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:286	Pseudomonas	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:841	Roseburia	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:1263	Ruminococcus	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Polycystic ovary syndrome	NCBITaxon:40544	Sutterella	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Response to immunochemotherapy	NCBITaxon:1578	Lactobacillus	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Response to immunochemotherapy	NCBITaxon:162289	Peptoniphilus	genus	9	3	2	1	2	1	0	6	3	0.11111111	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Response to immunochemotherapy	NCBITaxon:1263	Ruminococcus	genus	9	4	3	1	3	1	0	5	4	0.22222222	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Response to immunochemotherapy	NCBITaxon:853	Faecalibacterium prausnitzii	species	9	4	3	1	3	1	0	5	4	0.22222222	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:572511	Blautia	genus	14	4	1	3	1	3	0	10	4	-0.14285714	decreased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:580596	Butyricicoccus	genus	14	3	1	2	1	2	0	11	3	-0.071428571	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:1485	Clostridium	genus	14	3	2	2	1	1	1	11	2	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:1350	Enterococcus	genus	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:1263	Ruminococcus	genus	14	3	2	1	2	1	0	11	3	0.071428571	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:1301	Streptococcus	genus	14	4	2	2	2	2	0	10	4	0	tie	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Schizophrenia	NCBITaxon:29465	Veillonella	genus	14	5	4	2	3	1	1	9	4	0.14285714	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Socioeconomic status	NCBITaxon:1730	Eubacterium	genus	9	4	3	1	3	1	0	5	4	0.22222222	increased	0.625	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Stroke	NCBITaxon:216851	Faecalibacterium	genus	4	3	1	3	0	2	1	1	2	-0.5	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Stroke	NCBITaxon:841	Roseburia	genus	4	3	1	3	0	2	1	1	2	-0.5	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Type II diabetes mellitus	NCBITaxon:816	Bacteroides	genus	11	3	2	1	2	1	0	8	3	0.090909091	increased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Type II diabetes mellitus	NCBITaxon:572511	Blautia	genus	11	3	1	2	1	2	0	8	3	-0.090909091	decreased	1	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Type II diabetes mellitus	NCBITaxon:216851	Faecalibacterium	genus	11	3	1	3	0	2	1	8	2	-0.18181818	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
+Type II diabetes mellitus	NCBITaxon:841	Roseburia	genus	11	3	1	3	0	2	1	8	2	-0.18181818	decreased	0.5	True	exact McNemar/binomial test on discordant paired studies	nominal	1	2695	285	False
 Acute lymphoblastic leukemia	NCBITaxon:357	Agrobacterium	genus	4	1	1	0	1	0	0	3	1	0.25	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 Acute lymphoblastic leukemia	NCBITaxon:507	Alcaligenes	genus	4	1	1	0	1	0	0	3	1	0.25	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 Acute lymphoblastic leukemia	NCBITaxon:239759	Alistipes	genus	4	1	0	1	0	1	0	3	1	-0.25	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
@@ -1622,6 +1621,7 @@ Graft versus host disease	NCBITaxon:1508657	Ruminiclostridium	genus	3	1	0	1	0	1	
 Graft versus host disease	NCBITaxon:40323	Stenotrophomonas	genus	3	1	1	0	1	0	0	2	1	0.33333333	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:904	Acidaminococcus	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:713	Actinobacillus	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
+HIV infection	NCBITaxon:1654	Actinomyces	genus	16	2	1	1	1	1	0	14	2	0	tie	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:416916	Aggregatibacter	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:357	Agrobacterium	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:165779	Anaerococcus	genus	16	1	1	0	1	0	0	15	1	0.0625	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
@@ -1630,7 +1630,7 @@ HIV infection	NCBITaxon:1386	Bacillus	genus	16	1	0	1	0	1	0	15	1	-0.0625	decrease
 HIV infection	NCBITaxon:572511	Blautia	genus	16	1	1	0	1	0	0	15	1	0.0625	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:580596	Butyricicoccus	genus	16	2	2	0	2	0	0	14	2	0.125	increased	0.5	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:574697	Butyricimonas	genus	16	1	1	0	1	0	0	15	1	0.0625	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
-HIV infection	NCBITaxon:830	Butyrivibrio	genus	16	2	1	1	1	1	0	14	2	0	tie	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
+HIV infection	NCBITaxon:830	Butyrivibrio	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:194	Campylobacter	genus	16	1	1	1	0	0	1	15	0	0	tie	NA	False	exact McNemar/binomial test on discordant paired studies	not_tested	NA	2695	NA	False
 HIV infection	NCBITaxon:544	Citrobacter	genus	16	2	1	1	1	1	0	14	2	0	tie	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:1716	Corynebacterium	genus	16	1	1	0	1	0	0	15	1	0.0625	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
@@ -1659,7 +1659,7 @@ HIV infection	NCBITaxon:157	Treponema	genus	16	2	1	1	1	1	0	14	2	0	tie	1	False	ex
 HIV infection	NCBITaxon:191303	Turicibacter	genus	16	2	1	1	1	1	0	14	2	0	tie	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:2737	Vagococcus	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:29465	Veillonella	genus	16	2	1	1	1	1	0	14	2	0	tie	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
-HIV infection	NCBITaxon:46255	Weissella	genus	16	2	0	2	0	2	0	14	2	-0.125	decreased	0.5	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
+HIV infection	NCBITaxon:46255	Weissella	genus	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:288965	Acetivibrio clariflavus	species	16	1	1	0	1	0	0	15	1	0.0625	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:905	Acidaminococcus fermentans	species	16	1	1	0	1	0	0	15	1	0.0625	increased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False
 HIV infection	NCBITaxon:501571	Butyricicoccus pullicaecorum	species	16	1	0	1	0	1	0	15	1	-0.0625	decreased	1	False	exact McNemar/binomial test on discordant paired studies	nominal	NA	2695	NA	False

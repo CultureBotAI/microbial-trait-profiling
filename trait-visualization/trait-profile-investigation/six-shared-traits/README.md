@@ -165,7 +165,7 @@ The undefined fraction covers every candidate row pair before low-information ro
 | view | rows linked | insufficient-overlap rows | undefined candidate pairs | candidate tie excess | undefined linkage pairs | linkage tie excess |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Grouped conditions: signed direction contrast | 80 | 11 | 1153/4095 (28.2%) | 3814/4095 (93.1%) | 218/3160 (6.9%) | 2879/3160 (91.1%) |
-| Individual conditions: signed direction contrast | 119 | 21 | 3346/9730 (34.4%) | 9219/9730 (94.7%) | 637/7021 (9.1%) | 6510/7021 (92.7%) |
+| Individual conditions: signed direction contrast | 119 | 21 | 3346/9730 (34.4%) | 9208/9730 (94.6%) | 637/7021 (9.1%) | 6499/7021 (92.6%) |
 
 ### Signed Direction Pages
 
