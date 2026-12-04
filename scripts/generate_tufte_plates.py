@@ -77,7 +77,7 @@ TRAIT_MATRIX = Path("data/derived/taxa_trait_matrix.tsv")
 # source stamp, and plates_provenance.json records it. It must equal COMMIT in
 # scripts/build_slide_deck.py, which stamps and links the plate slides at the same revision
 # and refuses inputs that differ from it (#637); the two move together (#579, #2595).
-RERUN_COMMIT = "397147b37b080f8b283c30892aa792cfb54f37fd"
+RERUN_COMMIT = "3645b6b4ee65cc2fe3a5b3d74f97dc8c02c4f93d"
 RERUN_SOURCE = f"Source: Rerun on main ({RERUN_COMMIT[:7]})"
 
 # Tufte palette: muted, high-contrast, colorblind-safe ink on warm paper/clean white
