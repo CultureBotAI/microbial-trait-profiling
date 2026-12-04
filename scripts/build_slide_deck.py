@@ -6649,7 +6649,8 @@ def build_deck(
         "q</th></tr></thead>"
         f"<tbody>{''.join(cover_tr_html)}</tbody></table>"
         '<p class="lead">Δ = increased minus decreased proportion of profiles with a positive '
-        f"trait z-score ({metrics['ind_total_tests']:,}-row profile-level Fisher family).<br>"
+        f"trait z-score ({metrics['ind_total_tests']:,}-row profile-level Fisher family). "
+        f"{HIV_SLIDE_NOTE}<br>"
         f"{arm_two_text(metrics)} {cover_table1_text(metrics)}; {mcnemar_text(metrics)}."
         "</p></main>"
         '<aside class="note"><p><strong>Evidence across scales:</strong> '

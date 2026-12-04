@@ -6977,6 +6977,22 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
     )
 
 
+def test_single_condition_figures_that_draw_hiv_are_noted() -> None:
+    """Their slides say HIV holds HIV-vs-control contrasts only; grouped figures do not (#2605)."""
+    six = "six-shared-traits/six_shared_traits_"
+    for figure in (
+        "data/derived/tufte_plates/tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
+        "data/derived/table1_map_slides/table1_map_focus_feces.png",
+        f"{six}decreased_individual_conditions_profile_sankey.png",
+    ):
+        assert deck.HIV_FIGURES.search(figure)
+    for figure in (
+        f"{six}grouped_condition_body_site_signed_direction_contrast_heatmap.png",
+        "data/derived/table1_map_slides/table1_map_focus_oral.png",
+    ):
+        assert not deck.HIV_FIGURES.search(figure)
+
+
 def test_no_carried_over_main_slide_keeps_inherited_numbers() -> None:
     """No number only the September decks held survives on a carried-over slide, and each
     slide lists the tables it reads (#2544, #2570)."""

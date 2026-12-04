@@ -70,8 +70,8 @@ retained-annotation total is zero on a side.
 | --- | --- | --- |
 | drawn | untested | 340 |
 | drawn | zero_annotation_signal | 10 |
-| masked_below_min_studies | insufficient_support | 302 |
-| not_drawn | not_sampled | 3508 |
+| masked_below_min_studies | insufficient_support | 306 |
+| not_drawn | not_sampled | 3504 |
 
 Native ORA rows summarize tested profiles (`tested_profiles_summarized`).
 Their hit counts and best/median profile q-values do not define an aggregate

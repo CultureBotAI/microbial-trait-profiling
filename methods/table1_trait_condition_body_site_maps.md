@@ -258,8 +258,8 @@ corpus where gingivitis carries at least three studies in one body site.
 **Flagged for the rerun (#908).** This account, like the other map counts in
 this note, was measured on the committed corpus before the final rerun. On the
 final rerun periodontitis is still drawn, in Subgingival dental plaque beside
-rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); its
-rank and profile counts there were not re-derived. The
+rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); of the
+427 conditions there, periodontitis ranks 58th on 20 profiles and gingivitis 204th on 4 (#2605). The
 rerun must re-derive it from its own outputs rather than carry it over: it builds
 its matrix under #828's strain rollup default, and periodontitis sits close
 enough to the width cut that another matrix can move it back out, taking the

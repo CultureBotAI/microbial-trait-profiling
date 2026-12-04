@@ -75,10 +75,12 @@ recorded, and HIV is not among the strata slide 8 draws.
 ## Condition groups
 
 The infectious-disease coccus and cellulose findings of the grouped screen depend on the inclusion
-rule. The group keeps every HIV comparison, 15 of whose fecal experiments do not compare people with
+rule. The group keeps every HIV comparison, 16 of whose fecal experiments do not compare people with
 and without HIV. Without the HIV comparisons other than HIV versus control, 8 significant associations
 become 6; BH q rises from 0.035 to 0.138 for infectious-disease coccus and from 0.035 to 0.072 for
-cellulose. The two versions are in `six_shared_trait_grouped_hiv_sensitivity.tsv` beside the six-trait
+cellulose. In the one-sided increased view 8 significant
+cells become 2, three of the six lost ones in other groups that share the correction family. The two
+versions are in `six_shared_trait_grouped_hiv_sensitivity.tsv` beside the six-trait
 outputs, and slides 16 and 19 state them. The owner chose the rule on 2026-12-04; the single-condition
 HIV analysis stays restricted to HIV versus control.
 
