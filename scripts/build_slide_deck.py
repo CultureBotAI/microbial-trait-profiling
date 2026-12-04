@@ -2719,8 +2719,8 @@ def update_previous_slide_text(
         w = num_words.get(n_grp_sig, str(n_grp_sig))
         _, dependent = group_hiv_dependent(metrics)
         title = (
-            f"{w} grouped condition\N{EN DASH}site trait associations pass FDR; "
-            f"{count_word(len(dependent)).lower()} depend on which HIV comparisons are included"
+            f"{w} grouped trait associations pass FDR; {count_word(len(dependent)).lower()} "
+            "depend on which HIV comparisons count"
         )
         takeaway = (
             f"{w} cells pass the {n_grp_tot:,}-row Benjamini\N{EN DASH}Hochberg false "
@@ -2760,10 +2760,7 @@ def update_previous_slide_text(
             )
         else:
             raise ValueError(f"{DIRECTION_CONTRASTS} has no infectious-disease fecal coccus row")
-        title = (
-            "Infectious disease: coccus in increased fecal signatures depends on which HIV "
-            "comparisons are included"
-        )
+        title = "Infectious-disease coccus finding depends on which HIV comparisons count"
         caveat = f"{shared_sankey_caveat(metrics, 'increased')} {group_hiv_text(metrics)}"
 
     elif fig_path.endswith("six_shared_traits_decreased_shared_high_support_profile_sankey.png"):
