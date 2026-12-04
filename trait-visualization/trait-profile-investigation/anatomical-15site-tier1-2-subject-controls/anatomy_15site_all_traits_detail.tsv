@@ -1,0 +1,211 @@
+anatomical_region	organ_system	pairs	studies	low_support_lt10_studies	trait_id	trait_label	display_label	study_dz	study_ci95_low	study_ci95_high	study_t_p	comp_dz	sdz_up	sdz_active	sdz_pct_up	noel_up	noel_active	noel_pct_up	ora_inc	ora_dec
+Saliva	Oral & dental	68	43	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.2126	-0.1366	0.5619	0.226045	0.2782	22	42	52.38	22	42	52.38	6	9
+Saliva	Oral & dental	68	43	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	-0.1408	-0.2941	0.0125	0.070889	-0.0955	8	23	34.78	8	23	34.78	4	4
+Saliva	Oral & dental	68	43	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	-0.1351	-0.3326	0.0624	0.174767	-0.1135	2	9	22.22	2	9	22.22	1	1
+Saliva	Oral & dental	68	43	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	-0.2206	-0.6527	0.2114	0.308576	-0.2299	5	13	38.46	5	13	38.46	1	1
+Saliva	Oral & dental	68	43	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.044	-0.331	0.243	0.758563	-0.0495	16	30	53.33	16	30	53.33	6	5
+Saliva	Oral & dental	68	43	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.0327	-0.254	0.1885	0.766864	-0.0471	10	20	50.0	10	20	50.0	4	1
+Saliva	Oral & dental	68	43	False	METPO:1000603	anaerobic	Anaerobic	0.2734	-0.1439	0.6907	0.193295	0.1616	24	42	57.14	24	42	57.14	12	10
+Saliva	Oral & dental	68	43	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	0.0269	-0.1449	0.1986	0.75375	-0.0017	17	30	56.67	17	30	56.67	5	3
+Saliva	Oral & dental	68	43	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.1491	-0.0921	0.3902	0.21907	0.0826	22	36	61.11	22	36	61.11	9	7
+Saliva	Oral & dental	68	43	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.0554	-0.339	0.4498	0.778141	0.036	23	42	54.76	23	42	54.76	14	11
+Saliva	Oral & dental	68	43	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.0178	-0.3081	0.3438	0.912634	0.018	21	40	52.5	21	40	52.5	11	8
+Saliva	Oral & dental	68	43	False	METPO:1000623	moderately halophilic	Mod. halophilic	-0.0304	-0.4237	0.3628	0.876711	0.2265	18	38	47.37	18	38	47.37	6	8
+Saliva	Oral & dental	68	43	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.1674	-0.1806	0.5153	0.337202	-0.0051	22	40	55.0	22	40	55.0	14	7
+Saliva	Oral & dental	68	43	False	METPO:1000602	aerobic	Aerobic	-0.1509	-0.4483	0.1466	0.311997	-0.1029	18	42	42.86	17	42	40.48	5	6
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.2732	-0.2161	0.7625	0.24469	0.3384	7	12	58.33	7	12	58.33	5	6
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.3879	-0.0537	0.8295	0.079366	0.3432	9	11	81.82	9	11	81.82	2	1
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	-1.0924	-3.6958	1.5109	0.375519	-0.6138	3	8	37.5	3	8	37.5	0	0
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.0797	-0.6881	0.8474	0.823554	0.0003	3	7	42.86	3	7	42.86	0	0
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000447	temperature optimum high	High temp. optimum	0.0918	-0.5014	0.6851	0.739722	0.2963	6	10	60.0	6	10	60.0	2	1
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000845	Acetogenesis	Acetogenesis	0.1497	-0.0668	0.3661	0.156271	0.1957	6	8	75.0	6	8	75.0	0	0
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000603	anaerobic	Anaerobic	0.097	-0.7014	0.8953	0.79416	0.1317	7	12	58.33	7	12	58.33	6	1
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	0.1923	-0.0151	0.3996	0.065982	0.2731	9	11	81.82	9	11	81.82	5	2
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.2032	-0.1342	0.5407	0.211874	0.2388	8	11	72.73	8	11	72.73	1	2
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.3841	-0.6311	1.3994	0.422677	0.2488	8	12	66.67	8	12	66.67	4	6
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.1843	-0.1458	0.5145	0.244776	0.1132	6	11	54.55	6	11	54.55	3	8
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000623	moderately halophilic	Mod. halophilic	-0.2362	-0.9513	0.4789	0.482439	-0.0986	5	12	41.67	5	12	41.67	4	7
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.1808	-0.1803	0.5419	0.294097	0.2196	7	11	63.64	7	11	63.64	2	0
+Ocular surface & conjunctiva	Ocular & cutaneous	22	12	False	METPO:1000602	aerobic	Aerobic	0.1157	-0.5095	0.7409	0.691589	0.053	6	12	50.0	6	12	50.0	7	8
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	-0.0812	-0.5979	0.4356	0.747208	-0.3229	8	21	38.1	9	21	42.86	5	9
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.1711	-0.4434	0.7855	0.568771	-0.0094	5	14	35.71	5	14	35.71	1	4
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.0065	-0.2212	0.2343	0.953122	-0.0375	2	5	40.0	2	5	40.0	0	0
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.3479	-0.2243	0.9202	0.219951	0.573	5	6	83.33	5	6	83.33	2	1
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.1061	-0.4925	0.2802	0.573879	-0.2	8	14	57.14	8	14	57.14	2	6
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.1008	-0.6091	0.4074	0.684125	-0.2345	5	11	45.45	4	10	40.0	0	0
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000603	anaerobic	Anaerobic	-0.1417	-1.0171	0.7337	0.739783	-0.0491	9	22	40.91	8	21	38.1	4	11
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.4011	-0.8595	0.0573	0.083095	-0.4548	4	15	26.67	4	15	26.67	1	3
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.1067	-0.4163	0.2029	0.48144	-0.1569	8	18	44.44	8	18	44.44	1	3
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000668	coccus shaped	Coccus shaped‡	-0.0189	-0.6625	0.6248	0.951993	0.0701	11	22	50.0	9	21	42.86	4	6
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.3266	-0.3001	0.9532	0.290733	0.5262	11	20	55.0	11	20	55.0	2	7
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000623	moderately halophilic	Mod. halophilic	0.0538	-0.6899	0.7976	0.881783	-0.2924	9	20	45.0	10	20	50.0	5	7
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.2051	-0.1569	0.5671	0.251947	0.157	10	20	50.0	9	19	47.37	3	6
+Upper airway, nasal & pharynx	Airway & respiratory	43	22	False	METPO:1000602	aerobic	Aerobic	0.066	-0.2843	0.4163	0.699263	-0.1297	9	21	42.86	10	21	47.62	4	7
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	-0.3439	-0.8202	0.1324	0.147196	-0.2657	7	20	35.0	7	20	35.0	2	2
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.0207	-0.3339	0.3752	0.904231	0.0173	4	10	40.0	4	10	40.0	0	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	-0.1137	-0.3342	0.1068	0.294092	-0.0533	1	4	25.0	1	4	25.0	0	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	-0.2762	-0.8107	0.2583	0.29302	-0.1298	1	4	25.0	1	4	25.0	0	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000447	temperature optimum high	High temp. optimum	0.0592	-0.3418	0.4602	0.760667	0.038	6	10	60.0	6	10	60.0	0	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000845	Acetogenesis	Acetogenesis	0.4384	-0.0499	0.9267	0.075677	0.4393	6	9	66.67	6	9	66.67	0	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000603	anaerobic	Anaerobic	0.0011	-0.5944	0.5966	0.997019	-0.0225	12	20	60.0	12	20	60.0	6	4
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	0.3435	-0.0774	0.7645	0.103924	0.3041	7	10	70.0	7	10	70.0	0	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.3416	-0.0818	0.7651	0.107645	0.264	11	17	64.71	11	17	64.71	1	0
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000668	coccus shaped	Coccus shaped‡	-0.0523	-0.4915	0.3868	0.805668	-0.139	10	20	50.0	9	20	45.0	5	5
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.1139	-0.699	0.9267	0.772539	0.3518	10	19	52.63	9	19	47.37	0	1
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000623	moderately halophilic	Mod. halophilic	-0.1781	-0.8928	0.5366	0.607933	-0.0021	10	19	52.63	10	19	52.63	0	2
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.1878	-0.2718	0.6474	0.403148	0.2315	12	19	63.16	10	19	52.63	1	2
+Oral mucosa & tongue	Oral & dental	34	20	False	METPO:1000602	aerobic	Aerobic	-0.107	-0.6339	0.4199	0.675667	-0.1035	11	20	55.0	11	20	55.0	1	0
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.0593	-0.577	0.6955	0.847883	-0.0764	9	19	47.37	9	19	47.37	3	6
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.1586	-0.1451	0.4623	0.288907	0.1566	5	7	71.43	5	7	71.43	3	1
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.2416	-0.1956	0.6788	0.262646	0.1749	2	2	100.0	2	2	100.0	1	0
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.0728	-0.0969	0.2425	0.381476	0.0471	1	2	50.0	1	2	50.0	0	0
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000447	temperature optimum high	High temp. optimum	0.5375	0.0907	0.9844	0.020823	0.509	11	13	84.62	11	13	84.62	3	0
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000845	Acetogenesis	Acetogenesis	0.2205	0.008	0.433	0.042698	0.2279	7	7	100.0	7	7	100.0	2	1
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000603	anaerobic	Anaerobic	0.7311	0.1257	1.3366	0.020389	0.7613	12	19	63.16	12	19	63.16	6	4
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	0.1747	-0.0059	0.3554	0.057274	0.1804	9	11	81.82	9	11	81.82	1	0
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.5507	0.2212	0.8802	0.002328	0.593	14	15	93.33	14	15	93.33	2	0
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.1552	-0.4519	0.7623	0.599816	0.12	10	19	52.63	9	19	47.37	4	6
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.1652	-0.3121	0.6425	0.478701	0.0966	11	17	64.71	11	17	64.71	4	2
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000623	moderately halophilic	Mod. halophilic	-0.0666	-0.6197	0.4864	0.80409	-0.0372	10	16	62.5	10	16	62.5	5	2
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.7312	0.2046	1.2579	0.008924	0.7301	14	18	77.78	15	18	83.33	5	2
+Dental plaque & gingiva	Oral & dental	29	21	False	METPO:1000602	aerobic	Aerobic	-0.4468	-0.8717	-0.0219	0.040249	-0.4001	6	19	31.58	5	19	26.32	1	3
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.3427	-1.2642	1.9497	0.607109	0.0688	3	6	50.0	3	6	50.0	1	1
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	-0.0408	-1.1781	1.0965	0.930125	-0.142	1	4	25.0	1	4	25.0	0	2
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.0072	-0.0113	0.0258	0.363217	0.0173	1	1	100.0	1	1	100.0	0	0
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	-0.0244	-0.1491	0.1002	0.635628	-0.0084	1	2	50.0	1	2	50.0	0	0
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000447	temperature optimum high	High temp. optimum	-0.377	-1.5817	0.8277	0.457702	-0.5543	1	4	25.0	1	4	25.0	1	2
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000845	Acetogenesis	Acetogenesis	-0.1036	-1.6686	1.4613	0.871495	-0.1726	2	5	40.0	2	5	40.0	0	0
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000603	anaerobic	Anaerobic	-0.0162	-1.1015	1.069	0.970806	-0.1049	2	6	33.33	3	6	50.0	2	0
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.1557	-1.7968	1.4855	0.817045	-0.186	1	5	20.0	1	5	20.0	1	2
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.0714	-2.1302	1.9873	0.932388	0.0119	2	5	40.0	2	5	40.0	2	1
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000668	coccus shaped	Coccus shaped‡	-0.4071	-2.262	1.4479	0.597048	-0.6223	3	6	50.0	3	6	50.0	1	1
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000683	sphere shaped	Sphere shaped‡	0.2542	-0.2857	0.7941	0.280274	0.0111	4	5	80.0	4	5	80.0	2	2
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000623	moderately halophilic	Mod. halophilic	-0.148	-2.5966	2.3006	0.882582	-0.2585	3	6	50.0	3	6	50.0	2	2
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.4202	-1.0504	1.8908	0.495645	0.3748	3	5	60.0	3	5	60.0	2	1
+Lower airway, bronchus & lung	Airway & respiratory	10	6	True	METPO:1000602	aerobic	Aerobic	-0.1489	-1.8137	1.5159	0.827279	-0.0967	2	6	33.33	2	6	33.33	0	1
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.2751	-0.6921	1.2424	0.473888	0.1654	2	5	40.0	2	5	40.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	-1.0968	-4.6206	2.427	0.436222	-0.9595	1	3	33.33	1	3	33.33	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.1184	-0.2104	0.4473	0.373901	0.0987	1	1	100.0	1	1	100.0	0	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.0				0.0	0	0		0	0		0	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000447	temperature optimum high	High temp. optimum	-0.2628	-0.7984	0.2727	0.244662	-0.2747	1	4	25.0	1	4	25.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000845	Acetogenesis	Acetogenesis	-0.8215	-2.1949	0.552	0.172143	-0.6845	0	3	0.0	0	3	0.0	0	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000603	anaerobic	Anaerobic	-0.2845	-1.6753	1.1063	0.600471	-0.1216	3	5	60.0	3	5	60.0	0	1
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.5334	-1.6857	0.619	0.268153	-0.5222	1	4	25.0	1	4	25.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.561	-1.6418	0.5198	0.222977	-0.5836	1	4	25.0	1	4	25.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000668	coccus shaped	Coccus shaped‡	0.752	-0.3609	1.865	0.133882	0.8756	4	5	80.0	4	5	80.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000683	sphere shaped	Sphere shaped‡	-0.0306	-0.673	0.6118	0.901241	-0.0635	2	4	50.0	2	4	50.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000623	moderately halophilic	Mod. halophilic	0.4162	-1.7593	2.5917	0.62343	-0.0202	3	5	60.0	3	5	60.0	1	0
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000607	obligately anaerobic	Obligately anaerobic	-0.9706	-2.2431	0.3019	0.101596	-0.9102	0	4	0.0	0	4	0.0	0	1
+Breast & human milk	Urogenital & reproductive	6	5	True	METPO:1000602	aerobic	Aerobic	1.0118	-0.4652	2.4887	0.129942	0.791	3	5	60.0	3	5	60.0	1	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	-0.1763	-2.4954	2.1429	0.824451	0.1818	3	4	75.0	3	4	75.0	0	2
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	-0.1285	-3.3892	3.1323	0.908161	-0.1299	2	4	50.0	2	4	50.0	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.2725	-0.5947	1.1397	0.391002	0.4671	1	1	100.0	1	1	100.0	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.6587	-1.4376	2.7551	0.391002	1.1293	1	1	100.0	1	1	100.0	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000447	temperature optimum high	High temp. optimum	0.4602	-2.8659	3.7863	0.68949	0.2229	2	4	50.0	2	4	50.0	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000845	Acetogenesis	Acetogenesis	0.8327	-2.0088	3.6741	0.419823	0.4251	1	2	50.0	1	2	50.0	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000603	anaerobic	Anaerobic	0.1612	-1.6798	2.0022	0.798609	-0.2857	3	4	75.0	3	4	75.0	0	1
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	0.4617	-1.7296	2.6531	0.550498	0.109	1	3	33.33	1	3	33.33	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.2622	-1.5504	2.0747	0.676592	-0.1452	2	4	50.0	2	4	50.0	0	2
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000668	coccus shaped	Coccus shaped‡	-0.0184	-2.0284	1.9916	0.978594	0.1655	2	4	50.0	3	4	75.0	0	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000683	sphere shaped	Sphere shaped‡	-0.1982	-2.4577	2.0613	0.79828	0.2559	2	4	50.0	2	4	50.0	1	0
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000623	moderately halophilic	Mod. halophilic	-0.776	-2.2174	0.6654	0.185182	-0.8477	1	4	25.0	1	4	25.0	0	2
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.1183	-2.2214	2.458	0.882404	-0.2768	2	4	50.0	2	4	50.0	0	1
+Stomach & esophagus	Gastrointestinal	7	4	True	METPO:1000602	aerobic	Aerobic	-0.5202	-1.5082	0.4679	0.19246	-0.4612	1	4	25.0	1	4	25.0	0	0
+Skin	Ocular & cutaneous	12	9	True	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.407	-0.1447	0.9586	0.127298	0.5656	6	8	75.0	6	8	75.0	1	0
+Skin	Ocular & cutaneous	12	9	True	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.0488	-0.0504	0.148	0.289788	0.0366	3	4	75.0	3	4	75.0	0	1
+Skin	Ocular & cutaneous	12	9	True	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	-0.1819	-0.6014	0.2376	0.346594	-0.1364	0	1	0.0	0	1	0.0	0	0
+Skin	Ocular & cutaneous	12	9	True	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	-0.5627	-1.5809	0.4556	0.238372	-0.422	0	2	0.0	0	2	0.0	0	0
+Skin	Ocular & cutaneous	12	9	True	METPO:1000447	temperature optimum high	High temp. optimum	-0.3895	-1.8984	1.1195	0.568169	-0.3287	4	6	66.67	4	6	66.67	0	1
+Skin	Ocular & cutaneous	12	9	True	METPO:1000845	Acetogenesis	Acetogenesis	0.0296	-0.2747	0.3339	0.828148	0.0222	1	2	50.0	1	2	50.0	0	0
+Skin	Ocular & cutaneous	12	9	True	METPO:1000603	anaerobic	Anaerobic	0.4896	-0.3978	1.377	0.238994	0.4095	6	8	75.0	6	8	75.0	1	0
+Skin	Ocular & cutaneous	12	9	True	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.0543	-0.3165	0.2078	0.645546	-0.1044	1	4	25.0	1	4	25.0	0	1
+Skin	Ocular & cutaneous	12	9	True	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.0454	-0.4957	0.4048	0.821808	-0.0223	3	6	50.0	3	6	50.0	0	1
+Skin	Ocular & cutaneous	12	9	True	METPO:1000668	coccus shaped	Coccus shaped‡	0.7862	0.0941	1.4783	0.030674	0.8965	7	8	87.5	7	8	87.5	2	1
+Skin	Ocular & cutaneous	12	9	True	METPO:1000683	sphere shaped	Sphere shaped‡	-0.0994	-0.8276	0.6289	0.761108	0.1044	4	7	57.14	3	7	42.86	0	1
+Skin	Ocular & cutaneous	12	9	True	METPO:1000623	moderately halophilic	Mod. halophilic	-0.1682	-0.7006	0.3642	0.487072	-0.2101	3	7	42.86	2	7	28.57	1	0
+Skin	Ocular & cutaneous	12	9	True	METPO:1000607	obligately anaerobic	Obligately anaerobic	-0.0405	-0.9174	0.8364	0.91779	-0.0235	4	7	57.14	4	7	57.14	0	1
+Skin	Ocular & cutaneous	12	9	True	METPO:1000602	aerobic	Aerobic	-0.1616	-0.5008	0.1775	0.303748	-0.2546	3	8	37.5	3	8	37.5	1	1
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	-0.1075	-0.5923	0.3773	0.643311	0.074	8	16	50.0	8	16	50.0	2	2
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.0392	-0.3916	0.47	0.848871	-0.0061	6	11	54.55	6	11	54.55	1	0
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.005	-0.337	0.3471	0.975428	0.0322	2	4	50.0	2	4	50.0	1	0
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	-0.0766	-0.8826	0.7294	0.842253	0.0229	2	5	40.0	2	5	40.0	0	1
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.2737	-0.7789	0.2315	0.266247	-0.1251	5	12	41.67	5	12	41.67	0	0
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.0444	-0.407	0.3183	0.797873	-0.1425	4	9	44.44	4	9	44.44	0	1
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000603	anaerobic	Anaerobic	0.2966	-0.4262	1.0194	0.395584	0.4321	10	16	62.5	9	16	56.25	6	3
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.0842	-0.4024	0.234	0.580982	-0.2949	8	13	61.54	8	13	61.54	1	1
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.1595	-0.2185	0.5374	0.382617	0.1648	9	14	64.29	9	14	64.29	2	1
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.1885	-0.375	0.7521	0.486783	0.2454	9	15	60.0	9	15	60.0	2	3
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000683	sphere shaped	Sphere shaped‡	-0.0409	-0.4705	0.3886	0.841703	0.192	5	14	35.71	5	14	35.71	2	0
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000623	moderately halophilic	Mod. halophilic	0.0507	-0.3099	0.4112	0.768682	0.2143	7	14	50.0	7	14	50.0	2	2
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.3652	-0.2471	0.9774	0.22299	0.615	11	16	68.75	11	16	68.75	1	3
+Intestinal & colorectal mucosa	Gastrointestinal	33	16	False	METPO:1000602	aerobic	Aerobic	0.0607	-0.5263	0.6478	0.828429	0.0079	9	16	56.25	8	16	50.0	1	2
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.3956	0.2644	0.5268	0.0	0.3881	218	342	63.74	216	341	63.34	62	30
+Feces (stool)	Gastrointestinal	595	355	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.4301	0.2748	0.5854	0.0	0.3849	151	231	65.37	148	230	64.35	49	25
+Feces (stool)	Gastrointestinal	595	355	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.3887	0.2438	0.5335	0.0	0.377	85	113	75.22	85	113	75.22	46	8
+Feces (stool)	Gastrointestinal	595	355	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.2849	0.1587	0.411	1.2e-05	0.2722	67	95	70.53	67	95	70.53	6	2
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.2355	-0.367	-0.104	0.000484	-0.2355	119	281	42.35	117	281	41.64	53	43
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.3347	-0.4849	-0.1846	1.5e-05	-0.3192	105	250	42.0	106	249	42.57	13	50
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000603	anaerobic	Anaerobic	-0.3458	-0.4564	-0.2351	0.0	-0.3597	123	352	34.94	124	351	35.33	160	158
+Feces (stool)	Gastrointestinal	595	355	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.4166	-0.5662	-0.2669	0.0	-0.3664	111	311	35.69	111	311	35.69	67	91
+Feces (stool)	Gastrointestinal	595	355	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.3963	-0.541	-0.2517	0.0	-0.3701	111	316	35.13	110	316	34.81	79	91
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.1888	0.057	0.3207	0.005121	0.2052	194	339	57.23	190	338	56.21	79	56
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.1807	0.0548	0.3066	0.005046	0.1556	179	309	57.93	178	309	57.61	86	62
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000623	moderately halophilic	Mod. halophilic	0.2923	0.1796	0.4051	1e-06	0.2889	197	304	64.8	195	303	64.36	75	43
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	-0.3044	-0.4423	-0.1665	1.9e-05	-0.2874	135	343	39.36	137	342	40.06	158	152
+Feces (stool)	Gastrointestinal	595	355	False	METPO:1000602	aerobic	Aerobic	0.279	0.1675	0.3905	1e-06	0.2987	205	333	61.56	206	332	62.05	29	8
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	-0.5241	-1.0809	0.0326	0.06304	-0.6086	5	15	33.33	6	15	40.0	5	5
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.0766	-0.3081	0.4612	0.67595	0.0518	5	10	50.0	5	10	50.0	3	1
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.388	-0.2406	1.0166	0.206759	0.3443	4	5	80.0	4	5	80.0	1	0
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.1163	-0.738	0.9706	0.774592	0.202	3	5	60.0	3	5	60.0	3	0
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.4444	-0.9679	0.0792	0.090128	-0.4795	5	15	33.33	5	15	33.33	3	4
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.0972	-0.357	0.1625	0.435401	-0.0898	2	7	28.57	2	7	28.57	0	0
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000603	anaerobic	Anaerobic	0.1618	-0.5637	0.8873	0.639822	0.2223	9	15	60.0	10	15	66.67	5	0
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.0825	-0.2886	0.1237	0.405306	-0.0726	4	11	36.36	4	11	36.36	2	1
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.0022	-0.5055	0.5099	0.992654	0.1003	6	14	42.86	6	14	42.86	3	1
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000668	coccus shaped	Coccus shaped‡	-0.2143	-0.9229	0.4942	0.527018	-0.235	8	15	53.33	8	15	53.33	8	2
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000683	sphere shaped	Sphere shaped‡	-0.1598	-1.0664	0.7468	0.711058	-0.2856	6	14	42.86	6	14	42.86	5	1
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000623	moderately halophilic	Mod. halophilic	-0.5107	-1.3137	0.2923	0.194069	-0.6378	7	15	46.67	7	15	46.67	5	8
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	-0.0976	-0.8896	0.6945	0.795492	0.1466	7	14	50.0	6	14	42.86	5	1
+Uterine cervix & uterus	Urogenital & reproductive	21	15	False	METPO:1000602	aerobic	Aerobic	0.1402	-0.4834	0.7638	0.637147	-0.0877	7	15	46.67	7	15	46.67	5	1
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	-0.3663	-0.8599	0.1272	0.108339	-0.2888	1	5	20.0	1	5	20.0	1	1
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.1279	-0.3451	0.6008	0.49456	0.1343	3	4	75.0	3	4	75.0	1	1
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	-0.1982	-1.5865	1.1902	0.712136	-0.1651	1	2	50.0	1	2	50.0	0	1
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	-0.2305	-3.3441	2.8831	0.847165	-0.1921	1	2	50.0	1	2	50.0	0	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000447	temperature optimum high	High temp. optimum	0.8468	-0.9399	2.6335	0.258558	1.0725	3	4	75.0	3	4	75.0	0	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000845	Acetogenesis	Acetogenesis	0.0575	-0.5513	0.6664	0.805961	0.048	1	2	50.0	1	2	50.0	0	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000603	anaerobic	Anaerobic	0.0607	-1.3501	1.4715	0.91063	0.1988	2	5	40.0	2	5	40.0	2	2
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.4959	-1.8193	0.8275	0.356911	-0.4133	1	4	25.0	1	4	25.0	0	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	0.6246	-1.4253	2.6745	0.445219	0.5024	2	5	40.0	2	5	40.0	2	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000668	coccus shaped	Coccus shaped‡	0.2293	-1.2151	1.6737	0.682125	0.2926	3	4	75.0	3	4	75.0	1	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000683	sphere shaped	Sphere shaped‡	-0.1352	-0.6321	0.3618	0.492148	-0.1235	1	4	25.0	1	4	25.0	1	1
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000623	moderately halophilic	Mod. halophilic	-0.5573	-1.6271	0.5125	0.221606	-0.7205	1	4	25.0	1	4	25.0	1	2
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.0533	-1.4372	1.5439	0.925625	0.0881	3	5	60.0	3	5	60.0	2	0
+Urinary tract	Urogenital & reproductive	6	5	True	METPO:1000602	aerobic	Aerobic	0.1054	-0.477	0.6877	0.641828	0.0274	3	5	60.0	3	5	60.0	1	0
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.1517	-0.3147	0.6181	0.50843	0.0657	11	25	44.0	10	24	41.67	6	5
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	0.2602	-0.3495	0.87	0.387159	0.1895	5	17	29.41	4	16	25.0	2	2
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	0.3305	-0.2307	0.8917	0.236006	0.2594	6	8	75.0	5	7	71.43	0	0
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.2359	-0.3939	0.8657	0.44705	0.1871	5	8	62.5	5	8	62.5	2	0
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.4375	-0.8674	-0.0077	0.046347	-0.4312	6	20	30.0	5	19	26.32	5	6
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.1338	-0.5392	0.2716	0.502314	-0.0845	5	12	41.67	5	12	41.67	1	1
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000603	anaerobic	Anaerobic	-0.0505	-0.5143	0.4133	0.824155	-0.0197	11	25	44.0	12	24	50.0	10	1
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	-0.0229	-0.2567	0.211	0.841612	0.0366	7	17	41.18	7	17	41.18	3	2
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.0368	-0.3071	0.2336	0.781264	0.0612	9	19	47.37	9	19	47.37	6	2
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.2425	-0.2584	0.7434	0.327692	0.1875	15	25	60.0	14	24	58.33	8	2
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000683	sphere shaped	Sphere shaped‡	0.537	-0.069	1.143	0.079854	0.5011	15	24	62.5	14	23	60.87	9	5
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000623	moderately halophilic	Mod. halophilic	0.0799	-0.4081	0.5679	0.73832	-0.0397	10	23	43.48	9	22	40.91	7	8
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	0.4693	-0.0489	0.9874	0.073849	0.5166	12	23	52.17	11	22	50.0	9	2
+Vagina & reproductive tract	Urogenital & reproductive	32	25	False	METPO:1000602	aerobic	Aerobic	0.3683	0.0097	0.7269	0.044585	0.2975	14	25	56.0	14	24	58.33	2	2
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000608	facultative (aerobe or anaerobe)	Facultative (aerobe/anaerobe)	0.2627	-0.4247	0.95	0.414444	-0.0516	6	11	54.55	6	11	54.55	0	2
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:2000103|pathways:arsenate_reduction	arsenate_reduction	Arsenate reduction†	-0.2704	-0.9664	0.4256	0.407017	0.0922	2	4	50.0	2	4	50.0	0	1
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:2000103|GO:0046274	lignin catabolic process	Lignin catabolism†	-0.4629	-1.2152	0.2894	0.20036	-0.4483	0	3	0.0	0	3	0.0	0	0
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate_oxidation	Thiosulfate oxid.	0.9862	-1.4119	3.3843	0.381054	0.2756	2	4	50.0	2	4	50.0	0	0
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000447	temperature optimum high	High temp. optimum	-0.5889	-1.696	0.5182	0.2633	-0.4046	3	7	42.86	3	7	42.86	0	4
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000845	Acetogenesis	Acetogenesis	-0.092	-0.7486	0.5647	0.761391	-0.1487	2	6	33.33	2	6	33.33	0	0
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000603	anaerobic	Anaerobic	-0.4475	-1.3631	0.468	0.301642	-0.145	4	11	36.36	5	11	45.45	0	1
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:2000103|GO:0030245	cellulose catabolic process	Cellulose catabolism	0.1112	-0.5526	0.775	0.716738	0.1221	3	7	42.86	3	7	42.86	0	2
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:2000103|GO:0045493	xylan catabolic process	Xylan catabolism	-0.6322	-1.8373	0.5728	0.269511	-0.2921	4	10	40.0	4	10	40.0	0	4
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000668	coccus shaped	Coccus shaped‡	0.1968	-0.8872	1.2808	0.694365	-0.0965	5	10	50.0	5	10	50.0	1	0
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000683	sphere shaped	Sphere shaped‡	-0.5201	-1.7768	0.7366	0.378193	-0.6884	4	9	44.44	4	9	44.44	1	2
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000623	moderately halophilic	Mod. halophilic	-0.2883	-0.7099	0.1332	0.158447	-0.4355	2	7	28.57	2	7	28.57	1	4
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000607	obligately anaerobic	Obligately anaerobic	-0.2792	-1.4099	0.8515	0.594251	0.111	6	11	54.55	6	11	54.55	0	1
+Blood, neonatal & multi-site	Systemic & multi-site	17	11	False	METPO:1000602	aerobic	Aerobic	0.4421	-0.0258	0.91	0.061532	0.2615	6	10	60.0	7	10	70.0	0	0
