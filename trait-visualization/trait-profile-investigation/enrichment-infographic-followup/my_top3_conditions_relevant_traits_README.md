@@ -30,11 +30,11 @@ The target conditions for this run are selected from the top 3 paired-profile co
 
 | condition | paired absolute contrast load | local profiles | studies | experiments | local mean nonzero traits/profile | local percentile | local outlier? |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Multiple sclerosis | 0.94 | 28 | 6 | 14 | 101.5 | 42.6% | no |
-| Stroke | 0.92 | 43 | 5 | 28 | 140.1 | 69.3% | no |
+| Multiple sclerosis | 0.94 | 28 | 6 | 14 | 101.5 | 42.8% | no |
+| Stroke | 0.92 | 43 | 5 | 28 | 140.1 | 69.2% | no |
 | Helminthiasis | 0.76 | 27 | 1 | 15 | 223.7 | 91.4% | no |
 
-Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels.
+Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels. `HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
 
 ## Study And Experiment Titles
 

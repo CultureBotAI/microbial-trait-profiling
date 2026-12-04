@@ -11,11 +11,14 @@ from mtp.condition_harmonization import (
     HIV_VS_CONTROL,
     SCOPES,
     condition_strata,
+    group_strata,
     read_aliases,
     read_audit,
     with_contrast_scope,
 )
+from mtp.guild_maps import build_figure_matrix
 from mtp.paths import REPO_ROOT
+from mtp.trait_guilds import Profile
 
 METADATA = REPO_ROOT / "trait-visualization/study_trait_profile_study_metadata.tsv"
 
@@ -75,6 +78,56 @@ def test_condition_strata_merge_labels_and_drop_other_hiv_contrasts() -> None:
         "Asthma",
     ]
     pd.testing.assert_frame_equal(rows, before)
+
+
+def test_condition_groups_keep_every_contrast_until_the_owner_decides() -> None:
+    rows = frame(audited("within_hiv", "HIV infection"), OTHER)
+    assert group_strata(rows) is rows
+    assert group_strata(rows, hiv_vs_control_only=True)["condition"].tolist() == ["Asthma"]
+
+
+def test_grouped_sensitivity_table_matches_the_grouped_screen() -> None:
+    folder = REPO_ROOT / "trait-visualization/trait-profile-investigation/six-shared-traits"
+    sensitivity = pd.read_csv(folder / "six_shared_trait_grouped_hiv_sensitivity.tsv", sep="\t")
+    screen = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_direction_contrasts.tsv", sep="\t"
+    )
+    key = ["view_key", "condition", "body_site_group", "trait_id"]
+    both = sensitivity.merge(screen, on=key, validate="one_to_one")
+    assert (
+        len(both)
+        == screen["view_key"]
+        .eq("grouped_direction_contrast")
+        .mul(screen["selected_after_bh"])
+        .sum()
+    )
+    assert both["fisher_q_value_all_contrasts"].to_numpy() == pytest.approx(
+        both["fisher_q_value"].to_numpy(), rel=1e-4
+    )
+    moved = both.set_index(["condition", "trait_label_x"]).loc["Infectious disease"]
+    assert not moved["selected_after_bh_hiv_vs_control"].any()
+
+
+def test_condition_maps_draw_one_hiv_row() -> None:
+    profiles = [
+        Profile(
+            study_id=row["study_id"],
+            experiment_id=row["experiment_id"],
+            inc_dec=direction,
+            condition=row["condition"],
+            body_site="Feces",
+            guild_counts={"aerobe": 1, "anaerobe": 1},
+            total=4,
+        )
+        for row in (
+            audited(HIV_VS_CONTROL, "Human immunodeficiency virus"),
+            audited(HIV_VS_CONTROL, "HIV infection"),
+            audited("within_hiv", "HIV-1 infection"),
+        )
+        for direction in ("inc", "dec")
+    ]
+    matrix = build_figure_matrix(profiles, min_studies=1, include_other_conditions=False)
+    assert matrix.conditions == ["HIV infection"]
 
 
 def test_new_columns_leave_the_recorded_label() -> None:

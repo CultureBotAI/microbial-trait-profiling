@@ -1,0 +1,21 @@
+view_key	condition	body_site_group	trait_id	trait_label	fisher_p_value_all_contrasts	fisher_q_value_all_contrasts	selected_after_bh_all_contrasts	fisher_p_value_hiv_vs_control	fisher_q_value_hiv_vs_control	selected_after_bh_hiv_vs_control	other_hiv_experiments
+decreased_grouped	Cancer / neoplasia	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	9.19814e-05	0.00855427	True	9.19814e-05	0.00855427	True	0
+decreased_grouped	Colorectal neoplasia	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	0.000197025	0.00916166	True	0.000197025	0.0122155	True	0
+decreased_grouped	Infectious disease	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	0.000145083	0.00899516	True	0.000320616	0.0149087	True	16
+decreased_grouped	Neurologic / cognitive disease	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	1.13109e-06	0.000210383	True	1.13109e-06	0.000210383	True	0
+grouped_direction_contrast	Cancer / neoplasia	Feces	METPO:1000608	facultative (aerobe or anaerobe)	0.000127743	0.0325517	True	0.000127743	0.0325517	True	0
+grouped_direction_contrast	Cancer / neoplasia	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	0.00014932	0.0325517	True	0.00014932	0.0325517	True	0
+grouped_direction_contrast	Colorectal neoplasia	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	0.000291925	0.0345763	True	0.000291925	0.0461017	True	0
+grouped_direction_contrast	Infectious disease	Feces	METPO:1000668	coccus shaped	0.000220788	0.0345763	True	0.00180276	0.138251	False	16
+grouped_direction_contrast	Infectious disease	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	0.000281618	0.0345763	True	0.000575389	0.071677	False	16
+grouped_direction_contrast	Neurologic / cognitive disease	Feces	METPO:1000623	moderately halophilic	0.000317214	0.0345763	True	0.000317214	0.0461017	True	0
+grouped_direction_contrast	Neurologic / cognitive disease	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	2.21778e-06	0.00193391	True	2.21778e-06	0.00193391	True	0
+grouped_direction_contrast	Stroke	Feces	METPO:2000103|GO:0030245	cellulose catabolic process	0.000123286	0.0325517	True	0.000123286	0.0325517	True	0
+increased_grouped	Cancer / neoplasia	Feces	METPO:1000608	facultative (aerobe or anaerobe)	6.3985e-05	0.0114097	True	6.3985e-05	0.0120292	True	0
+increased_grouped	Colorectal neoplasia	Feces	METPO:1000683	sphere shaped	0.00157877	0.0424012	True	0.00157877	0.0534764	False	0
+increased_grouped	Infectious disease	Feces	METPO:1000668	coccus shaped	0.000137441	0.0114097	True	0.00110682	0.0520205	False	16
+increased_grouped	Infectious disease	Feces	METPO:1000683	sphere shaped	0.00132631	0.0415578	True	0.00253907	0.0534764	False	16
+increased_grouped	Infectious disease	Feces	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.00117896	0.0415578	True	0.00223568	0.0534764	False	16
+increased_grouped	Neurologic / cognitive disease	Feces	METPO:1000623	moderately halophilic	0.00018207	0.0114097	True	0.00018207	0.0171145	True	0
+increased_grouped	Neurologic / cognitive disease	Feces	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.00099052	0.0415578	True	0.00099052	0.0520205	False	0
+increased_grouped	Pregnancy / neonatal	Feces	METPO:1000683	sphere shaped	0.00210534	0.0494756	True	0.00210534	0.0534764	False	0

@@ -619,9 +619,9 @@ depth, not a count of profiles.
 
 Interpretation: this figure asks which conditions have broad above-average
 selected-trait signal inside their profiles. In the current corpus the deepest
-are chronic obstructive pulmonary disease, glaucoma, response to vaccine, human
-immunodeficiency virus, Alzheimer's disease, attention deficit-hyperactivity
-disorder, autism, endometrial cancer, vitiligo and breastfeeding duration. Because the
+are chronic obstructive pulmonary disease, glaucoma, response to vaccine,
+Alzheimer's disease, attention deficit-hyperactivity disorder, autism, endometrial
+cancer, vitiligo, breastfeeding duration and epilepsy. Because the
 plotted total adds decreased and increased means, it
 is best used as a signal-depth companion rather than as a claim that one
 direction dominates.
@@ -1152,8 +1152,8 @@ multiple occurrences if several focal taxa are observed in that profile.
 The largest condition labels after the broad-label filter are colorectal cancer
 (42 increased focal taxon-profile occurrences), aging (14), type II diabetes
 mellitus (10), COVID-19 (10), periodontitis (10), obesity (8), gastric cancer
-(8), mucositis (8), HIV infection (7), Parkinson's disease (7), and rheumatoid
-arthritis (6, tied with response to diet). Another 54 increased occurrences (49 profiles) come from
+(8), mucositis (8), Parkinson's disease (7), HIV infection (6, HIV-vs-control contrasts
+only), and rheumatoid arthritis (6, tied with response to diet). Another 54 increased occurrences (49 profiles) come from
 experiments whose host is not recorded as Homo sapiens, mostly mouse and rat. The
 human-host profile metadata has no condition for them, so the chart leaves them
 out and states their count in its footer; earlier versions showed them as an
@@ -1880,7 +1880,7 @@ cells. The full individual-condition view has 616 displayed cells.
 
 #### Correction Family and Significance Terminology
 
-Oral filtering retains the source 3,060-cell individual-view BH family. It does
+Oral filtering retains the source 3,046-cell individual-view BH family. It does
 not recompute FDR or relax significance criteria on the oral subset:
 
 - **BH-adjusted q ≤ 0.05**: Significance borders strictly mark BH-adjusted

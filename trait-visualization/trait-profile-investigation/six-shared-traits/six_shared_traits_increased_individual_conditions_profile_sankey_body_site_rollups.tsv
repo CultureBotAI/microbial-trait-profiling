@@ -1,15 +1,15 @@
 analysis	trait_id	trait_label	trait_slug	trait_color	focus_direction	raw_body_site	raw_body_site_group	body_site_group	body_site_rollup_rule	profile_count	study_count	focus_profile_count	selected_guild_enriched_profile_count
-facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Feces	Feces	Feces	feces/stool rollup	3493	664	1803	1642
+facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1627
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	247
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	81
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	51
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Mouth	Mouth	Oral cavity / dental	oral/dental rollup	76	15	38	56
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Subgingival dental plaque	Subgingival dental plaque	Oral cavity / dental	oral/dental rollup	75	20	38	39
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Oral cavity	Oral cavity	Oral cavity / dental	oral/dental rollup	70	12	44	59
-facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	64	7	30	31
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Nasopharynx	Other	Upper airway / nasal	upper-airway/nasal rollup	60	15	37	44
-facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Rectum	Other	Lower GI tract	lower-gi rollup	44	8	22	24
+facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	57	7	26	30
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Skin of body	Other	Skin	skin rollup	44	8	24	34
+facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Rectum	Other	Lower GI tract	lower-gi rollup	43	8	21	24
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Lung	Other	Lower airway / lung	lower-airway/lung rollup	37	8	21	22
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Intestine	Other	Lower GI tract	lower-gi rollup	37	7	20	17
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	35	10	18	23
@@ -56,7 +56,6 @@ facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative 
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Small intestine	Other	Lower GI tract	lower-gi rollup	7	3	4	4
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Feces,Blood	Other	Feces	feces/stool rollup	7	2	4	2
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	5	5
-facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Skin of penis	Other	Skin	skin rollup	7	2	3	5
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	4	7
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	3	3
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	3	6
@@ -68,6 +67,7 @@ facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative 
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Peritoneal fluid	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	6	1	6	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Posterior fornix of vagina,External cervical os	Other	Vaginal / reproductive	vaginal/reproductive rollup	6	1	3	4
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Saliva,Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	6	1	3	6
+facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Skin of penis	Other	Skin	skin rollup	6	1	2	5
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Mucosa of rectum	Other	Lower GI tract	lower-gi rollup	5	3	3	2
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa	Other	Lower GI tract	lower-gi rollup	5	1	2	2
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Conjunctival fornix	Other	Ocular / eye	ocular/eye body-site group	5	1	2	5
@@ -137,7 +137,6 @@ facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative 
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Nasal cavity mucosa	Other	Upper airway / nasal	upper-airway/nasal rollup	2	1	1	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Ocular surface region	Other	Ocular / eye	ocular/eye body-site group	2	1	1	2
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Oral cavity,Esophagus	Other	Oral cavity / dental	oral/dental rollup	2	1	1	1
-facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Oral cavity,Feces	Other	Feces	feces/stool rollup	2	1	1	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Prostate gland secretion	Other	Reproductive / genital	reproductive/genital body-site group	2	1	1	2
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Rectal lumen	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	2	1	1	0
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Renal pelvis/ureter	Other	Urinary tract	urinary body-site group	2	1	1	2
@@ -171,17 +170,17 @@ facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative 
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	1
 facultatively_aerobic_increased_individual_conditions	METPO:1000608	facultative (aerobe or anaerobe)	facultatively_aerobic	#0072b2	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Feces	Feces	Feces	feces/stool rollup	3493	664	1803	1446
+cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1434
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	39
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	26
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	14
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Mouth	Mouth	Oral cavity / dental	oral/dental rollup	76	15	38	13
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Subgingival dental plaque	Subgingival dental plaque	Oral cavity / dental	oral/dental rollup	75	20	38	5
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Oral cavity	Oral cavity	Oral cavity / dental	oral/dental rollup	70	12	44	6
-cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	64	7	30	13
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Nasopharynx	Other	Upper airway / nasal	upper-airway/nasal rollup	60	15	37	5
-cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Rectum	Other	Lower GI tract	lower-gi rollup	44	8	22	13
+cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	57	7	26	12
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Skin of body	Other	Skin	skin rollup	44	8	24	4
+cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Rectum	Other	Lower GI tract	lower-gi rollup	43	8	21	12
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Lung	Other	Lower airway / lung	lower-airway/lung rollup	37	8	21	9
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Intestine	Other	Lower GI tract	lower-gi rollup	37	7	20	6
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	35	10	18	6
@@ -228,7 +227,6 @@ cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:003
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Small intestine	Other	Lower GI tract	lower-gi rollup	7	3	4	1
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Feces,Blood	Other	Feces	feces/stool rollup	7	2	4	3
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	5	0
-cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Skin of penis	Other	Skin	skin rollup	7	2	3	2
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	4	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	3	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	3	1
@@ -240,6 +238,7 @@ cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:003
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Peritoneal fluid	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	6	1	6	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Posterior fornix of vagina,External cervical os	Other	Vaginal / reproductive	vaginal/reproductive rollup	6	1	3	1
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Saliva,Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	6	1	3	0
+cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Skin of penis	Other	Skin	skin rollup	6	1	2	2
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Mucosa of rectum	Other	Lower GI tract	lower-gi rollup	5	3	3	2
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa	Other	Lower GI tract	lower-gi rollup	5	1	2	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Conjunctival fornix	Other	Ocular / eye	ocular/eye body-site group	5	1	2	2
@@ -309,7 +308,6 @@ cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:003
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Nasal cavity mucosa	Other	Upper airway / nasal	upper-airway/nasal rollup	2	1	1	1
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Ocular surface region	Other	Ocular / eye	ocular/eye body-site group	2	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Oral cavity,Esophagus	Other	Oral cavity / dental	oral/dental rollup	2	1	1	0
-cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Oral cavity,Feces	Other	Feces	feces/stool rollup	2	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Prostate gland secretion	Other	Reproductive / genital	reproductive/genital body-site group	2	1	1	1
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Rectal lumen	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	2	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Renal pelvis/ureter	Other	Urinary tract	urinary body-site group	2	1	1	0
@@ -343,17 +341,17 @@ cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:003
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	0
 cellulose_catabolic_process_increased_individual_conditions	METPO:2000103|GO:0030245	cellulose catabolic process	cellulose_catabolic_process	#d55e00	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Feces	Feces	Feces	feces/stool rollup	3493	664	1803	1538
+coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1525
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	188
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	68
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	43
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Mouth	Mouth	Oral cavity / dental	oral/dental rollup	76	15	38	43
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Subgingival dental plaque	Subgingival dental plaque	Oral cavity / dental	oral/dental rollup	75	20	38	40
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Oral cavity	Oral cavity	Oral cavity / dental	oral/dental rollup	70	12	44	51
-coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	64	7	30	31
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Nasopharynx	Other	Upper airway / nasal	upper-airway/nasal rollup	60	15	37	33
-coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Rectum	Other	Lower GI tract	lower-gi rollup	44	8	22	22
+coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	57	7	26	29
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Skin of body	Other	Skin	skin rollup	44	8	24	30
+coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Rectum	Other	Lower GI tract	lower-gi rollup	43	8	21	22
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Lung	Other	Lower airway / lung	lower-airway/lung rollup	37	8	21	17
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Intestine	Other	Lower GI tract	lower-gi rollup	37	7	20	18
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	35	10	18	24
@@ -400,7 +398,6 @@ coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Small intestine	Other	Lower GI tract	lower-gi rollup	7	3	4	2
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Feces,Blood	Other	Feces	feces/stool rollup	7	2	4	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	5	5
-coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Skin of penis	Other	Skin	skin rollup	7	2	3	4
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	4	4
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	3	0
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	3	3
@@ -412,6 +409,7 @@ coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Peritoneal fluid	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	6	1	6	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Posterior fornix of vagina,External cervical os	Other	Vaginal / reproductive	vaginal/reproductive rollup	6	1	3	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Saliva,Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	6	1	3	4
+coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Skin of penis	Other	Skin	skin rollup	6	1	2	3
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Mucosa of rectum	Other	Lower GI tract	lower-gi rollup	5	3	3	3
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa	Other	Lower GI tract	lower-gi rollup	5	1	2	2
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Conjunctival fornix	Other	Ocular / eye	ocular/eye body-site group	5	1	2	1
@@ -481,7 +479,6 @@ coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Nasal cavity mucosa	Other	Upper airway / nasal	upper-airway/nasal rollup	2	1	1	0
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Ocular surface region	Other	Ocular / eye	ocular/eye body-site group	2	1	1	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Oral cavity,Esophagus	Other	Oral cavity / dental	oral/dental rollup	2	1	1	1
-coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Oral cavity,Feces	Other	Feces	feces/stool rollup	2	1	1	2
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Prostate gland secretion	Other	Reproductive / genital	reproductive/genital body-site group	2	1	1	2
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Rectal lumen	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	2	1	1	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Renal pelvis/ureter	Other	Urinary tract	urinary body-site group	2	1	1	0
@@ -515,17 +512,17 @@ coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	1
 coccus_shaped_increased_individual_conditions	METPO:1000668	coccus shaped	coccus_shaped	#009e73	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Feces	Feces	Feces	feces/stool rollup	3493	664	1803	1408
+sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1398
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	159
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	52
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	36
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Mouth	Mouth	Oral cavity / dental	oral/dental rollup	76	15	38	37
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Subgingival dental plaque	Subgingival dental plaque	Oral cavity / dental	oral/dental rollup	75	20	38	34
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Oral cavity	Oral cavity	Oral cavity / dental	oral/dental rollup	70	12	44	40
-sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	64	7	30	35
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Nasopharynx	Other	Upper airway / nasal	upper-airway/nasal rollup	60	15	37	24
-sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Rectum	Other	Lower GI tract	lower-gi rollup	44	8	22	20
+sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	57	7	26	33
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Skin of body	Other	Skin	skin rollup	44	8	24	16
+sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Rectum	Other	Lower GI tract	lower-gi rollup	43	8	21	20
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Lung	Other	Lower airway / lung	lower-airway/lung rollup	37	8	21	15
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Intestine	Other	Lower GI tract	lower-gi rollup	37	7	20	12
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	35	10	18	16
@@ -572,7 +569,6 @@ sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Small intestine	Other	Lower GI tract	lower-gi rollup	7	3	4	3
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Feces,Blood	Other	Feces	feces/stool rollup	7	2	4	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	5	5
-sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Skin of penis	Other	Skin	skin rollup	7	2	3	7
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	4	6
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	3	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	3	1
@@ -584,6 +580,7 @@ sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Peritoneal fluid	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	6	1	6	0
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Posterior fornix of vagina,External cervical os	Other	Vaginal / reproductive	vaginal/reproductive rollup	6	1	3	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Saliva,Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	6	1	3	4
+sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Skin of penis	Other	Skin	skin rollup	6	1	2	6
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Mucosa of rectum	Other	Lower GI tract	lower-gi rollup	5	3	3	4
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa	Other	Lower GI tract	lower-gi rollup	5	1	2	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Conjunctival fornix	Other	Ocular / eye	ocular/eye body-site group	5	1	2	3
@@ -653,7 +650,6 @@ sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Nasal cavity mucosa	Other	Upper airway / nasal	upper-airway/nasal rollup	2	1	1	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Ocular surface region	Other	Ocular / eye	ocular/eye body-site group	2	1	1	0
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Oral cavity,Esophagus	Other	Oral cavity / dental	oral/dental rollup	2	1	1	2
-sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Oral cavity,Feces	Other	Feces	feces/stool rollup	2	1	1	2
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Prostate gland secretion	Other	Reproductive / genital	reproductive/genital body-site group	2	1	1	2
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Rectal lumen	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	2	1	1	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Renal pelvis/ureter	Other	Urinary tract	urinary body-site group	2	1	1	1
@@ -687,17 +683,17 @@ sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	1
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	0
 sphere_shaped_increased_individual_conditions	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Feces	Feces	Feces	feces/stool rollup	3493	664	1803	894
+arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	886
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	70
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	29
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	22
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Mouth	Mouth	Oral cavity / dental	oral/dental rollup	76	15	38	16
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Subgingival dental plaque	Subgingival dental plaque	Oral cavity / dental	oral/dental rollup	75	20	38	6
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Oral cavity	Oral cavity	Oral cavity / dental	oral/dental rollup	70	12	44	5
-arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	64	7	30	11
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Nasopharynx	Other	Upper airway / nasal	upper-airway/nasal rollup	60	15	37	8
-arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Rectum	Other	Lower GI tract	lower-gi rollup	44	8	22	12
+arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	57	7	26	11
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Skin of body	Other	Skin	skin rollup	44	8	24	8
+arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Rectum	Other	Lower GI tract	lower-gi rollup	43	8	21	11
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Lung	Other	Lower airway / lung	lower-airway/lung rollup	37	8	21	11
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Intestine	Other	Lower GI tract	lower-gi rollup	37	7	20	8
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	35	10	18	7
@@ -744,7 +740,6 @@ arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsena
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Small intestine	Other	Lower GI tract	lower-gi rollup	7	3	4	3
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Feces,Blood	Other	Feces	feces/stool rollup	7	2	4	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	5	2
-arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Skin of penis	Other	Skin	skin rollup	7	2	3	3
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	4	2
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	3	1
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	3	1
@@ -756,6 +751,7 @@ arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsena
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Peritoneal fluid	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	6	1	6	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Posterior fornix of vagina,External cervical os	Other	Vaginal / reproductive	vaginal/reproductive rollup	6	1	3	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Saliva,Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	6	1	3	0
+arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Skin of penis	Other	Skin	skin rollup	6	1	2	3
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Mucosa of rectum	Other	Lower GI tract	lower-gi rollup	5	3	3	2
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa	Other	Lower GI tract	lower-gi rollup	5	1	2	2
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Conjunctival fornix	Other	Ocular / eye	ocular/eye body-site group	5	1	2	4
@@ -825,7 +821,6 @@ arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsena
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Nasal cavity mucosa	Other	Upper airway / nasal	upper-airway/nasal rollup	2	1	1	2
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Ocular surface region	Other	Ocular / eye	ocular/eye body-site group	2	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Oral cavity,Esophagus	Other	Oral cavity / dental	oral/dental rollup	2	1	1	1
-arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Oral cavity,Feces	Other	Feces	feces/stool rollup	2	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Prostate gland secretion	Other	Reproductive / genital	reproductive/genital body-site group	2	1	1	1
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Rectal lumen	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	2	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Renal pelvis/ureter	Other	Urinary tract	urinary body-site group	2	1	1	1
@@ -859,17 +854,17 @@ arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsena
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Prostate gland	Other	Reproductive / genital	reproductive/genital body-site group	1	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Skin of forearm	Other	Skin	skin rollup	1	1	1	0
 arsenate_reduction_increased_individual_conditions	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	arsenate_reduction	#e69f00	increased	Venous blood	Other	Blood	blood rollup	1	1	0	1
-moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Feces	Feces	Feces	feces/stool rollup	3493	664	1803	1482
+moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Feces	Feces	Feces	feces/stool rollup	3467	659	1791	1469
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Saliva	Saliva	Oral cavity / dental	oral/dental rollup	370	71	197	168
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Vagina	Vagina	Vaginal / reproductive	vaginal/reproductive rollup	133	25	72	64
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Uterine cervix	Uterine cervix	Vaginal / reproductive	vaginal/reproductive rollup	81	17	43	52
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Mouth	Mouth	Oral cavity / dental	oral/dental rollup	76	15	38	37
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Subgingival dental plaque	Subgingival dental plaque	Oral cavity / dental	oral/dental rollup	75	20	38	25
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Oral cavity	Oral cavity	Oral cavity / dental	oral/dental rollup	70	12	44	34
-moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	64	7	30	31
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Nasopharynx	Other	Upper airway / nasal	upper-airway/nasal rollup	60	15	37	22
-moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Rectum	Other	Lower GI tract	lower-gi rollup	44	8	22	24
+moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Throat	Throat	Upper airway / nasal	upper-airway/nasal rollup	57	7	26	28
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Skin of body	Other	Skin	skin rollup	44	8	24	23
+moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Rectum	Other	Lower GI tract	lower-gi rollup	43	8	21	23
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Lung	Other	Lower airway / lung	lower-airway/lung rollup	37	8	21	22
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Intestine	Other	Lower GI tract	lower-gi rollup	37	7	20	21
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	35	10	18	16
@@ -916,7 +911,6 @@ moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately h
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Small intestine	Other	Lower GI tract	lower-gi rollup	7	3	4	5
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Feces,Blood	Other	Feces	feces/stool rollup	7	2	4	0
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	5	3
-moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Skin of penis	Other	Skin	skin rollup	7	2	3	2
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	4	6
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	3	3
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	3	4
@@ -928,6 +922,7 @@ moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately h
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Peritoneal fluid	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	6	1	6	5
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Posterior fornix of vagina,External cervical os	Other	Vaginal / reproductive	vaginal/reproductive rollup	6	1	3	4
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Saliva,Buccal mucosa	Other	Oral cavity / dental	oral/dental rollup	6	1	3	3
+moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Skin of penis	Other	Skin	skin rollup	6	1	2	2
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Mucosa of rectum	Other	Lower GI tract	lower-gi rollup	5	3	3	3
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa	Other	Lower GI tract	lower-gi rollup	5	1	2	2
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Conjunctival fornix	Other	Ocular / eye	ocular/eye body-site group	5	1	2	5
@@ -997,7 +992,6 @@ moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately h
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Nasal cavity mucosa	Other	Upper airway / nasal	upper-airway/nasal rollup	2	1	1	2
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Ocular surface region	Other	Ocular / eye	ocular/eye body-site group	2	1	1	2
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Oral cavity,Esophagus	Other	Oral cavity / dental	oral/dental rollup	2	1	1	2
-moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Oral cavity,Feces	Other	Feces	feces/stool rollup	2	1	1	0
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Prostate gland secretion	Other	Reproductive / genital	reproductive/genital body-site group	2	1	1	2
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Rectal lumen	Other	Miscellaneous sampled tissues	miscellaneous sampled tissue body-site group	2	1	1	0
 moderately_halophilic_increased_individual_conditions	METPO:1000623	moderately halophilic	moderately_halophilic	#6a3d9a	increased	Renal pelvis/ureter	Other	Urinary tract	urinary body-site group	2	1	1	1

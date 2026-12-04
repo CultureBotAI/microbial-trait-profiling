@@ -27,6 +27,7 @@ from mtp.composition_denominators import (
     load_retained_profiles,
     trait_fractions,
 )
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
 from mtp.human_host_corpus import (
     excluded_host_note,
     excluded_host_summary,
@@ -1856,6 +1857,8 @@ def write_summary_report(
     lines.extend(
         [
             "",
+            HIV_STRATUM_NOTE,
+            "",
             "Reported paired p values are uncorrected two-sided paired t-test nominal p-values "
             f"across {n_tested_conditions} tested conditions after excluding broad study-design "
             f"labels in `condition_guild_summary.tsv` (shown above: top {n_shown_conditions} "
@@ -2007,12 +2010,14 @@ def main() -> None:
 
     direction_summary = summarize_direction(scored_profiles)
     body_site_summary = summarize_group(scored_profiles, "body_site_group", min_profiles=10)
-    condition_summary = summarize_group(scored_profiles, "condition", min_profiles=5)
+    strata = condition_strata(scored_profiles)
+    condition_summary = summarize_group(strata, "condition", min_profiles=5)
     condition_summary_output = remove_excluded_condition_labels(condition_summary)
     taxa_summary = load_taxa_direction_summary()
     trait_presence = load_target_taxa_trait_counts()
     occurrences, excluded_occurrences = load_target_taxa_occurrences(scored_profiles)
-    condition_taxa_summary = summarize_taxa_conditions(occurrences)
+    occurrence_strata = condition_strata(occurrences)
+    condition_taxa_summary = summarize_taxa_conditions(occurrence_strata)
     profile_taxa_occurrences = load_profile_taxa_occurrences(scored_profiles)
     kg_microbe_taxon_universe = build_kg_microbe_taxon_universe()
     kg_microbe_taxon_universe_ids = set(kg_microbe_taxon_universe["taxon_id"])
@@ -2021,7 +2026,7 @@ def main() -> None:
     inferred_group_summary, inferred_trait_evidence, inferred_taxa_evidence = (
         summarize_inferred_guild_evidence(
             study_matrix,
-            scored_profiles,
+            strata,
             study_trait_metadata,
             profile_taxa_occurrences,
             select_top_conditions(condition_summary, 8),
@@ -2102,7 +2107,7 @@ def main() -> None:
         condition_summary,
         direction_summary,
         body_site_summary,
-        occurrences,
+        occurrence_strata,
         excluded_occurrences,
     )
     write_summary_report(

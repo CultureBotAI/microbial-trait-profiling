@@ -33,6 +33,9 @@ reads two committed files:
 - `within_hiv` and `neither` experiments belong to no condition stratum. They stay in analyses
   that pool all conditions, whose results do not change.
 - `condition_strata(..., all_contrasts=True)` groups all 70 experiments: the sensitivity result.
+- Condition groups ("Infectious disease" and the like) keep every contrast of every member,
+  because only HIV has been audited. `GROUPS_HIV_VS_CONTROL_ONLY` in the module is the one
+  line that changes this; regenerate the grouped outputs after it.
 - An experiment with one of the labels that the audit does not cover stops the run, and so does one
   whose recorded label or group names changed since the audit.
 
@@ -53,7 +56,35 @@ These labels hold HIV-vs-control comparisons too, but do not name HIV alone:
 `mtp.cellulose_decr` keeps its own rule: exact labels in the primary analysis and the same aliases
 as a sensitivity (#561). A test keeps the two alias lists the same.
 
+## Where the recorded labels are
+
+Tables of one row per condition use the harmonized name in their `condition` column. The recorded
+labels and IDs of the experiments behind a row are in `hiv_contrast_audit.tsv`, and in the
+per-experiment tables: `trait-visualization/study_trait_profile_study_metadata.tsv`,
+`data/derived/experiments.tsv` and `data/derived/experiment_ontology_terms.tsv`.
+
+## Fecal oxygen-switch score (slide 8)
+
+The HIV score, aerobe-up minus anaerobe-down, is -0.22 from HIV-vs-control contrasts and 0.00 from
+all HIV contrasts (`hiv_contrast_sensitivity.tsv` beside the score table). It rests on 12
+aerobe-only taxon occurrences, the smallest number a score needs; 5 of their 7 decreases come from
+one experiment (26962942-1, CD4 below 200 against uninfected). Without 33102244-1, a pooled
+re-analysis of 12 published studies, 11 remain and HIV has no score. Both experiments are kept as
+recorded, and HIV is not among the strata slide 8 draws.
+
+## Condition groups
+
+Two grouped-screen results rest partly on HIV experiments that do not compare people with and
+without HIV. Of the infectious-disease group's fecal experiments, 15 are such comparisons. Without
+them the group's coccus-shaped result goes from q = 0.035 to 0.138 and its cellulose result from
+0.035 to 0.072, so six grouped cells pass BH instead of eight. Both versions are in
+`six_shared_trait_grouped_hiv_sensitivity.tsv` beside the six-trait outputs. The groups keep all
+contrasts until the owner decides.
+
 ## Where it is used
 
-`just taxa-oxygen-switches` (slide 8). `hiv_contrast_sensitivity.tsv` there holds the score for both
-sets of contrasts.
+Every analysis that groups by condition, except the cellulose deep dive (its own rule, #561),
+pinned historical runs, and tables that record labels: the oxygen-switch scores, the six-trait
+single-condition maps, the fecal condition screens, the ORA summary figures and Sankeys, the
+oxygen-guild and Table 1 maps, the condition-by-body-site maps and the condition summaries. A
+BugSigDB release with a new HIV experiment stops them until the audit covers it.

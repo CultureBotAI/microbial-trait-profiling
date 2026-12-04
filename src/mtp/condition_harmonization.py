@@ -32,6 +32,17 @@ HARMONIZED_CONDITION = "harmonized_condition"
 CONTRAST_SCOPE = "contrast_scope"
 GROUP_NAMES = ("group_0_name", "group_1_name")
 
+#: What generated reports say beside results that compare HIV with other conditions.
+HIV_STRATUM_NOTE = (
+    "`HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or "
+    "Human immunodeficiency virus; every other condition holds all its contrasts (#2605)."
+)
+
+#: Whether condition groups ("Infectious disease") hold only the HIV-vs-control experiments of
+#: HIV infection. Only HIV has been audited, so the groups keep every contrast of every member
+#: until the owner decides (#2605). Change this line and regenerate to make the other choice.
+GROUPS_HIV_VS_CONTROL_ONLY = False
+
 
 def read_aliases(path: Path = ALIASES_PATH) -> dict[str, str]:
     """The harmonized condition of every aliased BugSigDB label, the canonical one included."""
@@ -103,3 +114,10 @@ def condition_strata(frame: pd.DataFrame, *, all_contrasts: bool = False) -> pd.
         scoped = scoped[scoped[CONTRAST_SCOPE].isin(("", HIV_VS_CONTROL))].copy()
     scoped["condition"] = scoped[HARMONIZED_CONDITION]
     return scoped.drop(columns=[HARMONIZED_CONDITION, CONTRAST_SCOPE])
+
+
+def group_strata(
+    frame: pd.DataFrame, *, hiv_vs_control_only: bool = GROUPS_HIV_VS_CONTROL_ONLY
+) -> pd.DataFrame:
+    """The rows that condition groups such as "Infectious disease" summarize."""
+    return condition_strata(frame) if hiv_vs_control_only else frame

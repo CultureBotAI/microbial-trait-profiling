@@ -48,6 +48,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from mtp.condition_harmonization import condition_strata
 from mtp.guild_sankeys import (
     COLUMN_METADATA_NAME,
     EXPERIMENTS_NAME,
@@ -584,6 +585,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     traits = six_traits(read_recorded_member_ids(column_metadata), read_term_names(column_metadata))
     calls, counts = significant_calls(enrichment, experiments, traits)
+    calls = condition_strata(calls)
     figures: dict[str, Any] = {}
     tables = {}
     for direction in DIRECTION_WORDS:

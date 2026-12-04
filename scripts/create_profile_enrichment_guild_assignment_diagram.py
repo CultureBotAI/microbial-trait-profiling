@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
 from mtp.composition_denominators import DENOMINATOR_DEFINITION, load_retained_profiles
+from mtp.condition_harmonization import condition_strata
 from mtp.guild_trait_scores import guild_trait_z_scores
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 from mtp.trait_guilds import OXYGEN_GUILDS
@@ -261,7 +262,7 @@ def load_profiles() -> tuple[pd.DataFrame, pd.DataFrame]:
 def write_direction_grid_table() -> None:
     """Write a unified 2x2 trait-set-by-direction condition summary table."""
     metadata, counts = load_profiles()
-    metadata = metadata.copy()
+    metadata = condition_strata(metadata)
     metadata["condition_clean"] = metadata["condition"].map(clean_text)
 
     # (grid guild label, {trait_id: trait label}, parent profile direction)

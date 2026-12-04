@@ -16,7 +16,7 @@ from create_condition_body_site_guild_maps import (
     v3_body_site_display_label,
     v3_fully_grouped_condition_display_label,
 )
-from mtp.condition_harmonization import condition_strata
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
 from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_lists import trait_labels
 
@@ -81,12 +81,6 @@ MIN_CONDITION_CLASS_OCCURRENCES = 12
 MIN_CONDITION_STUDIES = 2
 TOP_ROWS = 15
 HIV_CONDITION = "HIV infection"
-HIV_STRATUM_NOTE = (
-    "`HIV infection` holds the HIV-vs-control experiments recorded as HIV infection or Human "
-    "immunodeficiency virus; every other condition holds all its contrasts (#2605). "
-    "Experiments comparing people with HIV among themselves, or groups that do not differ in "
-    "HIV status, belong to no condition here and count only in the global balance."
-)
 
 NON_DISEASE_EXACT_LABELS = {
     *FACULTATIVE_CONFIG.excluded_condition_labels,
@@ -901,7 +895,7 @@ def write_report(
             "labels, measurements, exposures, diet/intervention response labels, and other "
             "non-disease metadata labels."
         ),
-        f"- {HIV_STRATUM_NOTE}",
+        f"- {HIV_STRATUM_NOTE} The other HIV experiments count only in the global balance.",
         "",
         "## Global Direction Balance by Oxygen Class",
         "",

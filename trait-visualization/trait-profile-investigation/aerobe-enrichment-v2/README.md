@@ -72,7 +72,9 @@ Target-taxon occurrence views (`target_taxa_condition_breakdown_bar.png`, `condi
 | Cognitive impairment | 15 | 4 | 0.744 | 0.709 | 0.188 | 5 | 0.408 |
 | Epilepsy | 16 | 5 | 0.731 | 1.100 | 0.0431 | 6 | 0.192 |
 
-Reported paired p values are uncorrected two-sided paired t-test nominal p-values across 99 tested conditions after excluding broad study-design labels in `condition_guild_summary.tsv` (shown above: top 8 eligible conditions by guild-z difference, 4 of them tested). Paired d and nominal paired p are blank for conditions with fewer than 5 matched increased/decreased profile pairs, or with zero variance among the paired differences.
+`HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
+
+Reported paired p values are uncorrected two-sided paired t-test nominal p-values across 98 tested conditions after excluding broad study-design labels in `condition_guild_summary.tsv` (shown above: top 8 eligible conditions by guild-z difference, 4 of them tested). Paired d and nominal paired p are blank for conditions with fewer than 5 matched increased/decreased profile pairs, or with zero variance among the paired differences.
 
 Broad labels such as `Exposure`, `Population`, `Time`, `Timepoint`, and labels containing `measurement` come from BugSigDB condition metadata but usually describe study design, cohort, sampling time, exposure, or measurement context rather than a disease/condition context. They are excluded from displayed condition bar charts and condition summaries.
 

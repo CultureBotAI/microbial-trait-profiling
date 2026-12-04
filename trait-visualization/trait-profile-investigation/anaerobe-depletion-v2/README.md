@@ -58,10 +58,10 @@ Guardrail: the increased-profile anaerobe score is retained in every condition a
 | Lachnospira eligens | Colorectal cancer | Feces | 8 / 0 | 4 |
 | Faecalibacterium prausnitzii | COVID-19 | Feces | 7 / 0 | 4 |
 | Anaerobutyricum hallii | Colorectal cancer | Feces | 4 / 0 | 4 |
+| Faecalibacterium prausnitzii | HIV infection | Feces | 4 / 0 | 4 |
 | Agathobacter rectalis | COVID-19 | Feces | 5 / 0 | 3 |
 | Ruminococcus bromii | COVID-19 | Feces | 5 / 0 | 3 |
 | Agathobacter rectalis | Parkinson's disease | Feces | 3 / 0 | 3 |
-| Roseburia intestinalis | Colorectal cancer | Feces | 3 / 0 | 3 |
 
 Target-taxon occurrence views (`target_taxa_condition_breakdown_bar.png`, `condition_target_taxa_stacked_bar.png`, `candidate_taxa_profile_occurrences.tsv` and `candidate_taxa_condition_direction.tsv`) count human-host 16S and shotgun profiles only, the corpus of the profile metadata. 97 occurrences (60 decreased, 37 increased) in 68 profiles from 25 studies lie outside the corpus: 60 come from experiments whose host is not recorded as Homo sapiens (Mus musculus 40, Sus scrofa domesticus 7, Hoolock tianxing 3, Rattus norvegicus 3, Theropithecus gelada 2, Bos taurus 1, Felis catus 1, Gallus gallus 1, Nomascus hainanus 1, Ovis aries 1), and 37 from Homo sapiens experiments with a sequencing method other than 16S or WMS, or none recorded (PCR 26, not recorded 11). They have no profile metadata, so they are not counted under any condition; `candidate_taxa_excluded_host_occurrences.tsv` lists them.
 
@@ -78,7 +78,9 @@ Target-taxon occurrence views (`target_taxa_condition_breakdown_bar.png`, `condi
 | Colorectal carcinoma | 13 | 3 | 1.036 | 1.246 | 0.0283 | 6 | 0.450 |
 | Response to antiviral drug | 32 | 6 | 0.961 | 1.222 | 0.000525 | 14 | 0.718 |
 
-Reported paired p values are uncorrected two-sided paired t-test nominal p-values across 99 tested conditions after excluding broad study-design labels in `condition_guild_summary.tsv` (shown above: top 8 eligible conditions by guild-z difference, 4 of them tested). Paired d and nominal paired p are blank for conditions with fewer than 5 matched decreased/increased profile pairs, or with zero variance among the paired differences.
+`HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
+
+Reported paired p values are uncorrected two-sided paired t-test nominal p-values across 98 tested conditions after excluding broad study-design labels in `condition_guild_summary.tsv` (shown above: top 8 eligible conditions by guild-z difference, 4 of them tested). Paired d and nominal paired p are blank for conditions with fewer than 5 matched decreased/increased profile pairs, or with zero variance among the paired differences.
 
 ## Condition Enriched-Profile Histogram
 
@@ -86,8 +88,8 @@ The enrichment-filtered histogram counts non-excluded conditions (`is_excluded_c
 
 | direction | conditions with retained profiles | retained profiles | zero-enriched profiles | retained / total profiles |
 | --- | ---: | ---: | ---: | ---: |
-| decreased profiles | 347 | 1631 | 752 | 0.684 |
-| increased profiles | 342 | 1645 | 982 | 0.626 |
+| decreased profiles | 345 | 1615 | 750 | 0.683 |
+| increased profiles | 340 | 1633 | 975 | 0.626 |
 
 ## Trait Enriched-Profile Histogram
 

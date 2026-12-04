@@ -30,6 +30,7 @@ from create_pd_cellulose_analysis import (
     load_profile_metadata,
     load_trait_summary,
 )
+from mtp.condition_harmonization import condition_strata
 from mtp.trait_key_policy import FACULTATIVE_RAW_LABEL, FACULTATIVE_UNION_LABEL
 
 
@@ -944,7 +945,11 @@ def main() -> None:
         raise ValueError(f"Figure traits missing from the trait summary: {sorted(missing_traits)}")
     metadata = load_profile_metadata()
     zscores = build_zscore_matrix(metadata, trait_ids)
-    summary, study_contrasts = build_condition_trait_summaries(metadata, zscores, traits)
+    strata = condition_strata(metadata)
+    # The virus label is grouped under "Other"; under its harmonized name it has a group.
+    named = strata["condition"].isin(set(metadata["condition_group"]))
+    strata["condition_group"] = strata["condition_group"].mask(named, strata["condition"])
+    summary, study_contrasts = build_condition_trait_summaries(strata, zscores, traits)
     taxa = read_tsv(TAXA_PATH)
     taxa_trait_matrix = pd.read_csv(
         TAXA_TRAIT_MATRIX_PATH,

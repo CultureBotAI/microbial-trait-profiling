@@ -90,144 +90,143 @@ grouped_direction_contrast	Grouped conditions	NA	91	65	NA	88	Other specific clin
 grouped_direction_contrast	Grouped conditions	NA	84	74	NA	89	Renal / urinary disease | Urinary tract	Renal / urinary disease	Urinary tract	2	0	False	True	no defined Spearman distance to any other row	NA	NA
 grouped_direction_contrast	Grouped conditions	NA	36	86	NA	90	Smoking / alcohol / drug use | Feces	Smoking / alcohol / drug use	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
 grouped_direction_contrast	Grouped conditions	NA	45	87	NA	91	Smoking / alcohol / drug use | Lower GI tract	Smoking / alcohol / drug use	Lower GI tract	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	15	50	19	1	1	Attention deficit-hyperactivity disorder | Feces	Attention deficit-hyperactivity disorder	Feces	5	115	True	False	NA	Glaucoma | Oral cavity / dental	0.133974596216
-individual_conditions_direction_contrast	Individual conditions	111	4	133	2	2	Stroke | Feces	Stroke	Feces	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
-individual_conditions_direction_contrast	Individual conditions	9	26	11	3	3	Anxiety disorder | Feces	Anxiety disorder	Feces	6	118	True	False	NA	Diet | Feces	0.0253205655191
-individual_conditions_direction_contrast	Individual conditions	51	43	59	4	4	Diet | Feces	Diet	Feces	5	105	True	False	NA	Antimicrobial agent | Feces	0
-individual_conditions_direction_contrast	Individual conditions	8	59	10	5	5	Antimicrobial agent | Feces	Antimicrobial agent	Feces	5	115	True	False	NA	Diet | Feces	0
-individual_conditions_direction_contrast	Individual conditions	0	23	2	6	6	Acute lymphoblastic leukemia | Feces	Acute lymphoblastic leukemia	Feces	6	118	True	False	NA	Human papilloma virus infection | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	74	107	87	7	7	Human papilloma virus infection | Oral cavity / dental	Human papilloma virus infection	Oral cavity / dental	4	108	True	False	NA	Acute lymphoblastic leukemia | Feces	0
-individual_conditions_direction_contrast	Individual conditions	22	6	28	8	8	COVID-19 | Feces	COVID-19	Feces	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
-individual_conditions_direction_contrast	Individual conditions	4	127	6	9	9	Age-related macular degeneration | Upper airway / nasal	Age-related macular degeneration	Upper airway / nasal	3	85	True	False	NA	Air pollution | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	6	131	8	10	10	Air pollution | Upper airway / nasal	Air pollution	Upper airway / nasal	4	97	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	84	49	100	11	11	Multiple myeloma | Feces	Multiple myeloma	Feces	5	115	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	67	99	76	12	12	Glaucoma | Ocular / eye	Glaucoma	Ocular / eye	6	118	True	False	NA	Cesarean section | Feces	0.0253205655191
-individual_conditions_direction_contrast	Individual conditions	29	9	35	13	13	Cesarean section | Feces	Cesarean section	Feces	5	115	True	False	NA	Response to allogeneic hematopoietic stem cell transplant | Feces	0
-individual_conditions_direction_contrast	Individual conditions	100	18	119	14	14	Response to allogeneic hematopoietic stem cell transplant | Feces	Response to allogeneic hematopoietic stem cell transplant	Feces	6	118	True	False	NA	Cesarean section | Feces	0
-individual_conditions_direction_contrast	Individual conditions	104	53	125	15	15	Rheumatoid arthritis | Feces	Rheumatoid arthritis	Feces	5	115	True	False	NA	Cesarean section | Feces	0
-individual_conditions_direction_contrast	Individual conditions	97	10	114	16	16	Population | Feces	Population	Feces	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
-individual_conditions_direction_contrast	Individual conditions	103	16	124	17	17	Response to transplant | Feces	Response to transplant	Feces	5	115	True	False	NA	Dry eye syndrome | Ocular / eye	1.11022302463e-16
-individual_conditions_direction_contrast	Individual conditions	116	32	139	18	18	Unipolar depression | Feces	Unipolar depression	Feces	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
-individual_conditions_direction_contrast	Individual conditions	3	60	5	19	19	Age-related macular degeneration | Feces	Age-related macular degeneration	Feces	5	115	True	False	NA	Esophageal cancer | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	57	115	66	20	20	Esophageal cancer | Oral cavity / dental	Esophageal cancer	Oral cavity / dental	3	85	True	False	NA	Age-related macular degeneration | Feces	0
-individual_conditions_direction_contrast	Individual conditions	52	98	60	21	21	Dry eye syndrome | Ocular / eye	Dry eye syndrome	Ocular / eye	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
-individual_conditions_direction_contrast	Individual conditions	64	126	73	22	22	Gastric cancer | Stomach / esophagus	Gastric cancer	Stomach / esophagus	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
-individual_conditions_direction_contrast	Individual conditions	59	15	68	23	23	Ethnic group | Feces	Ethnic group	Feces	6	118	True	False	NA	Gastric cancer | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	91	51	108	24	24	Pancreatic carcinoma | Feces	Pancreatic carcinoma	Feces	5	115	True	False	NA	Clinical treatment | Feces	0
-individual_conditions_direction_contrast	Individual conditions	45	93	52	25	25	Crohn's disease | Lower GI tract	Crohn's disease	Lower GI tract	3	66	True	False	NA	Atopic eczema | Feces	0
-individual_conditions_direction_contrast	Individual conditions	78	29	93	26	26	Ischemic stroke | Feces	Ischemic stroke	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	44	30	51	27	27	Crohn's disease | Feces	Crohn's disease	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	17	42	22	28	28	Autoimmune disease | Feces	Autoimmune disease	Feces	6	95	True	False	NA	Diabetes mellitus | Feces	0
-individual_conditions_direction_contrast	Individual conditions	48	73	56	29	29	Diabetes mellitus | Feces	Diabetes mellitus	Feces	3	66	True	False	NA	Autoimmune disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	80	17	95	30	30	Lung cancer | Feces	Lung cancer	Feces	4	99	True	False	NA	Colorectal carcinoma | Feces	0
-individual_conditions_direction_contrast	Individual conditions	42	13	49	31	31	Colorectal carcinoma | Feces	Colorectal carcinoma	Feces	6	118	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	55	136	64	32	32	Endometriosis | Vaginal / reproductive	Endometriosis	Vaginal / reproductive	5	114	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	77	20	92	33	33	Irritable bowel syndrome | Feces	Irritable bowel syndrome	Feces	6	118	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	50	45	58	34	34	Diet measurement | Feces	Diet measurement	Feces	5	115	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	117	132	140	35	35	Urinary tract infection | Urinary tract	Urinary tract infection	Urinary tract	4	104	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	93	102	110	36	36	Parkinson's disease | Oral cavity / dental	Parkinson's disease	Oral cavity / dental	3	91	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	92	3	109	37	37	Parkinson's disease | Feces	Parkinson's disease	Feces	6	118	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	47	77	55	38	38	Depressive disorder | Feces	Depressive disorder	Feces	3	91	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	7	61	9	39	39	Alzheimer's disease | Feces	Alzheimer's disease	Feces	5	114	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	2	125	4	40	40	Age | Skin	Age	Skin	3	91	True	False	NA	Alzheimer's disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	95	111	112	41	41	Periodontitis | Oral cavity / dental	Periodontitis	Oral cavity / dental	4	108	True	False	NA	Age | Skin	0
-individual_conditions_direction_contrast	Individual conditions	115	40	137	42	42	Ulcerative colitis | Feces	Ulcerative colitis	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	101	75	122	43	43	Response to diet | Feces	Response to diet	Feces	3	86	True	False	NA	Age | Feces	0
-individual_conditions_direction_contrast	Individual conditions	56	21	65	44	44	Epilepsy | Feces	Epilepsy	Feces	6	118	True	False	NA	Chronic kidney disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	33	28	39	45	45	Chronic kidney disease | Feces	Chronic kidney disease	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	69	47	78	46	46	Graft versus host disease | Feces	Graft versus host disease	Feces	5	110	True	False	NA	Air pollution | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	110	101	132	47	47	Squamous cell carcinoma | Oral cavity / dental	Squamous cell carcinoma	Oral cavity / dental	4	97	True	False	NA	Aging | Feces	0
-individual_conditions_direction_contrast	Individual conditions	62	44	71	48	48	Gastric cancer | Feces	Gastric cancer	Feces	5	110	True	False	NA	Air pollution | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	14	124	18	49	49	Atopic eczema | Skin	Atopic eczema	Skin	4	108	True	False	NA	Aging | Feces	0
-individual_conditions_direction_contrast	Individual conditions	5	8	7	50	50	Aging | Feces	Aging	Feces	5	110	True	False	NA	Air pollution | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	96	34	113	51	51	Polycystic ovary syndrome | Feces	Polycystic ovary syndrome	Feces	6	118	True	False	NA	Biliary atresia | Feces	0
-individual_conditions_direction_contrast	Individual conditions	16	14	21	52	52	Autism | Feces	Autism	Feces	6	118	True	False	NA	Biliary atresia | Feces	0
-individual_conditions_direction_contrast	Individual conditions	98	72	115	53	53	Premature birth | Feces	Premature birth	Feces	3	70	True	False	NA	Autism | Feces	0
-individual_conditions_direction_contrast	Individual conditions	1	33	3	54	54	Age | Feces	Age	Feces	6	118	True	False	NA	Chronic fatigue syndrome | Feces	0
-individual_conditions_direction_contrast	Individual conditions	31	76	37	55	55	Chronic fatigue syndrome | Feces	Chronic fatigue syndrome	Feces	3	67	True	False	NA	Age | Feces	0
-individual_conditions_direction_contrast	Individual conditions	89	105	106	56	56	Oral squamous cell carcinoma | Oral cavity / dental	Oral squamous cell carcinoma	Oral cavity / dental	5	115	True	False	NA	Asthma | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	112	39	134	57	57	Type I diabetes mellitus | Feces	Type I diabetes mellitus	Feces	6	118	True	False	NA	Oral squamous cell carcinoma | Oral cavity / dental	0.105572809
-individual_conditions_direction_contrast	Individual conditions	19	46	24	58	58	Bipolar disorder | Feces	Bipolar disorder	Feces	5	115	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	43	25	50	59	59	Constipation | Feces	Constipation	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	21	58	27	60	60	Breast cancer | Feces	Breast cancer	Feces	5	115	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	58	108	67	61	61	Esophageal squamous cell carcinoma | Oral cavity / dental	Esophageal squamous cell carcinoma	Oral cavity / dental	4	108	True	False	NA	Bipolar disorder | Feces	0
-individual_conditions_direction_contrast	Individual conditions	20	139	25	62	62	Birth measurement | Vaginal / reproductive	Birth measurement	Vaginal / reproductive	3	91	True	False	NA	Bipolar disorder | Feces	0
-individual_conditions_direction_contrast	Individual conditions	39	7	45	63	63	Colorectal cancer | Feces	Colorectal cancer	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	90	135	107	64	64	Ovarian cancer | Vaginal / reproductive	Ovarian cancer	Vaginal / reproductive	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	49	12	57	65	65	Diarrhea | Feces	Diarrhea	Feces	6	117	True	False	NA	Diabetes mellitus | Feces	0
-individual_conditions_direction_contrast	Individual conditions	66	113	75	66	66	Gingivitis | Oral cavity / dental	Gingivitis	Oral cavity / dental	3	91	True	False	NA	Diarrhea | Feces	0
-individual_conditions_direction_contrast	Individual conditions	109	31	130	67	67	Socioeconomic status | Feces	Socioeconomic status	Feces	6	118	True	False	NA	Biliary atresia | Feces	0
-individual_conditions_direction_contrast	Individual conditions	60	36	69	68	68	Food allergy | Feces	Food allergy	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	73	65	84	69	69	Health study participation | Feces	Health study participation	Feces	4	108	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	32	116	38	70	70	Chronic hepatitis B virus infection | Oral cavity / dental	Chronic hepatitis B virus infection	Oral cavity / dental	3	63	True	False	NA	Alzheimer's disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	85	69	101	71	71	Multiple sclerosis | Feces	Multiple sclerosis	Feces	4	102	True	False	NA	Alzheimer's disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	71	90	80	72	72	HIV infection | Lower GI tract	HIV infection	Lower GI tract	4	83	True	False	NA	Breast cancer | Feces	0
-individual_conditions_direction_contrast	Individual conditions	70	11	79	73	73	HIV infection | Feces	HIV infection	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	81	57	96	74	74	Major depressive disorder | Feces	Major depressive disorder	Feces	5	115	True	False	NA	Glaucoma | Oral cavity / dental	0.133974596216
-individual_conditions_direction_contrast	Individual conditions	18	78	23	75	75	Biliary atresia | Feces	Biliary atresia	Feces	3	58	True	False	NA	Autism | Feces	0
-individual_conditions_direction_contrast	Individual conditions	27	134	33	76	76	Cervical glandular intraepithelial neoplasia | Vaginal / reproductive	Cervical glandular intraepithelial neoplasia	Vaginal / reproductive	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
-individual_conditions_direction_contrast	Individual conditions	79	63	94	77	77	Lifestyle measurement | Feces	Lifestyle measurement	Feces	5	102	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	118	64	141	78	78	Waist circumference | Feces	Waist circumference	Feces	4	83	True	False	NA	Eczema | Feces	0
-individual_conditions_direction_contrast	Individual conditions	53	52	61	79	79	Eczema | Feces	Eczema	Feces	5	115	True	False	NA	Human papilloma virus infection | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	30	35	36	80	80	Chronic constipation | Feces	Chronic constipation	Feces	6	118	True	False	NA	Milk allergic reaction | Feces	0.0513167019495
-individual_conditions_direction_contrast	Individual conditions	10	41	13	81	81	Asthma | Feces	Asthma	Feces	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
-individual_conditions_direction_contrast	Individual conditions	12	2	16	82	82	Atopic asthma | Bronchial / tracheal	Atopic asthma	Bronchial / tracheal	3	60	True	False	NA	Asthma | Feces	0
-individual_conditions_direction_contrast	Individual conditions	41	100	48	83	83	Colorectal cancer | Oral cavity / dental	Colorectal cancer	Oral cavity / dental	6	118	True	False	NA	Waist circumference | Feces	0.0513167019495
-individual_conditions_direction_contrast	Individual conditions	107	104	128	84	84	Smoking behavior | Oral cavity / dental	Smoking behavior	Oral cavity / dental	5	114	True	False	NA	Clinical treatment | Feces	0
-individual_conditions_direction_contrast	Individual conditions	108	103	129	85	85	Smoking status measurement | Oral cavity / dental	Smoking status measurement	Oral cavity / dental	6	118	True	False	NA	Clinical treatment | Feces	0
-individual_conditions_direction_contrast	Individual conditions	35	68	41	86	86	Clinical treatment | Feces	Clinical treatment	Feces	4	108	True	False	NA	Cognitive impairment | Feces	0
-individual_conditions_direction_contrast	Individual conditions	87	19	103	87	87	Obesity | Feces	Obesity	Feces	6	118	True	False	NA	Clinical treatment | Feces	0
-individual_conditions_direction_contrast	Individual conditions	36	66	42	88	88	Cognitive impairment | Feces	Cognitive impairment	Feces	4	108	True	False	NA	Clinical treatment | Feces	0
-individual_conditions_direction_contrast	Individual conditions	54	38	63	89	89	Endometriosis | Feces	Endometriosis	Feces	6	118	True	False	NA	Glaucoma | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	105	114	126	90	90	Rheumatoid arthritis | Oral cavity / dental	Rheumatoid arthritis	Oral cavity / dental	3	86	True	False	NA	Atopic eczema | Feces	0
-individual_conditions_direction_contrast	Individual conditions	76	5	89	91	91	Hypertension | Feces	Hypertension	Feces	6	118	True	False	NA	Colorectal adenoma | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	13	27	17	92	92	Atopic eczema | Feces	Atopic eczema	Feces	6	118	True	False	NA	Colorectal adenoma | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	38	92	44	93	93	Colorectal adenoma | Lower GI tract	Colorectal adenoma	Lower GI tract	4	108	True	False	NA	Atopic eczema | Feces	0
-individual_conditions_direction_contrast	Individual conditions	99	56	116	94	94	Psoriasis | Feces	Psoriasis	Feces	5	115	True	False	NA	Colorectal adenoma | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	94	129	111	95	95	Parkinson's disease | Upper airway / nasal	Parkinson's disease	Upper airway / nasal	5	114	True	False	NA	Colorectal adenoma | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	82	137	98	96	96	Microbiome | Vaginal / reproductive	Microbiome	Vaginal / reproductive	4	97	True	False	NA	Colorectal adenoma | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	63	112	72	97	97	Gastric cancer | Oral cavity / dental	Gastric cancer	Oral cavity / dental	4	108	True	False	NA	Delivery method | Feces	0
-individual_conditions_direction_contrast	Individual conditions	75	133	88	98	98	Human papilloma virus infection | Vaginal / reproductive	Human papilloma virus infection	Vaginal / reproductive	6	118	True	False	NA	Gastric cancer | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	88	109	105	99	99	Oral mucositis | Oral cavity / dental	Oral mucositis	Oral cavity / dental	4	108	True	False	NA	Delivery method | Feces	0
-individual_conditions_direction_contrast	Individual conditions	46	48	53	100	100	Delivery method | Feces	Delivery method	Feces	5	105	True	False	NA	Chronic hepatitis B virus infection | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	83	71	99	101	101	Milk allergic reaction | Feces	Milk allergic reaction	Feces	4	99	True	False	NA	COVID-19 | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	28	1	34	102	102	Cesarean section | Birth-associated samples	Cesarean section	Birth-associated samples	5	114	True	False	NA	Milk allergic reaction | Feces	0
-individual_conditions_direction_contrast	Individual conditions	113	37	135	103	103	Type II diabetes mellitus | Feces	Type II diabetes mellitus	Feces	6	118	True	False	NA	Non-alcoholic fatty liver disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	86	67	102	104	104	Non-alcoholic fatty liver disease | Feces	Non-alcoholic fatty liver disease	Feces	4	97	True	False	NA	Asthma | Feces	0
-individual_conditions_direction_contrast	Individual conditions	40	89	47	105	105	Colorectal cancer | Lower GI tract	Colorectal cancer	Lower GI tract	6	118	True	False	NA	Non-alcoholic fatty liver disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	68	117	77	106	106	Glaucoma | Oral cavity / dental	Glaucoma	Oral cavity / dental	3	91	True	False	NA	COVID-19 | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	23	91	29	107	107	COVID-19 | Lower GI tract	COVID-19	Lower GI tract	4	108	True	False	NA	Glaucoma | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	24	128	30	108	108	COVID-19 | Upper airway / nasal	COVID-19	Upper airway / nasal	6	118	True	False	NA	COVID-19 | Lower GI tract	0.105572809
-individual_conditions_direction_contrast	Individual conditions	106	24	127	109	109	Schizophrenia | Feces	Schizophrenia	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
-individual_conditions_direction_contrast	Individual conditions	114	106	136	110	110	Type II diabetes mellitus | Oral cavity / dental	Type II diabetes mellitus	Oral cavity / dental	4	100	True	False	NA	Cervical cancer | Feces	0
-individual_conditions_direction_contrast	Individual conditions	25	70	31	111	111	Cervical cancer | Feces	Cervical cancer	Feces	4	108	True	False	NA	Gastric adenocarcinoma | Feces	0
-individual_conditions_direction_contrast	Individual conditions	61	62	70	112	112	Gastric adenocarcinoma | Feces	Gastric adenocarcinoma	Feces	5	114	True	False	NA	Cervical cancer | Feces	0
-individual_conditions_direction_contrast	Individual conditions	65	22	74	113	113	Gestational diabetes | Feces	Gestational diabetes	Feces	6	118	True	False	NA	Non-alcoholic fatty liver disease | Feces	0
-individual_conditions_direction_contrast	Individual conditions	34	95	40	114	114	Chronic obstructive pulmonary disease | Lower airway / lung	Chronic obstructive pulmonary disease	Lower airway / lung	5	114	True	False	NA	Esophageal cancer | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	72	110	83	115	115	Head and neck squamous cell carcinoma | Oral cavity / dental	Head and neck squamous cell carcinoma	Oral cavity / dental	4	108	True	False	NA	Cervical cancer | Vaginal / reproductive	0
-individual_conditions_direction_contrast	Individual conditions	26	138	32	116	116	Cervical cancer | Vaginal / reproductive	Cervical cancer	Vaginal / reproductive	4	97	True	False	NA	Head and neck squamous cell carcinoma | Oral cavity / dental	0
-individual_conditions_direction_contrast	Individual conditions	102	55	123	117	117	Response to immunochemotherapy | Feces	Response to immunochemotherapy	Feces	5	110	True	False	NA	Asthma | Upper airway / nasal	0
-individual_conditions_direction_contrast	Individual conditions	11	130	15	118	118	Asthma | Upper airway / nasal	Asthma	Upper airway / nasal	4	100	True	False	NA	Colorectal adenoma | Feces	0
-individual_conditions_direction_contrast	Individual conditions	37	54	43	119	119	Colorectal adenoma | Feces	Colorectal adenoma	Feces	5	114	True	False	NA	Asthma | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	18	78	23	1	1	Biliary atresia | Feces	Biliary atresia	Feces	3	58	True	False	NA	Autism | Feces	0
+individual_conditions_direction_contrast	Individual conditions	27	133	33	2	2	Cervical glandular intraepithelial neoplasia | Vaginal / reproductive	Cervical glandular intraepithelial neoplasia	Vaginal / reproductive	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
+individual_conditions_direction_contrast	Individual conditions	79	63	93	3	3	Lifestyle measurement | Feces	Lifestyle measurement	Feces	5	102	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	118	64	140	4	4	Waist circumference | Feces	Waist circumference	Feces	4	83	True	False	NA	Eczema | Feces	0
+individual_conditions_direction_contrast	Individual conditions	53	52	61	5	5	Eczema | Feces	Eczema	Feces	5	115	True	False	NA	Human papilloma virus infection | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	30	35	36	6	6	Chronic constipation | Feces	Chronic constipation	Feces	6	118	True	False	NA	Milk allergic reaction | Feces	0.0513167019495
+individual_conditions_direction_contrast	Individual conditions	10	41	13	7	7	Asthma | Feces	Asthma	Feces	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
+individual_conditions_direction_contrast	Individual conditions	12	2	16	8	8	Atopic asthma | Bronchial / tracheal	Atopic asthma	Bronchial / tracheal	3	60	True	False	NA	Asthma | Feces	0
+individual_conditions_direction_contrast	Individual conditions	41	99	48	9	9	Colorectal cancer | Oral cavity / dental	Colorectal cancer	Oral cavity / dental	6	118	True	False	NA	Waist circumference | Feces	0.0513167019495
+individual_conditions_direction_contrast	Individual conditions	107	103	127	10	10	Smoking behavior | Oral cavity / dental	Smoking behavior	Oral cavity / dental	5	113	True	False	NA	Clinical treatment | Feces	0
+individual_conditions_direction_contrast	Individual conditions	108	102	128	11	11	Smoking status measurement | Oral cavity / dental	Smoking status measurement	Oral cavity / dental	6	118	True	False	NA	Clinical treatment | Feces	0
+individual_conditions_direction_contrast	Individual conditions	35	68	41	12	12	Clinical treatment | Feces	Clinical treatment	Feces	4	108	True	False	NA	Cognitive impairment | Feces	0
+individual_conditions_direction_contrast	Individual conditions	87	19	102	13	13	Obesity | Feces	Obesity	Feces	6	118	True	False	NA	Clinical treatment | Feces	0
+individual_conditions_direction_contrast	Individual conditions	36	66	42	14	14	Cognitive impairment | Feces	Cognitive impairment	Feces	4	108	True	False	NA	Clinical treatment | Feces	0
+individual_conditions_direction_contrast	Individual conditions	54	38	63	15	15	Endometriosis | Feces	Endometriosis	Feces	6	118	True	False	NA	Glaucoma | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	105	113	125	16	16	Rheumatoid arthritis | Oral cavity / dental	Rheumatoid arthritis	Oral cavity / dental	3	86	True	False	NA	Atopic eczema | Feces	0
+individual_conditions_direction_contrast	Individual conditions	76	5	88	17	17	Hypertension | Feces	Hypertension	Feces	6	118	True	False	NA	Colorectal adenoma | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	13	27	17	18	18	Atopic eczema | Feces	Atopic eczema	Feces	6	118	True	False	NA	Colorectal adenoma | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	38	91	44	19	19	Colorectal adenoma | Lower GI tract	Colorectal adenoma	Lower GI tract	4	108	True	False	NA	Atopic eczema | Feces	0
+individual_conditions_direction_contrast	Individual conditions	99	56	115	20	20	Psoriasis | Feces	Psoriasis	Feces	5	115	True	False	NA	Colorectal adenoma | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	94	128	110	21	21	Parkinson's disease | Upper airway / nasal	Parkinson's disease	Upper airway / nasal	5	113	True	False	NA	Colorectal adenoma | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	82	136	97	22	22	Microbiome | Vaginal / reproductive	Microbiome	Vaginal / reproductive	4	97	True	False	NA	Colorectal adenoma | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	63	111	72	23	23	Gastric cancer | Oral cavity / dental	Gastric cancer	Oral cavity / dental	4	108	True	False	NA	Delivery method | Feces	0
+individual_conditions_direction_contrast	Individual conditions	75	132	87	24	24	Human papilloma virus infection | Vaginal / reproductive	Human papilloma virus infection	Vaginal / reproductive	6	118	True	False	NA	Gastric cancer | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	88	108	104	25	25	Oral mucositis | Oral cavity / dental	Oral mucositis	Oral cavity / dental	4	108	True	False	NA	Delivery method | Feces	0
+individual_conditions_direction_contrast	Individual conditions	46	48	53	26	26	Delivery method | Feces	Delivery method	Feces	5	105	True	False	NA	Chronic hepatitis B virus infection | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	83	71	98	27	27	Milk allergic reaction | Feces	Milk allergic reaction	Feces	4	99	True	False	NA	COVID-19 | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	28	1	34	28	28	Cesarean section | Birth-associated samples	Cesarean section	Birth-associated samples	5	113	True	False	NA	Milk allergic reaction | Feces	0
+individual_conditions_direction_contrast	Individual conditions	113	37	134	29	29	Type II diabetes mellitus | Feces	Type II diabetes mellitus	Feces	6	118	True	False	NA	Non-alcoholic fatty liver disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	86	67	101	30	30	Non-alcoholic fatty liver disease | Feces	Non-alcoholic fatty liver disease	Feces	4	97	True	False	NA	Asthma | Feces	0
+individual_conditions_direction_contrast	Individual conditions	40	88	47	31	31	Colorectal cancer | Lower GI tract	Colorectal cancer	Lower GI tract	6	118	True	False	NA	Non-alcoholic fatty liver disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	68	116	77	32	32	Glaucoma | Oral cavity / dental	Glaucoma	Oral cavity / dental	3	91	True	False	NA	COVID-19 | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	23	90	29	33	33	COVID-19 | Lower GI tract	COVID-19	Lower GI tract	4	108	True	False	NA	Glaucoma | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	24	127	30	34	34	COVID-19 | Upper airway / nasal	COVID-19	Upper airway / nasal	6	118	True	False	NA	COVID-19 | Lower GI tract	0.105572809
+individual_conditions_direction_contrast	Individual conditions	106	24	126	35	35	Schizophrenia | Feces	Schizophrenia	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	114	105	135	36	36	Type II diabetes mellitus | Oral cavity / dental	Type II diabetes mellitus	Oral cavity / dental	4	100	True	False	NA	Cervical cancer | Feces	0
+individual_conditions_direction_contrast	Individual conditions	25	70	31	37	37	Cervical cancer | Feces	Cervical cancer	Feces	4	108	True	False	NA	Gastric adenocarcinoma | Feces	0
+individual_conditions_direction_contrast	Individual conditions	61	62	70	38	38	Gastric adenocarcinoma | Feces	Gastric adenocarcinoma	Feces	5	113	True	False	NA	Cervical cancer | Feces	0
+individual_conditions_direction_contrast	Individual conditions	65	22	74	39	39	Gestational diabetes | Feces	Gestational diabetes	Feces	6	118	True	False	NA	Non-alcoholic fatty liver disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	34	94	40	40	40	Chronic obstructive pulmonary disease | Lower airway / lung	Chronic obstructive pulmonary disease	Lower airway / lung	5	113	True	False	NA	Esophageal cancer | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	72	109	83	41	41	Head and neck squamous cell carcinoma | Oral cavity / dental	Head and neck squamous cell carcinoma	Oral cavity / dental	4	108	True	False	NA	Cervical cancer | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	26	137	32	42	42	Cervical cancer | Vaginal / reproductive	Cervical cancer	Vaginal / reproductive	4	97	True	False	NA	Head and neck squamous cell carcinoma | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	102	55	122	43	43	Response to immunochemotherapy | Feces	Response to immunochemotherapy	Feces	5	110	True	False	NA	Asthma | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	11	129	15	44	44	Asthma | Upper airway / nasal	Asthma	Upper airway / nasal	4	100	True	False	NA	Colorectal adenoma | Feces	0
+individual_conditions_direction_contrast	Individual conditions	37	54	43	45	45	Colorectal adenoma | Feces	Colorectal adenoma	Feces	5	113	True	False	NA	Asthma | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	81	57	95	46	46	Major depressive disorder | Feces	Major depressive disorder	Feces	5	115	True	False	NA	Glaucoma | Oral cavity / dental	0.133974596216
+individual_conditions_direction_contrast	Individual conditions	85	69	100	47	47	Multiple sclerosis | Feces	Multiple sclerosis	Feces	4	101	True	False	NA	Alzheimer's disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	32	115	38	48	48	Chronic hepatitis B virus infection | Oral cavity / dental	Chronic hepatitis B virus infection	Oral cavity / dental	3	62	True	False	NA	Alzheimer's disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	70	12	79	49	49	HIV infection | Feces	HIV infection	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	73	65	84	50	50	Health study participation | Feces	Health study participation	Feces	4	108	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	60	36	69	51	51	Food allergy | Feces	Food allergy	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	109	31	129	52	52	Socioeconomic status | Feces	Socioeconomic status	Feces	6	118	True	False	NA	Biliary atresia | Feces	0
+individual_conditions_direction_contrast	Individual conditions	66	112	75	53	53	Gingivitis | Oral cavity / dental	Gingivitis	Oral cavity / dental	3	91	True	False	NA	Diarrhea | Feces	0
+individual_conditions_direction_contrast	Individual conditions	49	11	57	54	54	Diarrhea | Feces	Diarrhea	Feces	6	117	True	False	NA	Diabetes mellitus | Feces	0
+individual_conditions_direction_contrast	Individual conditions	90	134	106	55	55	Ovarian cancer | Vaginal / reproductive	Ovarian cancer	Vaginal / reproductive	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	39	7	45	56	56	Colorectal cancer | Feces	Colorectal cancer	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	20	138	25	57	57	Birth measurement | Vaginal / reproductive	Birth measurement	Vaginal / reproductive	3	91	True	False	NA	Bipolar disorder | Feces	0
+individual_conditions_direction_contrast	Individual conditions	58	107	67	58	58	Esophageal squamous cell carcinoma | Oral cavity / dental	Esophageal squamous cell carcinoma	Oral cavity / dental	4	108	True	False	NA	Bipolar disorder | Feces	0
+individual_conditions_direction_contrast	Individual conditions	21	58	27	59	59	Breast cancer | Feces	Breast cancer	Feces	5	115	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	43	25	50	60	60	Constipation | Feces	Constipation	Feces	6	118	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	19	46	24	61	61	Bipolar disorder | Feces	Bipolar disorder	Feces	5	115	True	False	NA	Birth measurement | Vaginal / reproductive	0
+individual_conditions_direction_contrast	Individual conditions	112	39	133	62	62	Type I diabetes mellitus | Feces	Type I diabetes mellitus	Feces	6	118	True	False	NA	Oral squamous cell carcinoma | Oral cavity / dental	0.105572809
+individual_conditions_direction_contrast	Individual conditions	89	104	105	63	63	Oral squamous cell carcinoma | Oral cavity / dental	Oral squamous cell carcinoma	Oral cavity / dental	5	115	True	False	NA	Asthma | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	31	76	37	64	64	Chronic fatigue syndrome | Feces	Chronic fatigue syndrome	Feces	3	67	True	False	NA	Age | Feces	0
+individual_conditions_direction_contrast	Individual conditions	1	33	3	65	65	Age | Feces	Age	Feces	6	118	True	False	NA	Chronic fatigue syndrome | Feces	0
+individual_conditions_direction_contrast	Individual conditions	101	75	121	66	66	Response to diet | Feces	Response to diet	Feces	3	86	True	False	NA	Age | Feces	0
+individual_conditions_direction_contrast	Individual conditions	96	34	112	67	67	Polycystic ovary syndrome | Feces	Polycystic ovary syndrome	Feces	6	118	True	False	NA	Biliary atresia | Feces	0
+individual_conditions_direction_contrast	Individual conditions	71	89	80	68	68	HIV infection | Lower GI tract	HIV infection	Lower GI tract	4	72	True	False	NA	Premature birth | Feces	0
+individual_conditions_direction_contrast	Individual conditions	98	72	114	69	69	Premature birth | Feces	Premature birth	Feces	3	70	True	False	NA	Autism | Feces	0
+individual_conditions_direction_contrast	Individual conditions	16	14	21	70	70	Autism | Feces	Autism	Feces	6	118	True	False	NA	Biliary atresia | Feces	0
+individual_conditions_direction_contrast	Individual conditions	33	28	39	71	71	Chronic kidney disease | Feces	Chronic kidney disease	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	56	21	65	72	72	Epilepsy | Feces	Epilepsy	Feces	6	118	True	False	NA	Chronic kidney disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	80	17	94	73	73	Lung cancer | Feces	Lung cancer	Feces	4	99	True	False	NA	Colorectal carcinoma | Feces	0
+individual_conditions_direction_contrast	Individual conditions	69	47	78	74	74	Graft versus host disease | Feces	Graft versus host disease	Feces	5	110	True	False	NA	Air pollution | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	5	8	7	75	75	Aging | Feces	Aging	Feces	5	110	True	False	NA	Air pollution | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	14	123	18	76	76	Atopic eczema | Skin	Atopic eczema	Skin	4	108	True	False	NA	Aging | Feces	0
+individual_conditions_direction_contrast	Individual conditions	62	44	71	77	77	Gastric cancer | Feces	Gastric cancer	Feces	5	110	True	False	NA	Air pollution | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	110	100	131	78	78	Squamous cell carcinoma | Oral cavity / dental	Squamous cell carcinoma	Oral cavity / dental	4	97	True	False	NA	Aging | Feces	0
+individual_conditions_direction_contrast	Individual conditions	50	45	58	79	79	Diet measurement | Feces	Diet measurement	Feces	5	115	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	117	131	139	80	80	Urinary tract infection | Urinary tract	Urinary tract infection	Urinary tract	4	103	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	95	110	111	81	81	Periodontitis | Oral cavity / dental	Periodontitis	Oral cavity / dental	4	108	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	92	3	108	82	82	Parkinson's disease | Feces	Parkinson's disease	Feces	6	118	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	47	77	55	83	83	Depressive disorder | Feces	Depressive disorder	Feces	3	91	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	7	61	9	84	84	Alzheimer's disease | Feces	Alzheimer's disease	Feces	5	113	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	2	124	4	85	85	Age | Skin	Age	Skin	3	91	True	False	NA	Alzheimer's disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	77	20	91	86	86	Irritable bowel syndrome | Feces	Irritable bowel syndrome	Feces	6	118	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	93	101	109	87	87	Parkinson's disease | Oral cavity / dental	Parkinson's disease	Oral cavity / dental	3	91	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	55	135	64	88	88	Endometriosis | Vaginal / reproductive	Endometriosis	Vaginal / reproductive	5	113	True	False	NA	Age | Skin	0
+individual_conditions_direction_contrast	Individual conditions	91	51	107	89	89	Pancreatic carcinoma | Feces	Pancreatic carcinoma	Feces	5	115	True	False	NA	Clinical treatment | Feces	0
+individual_conditions_direction_contrast	Individual conditions	45	92	52	90	90	Crohn's disease | Lower GI tract	Crohn's disease	Lower GI tract	3	66	True	False	NA	Atopic eczema | Feces	0
+individual_conditions_direction_contrast	Individual conditions	78	29	92	91	91	Ischemic stroke | Feces	Ischemic stroke	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	44	30	51	92	92	Crohn's disease | Feces	Crohn's disease	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	115	40	136	93	93	Ulcerative colitis | Feces	Ulcerative colitis	Feces	6	118	True	False	NA	Crohn's disease | Lower GI tract	0
+individual_conditions_direction_contrast	Individual conditions	42	13	49	94	94	Colorectal carcinoma | Feces	Colorectal carcinoma	Feces	6	118	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	48	73	56	95	95	Diabetes mellitus | Feces	Diabetes mellitus	Feces	3	66	True	False	NA	Autoimmune disease | Feces	0
+individual_conditions_direction_contrast	Individual conditions	17	42	22	96	96	Autoimmune disease | Feces	Autoimmune disease	Feces	6	95	True	False	NA	Diabetes mellitus | Feces	0
+individual_conditions_direction_contrast	Individual conditions	67	98	76	97	97	Glaucoma | Ocular / eye	Glaucoma	Ocular / eye	6	118	True	False	NA	Cesarean section | Feces	0.0253205655191
+individual_conditions_direction_contrast	Individual conditions	29	9	35	98	98	Cesarean section | Feces	Cesarean section	Feces	5	115	True	False	NA	Response to allogeneic hematopoietic stem cell transplant | Feces	0
+individual_conditions_direction_contrast	Individual conditions	100	18	118	99	99	Response to allogeneic hematopoietic stem cell transplant | Feces	Response to allogeneic hematopoietic stem cell transplant	Feces	6	118	True	False	NA	Cesarean section | Feces	0
+individual_conditions_direction_contrast	Individual conditions	104	53	124	100	100	Rheumatoid arthritis | Feces	Rheumatoid arthritis	Feces	5	115	True	False	NA	Cesarean section | Feces	0
+individual_conditions_direction_contrast	Individual conditions	97	10	113	101	101	Population | Feces	Population	Feces	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
+individual_conditions_direction_contrast	Individual conditions	103	16	123	102	102	Response to transplant | Feces	Response to transplant	Feces	5	115	True	False	NA	Dry eye syndrome | Ocular / eye	1.11022302463e-16
+individual_conditions_direction_contrast	Individual conditions	116	32	138	103	103	Unipolar depression | Feces	Unipolar depression	Feces	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
+individual_conditions_direction_contrast	Individual conditions	3	60	5	104	104	Age-related macular degeneration | Feces	Age-related macular degeneration	Feces	5	115	True	False	NA	Esophageal cancer | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	57	114	66	105	105	Esophageal cancer | Oral cavity / dental	Esophageal cancer	Oral cavity / dental	3	85	True	False	NA	Age-related macular degeneration | Feces	0
+individual_conditions_direction_contrast	Individual conditions	52	97	60	106	106	Dry eye syndrome | Ocular / eye	Dry eye syndrome	Ocular / eye	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
+individual_conditions_direction_contrast	Individual conditions	64	125	73	107	107	Gastric cancer | Stomach / esophagus	Gastric cancer	Stomach / esophagus	6	118	True	False	NA	Response to transplant | Feces	1.11022302463e-16
+individual_conditions_direction_contrast	Individual conditions	59	15	68	108	108	Ethnic group | Feces	Ethnic group	Feces	6	118	True	False	NA	Gastric cancer | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	84	49	99	109	109	Multiple myeloma | Feces	Multiple myeloma	Feces	5	115	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	6	130	8	110	110	Air pollution | Upper airway / nasal	Air pollution	Upper airway / nasal	4	97	True	False	NA	Age-related macular degeneration | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	4	126	6	111	111	Age-related macular degeneration | Upper airway / nasal	Age-related macular degeneration	Upper airway / nasal	3	85	True	False	NA	Air pollution | Upper airway / nasal	0
+individual_conditions_direction_contrast	Individual conditions	22	6	28	112	112	COVID-19 | Feces	COVID-19	Feces	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
+individual_conditions_direction_contrast	Individual conditions	74	106	86	113	113	Human papilloma virus infection | Oral cavity / dental	Human papilloma virus infection	Oral cavity / dental	4	108	True	False	NA	Acute lymphoblastic leukemia | Feces	0
+individual_conditions_direction_contrast	Individual conditions	0	23	2	114	114	Acute lymphoblastic leukemia | Feces	Acute lymphoblastic leukemia	Feces	6	118	True	False	NA	Human papilloma virus infection | Oral cavity / dental	0
+individual_conditions_direction_contrast	Individual conditions	8	59	10	115	115	Antimicrobial agent | Feces	Antimicrobial agent	Feces	5	115	True	False	NA	Diet | Feces	0
+individual_conditions_direction_contrast	Individual conditions	51	43	59	116	116	Diet | Feces	Diet	Feces	5	105	True	False	NA	Antimicrobial agent | Feces	0
+individual_conditions_direction_contrast	Individual conditions	9	26	11	117	117	Anxiety disorder | Feces	Anxiety disorder	Feces	6	118	True	False	NA	Diet | Feces	0.0253205655191
+individual_conditions_direction_contrast	Individual conditions	111	4	132	118	118	Stroke | Feces	Stroke	Feces	6	118	True	False	NA	Atopic asthma | Bronchial / tracheal	0
+individual_conditions_direction_contrast	Individual conditions	15	50	19	119	119	Attention deficit-hyperactivity disorder | Feces	Attention deficit-hyperactivity disorder	Feces	5	115	True	False	NA	Glaucoma | Oral cavity / dental	0.133974596216
 individual_conditions_direction_contrast	Individual conditions	NA	85	1	NA	120	Acute graft vs. host disease | Feces	Acute graft vs. host disease	Feces	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	119	12	NA	121	Arthritis | Oral cavity / dental	Arthritis	Oral cavity / dental	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	96	14	NA	122	Asthma | Lower airway / lung	Asthma	Lower airway / lung	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	118	12	NA	121	Arthritis | Oral cavity / dental	Arthritis	Oral cavity / dental	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	95	14	NA	122	Asthma | Lower airway / lung	Asthma	Lower airway / lung	1	0	False	True	no defined Spearman distance to any other row	NA	NA
 individual_conditions_direction_contrast	Individual conditions	NA	84	20	NA	123	Autism spectrum disorder | Feces	Autism spectrum disorder	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
 individual_conditions_direction_contrast	Individual conditions	NA	82	26	NA	124	Body mass index | Feces	Body mass index	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	88	46	NA	125	Colorectal cancer | Intestinal / GI mucosa	Colorectal cancer	Intestinal / GI mucosa	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	121	54	NA	126	Dental caries | Oral cavity / dental	Dental caries	Oral cavity / dental	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	140	62	NA	127	Endometrial cancer | Vaginal / reproductive	Endometrial cancer	Vaginal / reproductive	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	123	81	NA	128	HIV infection | Oral cavity / dental	HIV infection	Oral cavity / dental	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	122	82	NA	129	Head and neck carcinoma | Oral cavity / dental	Head and neck carcinoma	Oral cavity / dental	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	87	46	NA	125	Colorectal cancer | Intestinal / GI mucosa	Colorectal cancer	Intestinal / GI mucosa	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	120	54	NA	126	Dental caries | Oral cavity / dental	Dental caries	Oral cavity / dental	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	139	62	NA	127	Endometrial cancer | Vaginal / reproductive	Endometrial cancer	Vaginal / reproductive	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	122	81	NA	128	HIV infection | Oral cavity / dental	HIV infection	Oral cavity / dental	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	121	82	NA	129	Head and neck carcinoma | Oral cavity / dental	Head and neck carcinoma	Oral cavity / dental	1	0	False	True	no defined Spearman distance to any other row	NA	NA
 individual_conditions_direction_contrast	Individual conditions	NA	83	85	NA	130	Health-related quality of life measurement | Feces	Health-related quality of life measurement	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	87	86	NA	131	Human immunodeficiency virus | Feces	Human immunodeficiency virus	Feces	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	120	90	NA	132	Hypertension | Oral cavity / dental	Hypertension	Oral cavity / dental	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	74	91	NA	133	Inflammatory bowel disease | Feces	Inflammatory bowel disease	Feces	3	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	79	97	NA	134	Metastatic colorectal cancer | Feces	Metastatic colorectal cancer	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	86	104	NA	135	Obsessive-compulsive disorder | Feces	Obsessive-compulsive disorder	Feces	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	118	117	NA	136	Psoriasis | Oral cavity / dental	Psoriasis	Oral cavity / dental	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	97	118	NA	137	Pulmonary non-tuberculous mycobacterial infection | Lower airway / lung	Pulmonary non-tuberculous mycobacterial infection	Lower airway / lung	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	80	120	NA	138	Response to antibiotic | Feces	Response to antibiotic	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	81	121	NA	139	Response to antiviral drug | Feces	Response to antiviral drug	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	141	131	NA	140	Spontaneous preterm birth | Vaginal / reproductive	Spontaneous preterm birth	Vaginal / reproductive	1	0	False	True	no defined Spearman distance to any other row	NA	NA
-individual_conditions_direction_contrast	Individual conditions	NA	94	138	NA	141	Ulcerative colitis | Lower GI tract	Ulcerative colitis	Lower GI tract	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	119	89	NA	131	Hypertension | Oral cavity / dental	Hypertension	Oral cavity / dental	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	74	90	NA	132	Inflammatory bowel disease | Feces	Inflammatory bowel disease	Feces	3	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	79	96	NA	133	Metastatic colorectal cancer | Feces	Metastatic colorectal cancer	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	86	103	NA	134	Obsessive-compulsive disorder | Feces	Obsessive-compulsive disorder	Feces	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	117	116	NA	135	Psoriasis | Oral cavity / dental	Psoriasis	Oral cavity / dental	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	96	117	NA	136	Pulmonary non-tuberculous mycobacterial infection | Lower airway / lung	Pulmonary non-tuberculous mycobacterial infection	Lower airway / lung	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	80	119	NA	137	Response to antibiotic | Feces	Response to antibiotic	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	81	120	NA	138	Response to antiviral drug | Feces	Response to antiviral drug	Feces	2	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	140	130	NA	139	Spontaneous preterm birth | Vaginal / reproductive	Spontaneous preterm birth	Vaginal / reproductive	1	0	False	True	no defined Spearman distance to any other row	NA	NA
+individual_conditions_direction_contrast	Individual conditions	NA	93	137	NA	140	Ulcerative colitis | Lower GI tract	Ulcerative colitis	Lower GI tract	2	0	False	True	no defined Spearman distance to any other row	NA	NA

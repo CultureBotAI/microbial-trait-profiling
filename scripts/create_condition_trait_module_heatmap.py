@@ -23,6 +23,7 @@ from mtp.composition_denominators import (
     retained_trait_counts,
     trait_fractions,
 )
+from mtp.condition_harmonization import condition_strata
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 from mtp.trait_key_policy import display_trait_labels, read_recorded_member_ids
 
@@ -902,6 +903,13 @@ def main() -> None:
 
     group_by = normalize_group_fields(args.group_by)
     experiment_metadata = load_raw_experiment_metadata(args.full_dump_input)
+    # An experiment in no condition stratum has no condition here, so no module holds it.
+    strata = condition_strata(experiment_metadata.reset_index())
+    experiment_metadata["condition"] = (
+        strata.set_index(["study_id", "experiment_id"])["condition"]
+        .reindex(experiment_metadata.index)
+        .fillna("unknown")
+    )
     # A non-default profile input is held to the 16S and shotgun rule too (#742, #754)
     human_experiment_ids = set(
         experiment_metadata.index.get_level_values("experiment_id")[

@@ -22,10 +22,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import pandas as pd
 from scipy.cluster.hierarchy import fcluster, leaves_list, linkage
 from scipy.spatial.distance import pdist
 from scipy.stats import binomtest, spearmanr
 
+from mtp.condition_harmonization import condition_strata
 from mtp.corpus_identity import corpus_identity, summary_lines, write_identity
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.trait_guilds import (
@@ -373,6 +375,22 @@ def build_matrix(
     )
 
 
+def _profile_strata(profiles: Sequence[Profile]) -> list[Profile]:
+    """The profiles that belong to a condition row, under harmonized names (#2605).
+
+    The pooled tests beside the matrix read every profile.
+    """
+    labels = pd.DataFrame(
+        [(i, p.experiment_id, p.condition) for i, p in enumerate(profiles)],
+        columns=["position", "experiment_id", "condition"],
+    )
+    strata = condition_strata(labels)
+    return [
+        replace(profiles[int(i)], condition=str(name))
+        for i, name in zip(strata["position"], strata["condition"], strict=True)
+    ]
+
+
 def build_figure_matrix(
     profiles: Sequence[Profile],
     *,
@@ -401,7 +419,7 @@ def build_figure_matrix(
     population (#811).
     """
     return build_matrix(
-        drop_zero_total_pairs(profiles).profiles,
+        _profile_strata(drop_zero_total_pairs(profiles).profiles),
         max_conditions=max_conditions,
         max_body_sites=max_body_sites,
         min_studies=min_studies,

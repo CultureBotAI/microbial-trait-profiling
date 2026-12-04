@@ -16139,11 +16139,11 @@
             "nodeType": "condition",
             "label": "HIV infection",
             "fullLabel": "HIV infection",
-            "displayLabel": "HIV infection\nlinks=2, traits=1, n=21",
+            "displayLabel": "HIV infection\nlinks=2, traits=1, n=18",
             "links": 2,
             "traits": 1,
-            "n": 21,
-            "s": 12,
+            "n": 18,
+            "s": 11,
             "presetX": 120,
             "presetY": 1008.0
           },
@@ -16497,11 +16497,11 @@
             "traitLabel": "arsenate reduction",
             "color": "#f0c86c",
             "baseColor": "#e69f00",
-            "n": 120,
-            "bg": 465,
+            "n": 118,
+            "bg": 449,
             "s": 77,
             "links": 7,
-            "signal": 1.5873,
+            "signal": 1.5865,
             "presetX": 930,
             "presetY": 223.0
           },
@@ -16720,13 +16720,13 @@
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
-            "color": "#f0c86c",
+            "color": "#f0c668",
             "baseColor": "#e69f00",
-            "n": 8,
+            "n": 7,
             "bg": 56,
-            "s": 6,
+            "s": 5,
             "links": 2,
-            "signal": 1.5826,
+            "signal": 1.6416,
             "presetX": 930,
             "presetY": 663.0
           },
@@ -17566,10 +17566,10 @@
             "nodeType": "body_site",
             "label": "Feces",
             "fullLabel": "Feces",
-            "displayLabel": "Feces\nlinks=44, traits=6, n=881",
+            "displayLabel": "Feces\nlinks=44, traits=6, n=879",
             "links": 44,
             "traits": 6,
-            "n": 881,
+            "n": 879,
             "s": 175,
             "presetX": 1010,
             "presetY": 263.0
@@ -17661,11 +17661,11 @@
             "nodeType": "body_site",
             "label": "Lower GI tract",
             "fullLabel": "Lower GI tract",
-            "displayLabel": "Lower GI tract\nlinks=8, traits=6, n=59",
+            "displayLabel": "Lower GI tract\nlinks=8, traits=6, n=58",
             "links": 8,
             "traits": 6,
-            "n": 59,
-            "s": 17,
+            "n": 58,
+            "s": 16,
             "presetX": 1010,
             "presetY": 703.0
           },
@@ -19722,28 +19722,7 @@
         },
         {
           "data": {
-            "id": "increased_individual_conditions-source-edge-404aef7f29e1cc",
-            "edgeType": "source",
-            "source": "increased_individual_conditions-condition-1e101544e6130b",
-            "target": "increased_individual_conditions-bundle-c1233f834b8e2b",
-            "label": "arsenate reduction: n=5",
-            "condition": "HIV infection",
-            "bodySite": "Lower GI tract",
-            "traitId": "METPO:2000103|pathways:arsenate_reduction",
-            "traitLabel": "arsenate reduction",
-            "baseColor": "#e69f00",
-            "color": "#ebb336",
-            "n": 5,
-            "bg": 7,
-            "s": 3,
-            "signal": 2.4267,
-            "contrast": 2.4267,
-            "rankScore": 23.7518
-          }
-        },
-        {
-          "data": {
-            "id": "increased_individual_conditions-source-edge-9e446c3e8e71e2",
+            "id": "increased_individual_conditions-source-edge-92c5b79c15a907",
             "edgeType": "source",
             "source": "increased_individual_conditions-condition-b1b8e0418bb2a2",
             "target": "increased_individual_conditions-bundle-4115fff9f4cf5b",
@@ -19764,7 +19743,7 @@
         },
         {
           "data": {
-            "id": "increased_individual_conditions-source-edge-2355e3724f1152",
+            "id": "increased_individual_conditions-source-edge-89867bad469ca9",
             "edgeType": "source",
             "source": "increased_individual_conditions-condition-f91e2c895a7ee9",
             "target": "increased_individual_conditions-bundle-be5af7b758364c",
@@ -19781,6 +19760,27 @@
             "signal": 2.8084,
             "contrast": 2.8084,
             "rankScore": 24.5178
+          }
+        },
+        {
+          "data": {
+            "id": "increased_individual_conditions-source-edge-0815e872d7ade6",
+            "edgeType": "source",
+            "source": "increased_individual_conditions-condition-1e101544e6130b",
+            "target": "increased_individual_conditions-bundle-c1233f834b8e2b",
+            "label": "arsenate reduction: n=4",
+            "condition": "HIV infection",
+            "bodySite": "Lower GI tract",
+            "traitId": "METPO:2000103|pathways:arsenate_reduction",
+            "traitLabel": "arsenate reduction",
+            "baseColor": "#e69f00",
+            "color": "#e9ac22",
+            "n": 4,
+            "bg": 7,
+            "s": 2,
+            "signal": 2.741,
+            "contrast": 2.741,
+            "rankScore": 16.4396
           }
         },
         {
@@ -19873,19 +19873,19 @@
             "edgeType": "source",
             "source": "increased_individual_conditions-condition-1e101544e6130b",
             "target": "increased_individual_conditions-bundle-cd57abd4fea1c6",
-            "label": "arsenate reduction: n=16",
+            "label": "arsenate reduction: n=14",
             "condition": "HIV infection",
             "bodySite": "Feces",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
             "color": "#f0c76a",
-            "n": 16,
-            "bg": 39,
+            "n": 14,
+            "bg": 23,
             "s": 9,
-            "signal": 1.6121,
-            "contrast": 1.6121,
-            "rankScore": 96.2347
+            "signal": 1.6086,
+            "contrast": 1.6086,
+            "rankScore": 84.0912
           }
         },
         {
@@ -20571,16 +20571,16 @@
             "edgeType": "body_site_connector",
             "source": "increased_individual_conditions-bundle-cd57abd4fea1c6",
             "target": "increased_individual_conditions-body-f0f7e6992aa9d3",
-            "label": "arsenate reduction: summed n=120",
+            "label": "arsenate reduction: summed n=118",
             "bodySite": "Feces",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
             "color": "#f0c86c",
-            "n": 120,
-            "bg": 465,
+            "n": 118,
+            "bg": 449,
             "s": 77,
-            "signal": 1.5873,
+            "signal": 1.5865,
             "sourceLinks": 7
           }
         },
@@ -20742,16 +20742,16 @@
             "edgeType": "body_site_connector",
             "source": "increased_individual_conditions-bundle-c1233f834b8e2b",
             "target": "increased_individual_conditions-body-084cc411fe1ce5",
-            "label": "arsenate reduction: summed n=8",
+            "label": "arsenate reduction: summed n=7",
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
-            "color": "#f0c86c",
-            "n": 8,
+            "color": "#f0c668",
+            "n": 7,
             "bg": 56,
-            "s": 6,
-            "signal": 1.5826,
+            "s": 5,
+            "signal": 1.6416,
             "sourceLinks": 2
           }
         },
@@ -21700,10 +21700,10 @@
             "nodeType": "condition",
             "label": "HIV infection",
             "fullLabel": "HIV infection",
-            "displayLabel": "HIV infection\nlinks=2, traits=1, n=27",
+            "displayLabel": "HIV infection\nlinks=2, traits=1, n=23",
             "links": 2,
             "traits": 1,
-            "n": 27,
+            "n": 23,
             "s": 17,
             "presetX": 120,
             "presetY": 950.0
@@ -22120,11 +22120,11 @@
             "traitLabel": "cellulose catabolic process",
             "color": "#e9ac7b",
             "baseColor": "#d55e00",
-            "n": 210,
-            "bg": 424,
+            "n": 206,
+            "bg": 410,
             "s": 113,
             "links": 7,
-            "signal": 1.3424,
+            "signal": 1.3403,
             "presetX": 930,
             "presetY": 216.0
           },
@@ -22293,13 +22293,13 @@
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|GO:0030245",
             "traitLabel": "cellulose catabolic process",
-            "color": "#edb990",
+            "color": "#ebb387",
             "baseColor": "#d55e00",
             "n": 8,
             "bg": 56,
             "s": 7,
             "links": 2,
-            "signal": 1.0107,
+            "signal": 1.1608,
             "presetX": 930,
             "presetY": 504.0
           },
@@ -23139,10 +23139,10 @@
             "nodeType": "body_site",
             "label": "Feces",
             "fullLabel": "Feces",
-            "displayLabel": "Feces\nlinks=35, traits=6, n=728",
+            "displayLabel": "Feces\nlinks=35, traits=6, n=724",
             "links": 35,
             "traits": 6,
-            "n": 728,
+            "n": 724,
             "s": 151,
             "presetX": 1010,
             "presetY": 176.0
@@ -23909,7 +23909,28 @@
         },
         {
           "data": {
-            "id": "decreased_individual_conditions-source-edge-78165502c00028",
+            "id": "decreased_individual_conditions-source-edge-29edf29a2634e7",
+            "edgeType": "source",
+            "source": "decreased_individual_conditions-condition-1e101544e6130b",
+            "target": "decreased_individual_conditions-bundle-32e72bc7a87ee6",
+            "label": "cellulose catabolic process: n=4",
+            "condition": "HIV infection",
+            "bodySite": "Lower GI tract",
+            "traitId": "METPO:2000103|GO:0030245",
+            "traitLabel": "cellulose catabolic process",
+            "baseColor": "#d55e00",
+            "color": "#eec09c",
+            "n": 4,
+            "bg": 9,
+            "s": 3,
+            "signal": 0.8357,
+            "contrast": 0.8357,
+            "rankScore": 10.1791
+          }
+        },
+        {
+          "data": {
+            "id": "decreased_individual_conditions-source-edge-ad87ddfb494ab3",
             "edgeType": "source",
             "source": "decreased_individual_conditions-condition-16da0b9f402eaa",
             "target": "decreased_individual_conditions-bundle-217a5532fd0f94",
@@ -23926,27 +23947,6 @@
             "signal": 1.0506,
             "contrast": 1.0506,
             "rankScore": 9.0111
-          }
-        },
-        {
-          "data": {
-            "id": "decreased_individual_conditions-source-edge-112d210b3c3453",
-            "edgeType": "source",
-            "source": "decreased_individual_conditions-condition-1e101544e6130b",
-            "target": "decreased_individual_conditions-bundle-32e72bc7a87ee6",
-            "label": "cellulose catabolic process: n=4",
-            "condition": "HIV infection",
-            "bodySite": "Lower GI tract",
-            "traitId": "METPO:2000103|GO:0030245",
-            "traitLabel": "cellulose catabolic process",
-            "baseColor": "#d55e00",
-            "color": "#f1ccaf",
-            "n": 4,
-            "bg": 9,
-            "s": 3,
-            "signal": 0.5353,
-            "contrast": 0.5353,
-            "rankScore": 8.5138
           }
         },
         {
@@ -24056,28 +24056,7 @@
         },
         {
           "data": {
-            "id": "decreased_individual_conditions-source-edge-39eb8a3caf183d",
-            "edgeType": "source",
-            "source": "decreased_individual_conditions-condition-1e101544e6130b",
-            "target": "decreased_individual_conditions-bundle-9209e3e1e595a5",
-            "label": "cellulose catabolic process: n=23",
-            "condition": "HIV infection",
-            "bodySite": "Feces",
-            "traitId": "METPO:2000103|GO:0030245",
-            "traitLabel": "cellulose catabolic process",
-            "baseColor": "#d55e00",
-            "color": "#edbd96",
-            "n": 23,
-            "bg": 35,
-            "s": 15,
-            "signal": 0.926,
-            "contrast": 0.926,
-            "rankScore": 122.8186
-          }
-        },
-        {
-          "data": {
-            "id": "decreased_individual_conditions-source-edge-a0b01006a47d10",
+            "id": "decreased_individual_conditions-source-edge-a69b6e739aa9d8",
             "edgeType": "source",
             "source": "decreased_individual_conditions-condition-991e0f98103366",
             "target": "decreased_individual_conditions-bundle-9209e3e1e595a5",
@@ -24094,6 +24073,27 @@
             "signal": 1.7218,
             "contrast": 1.7218,
             "rankScore": 128.5031
+          }
+        },
+        {
+          "data": {
+            "id": "decreased_individual_conditions-source-edge-f0d515b5c4b714",
+            "edgeType": "source",
+            "source": "decreased_individual_conditions-condition-1e101544e6130b",
+            "target": "decreased_individual_conditions-bundle-9209e3e1e595a5",
+            "label": "cellulose catabolic process: n=19",
+            "condition": "HIV infection",
+            "bodySite": "Feces",
+            "traitId": "METPO:2000103|GO:0030245",
+            "traitLabel": "cellulose catabolic process",
+            "baseColor": "#d55e00",
+            "color": "#efc19d",
+            "n": 19,
+            "bg": 21,
+            "s": 15,
+            "signal": 0.8157,
+            "contrast": 0.8157,
+            "rankScore": 95.6476
           }
         },
         {
@@ -25947,16 +25947,16 @@
             "edgeType": "body_site_connector",
             "source": "decreased_individual_conditions-bundle-9209e3e1e595a5",
             "target": "decreased_individual_conditions-body-f0f7e6992aa9d3",
-            "label": "cellulose catabolic process: summed n=210",
+            "label": "cellulose catabolic process: summed n=206",
             "bodySite": "Feces",
             "traitId": "METPO:2000103|GO:0030245",
             "traitLabel": "cellulose catabolic process",
             "baseColor": "#d55e00",
             "color": "#e9ac7b",
-            "n": 210,
-            "bg": 424,
+            "n": 206,
+            "bg": 410,
             "s": 113,
-            "signal": 1.3424,
+            "signal": 1.3403,
             "sourceLinks": 7
           }
         },
@@ -26085,11 +26085,11 @@
             "traitId": "METPO:2000103|GO:0030245",
             "traitLabel": "cellulose catabolic process",
             "baseColor": "#d55e00",
-            "color": "#edb990",
+            "color": "#ebb387",
             "n": 8,
             "bg": 56,
             "s": 7,
-            "signal": 1.0107,
+            "signal": 1.1608,
             "sourceLinks": 2
           }
         },
@@ -26725,7 +26725,7 @@
         "sourceNMin": 3.0,
         "sourceNMax": 68.0,
         "bundleNMin": 3.0,
-        "bundleNMax": 210.0,
+        "bundleNMax": 206.0,
         "signalMax": 3.2748
       },
       "stats": {
