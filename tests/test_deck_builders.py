@@ -2200,9 +2200,12 @@ def test_the_table1_maps_move_to_mains() -> None:
         "focus_cervical",
         "focus_oral",
     )
+    # The maps in the version drawn for the slide's shape (#2637)
     expected = {
         f"methods/figures/table1_traits_{name}.png": (
-            f"data/derived/table1_traits/table1_traits_{name}.png"
+            "data/derived/table1_traits/table1_traits_direction_shift.png"
+            if name == "direction_shift"
+            else f"data/derived/table1_map_slides/table1_map_{name}.png"
         )
         for name in names
     }
@@ -2211,7 +2214,11 @@ def test_the_table1_maps_move_to_mains() -> None:
         row = {"figure_file_path": september}
         deck.moved_figure(row)
         assert row["figure_file_path"] == shown
-        assert row["code_path"] == "scripts/create_table1_trait_maps.py"
+        assert row["code_path"] == (
+            "scripts/create_table1_trait_maps.py"
+            if "direction_shift" in shown
+            else "src/mtp/table1_map_slides.py"
+        )
         evidence = (
             "table1_traits_direction_shift.tsv"
             if "direction_shift" in shown
@@ -2230,8 +2237,8 @@ def test_the_table1_maps_move_to_mains() -> None:
 def test_the_table1_maps_are_rerun_on_main() -> None:
     """No slide shows or links PR #173's maps any more (#2596)."""
     entry: dict[str, Any] = {
-        "figure_file_path": "data/derived/table1_traits/table1_traits_focus_oral.png",
-        "code_path": "scripts/create_table1_trait_maps.py",
+        "figure_file_path": "data/derived/table1_map_slides/table1_map_focus_oral.png",
+        "code_path": "src/mtp/table1_map_slides.py",
     }
     deck.mark_unmerged(entry)
     assert "not_rerun" not in entry
@@ -4652,9 +4659,9 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     assert not [s for s in new_slides if s["figure_file_path"] in deck.UNCITED_FIGURES]
     feces_other = by_analysis["table1_traits_focus_feces_other"]
     assert feces_other["figure_file_path"] == (
-        "data/derived/table1_traits/table1_traits_focus_feces_other.png"
+        "data/derived/table1_map_slides/table1_map_focus_feces_other.png"
     )
-    assert feces_other["code_path"] == "scripts/create_table1_trait_maps.py"
+    assert feces_other["code_path"] == "src/mtp/table1_map_slides.py"
     assert feces_other["quoted_tables"] == deck.table1_map_quoted_tables()
     assert not [
         s
@@ -7503,16 +7510,41 @@ def _table1_map_tables() -> dict[str, list[dict[str, str]]]:
     return {"matrix": matrix, "study_counts": counts}
 
 
+def _table1_map_record() -> dict[str, Any]:
+    """What the slides quote of table1_map_slides_provenance.json (#2637)."""
+    figure = {
+        "conditions": 2,
+        "body_sites": ["Uterine cervix", "Other"],
+        "layout": {"label_px": 17.5, "height_px": 570},
+        "saturated": 2,
+        "other_drawn": True,
+        "missing_note": None,
+        "left_out": {
+            "condition": {"labels": 369, "total": 429, "profile_percent": 40},
+            "body_site": {"labels": 139, "total": 147, "profile_percent": 21},
+        },
+    }
+    figures = dict.fromkeys(deck.TABLE1_MAP_FIGURES.values(), figure)
+    figures["focus_feces"] = {**figure, "body_sites": ["Feces"], "other_drawn": False}
+    return {
+        "code_commit": "c" * 40,
+        "range_quantile": 0.98,
+        "excluded_pairs": 43,
+        "figures": figures,
+    }
+
+
 def _table1_map_metrics() -> dict[str, Any]:
     return {
         "table1_maps": _table1_map_tables(),
+        "table1_map_record": _table1_map_record(),
         "contrasts_by_key": {},
         "trait_member_ids": {FACULTATIVE: ["METPO:1000605", "METPO:1000612"]},
     }
 
 
 def _table1_map(name: str) -> str:
-    return f"data/derived/table1_traits/table1_traits_{name}.png"
+    return f"data/derived/table1_map_slides/table1_map_{name}.png"
 
 
 def test_table1_map_slides_cut_the_matrix_as_the_maps_do() -> None:
@@ -7562,7 +7594,23 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
         "arsenate reduction 1 vs 2 of 3; moderately halophilic 1 vs 2 of 3."
     )
     assert caveat.startswith("Descriptive map, not a test:")
-    assert "Other pools the remaining body sites" in caveat
+    # What the publication map states in its header (#2637)
+    for statement in (
+        "study-level mean share of trait assertions",
+        "not abundance or a patient trait",
+        "cut at its 98% quantile (2 shares above it)",
+        "43 experiment pairs without retained annotations on a side are excluded",
+        # What the map draws, of everything the corpus holds (#2640)
+        "Drawn: 2 of 429 conditions and 1 of 147 body sites.",
+        "369 rarer conditions (40% of profiles) are on no map",
+        "Other pools 139 rarer sites (21%), so it is not one site",
+    ):
+        assert statement in caveat
+    assert "Gaps" not in caveat
+    unread = deck.table1_map_text(
+        _table1_map("focus_cervical"), {**metrics, "table1_map_record": None}
+    )
+    assert unread[2] == "Not drawn: run `just table1-map-slides` (#2637)."
     title = deck.table1_map_text(_table1_map("condition_body_site_heatmap"), metrics)[0]
     assert title == (
         "Condition \N{MULTIPLICATION SIGN} body site: Table 1 trait shares in increased and "
@@ -7571,6 +7619,9 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
     feces = deck.table1_map_text(_table1_map("focus_feces"), metrics)
     assert "1 drawn condition\N{EN DASH}site cell, each from 10 studies." in feces[1]
     assert "Other pools" not in feces[2]
+    assert "are on no map; 139 rarer sites (21%) are not drawn." in feces[2]
+    # The maps that keep one row per condition separate the row clusters (#2641)
+    assert "Gaps separate clusters of rows." in feces[2]
 
 
 def test_table1_map_slides_name_traits_as_the_map_draws_them() -> None:
@@ -7591,9 +7642,14 @@ def test_table1_map_slides_name_what_their_panel_leaves_out() -> None:
             if row["condition"] == "Human papilloma virus infection":
                 row["condition"] = "Rheumatoid arthritis"
     takeaway = deck.table1_map_text(_table1_map("focus_oral"), metrics)[1]
-    assert takeaway.endswith(
-        "Not drawn: Gingivitis, Periodontitis and Smoking behavior (the figure says why)."
-    )
+    assert takeaway.endswith("Not drawn: Gingivitis, Periodontitis and Smoking behavior.")
+    # The reason the publication map's header gives (#2637)
+    note = "Sampled in this export but outside the top-60 condition cut, so not drawn: Gingivitis."
+    metrics["table1_map_record"]["figures"]["focus_oral"] = {
+        **metrics["table1_map_record"]["figures"]["focus_oral"],
+        "missing_note": note,
+    }
+    assert deck.table1_map_text(_table1_map("focus_oral"), metrics)[1].endswith(f". {note}")
 
 
 # The PR #173 slides' September text, as the v6 deck at 701cc447 showed it
@@ -7723,7 +7779,7 @@ def test_table1_map_records_read_every_table_their_slides_quote() -> None:
     """The map records listed only the matrix (#2615)."""
     recipes = _recipes()
     row = {
-        "code_path": "scripts/create_table1_trait_maps.py",
+        "code_path": "src/mtp/table1_map_slides.py",
         "figure_file_path": _table1_map("focus_oral"),
         "evidence_path": deck.TABLE1_MAP_TABLES["matrix"],
         "methods_path": deck.TABLE1_MAPS_METHODS,
@@ -7731,8 +7787,151 @@ def test_table1_map_records_read_every_table_their_slides_quote() -> None:
     rec: dict[str, Any] = {"input_data_files": ["methods/table1_trait_condition_body_site_maps.md"]}
     deck.drawn_provenance(rec, row, recipes, deck.recipes_by_code(recipes))
     assert rec["input_data_files"] == deck.table1_map_quoted_tables()
-    assert rec["just_recipe"] == "just table1-trait-maps"
+    assert rec["command_series"][-2:] == ["just table1-trait-maps", "just table1-map-slides"]
+    assert rec["just_recipe"] == "just table1-map-slides"
     assert rec["methods_doc_path"] == deck.TABLE1_MAPS_METHODS
+
+
+def test_table1_map_images_must_be_drawn_from_the_input_roots_tables(tmp_path: Path) -> None:
+    """Missing images, other tables and replaced files are all reported (#2637)."""
+    with pytest.raises(FileNotFoundError, match="just table1-map-slides"):
+        deck.table1_map_record(tmp_path)
+    figure = _table1_map("focus_oral")
+    record: dict[str, Any] = {"inputs": {}, "outputs": {}}
+    for name, rel in deck.TABLE1_MAP_INPUTS.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(name)
+        record["inputs"][name] = {"sha256": deck.sha256_file(tmp_path / rel)}
+    (tmp_path / deck.TABLE1_MAP_SLIDES).mkdir(parents=True)
+    for shown in (figure, figure.replace(".png", ".svg")):
+        (tmp_path / shown).write_text(shown)
+        record["outputs"][Path(shown).name] = deck.sha256_file(tmp_path / shown)
+    assert deck.table1_map_problems(tmp_path, record, [figure]) == []
+    matrix = deck.TABLE1_MAP_TABLES["matrix"]
+    (tmp_path / matrix).write_text("another run's table")
+    (tmp_path / figure.replace(".png", ".svg")).unlink()
+    assert deck.table1_map_problems(tmp_path, record, [figure]) == [
+        f"{matrix}: not the file the maps were drawn from",
+        f"{figure.replace('.png', '.svg')}: not the file that was drawn",
+    ]
+
+
+def test_table1_maps_drawn_by_older_code_must_be_redrawn(tmp_path: Path) -> None:
+    """The maps' tables and slide images are checked like the plates, over what their module
+    imports on loading (#2619, #2637)."""
+    files = {
+        "src/mtp/__init__.py": "",
+        "src/mtp/maps.py": "from mtp.a import x\n\n\ndef main():\n    from mtp.record import y\n",
+        "src/mtp/a.py": "x = 1\n",
+        "src/mtp/record.py": "y = 1\n",
+        "pyproject.toml": "[project]\n",
+        "uv.lock": "version = 1\n",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    trees = {DRAWN: {rel: deck.git_blob_id(tmp_path / rel) for rel in files}}
+
+    def problem(drawn: str | None = DRAWN) -> str | None:
+        found = deck.table1_code_problem(drawn, "mtp.maps", "just maps", trees, tmp_path)
+        return None if found is None else str(found)
+
+    assert problem() is None
+    (tmp_path / "src/mtp/record.py").write_text("y = 2\n")
+    assert problem() is None
+    (tmp_path / "src/mtp/a.py").write_text("x = 2\n")
+    assert problem() == (
+        f"drawn at {DRAWN[:12]}, before the last change to src/mtp/a.py; run `just maps`"
+    )
+    assert "clean commit" in str(problem(None))
+    assert "no listing" in str(problem("e" * 40))
+    closure = deck._module_closure(deck.REPO_ROOT, ["mtp.table1_map_slides"], lazy=False)
+    assert {f"src/mtp/{m}.py" for m in ("table1_trait_maps", "guild_maps", "trait_guilds")} <= (
+        closure
+    )
+
+
+def test_longer_slide_text_must_not_shrink_a_maps_labels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One more line of text leaves the image less room, and its labels fall under the caveat's
+    size (#2643). Widths are counted in characters, so any font agrees."""
+    monkeypatch.setattr(deck, "table1_map_text_width", lambda text, size, _weight: len(text) * size)
+    line = "x" * 80  # 1360 of the note's 1486 px
+    title = " ".join(["y" * 40] * 2)  # two lines of 1520 px
+    drawn = {"layout": {"label_px": 17.5, "height_px": 570.0}}
+
+    def entry(lines: int) -> dict[str, str]:
+        return {
+            "title": title,
+            "takeaway": " ".join([line] * 3),
+            "caveat": " ".join([line] * lines),
+        }
+
+    assert deck.figure_box_height(**entry(3)) == pytest.approx(573, abs=1)
+    assert deck.table1_label_problem(entry(3), drawn) is None
+    assert "labels are 16.9 px on the slide, under the caveat's 17 px" in str(
+        deck.table1_label_problem(entry(4), drawn)
+    )
+    # A one-line title leaves room for the seventh line
+    assert deck.table1_label_problem({**entry(4), "title": "y"}, drawn) is None
+    # The sizes the box is worked out from are the slide's own
+    source = (REPO / "scripts/build_slide_deck.py").read_text(encoding="utf-8")
+    for css in (
+        "@page{size:1600px 1000px",
+        "padding:28px ",
+        "86px;gap:10px;",
+        ".tag{font-size:13px;",
+        "margin-bottom:7px}",
+        "h1{font-size:32px;line-height:1.13;",
+        ".note{font-size:17px;line-height:1.35;border-left:4px solid #16798e;padding:9px ",
+        ".note p+p{margin-top:3px;",
+    ):
+        assert css in source, css
+
+
+def test_stale_table1_maps_are_reported_for_every_slide_that_shows_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tables drawn by older code are reported for the five maps and the direction-shift
+    figure, and only for those the deck shows (#2619, #2644)."""
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: [])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: None)
+    monkeypatch.setattr(deck, "table1_map_record", lambda _repo: _table1_map_record())
+    monkeypatch.setattr(deck, "table1_map_revision", lambda _repo: "c" * 40)
+    monkeypatch.setattr(deck, "table1_tables_revision", lambda _repo: "d" * 40)
+    stale = {"mtp.table1_trait_maps": "tables predate their code"}
+    monkeypatch.setattr(deck, "table1_code_problem", lambda _drawn, module, *_a: stale.get(module))
+    figures = [*deck.TABLE1_MAP_FIGURES, deck.TABLE1_SHIFT_FIGURE]
+    entries = [{"figure_file_path": figure} for figure in (*figures, "other.png")]
+    reason = ("Table 1 trait maps", "tables predate their code")
+    assert deck.table1_map_unverified(tmp_path, entries, {}) == {
+        figure: [reason] for figure in figures
+    }
+    assert deck.table1_map_unverified(tmp_path, entries[-1:], {}) == {}
+    # Older slide images, replaced files and small labels are reported for the maps only
+    stale.clear()
+    stale["mtp.table1_map_slides"] = "images predate their code"
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: ["changed"])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: "small")
+    found = deck.table1_map_unverified(tmp_path, entries, {})
+    assert found.keys() == deck.TABLE1_MAP_FIGURES.keys()
+    assert [text for _what, text in found[figures[0]]] == [
+        "changed",
+        "images predate their code",
+        "small",
+    ]
+    stale.clear()
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: [])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: None)
+    assert deck.table1_map_unverified(tmp_path, entries, {}) == {}
+
+
+def test_table1_map_images_stay_out_of_the_appendix(tmp_path: Path) -> None:
+    """Neither the slide images nor the publication maps become extra slides (#2637)."""
+    for name in deck.TABLE1_MAP_FIGURES.values():
+        for rel in (_table1_map(name), f"{deck.TABLE1_MAPS}table1_traits_{name}.png"):
+            (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / rel).write_bytes(rel.encode())
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
 
 
 def _ora_summary_record(lists: int, traits: int, commit: str = "c" * 40) -> dict[str, Any]:
