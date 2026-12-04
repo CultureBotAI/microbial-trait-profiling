@@ -15,7 +15,8 @@ reads two committed files:
 - [`condition_aliases.tsv`](condition_aliases.tsv): the labels that share one harmonized name.
 - [`hiv_contrast_audit.tsv`](hiv_contrast_audit.tsv): for each of the 70 experiments, both group
   names, what they compare and why. Coding agents read the group names and definitions, and the
-  abstracts where these were unclear. No human has checked the readings.
+  abstracts where these were unclear. No human has checked the readings. Group names are the
+  contrast manifest's, which collapses repeated spaces (four rows).
 
 | Scope | Experiments | What the two groups are |
 | --- | --- | --- |
