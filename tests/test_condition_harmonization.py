@@ -80,7 +80,7 @@ def test_condition_strata_merge_labels_and_drop_other_hiv_contrasts() -> None:
     pd.testing.assert_frame_equal(rows, before)
 
 
-def test_condition_groups_keep_every_contrast_until_the_owner_decides() -> None:
+def test_condition_groups_keep_every_hiv_comparison() -> None:
     rows = frame(audited("within_hiv", "HIV infection"), OTHER)
     assert group_strata(rows) is rows
     assert group_strata(rows, hiv_vs_control_only=True)["condition"].tolist() == ["Asthma"]

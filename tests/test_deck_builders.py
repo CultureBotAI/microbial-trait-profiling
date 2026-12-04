@@ -6796,7 +6796,8 @@ def _inherited_metrics() -> dict[str, Any]:
                 "trait_label": trait,
                 "fisher_q_value_all_contrasts": "0.0345763",
                 "fisher_q_value_hiv_vs_control": q,
-                "other_hiv_experiments": "15",
+                "selected_after_bh_all_contrasts": "True",
+                "selected_after_bh_hiv_vs_control": "False",
             }
             for trait, q in (
                 ("coccus shaped", "0.138251"),
@@ -6916,8 +6917,10 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
     )
     assert dec_sankey[2] == links
     assert inc_sankey[2] == (
-        f"{links} The infectious-disease group holds 15 fecal HIV experiments that do not compare "
-        "people with and without HIV; without them, coccus q = 0.138, not 0.035."
+        f"{links} The infectious-disease coccus and cellulose findings depend on the inclusion "
+        "rule: without the HIV comparisons other than HIV versus control, 2 significant "
+        "associations become 0; BH q rises from 0.035 to 0.138 for coccus and from 0.035 to 0.072 "
+        "for cellulose."
     )
     assert inc_sankey[1].endswith(
         "62% of increased and 39% of decreased fecal profiles (grouped-screen q = 0.0346)."

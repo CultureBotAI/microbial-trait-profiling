@@ -33,9 +33,9 @@ reads two committed files:
 - `within_hiv` and `neither` experiments belong to no condition stratum. They stay in analyses
   that pool all conditions, whose results do not change.
 - `condition_strata(..., all_contrasts=True)` groups all 70 experiments: the sensitivity result.
-- Condition groups ("Infectious disease" and the like) keep every contrast of every member,
-  because only HIV has been audited. `GROUPS_HIV_VS_CONTROL_ONLY` in the module is the one
-  line that changes this; regenerate the grouped outputs after it.
+- Condition groups ("Infectious disease" and the like) keep every HIV comparison (owner decision,
+  2026-12-04). `GROUPS_HIV_VS_CONTROL_ONLY` in the module is the one line that changes this;
+  regenerate the grouped outputs after it.
 - An experiment with one of the labels that the audit does not cover stops the run, and so does one
   whose recorded label or group names changed since the audit.
 
@@ -74,12 +74,13 @@ recorded, and HIV is not among the strata slide 8 draws.
 
 ## Condition groups
 
-Two grouped-screen results rest partly on HIV experiments that do not compare people with and
-without HIV. Of the infectious-disease group's fecal experiments, 15 are such comparisons. Without
-them the group's coccus-shaped result goes from q = 0.035 to 0.138 and its cellulose result from
-0.035 to 0.072, so six grouped cells pass BH instead of eight. Both versions are in
-`six_shared_trait_grouped_hiv_sensitivity.tsv` beside the six-trait outputs. The groups keep all
-contrasts until the owner decides.
+The infectious-disease coccus and cellulose findings of the grouped screen depend on the inclusion
+rule. The group keeps every HIV comparison, 15 of whose fecal experiments do not compare people with
+and without HIV. Without the HIV comparisons other than HIV versus control, 8 significant associations
+become 6; BH q rises from 0.035 to 0.138 for infectious-disease coccus and from 0.035 to 0.072 for
+cellulose. The two versions are in `six_shared_trait_grouped_hiv_sensitivity.tsv` beside the six-trait
+outputs, and slides 16 and 19 state them. The owner chose the rule on 2026-12-04; the single-condition
+HIV analysis stays restricted to HIV versus control.
 
 ## Where it is used
 

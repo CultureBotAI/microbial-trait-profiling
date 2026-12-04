@@ -39,8 +39,8 @@ HIV_STRATUM_NOTE = (
 )
 
 #: Whether condition groups ("Infectious disease") hold only the HIV-vs-control experiments of
-#: HIV infection. Only HIV has been audited, so the groups keep every contrast of every member
-#: until the owner decides (#2605). Change this line and regenerate to make the other choice.
+#: HIV infection. The owner kept every HIV comparison in them (2026-12-04, #2605). Change this
+#: line and regenerate to make the other choice.
 GROUPS_HIV_VS_CONTROL_ONLY = False
 
 

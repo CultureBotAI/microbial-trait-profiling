@@ -42,7 +42,6 @@ import yaml
 from git import Repo
 from git.exc import GitError
 
-from mtp.condition_harmonization import GROUPS_HIV_VS_CONTROL_ONLY
 from mtp.figure_provenance import (
     DECK_SECTIONS,
     FIGURE_LINKS,
@@ -1446,31 +1445,35 @@ def paired_infographic_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
     return title, takeaway, caveat
 
 
-def group_hiv_text(metrics: Mapping[str, Any], traits: Sequence[str]) -> str:
-    """What the infectious-disease group's fecal results become under the other choice for its
-    HIV experiments (#2605)."""
-    rows = {
-        row["trait_label"]: row
-        for row in metrics["grouped_hiv"]
-        if row["view_key"] == "grouped_direction_contrast"
-        and row["condition"] == "Infectious disease"
-    }
-    shown, other = "all_contrasts", "hiv_vs_control"
-    verb, without = "holds", "without"
-    if GROUPS_HIV_VS_CONTROL_ONLY:
-        shown, other = other, shown
-        verb, without = "leaves out", "with"
-    values = listing(
+def group_hiv_dependent(metrics: Mapping[str, Any]) -> tuple[int, list[dict[str, str]]]:
+    """How many grouped results pass BH, and those that pass only with the HIV experiments that
+    are not HIV versus control (#2605)."""
+    rows = [r for r in metrics["grouped_hiv"] if r["view_key"] == "grouped_direction_contrast"]
+    kept = [r for r in rows if r["selected_after_bh_all_contrasts"] == "True"]
+    dependent = [r for r in kept if r["selected_after_bh_hiv_vs_control"] != "True"]
+    if len({r["condition"] for r in dependent}) != 1:
+        raise ValueError(
+            f"{GROUP_HIV_TABLE}: the HIV experiments do not decide one group's results"
+        )
+    return len(kept), dependent
+
+
+def group_hiv_text(metrics: Mapping[str, Any]) -> str:
+    """Which grouped findings depend on the owner's inclusion rule, and how (#2605)."""
+    count, dependent = group_hiv_dependent(metrics)
+    group = dependent[0]["condition"].lower().replace(" ", "-")
+    traits = [r["trait_label"].split()[0] for r in dependent]
+    changes = listing(
         [
-            f"{trait.split()[0]} q = {float(rows[trait][f'fisher_q_value_{other}']):.3f}, not "
-            f"{float(rows[trait][f'fisher_q_value_{shown}']):.3f}"
-            for trait in traits
+            f"from {float(r['fisher_q_value_all_contrasts']):.3f} to "
+            f"{float(r['fisher_q_value_hiv_vs_control']):.3f} for {trait}"
+            for r, trait in zip(dependent, traits, strict=True)
         ]
     )
-    count = rows[traits[0]]["other_hiv_experiments"]
     return (
-        f"The infectious-disease group {verb} {count} fecal HIV experiments that do not compare "
-        f"people with and without HIV; {without} them, {values}."
+        f"The {group} {listing(traits)} findings depend on the inclusion rule: without the HIV "
+        f"comparisons other than HIV versus control, {count} significant associations become "
+        f"{count - len(dependent)}; BH q rises {changes}."
     )
 
 
@@ -2714,14 +2717,16 @@ def update_previous_slide_text(
             15: "Fifteen",
         }
         w = num_words.get(n_grp_sig, str(n_grp_sig))
-        title = f"{w} grouped condition\N{EN DASH}site trait associations pass FDR"
+        _, dependent = group_hiv_dependent(metrics)
+        title = (
+            f"{w} grouped condition\N{EN DASH}site trait associations pass FDR; "
+            f"{count_word(len(dependent)).lower()} depend on which HIV comparisons are included"
+        )
         takeaway = (
             f"{w} cells pass the {n_grp_tot:,}-row Benjamini\N{EN DASH}Hochberg false "
             "discovery rate (FDR) correction; grouped labels summarize related conditions."
         )
-        caveat = (
-            f"{caveat} {group_hiv_text(metrics, ('coccus shaped', 'cellulose catabolic process'))}"
-        )
+        caveat = f"{caveat} {group_hiv_text(metrics)}"
 
     elif fig_path.endswith("six_shared_traits_combined_shared_high_support_profile_sankey.png"):
         r = by_key.get(
@@ -2755,10 +2760,11 @@ def update_previous_slide_text(
             )
         else:
             raise ValueError(f"{DIRECTION_CONTRASTS} has no infectious-disease fecal coccus row")
-        caveat = (
-            f"{shared_sankey_caveat(metrics, 'increased')} "
-            f"{group_hiv_text(metrics, ('coccus shaped',))}"
+        title = (
+            "Infectious disease: coccus in increased fecal signatures depends on which HIV "
+            "comparisons are included"
         )
+        caveat = f"{shared_sankey_caveat(metrics, 'increased')} {group_hiv_text(metrics)}"
 
     elif fig_path.endswith("six_shared_traits_decreased_shared_high_support_profile_sankey.png"):
         r = by_key.get(

@@ -3106,7 +3106,8 @@ def write_readme(summary: pd.DataFrame, output_manifest: pd.DataFrame) -> None:
         "- `single_trait_direction`: individual one-trait, one-direction Sankeys.",
         "",
         f"Individual conditions: {HIV_STRATUM_NOTE} "
-        "Grouped conditions keep every contrast of every member. "
+        "Grouped conditions keep every HIV comparison, and the infectious-disease coccus and "
+        "cellulose findings depend on that rule: "
         f"`{GROUP_SENSITIVITY_FILENAME}` gives the grouped results both ways.",
         "",
         "The combined maps retain the individual trait-direction edge records. "
