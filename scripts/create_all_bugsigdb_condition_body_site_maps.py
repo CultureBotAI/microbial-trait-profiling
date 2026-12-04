@@ -27,7 +27,12 @@ from create_condition_body_site_guild_maps import (
     v3_body_site_display_label,
     v3_fully_grouped_condition_display_label,
 )
-from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata, group_strata
+from mtp.condition_harmonization import (
+    GROUP_HIV_RULE,
+    HIV_STRATUM_NOTE,
+    condition_strata,
+    group_strata,
+)
 from mtp.profile_metadata import with_profile_id_column
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1388,7 +1393,7 @@ def write_readme(
         f"Profiles summarized: {metadata_profile_count:,}",
         f"Studies summarized: {study_count:,}",
         "",
-        f"Except in the grouped maps, {HIV_STRATUM_NOTE}",
+        f"{HIV_STRATUM_NOTE} Grouped conditions {GROUP_HIV_RULE}.",
         "",
         "## Files",
         "",

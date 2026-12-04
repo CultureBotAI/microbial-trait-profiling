@@ -58,6 +58,7 @@ from mtp.composition_denominators import (
     validate_cached_totals,
 )
 from mtp.condition_harmonization import (
+    GROUP_HIV_RULE,
     GROUPS_HIV_VS_CONTROL_ONLY,
     HIV_STRATUM_NOTE,
     condition_strata,
@@ -3106,7 +3107,7 @@ def write_readme(summary: pd.DataFrame, output_manifest: pd.DataFrame) -> None:
         "- `single_trait_direction`: individual one-trait, one-direction Sankeys.",
         "",
         f"Individual conditions: {HIV_STRATUM_NOTE} "
-        "Grouped conditions keep every HIV comparison, and the infectious-disease coccus and "
+        f"Grouped conditions {GROUP_HIV_RULE}, and the infectious-disease coccus and "
         "cellulose findings depend on that rule: "
         f"`{GROUP_SENSITIVITY_FILENAME}` gives the grouped results both ways.",
         "",

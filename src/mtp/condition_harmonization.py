@@ -43,9 +43,17 @@ HIV_SHORT_NOTE = "HIV: HIV-vs-control contrasts only; others: all."
 
 #: Whether condition groups ("Infectious disease") hold only the HIV-vs-control experiments of
 #: HIV infection. The owner kept every HIV comparison in them (2026-12-04, #2605). To make the
-#: other choice, change this line and regenerate; the slides and tests follow it. The "Condition
-#: groups" section of methods/condition_harmonization.md is written by hand.
+#: other choice, change this line and regenerate; the slides, generated READMEs and tests follow
+#: it. Two documents that describe the choice are written by hand: "Condition groups" in
+#: methods/condition_harmonization.md and six-shared-traits-interpretations.md.
 GROUPS_HIV_VS_CONTROL_ONLY = False
+
+#: How generated reports complete "Grouped conditions ..." under that choice.
+GROUP_HIV_RULE = (
+    "hold only the HIV-vs-control experiments of HIV infection too"
+    if GROUPS_HIV_VS_CONTROL_ONLY
+    else "keep every HIV comparison"
+)
 
 
 def read_aliases(path: Path = ALIASES_PATH) -> dict[str, str]:
