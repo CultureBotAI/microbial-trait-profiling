@@ -39,7 +39,7 @@ See the [evidence-landscape methods](../PD-cellulose/pd_condition_taxon_trait_ne
 
 ## Increased vs Decreased
 
-The increased diagrams are generally denser: grouped increased profiles have `n=4,261` positive-z memberships versus `n=3,623` for decreased; individual increased has `n=1,628` versus `n=1,352` decreased. These are membership counts, not effect-size estimates or independent-sample tests.
+The increased diagrams are generally denser: grouped increased profiles have `n=4,261` positive-z memberships versus `n=3,623` for decreased; individual increased has `n=1,624` versus `n=1,347` decreased. These are membership counts, not effect-size estimates or independent-sample tests.
 
 Five traits are descriptively stronger in increased profiles: facultatively aerobic, coccus shaped, sphere shaped, arsenate reduction, and moderately halophilic. Cellulose catabolic process is the main exception and is comparatively more prominent in decreased profiles. The global screen narrows this broad pattern substantially: no condition-trait contrast passes global `q<=0.05`, and only six contrasts (Parkinson's disease with moderately halophilic at `q=0.0790`, Parkinson's disease with arsenate reduction at `q=0.0790`, colorectal cancer with cellulose catabolic process at `q=0.0790`, COVID-19 with cellulose catabolic process at `q=0.0790`, colorectal cancer with moderately halophilic at `q=0.0790`, and COVID-19 with facultatively aerobic at `q=0.0790`) reach the exploratory `0.05<q<=0.20` tier.
 
