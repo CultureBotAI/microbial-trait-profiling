@@ -144,14 +144,15 @@ into an Other row**. Such a row mixes hundreds of unrelated conditions, so no ce
 in it reads as one condition, and at twelve columns per body site it is expensive
 to draw something that cannot be interpreted. Excluding them keeps every drawn row
 a single label at the cost of showing only part of the corpus, and the cost is
-reported on every run: the condition axis keeps the top 60 labels and drops 369
-labels carrying 40.4 per cent of profiles. Passing `--include-other-conditions`
+reported on every run: the condition axis keeps the top 60 labels and drops 367
+labels carrying 40.3 per cent of profiles. HIV infection is one condition, its HIV-vs-control
+experiments ([`condition_harmonization.md`](condition_harmonization.md)). Passing `--include-other-conditions`
 restores the pooled row. Note that BugSigDB records study variables such as Diet,
 Age, and Extraction protocol in the same Condition field as diseases, so the
 condition axis is not purely a disease axis.
 
 The body-site axis is treated differently and **does keep its Other block**, which
-pools 139 labels carrying 21.1 per cent of profiles. A pooled body site still
+pools 138 labels carrying 21.2 per cent of profiles. A pooled body site still
 reads as a coherent quantity, everywhere the corpus sampled outside the eight
 commonest sites, in a way a pooled condition does not, and keeping it means the
 figure accounts for the whole corpus along that axis. `--drop-other-body-sites`
