@@ -6892,9 +6892,12 @@ def _carried_over(figure: str, metrics: dict[str, Any]) -> tuple[dict[str, str],
     return row, deck.update_previous_slide_text(row, metrics)
 
 
-def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
+def test_carried_over_main_slides_read_their_numbers_from_the_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The slides kept the v1/v2 manifests' numbers: 2,335 pairs, a 747-test grouped family,
     13 and 56 conditions, a passing PD facultative call, five species, eleven taxa (#2544)."""
+    monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", False)
     metrics = _inherited_metrics()
     text = {figure: _carried_over(figure, metrics)[1] for figure in SEPTEMBER_TEXT}
     paired, inc_sankey, dec_sankey, eco, network, inc_view, dec_view, oral, species, contrib = (

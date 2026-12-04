@@ -94,7 +94,7 @@ def test_condition_strata_merge_labels_and_drop_other_hiv_contrasts() -> None:
 
 def test_condition_groups_keep_every_hiv_comparison() -> None:
     rows = frame(audited("within_hiv", "HIV infection"), OTHER)
-    assert group_strata(rows) is rows
+    assert group_strata(rows, hiv_vs_control_only=False) is rows
     assert group_strata(rows, hiv_vs_control_only=True)["condition"].tolist() == ["Asthma"]
 
 
