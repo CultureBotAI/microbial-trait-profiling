@@ -31,8 +31,8 @@ def mock_pipeline_data(tmp_path: Path) -> dict[str, Path]:
         ("study_1", "exp_1", "Parkinson's disease", "Feces", "Homo sapiens"),
         ("study_1", "exp_2", "Parkinson's disease", "Feces", "Homo sapiens"),
         ("study_2", "exp_3", "Parkinson's disease", "Feces", "Homo sapiens"),
-        ("study_3", "exp_4", "HIV infection", "Feces", "Homo sapiens"),
-        ("study_4", "exp_5", "HIV infection", "Feces", "Homo sapiens"),
+        ("study_3", "bsdb:24399150-1", "HIV infection", "Feces", "Homo sapiens"),
+        ("study_4", "bsdb:24451087-1", "HIV infection", "Feces", "Homo sapiens"),
         ("study_5", "exp_6", "Colorectal cancer", "Feces", "Homo sapiens"),
         ("study_6", "exp_7", "Colorectal cancer", "Feces", "Homo sapiens"),
         ("study_7", "exp_8", "Crohn's disease", "Ileum", "Homo sapiens"),
@@ -1169,7 +1169,7 @@ def test_figure3_lead_concordance_depends_on_shift_sign(
     # (opposite, p >= 0.05 -> Opposite Direction).
     for idx in range(2):
         s_id = f"study_hiv_{idx}"
-        e_id = f"exp_hiv_{idx}"
+        e_id = ("bsdb:24399150-1", "bsdb:24451087-1")[idx]  # HIV-vs-control in the audit
         exp_rows.append((s_id, e_id, "HIV infection", "Feces", "Homo sapiens"))
         inc_vals = dict.fromkeys(trait_cols, 5.0)
         dec_vals = dict.fromkeys(trait_cols, 5.0)

@@ -275,15 +275,16 @@ Infectious disease	Clonorchiasis	Feces	anaerobic_only	5	1	5	5	0	1	0	Feces	1.0
 Infectious disease	Coinfection,Age	Oral cavity / dental	aerobic_only	1	1	1	1	0	1	0	Saliva	1.0
 Infectious disease	Coinfection,Age	Oral cavity / dental	anaerobic_only	3	1	3	1	2	1	1	Saliva	-0.3333333333333333
 Infectious disease	Gonorrhea	Vaginal / reproductive	anaerobic_only	1	1	1	0	1	0	1	Vagina	-1.0
-Infectious disease	HIV infection	Feces	aerobic_only	21	6	15	16	5	5	3	Feces; Oral cavity,Feces	0.5238095238095238
-Infectious disease	HIV infection	Feces	anaerobic_only	254	18	108	137	117	18	17	Feces; Oral cavity,Feces	0.07874015748031496
+Infectious disease	HIV infection	Feces	aerobic_only	12	6	12	5	7	4	3	Feces	-0.16666666666666666
+Infectious disease	HIV infection	Feces	anaerobic_only	234	16	139	121	113	16	16	Feces	0.03418803418803419
 Infectious disease	HIV infection	Feces	facultative_only	1	1	1	1	0	1	0	Feces	1.0
-Infectious disease	HIV infection	Lower GI tract	anaerobic_only	23	4	16	12	11	4	3	Colonic mucosa; Rectum; Colon; Ileum	0.043478260869565216
+Infectious disease	HIV infection	Lower GI tract	anaerobic_only	18	3	12	7	11	3	3	Colonic mucosa; Rectum; Colon; Ileum	-0.2222222222222222
 Infectious disease	HIV infection	Oral cavity / dental	aerobic_only	9	2	6	5	4	2	1	Saliva	0.1111111111111111
 Infectious disease	HIV infection	Oral cavity / dental	anaerobic_only	21	3	14	12	9	3	2	Saliva	0.14285714285714285
 Infectious disease	HIV infection	Reproductive / genital	aerobic_only	6	1	6	1	5	1	1	Semen	-0.6666666666666666
 Infectious disease	HIV infection	Reproductive / genital	anaerobic_only	1	1	1	1	0	1	0	Semen	1.0
-Infectious disease	HIV infection	Skin	anaerobic_only	4	1	4	4	0	1	0	Skin of penis	1.0
+Infectious disease	HIV infection	Upper airway / nasal	aerobic_only	15	1	6	4	11	1	1	Throat	-0.4666666666666667
+Infectious disease	HIV infection	Upper airway / nasal	anaerobic_only	15	1	9	1	14	1	1	Throat	-0.8666666666666667
 Infectious disease	HIV infection	Vaginal / reproductive	aerobic_only	1	1	1	0	1	0	1	Uterine cervix	-1.0
 Infectious disease	HIV infection	Vaginal / reproductive	anaerobic_only	6	2	6	4	2	2	1	Uterine cervix; Vagina	0.3333333333333333
 Infectious disease	HIV infection,Antimicrobial agent	Feces	anaerobic_only	10	1	10	6	4	1	1	Feces	0.2
@@ -295,8 +296,6 @@ Infectious disease	HIV infection,Oral candidiasis	Oral cavity / dental	anaerobic
 Infectious disease	HIV mother to child transmission	Breast / milk	aerobic_only	14	1	14	14	0	1	0	Milk	1.0
 Infectious disease	HIV mother to child transmission	Breast / milk	anaerobic_only	6	1	6	6	0	1	0	Milk	1.0
 Infectious disease	HIV mother to child transmission	Feces	anaerobic_only	45	1	30	26	19	1	1	Feces	0.15555555555555556
-Infectious disease	HIV-1 infection	Feces	aerobic_only	1	1	1	0	1	0	1	Feces	-1.0
-Infectious disease	HIV-1 infection	Feces	anaerobic_only	7	1	7	0	7	0	1	Feces	-1.0
 Infectious disease	Helicobacter pylori	Stomach / esophagus	aerobic_only	9	1	5	2	7	1	1	Gastric juice; Cardia of stomach; Stomach	-0.5555555555555556
 Infectious disease	Helicobacter pylori	Stomach / esophagus	anaerobic_only	8	1	3	4	4	1	1	Gastric juice; Cardia of stomach; Stomach	0.0
 Infectious disease	Helminthiasis	Feces	aerobic_only	49	1	19	9	40	1	1	Feces	-0.6326530612244898
@@ -304,10 +303,6 @@ Infectious disease	Helminthiasis	Feces	anaerobic_only	119	1	59	85	34	1	1	Feces	0
 Infectious disease	Hepatitis	Feces	aerobic_only	1	1	1	0	1	0	1	Feces	-1.0
 Infectious disease	Hepatitis	Feces	anaerobic_only	6	1	6	3	3	1	1	Feces	0.0
 Infectious disease	Hepatitis virus-related hepatocellular carcinoma	Feces	anaerobic_only	10	1	10	3	7	1	1	Feces	-0.4
-Infectious disease	Human immunodeficiency virus	Feces	aerobic_only	12	2	7	1	11	1	1	Feces	-0.8333333333333334
-Infectious disease	Human immunodeficiency virus	Feces	anaerobic_only	117	2	83	52	65	2	2	Feces	-0.1111111111111111
-Infectious disease	Human immunodeficiency virus	Upper airway / nasal	aerobic_only	20	1	6	9	11	1	1	Throat	-0.1
-Infectious disease	Human immunodeficiency virus	Upper airway / nasal	anaerobic_only	20	1	12	1	19	1	1	Throat	-0.9
 Infectious disease	Human papilloma virus infection	Birth-associated samples	aerobic_only	1	1	1	1	0	1	0	Placenta	1.0
 Infectious disease	Human papilloma virus infection	Oral cavity / dental	aerobic_only	6	2	6	4	2	2	1	Mouth	0.3333333333333333
 Infectious disease	Human papilloma virus infection	Oral cavity / dental	anaerobic_only	20	3	20	10	10	2	2	Mouth	0.0

@@ -1,121 +1,121 @@
 	trait_id	module_support	total_signal	composition_variance	display_label	column_label	object_name	object_category	display_category	selection_score
-METPO:1000706	METPO:1000706	75	23632.0	1.532043242286884e-07	"gliding
-METPO:1000706"	gliding METPO:1000706	gliding	biolink:OntologyClass	OntologyClass	1.5428287224387003e-06
-METPO:2000006|CHEBI:18257	METPO:2000006|CHEBI:18257	76	37101.0	7.494823322672616e-08	"ornithine
-CHEBI:18257"	uses as carbon source: ornithine CHEBI:18257 [METPO:2000006]	ornithine	biolink:SmallMolecule	SmallMolecule	7.885623013800647e-07
-METPO:2000006|CHEBI:30751	METPO:2000006|CHEBI:30751	76	34489.0	7.074265965000183e-08	"formic acid
-CHEBI:30751"	uses as carbon source: formic acid CHEBI:30751 [METPO:2000006]	formic acid	biolink:SmallMolecule	SmallMolecule	7.391493528503392e-07
-METPO:2000103|pathways:thiosulfate_reduction	METPO:2000103|pathways:thiosulfate_reduction	75	20794.0	7.239390109128726e-08	"thiosulfate reduction
-thiosulfate_reduction"	capable of: thiosulfate_reduction pathways:thiosulfate_reduction [METPO:2000103]	thiosulfate_reduction	biolink:BiologicalProcess	BiologicalProcess	7.197740342938059e-07
-METPO:2000006|CHEBI:17268	METPO:2000006|CHEBI:17268	76	42758.0	6.567493152436411e-08	"myo-inositol
-CHEBI:17268"	uses as carbon source: myo-inositol CHEBI:17268 [METPO:2000006]	myo-inositol	biolink:SmallMolecule	SmallMolecule	7.003137945358639e-07
-METPO:2000006|CHEBI:37054	METPO:2000006|CHEBI:37054	76	31973.0	5.411250208011477e-08	"3-hydroxybutyrate
-CHEBI:37054"	uses as carbon source: 3-hydroxybutyrate CHEBI:37054 [METPO:2000006]	3-hydroxybutyrate	biolink:SmallMolecule	SmallMolecule	5.612915788732491e-07
-METPO:1000844	METPO:1000844	21	4825.0	6.383384085382232e-08	"Methanogenesis
-METPO:1000844"	Methanogenesis METPO:1000844	Methanogenesis	biolink:OntologyClass	OntologyClass	5.414241635551797e-07
-METPO:1000468	METPO:1000468	74	29889.0	4.315789038342007e-08	"NaCl optimum high
-METPO:1000468"	NaCl optimum high METPO:1000468	NaCl optimum high	biolink:PhenotypicQuality	PhenotypicQuality	4.4475411246982006e-07
-METPO:2000006|CHEBI:17151	METPO:2000006|CHEBI:17151	76	35401.0	4.0355734657733685e-08	"xylitol
-CHEBI:17151"	uses as carbon source: xylitol CHEBI:17151 [METPO:2000006]	xylitol	biolink:SmallMolecule	SmallMolecule	4.227070948539285e-07
-METPO:1000657	METPO:1000657	64	15606.0	3.85436162016232e-08	"photoheterotrophic
-METPO:1000657"	photoheterotrophic METPO:1000657	photoheterotrophic	biolink:PhenotypicQuality	PhenotypicQuality	3.721569153419927e-07
-METPO:2000006|CHEBI:40585	METPO:2000006|CHEBI:40585	72	18289.0	2.532566374695854e-08	"alpha-cyclodextrin
-CHEBI:40585"	uses as carbon source: alpha-cyclodextrin CHEBI:40585 [METPO:2000006]	alpha-cyclodextrin	biolink:MacromolecularComplex	MacromolecularComplex	2.485488432860645e-07
-METPO:1000660	METPO:1000660	62	11540.0	2.455791127367101e-08	"phototrophic
-METPO:1000660"	phototrophic METPO:1000660	phototrophic	biolink:PhenotypicQuality	PhenotypicQuality	2.2970638162288218e-07
-METPO:2000103|pathways:iron_reduction	METPO:2000103|pathways:iron_reduction	76	17295.0	1.8422150856885723e-08	"iron reduction
-iron_reduction"	capable of: iron_reduction pathways:iron_reduction [METPO:2000103]	iron_reduction	biolink:BiologicalProcess	BiologicalProcess	1.7976759510192015e-07
-METPO:2000006|CHEBI:18401	METPO:2000006|CHEBI:18401	75	18401.0	1.734794778581779e-08	"phenylacetate
-CHEBI:18401"	uses as carbon source: phenylacetate CHEBI:18401 [METPO:2000006]	phenylacetate	biolink:SmallMolecule	SmallMolecule	1.7036057070474613e-07
-METPO:2000103|pathways:arsenate_reduction	METPO:2000103|pathways:arsenate_reduction	76	14053.0	1.7801617603585236e-08	"arsenate reduction
-arsenate_reduction"	capable of: arsenate_reduction pathways:arsenate_reduction [METPO:2000103]	arsenate_reduction	biolink:BiologicalProcess	BiologicalProcess	1.7001723869081736e-07
-METPO:1000690	METPO:1000690	76	3183.0	2.0083661742248616e-08	"fusiform shaped
-METPO:1000690"	fusiform shaped METPO:1000690	fusiform shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.6199267764621637e-07
-METPO:2000103|pathways:sulfur_reduction	METPO:2000103|pathways:sulfur_reduction	75	10427.0	1.507280519931119e-08	"sulfur reduction
-sulfur_reduction"	capable of: sulfur_reduction pathways:sulfur_reduction [METPO:2000103]	sulfur_reduction	biolink:BiologicalProcess	BiologicalProcess	1.3945735851475056e-07
-METPO:1000675	METPO:1000675	60	3175.0	1.633542733125279e-08	"flask shaped
-METPO:1000675"	flask shaped METPO:1000675	flask shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.3171872246171193e-07
-METPO:2000006|CHEBI:17748	METPO:2000006|CHEBI:17748	76	21779.0	1.2538882253532123e-08	"thymidine
-CHEBI:17748"	uses as carbon source: thymidine CHEBI:17748 [METPO:2000006]	thymidine	biolink:SmallMolecule	SmallMolecule	1.2524772746482542e-07
-METPO:2000103|GO:0043419	METPO:2000103|GO:0043419	76	12729.0	1.174557052748454e-08	"urea catabolic process
-GO:0043419"	capable of: urea catabolic process GO:0043419 [METPO:2000103]	urea catabolic process	biolink:BiologicalProcess	BiologicalProcess	1.1101580500642042e-07
-METPO:2000006|CHEBI:26493	METPO:2000006|CHEBI:26493	76	13632.0	1.06179239111101e-08	"quinic acid
-CHEBI:26493"	uses as carbon source: quinic acid CHEBI:26493 [METPO:2000006]	quinic acid	biolink:SmallMolecule	SmallMolecule	1.0108527528348252e-07
-METPO:1000656	METPO:1000656	63	8573.0	9.709478197487399e-09	"photoautotrophic
-METPO:1000656"	photoautotrophic METPO:1000656	photoautotrophic	biolink:PhenotypicQuality	PhenotypicQuality	8.79337887748502e-08
-METPO:2000006|CHEBI:17148	METPO:2000006|CHEBI:17148	75	16839.0	8.40484346690602e-09	"putrescine
-CHEBI:17148"	uses as carbon source: putrescine CHEBI:17148 [METPO:2000006]	putrescine	biolink:SmallMolecule	SmallMolecule	8.179183747520053e-08
-METPO:2000006|CHEBI:16526	METPO:2000006|CHEBI:16526	20	1907.0	1.076304658996622e-08	"carbon dioxide
-CHEBI:16526"	uses as carbon source: carbon dioxide CHEBI:16526 [METPO:2000006]	carbon dioxide	biolink:SmallMolecule	SmallMolecule	8.130201813195702e-08
-METPO:2000006|CHEBI:18276	METPO:2000006|CHEBI:18276	20	1907.0	1.076304658996622e-08	"diydrogen
-CHEBI:18276"	uses as carbon source: diydrogen CHEBI:18276 [METPO:2000006]	diydrogen	biolink:SmallMolecule	SmallMolecule	8.130201813195702e-08
-METPO:2000006|CHEBI:27248	METPO:2000006|CHEBI:27248	75	11174.0	8.475887424657076e-09	"urocanic acid
-CHEBI:27248"	uses as carbon source: urocanic acid CHEBI:27248 [METPO:2000006]	urocanic acid	biolink:SmallMolecule	SmallMolecule	7.900742877585116e-08
-METPO:1000617	METPO:1000617	70	5046.0	8.06312145383065e-09	"hyperthermophilic
-METPO:1000617"	hyperthermophilic METPO:1000617	hyperthermophilic	biolink:PhenotypicQuality	PhenotypicQuality	6.875060247783458e-08
-METPO:2000006|CHEBI:16199	METPO:2000006|CHEBI:16199	75	14808.0	6.9375771562795895e-09	"urea
-CHEBI:16199"	uses as carbon source: urea CHEBI:16199 [METPO:2000006]	urea	biolink:SmallMolecule	SmallMolecule	6.662148671333358e-08
-METPO:1000651	METPO:1000651	75	12761.0	6.8830663269574646e-09	"methylotrophic
-METPO:1000651"	methylotrophic METPO:1000651	methylotrophic	biolink:PhenotypicQuality	PhenotypicQuality	6.507407346885089e-08
-METPO:1000632	METPO:1000632	75	9093.0	4.896406493073639e-09	"autotrophic
-METPO:1000632"	autotrophic METPO:1000632	autotrophic	biolink:PhenotypicQuality	PhenotypicQuality	4.463255751277202e-08
-METPO:1000649	METPO:1000649	72	7373.0	3.806623949868205e-09	"lithotrophic
-METPO:1000649"	lithotrophic METPO:1000649	lithotrophic	biolink:PhenotypicQuality	PhenotypicQuality	3.390071021295197e-08
-METPO:2000006|CHEBI:16193	METPO:2000006|CHEBI:16193	75	9113.0	3.675845114920692e-09	"3-hydroxybenzoate
-CHEBI:16193"	uses as carbon source: 3-hydroxybenzoate CHEBI:16193 [METPO:2000006]	3-hydroxybenzoate	biolink:SmallMolecule	SmallMolecule	3.3514764013340865e-08
-METPO:2000103|GO:0019417	METPO:2000103|GO:0019417	75	6926.0	3.5907565835162072e-09	"sulfur oxidation
-GO:0019417"	capable of: sulfur oxidation GO:0019417 [METPO:2000103]	sulfur oxidation	biolink:BiologicalProcess	BiologicalProcess	3.175371433770734e-08
-METPO:1000620	METPO:1000620	76	10425.0	3.21773414536713e-09	"halophilic
-METPO:1000620"	halophilic METPO:1000620	halophilic	biolink:PhenotypicQuality	PhenotypicQuality	2.9770662829952006e-08
-METPO:2000103|GO:0015946	METPO:2000103|GO:0015946	75	8766.0	3.183438425831638e-09	"methanol oxidation
-GO:0015946"	capable of: methanol oxidation GO:0015946 [METPO:2000103]	methanol oxidation	biolink:BiologicalProcess	BiologicalProcess	2.890164145440423e-08
-METPO:2000006|CHEBI:17126	METPO:2000006|CHEBI:17126	72	6239.0	2.8413615544067177e-09	"carnitine
-CHEBI:17126"	uses as carbon source: carnitine CHEBI:17126 [METPO:2000006]	carnitine	biolink:SmallMolecule	SmallMolecule	2.4829906974048824e-08
-METPO:2000103|pathways:nitrification	METPO:2000103|pathways:nitrification	70	5365.0	2.846421754068776e-09	"nitrification
-nitrification"	capable of: nitrification pathways:nitrification [METPO:2000103]	nitrification	biolink:BiologicalProcess	BiologicalProcess	2.4444608991816486e-08
-METPO:2000103|pathways:pah_degradation	METPO:2000103|pathways:pah_degradation	72	4396.0	2.8136937418056862e-09	"PAH degradation
-pah_degradation"	capable of: PAH_degradation pathways:pah_degradation [METPO:2000103]	PAH_degradation	biolink:BiologicalProcess	BiologicalProcess	2.3603170141168534e-08
-METPO:2000103|pathways:iron_oxidation_dark	METPO:2000103|pathways:iron_oxidation_dark	73	6382.0	2.6169290066244247e-09	"iron oxidation dark
-iron_oxidation_dark"	capable of: iron_oxidation_dark pathways:iron_oxidation_dark [METPO:2000103]	iron_oxidation_dark	biolink:BiologicalProcess	BiologicalProcess	2.292794475001684e-08
-METPO:1000637	METPO:1000637	72	5992.0	2.5440901160949926e-09	"chemolithoautotrophic
-METPO:1000637"	chemolithoautotrophic METPO:1000637	chemolithoautotrophic	biolink:PhenotypicQuality	PhenotypicQuality	2.2129379647866243e-08
-METPO:2000103|pathways:nitrate_reduction_to_ammonia	METPO:2000103|pathways:nitrate_reduction_to_ammonia	76	7734.0	2.2503780194700644e-09	"nitrate reduction to ammonia
-nitrate_reduction_t..."	capable of: nitrate_reduction_to_ammonia pathways:nitrate_reduction_to_ammonia [METPO:2000103]	nitrate_reduction_to_ammonia	biolink:BiologicalProcess	BiologicalProcess	2.014878381815997e-08
-METPO:2000103|pathways:sulfur_oxidation_dark	METPO:2000103|pathways:sulfur_oxidation_dark	72	5479.0	2.3372254893078853e-09	"sulfur oxidation dark
-sulfur_oxidation_dark"	capable of: sulfur_oxidation_dark pathways:sulfur_oxidation_dark [METPO:2000103]	sulfur_oxidation_dark	biolink:BiologicalProcess	BiologicalProcess	2.0120847913893353e-08
-METPO:2000006|CHEBI:53426	METPO:2000006|CHEBI:53426	73	6689.0	2.191452089434439e-09	"tween 80
-CHEBI:53426"	uses as carbon source: tween 80 CHEBI:53426 [METPO:2000006]	tween 80	biolink:SmallMolecule	SmallMolecule	1.9303118985119672e-08
-METPO:2000103|pathways:plastic_degradation	METPO:2000103|pathways:plastic_degradation	76	6378.0	2.11221367764074e-09	"plastic degradation
-plastic_degradation"	capable of: plastic_degradation pathways:plastic_degradation [METPO:2000103]	plastic_degradation	biolink:BiologicalProcess	BiologicalProcess	1.850461109034235e-08
-METPO:2000103|pathways:manganese_reduction	METPO:2000103|pathways:manganese_reduction	75	4918.0	2.0383356817139153e-09	"manganese reduction
-manganese_reduction"	capable of: manganese_reduction pathways:manganese_reduction [METPO:2000103]	manganese_reduction	biolink:BiologicalProcess	BiologicalProcess	1.732760735742365e-08
-METPO:2000006|CHEBI:9300	METPO:2000006|CHEBI:9300	74	5876.0	1.7225302414313954e-09	"suberic acid
-CHEBI:9300"	uses as carbon source: suberic acid CHEBI:9300 [METPO:2000006]	suberic acid	biolink:SmallMolecule	SmallMolecule	1.4949498399026697e-08
-METPO:1000685	METPO:1000685	76	3763.0	1.7618749637889668e-09	"star shaped
-METPO:1000685"	star shaped METPO:1000685	star shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.4505935023421062e-08
-METPO:2000103|pathways:iron_oxidation	METPO:2000103|pathways:iron_oxidation	75	5342.0	1.5841565760922277e-09	"iron oxidation
-iron_oxidation"	capable of: iron_oxidation pathways:iron_oxidation [METPO:2000103]	iron_oxidation	biolink:BiologicalProcess	BiologicalProcess	1.3597675411534497e-08
-METPO:2000103|pathways:methanogenesis_h2co2	METPO:2000103|pathways:methanogenesis_h2co2	17	819.0	1.9478444951331794e-09	"methanogenesis H2CO2
-methanogenesis_h2co2"	capable of: methanogenesis_H2CO2 pathways:methanogenesis_h2co2 [METPO:2000103]	methanogenesis_H2CO2	biolink:BiologicalProcess	BiologicalProcess	1.3068681525345274e-08
-METPO:2000103|pathways:methane_oxidation	METPO:2000103|pathways:methane_oxidation	62	3702.0	1.5467035250068204e-09	"methane oxidation
-methane_oxidation"	capable of: methane_oxidation pathways:methane_oxidation [METPO:2000103]	methane_oxidation	biolink:BiologicalProcess	BiologicalProcess	1.2709105999722625e-08
-METPO:1000622	METPO:1000622	76	6848.0	1.2524109760986684e-09	"halotolerant
-METPO:1000622"	halotolerant METPO:1000622	halotolerant	biolink:PhenotypicQuality	PhenotypicQuality	1.106111581738598e-08
-METPO:1000691	METPO:1000691	69	1872.0	1.45060402323281e-09	"irregular shaped
-METPO:1000691"	irregular shaped METPO:1000691	irregular shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.0930731712818321e-08
-METPO:2000103|pathways:ligninolysis	METPO:2000103|pathways:ligninolysis	76	6015.0	1.2099901527733829e-09	"ligninolysis
-ligninolysis"	capable of: ligninolysis pathways:ligninolysis [METPO:2000103]	ligninolysis	biolink:BiologicalProcess	BiologicalProcess	1.0529549525094401e-08
-METPO:2000103|pathways:sulfide_oxidation_dark	METPO:2000103|pathways:sulfide_oxidation_dark	71	3727.0	1.2652535149150372e-09	"sulfide oxidation dark
-sulfide_oxidation_dark"	capable of: sulfide_oxidation_dark pathways:sulfide_oxidation_dark [METPO:2000103]	sulfide_oxidation_dark	biolink:BiologicalProcess	BiologicalProcess	1.0404973189538707e-08
-METPO:2000006|CHEBI:53424	METPO:2000006|CHEBI:53424	72	4164.0	1.1289169528085407e-09	"tween 20
-CHEBI:53424"	uses as carbon source: tween 20 CHEBI:53424 [METPO:2000006]	tween 20	biolink:SmallMolecule	SmallMolecule	9.408926230689558e-09
-METPO:1003030	METPO:1003030	74	4783.0	1.014156443266422e-09	"yellow pigmented
-METPO:1003030"	yellow pigmented METPO:1003030	yellow pigmented	biolink:PhenotypicQuality	PhenotypicQuality	8.592980296618122e-09
-METPO:2000006|CHEBI:53423	METPO:2000006|CHEBI:53423	73	3843.0	1.0298052241897595e-09	"tween 40
-CHEBI:53423"	uses as carbon source: tween 40 CHEBI:53423 [METPO:2000006]	tween 40	biolink:SmallMolecule	SmallMolecule	8.500289101305252e-09
-METPO:1000628	METPO:1000628	72	3073.0	1.0548856828260124e-09	"extremely halophilic
-METPO:1000628"	extremely halophilic METPO:1000628	extremely halophilic	biolink:PhenotypicQuality	PhenotypicQuality	8.471507294002394e-09
-METPO:1000441	METPO:1000441	76	4159.0	9.363622974990192e-10	"temperature optimum very low
-METPO:1000441"	temperature optimum very low METPO:1000441	temperature optimum very low	biolink:PhenotypicQuality	PhenotypicQuality	7.802960173654603e-09
-METPO:2000103|pathways:aliphatic_non_methane_hydrocarbon_degradation	METPO:2000103|pathways:aliphatic_non_methane_hydrocarbon_degradation	72	4492.0	7.680885183296054e-10	"aliphatic non methane hydrocarb...
-aliphatic_non_metha..."	capable of: aliphatic_non_methane_hydrocarbon_degradation pathways:aliphatic_non_methane_hydrocarbon_degradation [METPO:2000103]	aliphatic_non_methane_hydrocarbon_degradation	biolink:BiologicalProcess	BiologicalProcess	6.459836361740875e-09
+METPO:1000706	METPO:1000706	75	23322.0	1.531999813624792e-07	"gliding
+METPO:1000706"	gliding METPO:1000706	gliding	biolink:OntologyClass	OntologyClass	1.5407621290151825e-06
+METPO:2000006|CHEBI:18257	METPO:2000006|CHEBI:18257	76	36811.0	7.496221528569563e-08	"ornithine
+CHEBI:18257"	uses as carbon source: ornithine CHEBI:18257 [METPO:2000006]	ornithine	biolink:SmallMolecule	SmallMolecule	7.881211842621063e-07
+METPO:2000006|CHEBI:30751	METPO:2000006|CHEBI:30751	76	34327.0	7.072326601446557e-08	"formic acid
+CHEBI:30751"	uses as carbon source: formic acid CHEBI:30751 [METPO:2000006]	formic acid	biolink:SmallMolecule	SmallMolecule	7.386137491677755e-07
+METPO:2000103|pathways:thiosulfate_reduction	METPO:2000103|pathways:thiosulfate_reduction	75	20687.0	7.249496656965104e-08	"thiosulfate reduction
+thiosulfate_reduction"	capable of: thiosulfate_reduction pathways:thiosulfate_reduction [METPO:2000103]	thiosulfate_reduction	biolink:BiologicalProcess	BiologicalProcess	7.204048910701278e-07
+METPO:2000006|CHEBI:17268	METPO:2000006|CHEBI:17268	76	42378.0	6.576569766676343e-08	"myo-inositol
+CHEBI:17268"	uses as carbon source: myo-inositol CHEBI:17268 [METPO:2000006]	myo-inositol	biolink:SmallMolecule	SmallMolecule	7.006945908346957e-07
+METPO:2000006|CHEBI:37054	METPO:2000006|CHEBI:37054	76	31782.0	5.411030571556243e-08	"3-hydroxybutyrate
+CHEBI:37054"	uses as carbon source: 3-hydroxybutyrate CHEBI:37054 [METPO:2000006]	3-hydroxybutyrate	biolink:SmallMolecule	SmallMolecule	5.609445938792433e-07
+METPO:1000844	METPO:1000844	21	4825.0	6.382642829944028e-08	"Methanogenesis
+METPO:1000844"	Methanogenesis METPO:1000844	Methanogenesis	biolink:OntologyClass	OntologyClass	5.413612919497362e-07
+METPO:1000468	METPO:1000468	74	29583.0	4.3095286676631076e-08	"NaCl optimum high
+METPO:1000468"	NaCl optimum high METPO:1000468	NaCl optimum high	biolink:PhenotypicQuality	PhenotypicQuality	4.436655002893017e-07
+METPO:2000006|CHEBI:17151	METPO:2000006|CHEBI:17151	76	35060.0	4.03548049070914e-08	"xylitol
+CHEBI:17151"	uses as carbon source: xylitol CHEBI:17151 [METPO:2000006]	xylitol	biolink:SmallMolecule	SmallMolecule	4.2230676546867735e-07
+METPO:1000657	METPO:1000657	64	15526.0	3.8542565853728445e-08	"photoheterotrophic
+METPO:1000657"	photoheterotrophic METPO:1000657	photoheterotrophic	biolink:PhenotypicQuality	PhenotypicQuality	3.7194870011358986e-07
+METPO:2000006|CHEBI:40585	METPO:2000006|CHEBI:40585	72	18124.0	2.5326334812293266e-08	"alpha-cyclodextrin
+CHEBI:40585"	uses as carbon source: alpha-cyclodextrin CHEBI:40585 [METPO:2000006]	alpha-cyclodextrin	biolink:MacromolecularComplex	MacromolecularComplex	2.483259153218938e-07
+METPO:1000660	METPO:1000660	62	11479.0	2.4559463952513206e-08	"phototrophic
+METPO:1000660"	phototrophic METPO:1000660	phototrophic	biolink:PhenotypicQuality	PhenotypicQuality	2.295907514463158e-07
+METPO:2000103|pathways:iron_reduction	METPO:2000103|pathways:iron_reduction	76	17197.0	1.845890630438353e-08	"iron reduction
+iron_reduction"	capable of: iron_reduction pathways:iron_reduction [METPO:2000103]	iron_reduction	biolink:BiologicalProcess	BiologicalProcess	1.8002137671947241e-07
+METPO:2000103|pathways:arsenate_reduction	METPO:2000103|pathways:arsenate_reduction	76	13981.0	1.7841949618123083e-08	"arsenate reduction
+arsenate_reduction"	capable of: arsenate_reduction pathways:arsenate_reduction [METPO:2000103]	arsenate_reduction	biolink:BiologicalProcess	BiologicalProcess	1.7031079516717796e-07
+METPO:2000006|CHEBI:18401	METPO:2000006|CHEBI:18401	75	18299.0	1.7346346865083878e-08	"phenylacetate
+CHEBI:18401"	uses as carbon source: phenylacetate CHEBI:18401 [METPO:2000006]	phenylacetate	biolink:SmallMolecule	SmallMolecule	1.7024843321493094e-07
+METPO:1000690	METPO:1000690	76	3181.0	2.008493770952483e-08	"fusiform shaped
+METPO:1000690"	fusiform shaped METPO:1000690	fusiform shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.6199034933150872e-07
+METPO:2000103|pathways:sulfur_reduction	METPO:2000103|pathways:sulfur_reduction	75	10366.0	1.5079682335622394e-08	"sulfur reduction
+sulfur_reduction"	capable of: sulfur_reduction pathways:sulfur_reduction [METPO:2000103]	sulfur_reduction	biolink:BiologicalProcess	BiologicalProcess	1.394325178404234e-07
+METPO:1000675	METPO:1000675	60	3147.0	1.6342853685218508e-08	"flask shaped
+METPO:1000675"	flask shaped METPO:1000675	flask shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.3163388451195235e-07
+METPO:2000006|CHEBI:17748	METPO:2000006|CHEBI:17748	76	21594.0	1.2533237898269212e-08	"thymidine
+CHEBI:17748"	uses as carbon source: thymidine CHEBI:17748 [METPO:2000006]	thymidine	biolink:SmallMolecule	SmallMolecule	1.2508443500762404e-07
+METPO:2000103|GO:0043419	METPO:2000103|GO:0043419	76	12662.0	1.1745063303931952e-08	"urea catabolic process
+GO:0043419"	capable of: urea catabolic process GO:0043419 [METPO:2000103]	urea catabolic process	biolink:BiologicalProcess	BiologicalProcess	1.1094903150339421e-07
+METPO:2000006|CHEBI:26493	METPO:2000006|CHEBI:26493	76	13560.0	1.0614624391690427e-08	"quinic acid
+CHEBI:26493"	uses as carbon source: quinic acid CHEBI:26493 [METPO:2000006]	quinic acid	biolink:SmallMolecule	SmallMolecule	1.0099765543798194e-07
+METPO:1000656	METPO:1000656	63	8530.0	9.708361020963534e-09	"photoautotrophic
+METPO:1000656"	photoautotrophic METPO:1000656	photoautotrophic	biolink:PhenotypicQuality	PhenotypicQuality	8.787485957143418e-08
+METPO:2000006|CHEBI:17148	METPO:2000006|CHEBI:17148	75	16706.0	8.408443424664452e-09	"putrescine
+CHEBI:17148"	uses as carbon source: putrescine CHEBI:17148 [METPO:2000006]	putrescine	biolink:SmallMolecule	SmallMolecule	8.176019814810448e-08
+METPO:2000006|CHEBI:16526	METPO:2000006|CHEBI:16526	20	1907.0	1.0762009330374436e-08	"carbon dioxide
+CHEBI:16526"	uses as carbon source: carbon dioxide CHEBI:16526 [METPO:2000006]	carbon dioxide	biolink:SmallMolecule	SmallMolecule	8.129418286919626e-08
+METPO:2000006|CHEBI:18276	METPO:2000006|CHEBI:18276	20	1907.0	1.0762009330374436e-08	"diydrogen
+CHEBI:18276"	uses as carbon source: diydrogen CHEBI:18276 [METPO:2000006]	diydrogen	biolink:SmallMolecule	SmallMolecule	8.129418286919626e-08
+METPO:2000006|CHEBI:27248	METPO:2000006|CHEBI:27248	75	11111.0	8.474480692035878e-09	"urocanic acid
+CHEBI:27248"	uses as carbon source: urocanic acid CHEBI:27248 [METPO:2000006]	urocanic acid	biolink:SmallMolecule	SmallMolecule	7.894640523637438e-08
+METPO:1000617	METPO:1000617	70	5006.0	8.063191480705227e-09	"hyperthermophilic
+METPO:1000617"	hyperthermophilic METPO:1000617	hyperthermophilic	biolink:PhenotypicQuality	PhenotypicQuality	6.86870401540607e-08
+METPO:2000006|CHEBI:16199	METPO:2000006|CHEBI:16199	75	14681.0	6.9491580181010145e-09	"urea
+CHEBI:16199"	uses as carbon source: urea CHEBI:16199 [METPO:2000006]	urea	biolink:SmallMolecule	SmallMolecule	6.6672845559847e-08
+METPO:1000651	METPO:1000651	75	12663.0	6.883844527014517e-09	"methylotrophic
+METPO:1000651"	methylotrophic METPO:1000651	methylotrophic	biolink:PhenotypicQuality	PhenotypicQuality	6.502836537469547e-08
+METPO:1000632	METPO:1000632	75	9053.0	4.899152955363348e-09	"autotrophic
+METPO:1000632"	autotrophic METPO:1000632	autotrophic	biolink:PhenotypicQuality	PhenotypicQuality	4.4635996055744074e-08
+METPO:1000649	METPO:1000649	72	7348.0	3.8110318246337434e-09	"lithotrophic
+METPO:1000649"	lithotrophic METPO:1000649	lithotrophic	biolink:PhenotypicQuality	PhenotypicQuality	3.392702303628199e-08
+METPO:2000006|CHEBI:16193	METPO:2000006|CHEBI:16193	75	9060.0	3.6754651719305024e-09	"3-hydroxybenzoate
+CHEBI:16193"	uses as carbon source: 3-hydroxybenzoate CHEBI:16193 [METPO:2000006]	3-hydroxybenzoate	biolink:SmallMolecule	SmallMolecule	3.348986379646843e-08
+METPO:2000103|GO:0019417	METPO:2000103|GO:0019417	75	6894.0	3.592446803895025e-09	"sulfur oxidation
+GO:0019417"	capable of: sulfur oxidation GO:0019417 [METPO:2000103]	sulfur oxidation	biolink:BiologicalProcess	BiologicalProcess	3.1752027129863085e-08
+METPO:1000620	METPO:1000620	76	10330.0	3.213875871763989e-09	"halophilic
+METPO:1000620"	halophilic METPO:1000620	halophilic	biolink:PhenotypicQuality	PhenotypicQuality	2.9705547316783942e-08
+METPO:2000103|GO:0015946	METPO:2000103|GO:0015946	75	8688.0	3.184382702481597e-09	"methanol oxidation
+GO:0015946"	capable of: methanol oxidation GO:0015946 [METPO:2000103]	methanol oxidation	biolink:BiologicalProcess	BiologicalProcess	2.8881756067691123e-08
+METPO:2000006|CHEBI:17126	METPO:2000006|CHEBI:17126	72	6198.0	2.8431604682321258e-09	"carnitine
+CHEBI:17126"	uses as carbon source: carnitine CHEBI:17126 [METPO:2000006]	carnitine	biolink:SmallMolecule	SmallMolecule	2.4826884541669395e-08
+METPO:2000103|pathways:nitrification	METPO:2000103|pathways:nitrification	70	5337.0	2.8462264282267725e-09	"nitrification
+nitrification"	capable of: nitrification pathways:nitrification [METPO:2000103]	nitrification	biolink:BiologicalProcess	BiologicalProcess	2.4428040959411262e-08
+METPO:2000103|pathways:pah_degradation	METPO:2000103|pathways:pah_degradation	72	4346.0	2.8191731824417027e-09	"PAH degradation
+pah_degradation"	capable of: PAH_degradation pathways:pah_degradation [METPO:2000103]	PAH_degradation	biolink:BiologicalProcess	BiologicalProcess	2.361689382124852e-08
+METPO:2000103|pathways:iron_oxidation_dark	METPO:2000103|pathways:iron_oxidation_dark	73	6348.0	2.6168881068013084e-09	"iron oxidation dark
+iron_oxidation_dark"	capable of: iron_oxidation_dark pathways:iron_oxidation_dark [METPO:2000103]	iron_oxidation_dark	biolink:BiologicalProcess	BiologicalProcess	2.2913609909295835e-08
+METPO:1000637	METPO:1000637	72	5967.0	2.547357534857284e-09	"chemolithoautotrophic
+METPO:1000637"	chemolithoautotrophic METPO:1000637	chemolithoautotrophic	biolink:PhenotypicQuality	PhenotypicQuality	2.2147152178185797e-08
+METPO:2000103|pathways:nitrate_reduction_to_ammonia	METPO:2000103|pathways:nitrate_reduction_to_ammonia	76	7683.0	2.2555578875535913e-09	"nitrate reduction to ammonia
+nitrate_reduction_t..."	capable of: nitrate_reduction_to_ammonia pathways:nitrate_reduction_to_ammonia [METPO:2000103]	nitrate_reduction_to_ammonia	biolink:BiologicalProcess	BiologicalProcess	2.0180240768024506e-08
+METPO:2000103|pathways:sulfur_oxidation_dark	METPO:2000103|pathways:sulfur_oxidation_dark	72	5446.0	2.3373038814580515e-09	"sulfur oxidation dark
+sulfur_oxidation_dark"	capable of: sulfur_oxidation_dark pathways:sulfur_oxidation_dark [METPO:2000103]	sulfur_oxidation_dark	biolink:BiologicalProcess	BiologicalProcess	2.0107405225814894e-08
+METPO:2000006|CHEBI:53426	METPO:2000006|CHEBI:53426	73	6636.0	2.193320527962605e-09	"tween 80
+CHEBI:53426"	uses as carbon source: tween 80 CHEBI:53426 [METPO:2000006]	tween 80	biolink:SmallMolecule	SmallMolecule	1.9302131604785824e-08
+METPO:2000103|pathways:plastic_degradation	METPO:2000103|pathways:plastic_degradation	76	6368.0	2.1182200445246204e-09	"plastic degradation
+plastic_degradation"	capable of: plastic_degradation pathways:plastic_degradation [METPO:2000103]	plastic_degradation	biolink:BiologicalProcess	BiologicalProcess	1.8553908248791588e-08
+METPO:2000103|pathways:manganese_reduction	METPO:2000103|pathways:manganese_reduction	75	4895.0	2.043716923600599e-09	"manganese reduction
+manganese_reduction"	capable of: manganese_reduction pathways:manganese_reduction [METPO:2000103]	manganese_reduction	biolink:BiologicalProcess	BiologicalProcess	1.7363774230353942e-08
+METPO:2000006|CHEBI:9300	METPO:2000006|CHEBI:9300	74	5846.0	1.7217690694997633e-09	"suberic acid
+CHEBI:9300"	uses as carbon source: suberic acid CHEBI:9300 [METPO:2000006]	suberic acid	biolink:SmallMolecule	SmallMolecule	1.493408080945622e-08
+METPO:1000685	METPO:1000685	76	3735.0	1.7634216416626121e-09	"star shaped
+METPO:1000685"	star shaped METPO:1000685	star shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.4505502246927921e-08
+METPO:2000103|pathways:iron_oxidation	METPO:2000103|pathways:iron_oxidation	75	5322.0	1.5855824102288865e-09	"iron oxidation
+iron_oxidation"	capable of: iron_oxidation pathways:iron_oxidation [METPO:2000103]	iron_oxidation	biolink:BiologicalProcess	BiologicalProcess	1.3603967806895383e-08
+METPO:2000103|pathways:methanogenesis_h2co2	METPO:2000103|pathways:methanogenesis_h2co2	17	819.0	1.9477754428691326e-09	"methanogenesis H2CO2
+methanogenesis_h2co2"	capable of: methanogenesis_H2CO2 pathways:methanogenesis_h2co2 [METPO:2000103]	methanogenesis_H2CO2	biolink:BiologicalProcess	BiologicalProcess	1.3068218232690401e-08
+METPO:2000103|pathways:methane_oxidation	METPO:2000103|pathways:methane_oxidation	62	3684.0	1.5464862829866424e-09	"methane oxidation
+methane_oxidation"	capable of: methane_oxidation pathways:methane_oxidation [METPO:2000103]	methane_oxidation	biolink:BiologicalProcess	BiologicalProcess	1.269978526238249e-08
+METPO:1000622	METPO:1000622	76	6787.0	1.2519077126247072e-09	"halotolerant
+METPO:1000622"	halotolerant METPO:1000622	halotolerant	biolink:PhenotypicQuality	PhenotypicQuality	1.1045471112838917e-08
+METPO:1000691	METPO:1000691	69	1852.0	1.4534169091655334e-09	"irregular shaped
+METPO:1000691"	irregular shaped METPO:1000691	irregular shaped	biolink:PhenotypicQuality	PhenotypicQuality	1.0936324520334484e-08
+METPO:2000103|pathways:ligninolysis	METPO:2000103|pathways:ligninolysis	76	5966.0	1.2111698747362597e-09	"ligninolysis
+ligninolysis"	capable of: ligninolysis pathways:ligninolysis [METPO:2000103]	ligninolysis	biolink:BiologicalProcess	BiologicalProcess	1.0529910367152817e-08
+METPO:2000103|pathways:sulfide_oxidation_dark	METPO:2000103|pathways:sulfide_oxidation_dark	71	3707.0	1.2651809224357414e-09	"sulfide oxidation dark
+sulfide_oxidation_dark"	capable of: sulfide_oxidation_dark pathways:sulfide_oxidation_dark [METPO:2000103]	sulfide_oxidation_dark	biolink:BiologicalProcess	BiologicalProcess	1.039757049268989e-08
+METPO:2000006|CHEBI:53424	METPO:2000006|CHEBI:53424	72	4127.0	1.1292149242920868e-09	"tween 20
+CHEBI:53424"	uses as carbon source: tween 20 CHEBI:53424 [METPO:2000006]	tween 20	biolink:SmallMolecule	SmallMolecule	9.40133340136137e-09
+METPO:1003030	METPO:1003030	74	4752.0	1.014140693945654e-09	"yellow pigmented
+METPO:1003030"	yellow pigmented METPO:1003030	yellow pigmented	biolink:PhenotypicQuality	PhenotypicQuality	8.586253904177915e-09
+METPO:2000006|CHEBI:53423	METPO:2000006|CHEBI:53423	73	3812.0	1.0299624159167222e-09	"tween 40
+CHEBI:53423"	uses as carbon source: tween 40 CHEBI:53423 [METPO:2000006]	tween 40	biolink:SmallMolecule	SmallMolecule	8.493246781854661e-09
+METPO:1000628	METPO:1000628	72	3049.0	1.0550040362085883e-09	"extremely halophilic
+METPO:1000628"	extremely halophilic METPO:1000628	extremely halophilic	biolink:PhenotypicQuality	PhenotypicQuality	8.464188579514786e-09
+METPO:1000441	METPO:1000441	76	4141.0	9.377795518546375e-10	"temperature optimum very low
+METPO:1000441"	temperature optimum very low METPO:1000441	temperature optimum very low	biolink:PhenotypicQuality	PhenotypicQuality	7.81070403329189e-09
+METPO:2000103|pathways:aliphatic_non_methane_hydrocarbon_degradation	METPO:2000103|pathways:aliphatic_non_methane_hydrocarbon_degradation	72	4456.0	7.678709259366656e-10	"aliphatic non methane hydrocarb...
+aliphatic_non_metha..."	capable of: aliphatic_non_methane_hydrocarbon_degradation pathways:aliphatic_non_methane_hydrocarbon_degradation [METPO:2000103]	aliphatic_non_methane_hydrocarbon_degradation	biolink:BiologicalProcess	BiologicalProcess	6.4518290307043865e-09

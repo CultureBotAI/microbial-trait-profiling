@@ -21,6 +21,9 @@ Socioeconomic status	METPO:2000103|GO:0030245	cellulose catabolic process	9	0.70
 Colorectal cancer	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	28	0.9569528	0	12	7	9	increased	0.044208439	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.8507401	392	396	False
 Parkinson's disease	METPO:1000608	facultative (aerobe or anaerobe)	45	0.36946241	0.47846527	27	17	1	increased	0.047263339	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.8507401	392	396	False
 Ulcerative colitis	METPO:1000608	facultative (aerobe or anaerobe)	7	1.0653782	1.203393	6	1	0	increased	0.046875	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.8507401	392	396	False
+Chronic constipation	METPO:2000103|GO:0030245	cellulose catabolic process	14	0.45581687	0.1883583	10	3	1	increased	0.054623938	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.90878906	392	396	False
+HIV infection	METPO:2000103|GO:0030245	cellulose catabolic process	16	-0.47346701	-0.79819356	4	10	2	decreased	0.055532981	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.90878906	392	396	False
+Irritable bowel syndrome	METPO:1000608	facultative (aerobe or anaerobe)	13	0.6029738	0.53120507	9	4	0	increased	0.057373047	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.90878906	392	396	False
 Acute lymphoblastic leukemia	METPO:2000103|GO:0030245	cellulose catabolic process	4	-0.64479607	-0.35355977	1	3	0	decreased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Age-related macular degeneration	METPO:1000608	facultative (aerobe or anaerobe)	3	0.84240248	0.82268586	3	0	0	increased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Age-related macular degeneration	METPO:1000683	sphere shaped	3	1.026708	0.90853139	3	0	0	increased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
@@ -38,7 +41,6 @@ Autism	METPO:1000623	moderately halophilic	4	0.77940896	0.87464022	3	1	0	increas
 Autism	METPO:1000683	sphere shaped	4	-0.59660988	-0.74968325	1	3	0	decreased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 COVID-19	METPO:1000668	coccus shaped	12	0.58514718	0.49423827	8	4	0	increased	0.10986328	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 COVID-19	METPO:1000683	sphere shaped	12	0.55346775	0.53535135	9	2	1	increased	0.067382812	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
-Chronic constipation	METPO:2000103|GO:0030245	cellulose catabolic process	14	0.45581687	0.1883583	10	3	1	increased	0.054623938	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Chronic constipation	METPO:1000623	moderately halophilic	14	-0.37973939	-0.26793806	5	8	1	decreased	0.19605096	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Chronic fatigue syndrome	METPO:1000623	moderately halophilic	3	1.303401	0.94544808	3	0	0	increased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Clinical treatment	METPO:1000608	facultative (aerobe or anaerobe)	4	-0.62094493	-0.84681247	1	3	0	decreased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
@@ -80,9 +82,7 @@ Gestational diabetes	METPO:2000103|GO:0030245	cellulose catabolic process	7	0.44
 Gestational diabetes	METPO:1000608	facultative (aerobe or anaerobe)	7	0.56635266	0.30386894	5	2	0	increased	0.21875	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Graft versus host disease	METPO:1000608	facultative (aerobe or anaerobe)	3	0.95603869	1.0008548	3	0	0	increased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Graft versus host disease	METPO:1000623	moderately halophilic	3	1.2160864	1.1178538	3	0	0	increased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
-HIV infection	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	18	0.51573028	0.20164807	10	3	5	increased	0.19605096	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
-HIV infection	METPO:2000103|GO:0030245	cellulose catabolic process	18	-0.36912252	-0.55343649	5	11	2	decreased	0.062671388	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
-Irritable bowel syndrome	METPO:1000608	facultative (aerobe or anaerobe)	13	0.6029738	0.53120507	9	4	0	increased	0.057373047	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
+HIV infection	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	16	0.65999981	0.42947158	8	3	5	increased	0.24774621	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Irritable bowel syndrome	METPO:1000623	moderately halophilic	13	0.4697474	0.57760724	8	4	1	increased	0.17626953	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Major depressive disorder	METPO:1000608	facultative (aerobe or anaerobe)	4	-0.84972157	-1.0945129	1	3	0	decreased	0.25	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
 Milk allergic reaction	METPO:1000623	moderately halophilic	4	-0.612078	-0.36808489	0	4	0	decreased	0.125	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.92523364	392	396	False
@@ -152,7 +152,7 @@ Gestational diabetes	METPO:2000103|pathways:arsenate_reduction	arsenate reductio
 Gestational diabetes	METPO:1000683	sphere shaped	7	0.27585696	0.7251877	5	2	0	increased	0.46875	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
 Graft versus host disease	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	3	0.93029214	0.89456655	2	1	0	increased	0.5	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
 Graft versus host disease	METPO:2000103|GO:0030245	cellulose catabolic process	3	-1.3665829	-2.1452061	1	2	0	decreased	0.5	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
-HIV infection	METPO:1000623	moderately halophilic	18	0.2284946	0	8	6	4	increased	0.36268594	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
+HIV infection	METPO:1000683	sphere shaped	16	0.40547023	-0.14487721	7	8	1	increased	0.49552088	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
 Health-related quality of life measurement	METPO:1000623	moderately halophilic	3	-0.97433133	-0.36136173	0	2	1	decreased	0.5	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
 Hepatocellular carcinoma	METPO:1000623	moderately halophilic	3	0.33766983	0.44565934	2	0	1	increased	0.5	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
 Hepatocellular carcinoma	METPO:1000683	sphere shaped	3	0.87640225	0.49033657	2	1	0	increased	0.5	two-sided Wilcoxon signed-rank test vs zero	nominal	True	0.95192308	392	396	False
@@ -307,9 +307,9 @@ Gestational diabetes	METPO:1000668	coccus shaped	7	0.23910528	-0.38917929	3	4	0	
 Gestational diabetes	METPO:1000623	moderately halophilic	7	-0.020550058	-0.1081994	2	5	0	decreased	0.6875	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
 Graft versus host disease	METPO:1000668	coccus shaped	3	0.16645737	-0.64121659	1	2	0	increased	1	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
 Graft versus host disease	METPO:1000683	sphere shaped	3	0.036202822	-0.18141607	1	2	0	increased	1	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
-HIV infection	METPO:1000668	coccus shaped	18	0.17598712	0.17238268	9	7	2	increased	0.64166013	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
-HIV infection	METPO:1000608	facultative (aerobe or anaerobe)	18	0.061568201	0.11874328	12	6	0	increased	0.57984161	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
-HIV infection	METPO:1000683	sphere shaped	18	0.31370124	0	8	8	2	increased	0.67911569	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
+HIV infection	METPO:1000668	coccus shaped	16	0.10521634	0.27773383	9	6	1	increased	0.8202801	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
+HIV infection	METPO:1000608	facultative (aerobe or anaerobe)	16	-0.065991601	0.092673207	10	6	0	decreased	0.93988037	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
+HIV infection	METPO:1000623	moderately halophilic	16	0.12192732	0	6	6	4	increased	0.75368372	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
 Health-related quality of life measurement	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	3	0.034379895	0	1	0	2	increased	1	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
 Health-related quality of life measurement	METPO:2000103|GO:0030245	cellulose catabolic process	3	-0.46264366	0	1	1	1	decreased	1	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False
 Health-related quality of life measurement	METPO:1000668	coccus shaped	3	0.073596459	0	1	0	2	increased	1	two-sided Wilcoxon signed-rank test vs zero	nominal	True	1	392	396	False

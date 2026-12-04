@@ -13,7 +13,7 @@ condition	Cesarean section							5.0	0.15	0.589	29	5	5
 condition	Asthma							3.0	0.15	0.49	42	11	7
 condition	Obesity							3.0	0.15	0.523	105	21	3
 condition	Glaucoma							2.0	0.15	0.35800000000000004	14	5	3
-condition	HIV infection							1.0	0.15	0.325	27	17	2
+condition	HIV infection							1.0	0.15	0.325	22	17	2
 condition	Antimicrobial agent							2.0	0.15	0.391	48	16	2
 condition	Squamous cell carcinoma							1.0	0.15	0.259	10	5	1
 condition	Atopic eczema							1.0	0.15	0.2260000000000001	8	6	2
@@ -21,7 +21,7 @@ condition	Chronic obstructive pulmonary disease							1.0	0.15	0.193000000000000
 condition	Smoking status measurement							1.0	0.15	0.16	4	2	1
 condition	Chronic constipation							1.0	0.15	0.29200000000000004	10	6	1
 trait	facultative (aerobe or anaerobe)		METPO:1000608		12.0	10.0			0.51	0.82	265	141	20
-trait	cellulose catabolic process		METPO:2000103|GO:0030245		12.0	7.0			0.51	0.692	247	141	16
+trait	cellulose catabolic process		METPO:2000103|GO:0030245		12.0	7.0			0.51	0.692	242	141	16
 trait	coccus shaped		METPO:1000668		12.0	9.0			0.51	0.5640000000000001	232	131	19
 trait	sphere shaped		METPO:1000683		12.0	9.0			0.51	0.43600000000000005	202	120	18
 trait	arsenate reduction		METPO:2000103|pathways:arsenate_reduction		12.0	9.0			0.51	0.30800000000000005	157	91	17
@@ -36,7 +36,7 @@ trait_body_bundle	facultative (aerobe or anaerobe) -> Stomach / esophagus	Stomac
 trait_body_bundle	facultative (aerobe or anaerobe) -> Bronchial / tracheal	Bronchial / tracheal	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.34900000000000003	9	2	1
 trait_body_bundle	facultative (aerobe or anaerobe) -> Birth-associated samples	Birth-associated samples	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.41800000000000004	8	5	1
 trait_body_bundle	facultative (aerobe or anaerobe) -> Lower airway / lung	Lower airway / lung	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.28450000000000003	3	2	1
-trait_body_bundle	cellulose catabolic process -> Feces	Feces	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.8334999999999999	210	113	7
+trait_body_bundle	cellulose catabolic process -> Feces	Feces	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.8334999999999999	205	113	7
 trait_body_bundle	cellulose catabolic process -> Ocular / eye	Ocular / eye	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.46900000000000003	9	6	2
 trait_body_bundle	cellulose catabolic process -> Vaginal / reproductive	Vaginal / reproductive	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.7735	8	6	2
 trait_body_bundle	cellulose catabolic process -> Upper airway / nasal	Upper airway / nasal	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.6535	5	5	1
@@ -79,7 +79,7 @@ trait_body_bundle	moderately halophilic -> Stomach / esophagus	Stomach / esophag
 trait_body_bundle	moderately halophilic -> Oral cavity / dental	Oral cavity / dental	METPO:1000623	moderately halophilic			6.0		0.84	0.6775	20	13	4
 trait_body_bundle	moderately halophilic -> Birth-associated samples	Birth-associated samples	METPO:1000623	moderately halophilic			5.0		0.84	0.382	7	5	1
 trait_body_bundle	moderately halophilic -> Intestinal / GI mucosa	Intestinal / GI mucosa	METPO:1000623	moderately halophilic			1.0		0.84	0.16	3	2	1
-body_site	Feces							6.0	0.88	0.82	728	151	35
+body_site	Feces							6.0	0.88	0.82	723	151	35
 body_site	Vaginal / reproductive							6.0	0.88	0.76	156	23	12
 body_site	Upper airway / nasal							6.0	0.88	0.64	117	22	12
 body_site	Ocular / eye							5.0	0.88	0.46	58	12	7

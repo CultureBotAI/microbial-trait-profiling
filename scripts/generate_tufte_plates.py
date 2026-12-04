@@ -3643,7 +3643,6 @@ def build_plate5(repo: Path, out_dir: Path) -> Path:
                 "Colorectal cancer": "CRC",
                 "Irritable bowel syndrome": "IBS",
                 "HIV infection": "HIV",
-                "Human immunodeficiency virus": "HIV",
                 "Chronic constipation": "Constip.",
                 "Gestational diabetes": "GDM",
                 "Type II diabetes mellitus": "T2DM",

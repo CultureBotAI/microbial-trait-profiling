@@ -25,6 +25,7 @@ from mtp.composition_denominators import (
     load_retained_profiles,
     profile_trait_z_scores,
 )
+from mtp.condition_harmonization import condition_strata, group_strata
 from mtp.guild_trait_scores import guild_trait_z_scores, read_guild_trait_selection
 from mtp.profile_metadata import with_profile_id_column
 from sankey_v3_rollups import (
@@ -2402,7 +2403,9 @@ def remove_legacy_single_v3_outputs(config: MapConfig) -> None:
 def write_map_outputs(counts: pd.DataFrame, metadata: pd.DataFrame, config: MapConfig) -> None:
     """Write the edge table and PNG for one analysis."""
     scored = add_guild_scores(counts, metadata, config)
-    sampled_sites = summarize_sampled_body_sites(scored, config)
+    strata = condition_strata(scored)
+    scored = group_strata(scored)
+    sampled_sites = summarize_sampled_body_sites(strata, config)
     edges = summarize_condition_body_site_edges(sampled_sites)
     display_edges = select_display_edges(edges)
     display_edges_v2 = select_uncapped_display_edges(edges)
@@ -2414,7 +2417,7 @@ def write_map_outputs(counts: pd.DataFrame, metadata: pd.DataFrame, config: MapC
     edges_v3 = summarize_v3_condition_body_site_edges(scored, config)
     display_edges_v3 = select_v3_display_edges(edges_v3)
     edges_v3_individual = summarize_v3_condition_body_site_edges_for_mode(
-        scored,
+        strata,
         config,
         display_mode=V3_INDIVIDUAL_MODE,
     )

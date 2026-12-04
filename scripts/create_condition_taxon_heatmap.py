@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
+from mtp.condition_harmonization import condition_strata
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -107,6 +108,7 @@ def build_condition_genus_matrix(
     if study_conditions.empty:
         msg = "No condition labels found in full_dump.csv"
         raise ValueError(msg)
+    study_conditions = condition_strata(study_conditions)
 
     taxa = pd.read_csv(
         taxa_path,

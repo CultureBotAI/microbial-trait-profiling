@@ -40,7 +40,7 @@ OBJECT_NAMES = (
 )
 ABSENT_FROM_PROFILES = "METPO:1000447"
 MEDIA = "METPO:2000517|mediadive.medium:1"
-CONDITIONS = ["Parkinson's disease", "Obesity", "Colorectal cancer", "HIV infection"]
+CONDITIONS = ["Parkinson's disease", "Obesity", "Colorectal cancer", "Influenza"]
 SITES = [("Feces", "Feces"), ("Saliva", "Oral cavity / dental")]
 # Columns compared between the six-trait path and a trait-list run: every count and
 # test that does not depend on which other traits share the BH family.
@@ -270,7 +270,7 @@ def test_bh_family_leaves_out_cells_without_a_positive_profile(
     silent_trait = "METPO:1000603"
     metadata = pd.read_csv(run_inputs["metadata"], sep="\t", index_col="profile_id")
     silent = metadata.index[
-        metadata["condition"].eq("HIV infection") & metadata["body_site"].eq("Saliva")
+        metadata["condition"].eq("Influenza") & metadata["body_site"].eq("Saliva")
     ]
     profiles = pd.read_csv(run_inputs["profiles"], sep="\t")
     profile_ids = profiles[["study_id", "experiment_id", "inc_dec"]].agg("|".join, axis=1)
@@ -486,7 +486,7 @@ def test_stool_group_selection_is_additive_and_uses_exact_site_after_corpus_zsco
         "Parkinson's disease": "Neurologic / cognitive disease",
         "Obesity": "Metabolic / endocrine",
         "Colorectal cancer": "Colorectal neoplasia",
-        "HIV infection": "Infectious disease",
+        "Influenza": "Infectious disease",
     }
     stool = metadata.loc[metadata["body_site"].eq("Feces")].copy()
     stool["expected_group"] = stool["condition"].map(labels)

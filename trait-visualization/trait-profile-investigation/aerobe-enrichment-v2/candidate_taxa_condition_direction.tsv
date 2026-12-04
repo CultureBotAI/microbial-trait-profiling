@@ -98,7 +98,6 @@ Escherichia coli	Diet	Feces	0	1	0	1	1	1.0
 Escherichia coli	Dry eye syndrome	Other	0	1	0	1	1	1.0
 Escherichia coli	Epilepsy	Feces	0	1	0	1	1	1.0
 Escherichia coli	Gastric cancer	Feces	0	1	0	1	1	1.0
-Escherichia coli	HIV infection	Feces	0	1	0	1	1	1.0
 Escherichia coli	HIV infection,Antimicrobial agent	Feces	0	1	0	1	1	1.0
 Escherichia coli	Health study participation	Other	0	1	0	1	1	1.0
 Escherichia coli	Inflammatory bowel disease	Feces	0	1	0	1	1	1.0
@@ -141,7 +140,6 @@ Klebsiella pneumoniae	Diet	Feces	0	1	0	1	1	1.0
 Klebsiella pneumoniae	Diet measurement	Feces	0	1	0	1	1	1.0
 Klebsiella pneumoniae	Electroencephalogram measurement	Feces	0	1	0	1	1	1.0
 Klebsiella pneumoniae	Fasting	Feces	0	1	0	1	1	1.0
-Klebsiella pneumoniae	HIV infection	Feces	0	1	0	1	1	1.0
 Klebsiella pneumoniae	Lower respiratory tract disease	Other	0	1	0	1	1	1.0
 Klebsiella pneumoniae	Obesity	Feces	0	1	0	1	1	1.0
 Klebsiella pneumoniae	Peutz-Jeghers Polyp	Feces	0	1	0	1	1	1.0
@@ -227,6 +225,7 @@ Escherichia coli	Irritable bowel syndrome	Feces	1	2	1	2	3	0.3333333333333333
 Fusobacterium nucleatum	Nasopharyngeal squamous cell carcinoma	Saliva	1	2	1	1	3	0.3333333333333333
 Klebsiella pneumoniae	Population	Saliva	4	7	1	1	11	0.2727272727272727
 Eggerthella lenta	Parkinson's disease	Feces	1	1	1	1	2	0.0
+Escherichia coli	HIV infection	Feces	1	1	1	1	2	0.0
 Escherichia coli	Lifestyle measurement	Feces	1	1	1	1	2	0.0
 Escherichia coli	Ovarian cancer	Other	1	1	1	1	2	0.0
 Escherichia coli	Schizophrenia	Feces	1	1	1	1	2	0.0
@@ -255,8 +254,6 @@ Fusobacterium nucleatum	Chronic constipation	Feces	2	0	1	0	2	-1.0
 Klebsiella pneumoniae	Chronic constipation	Feces	2	0	2	0	2	-1.0
 Klebsiella pneumoniae	Polycystic ovary syndrome	Feces	2	0	1	0	2	-1.0
 Parvimonas micra	Population	Saliva	2	0	1	0	2	-1.0
-Streptococcus anginosus	Human immunodeficiency virus	Feces	2	0	1	0	2	-1.0
-Veillonella dispar	Human immunodeficiency virus	Feces	2	0	1	0	2	-1.0
 Veillonella dispar	Oral squamous cell carcinoma	Oral cavity	2	0	1	0	2	-1.0
 Veillonella dispar	Pneumonia	Other	2	0	1	0	2	-1.0
 Eggerthella lenta	Breast carcinoma	Feces	1	0	1	0	1	-1.0
@@ -273,7 +270,6 @@ Escherichia coli	Acne	Other	1	0	1	0	1	-1.0
 Escherichia coli	Adverse effect	Feces	1	0	1	0	1	-1.0
 Escherichia coli	Breast carcinoma	Other	1	0	1	0	1	-1.0
 Escherichia coli	Delivery method	Feces	1	0	1	0	1	-1.0
-Escherichia coli	Human immunodeficiency virus	Feces	1	0	1	0	1	-1.0
 Escherichia coli	Pulmonary non-tuberculous mycobacterial infection	Other	1	0	1	0	1	-1.0
 Escherichia coli	Response to transplant	Feces	1	0	1	0	1	-1.0
 Escherichia coli	Smoking behaviour measurement	Saliva	1	0	1	0	1	-1.0
@@ -306,6 +302,7 @@ Streptococcus anginosus	Breast cancer	Feces	1	0	1	0	1	-1.0
 Streptococcus anginosus	Cervical cancer	Vagina	1	0	1	0	1	-1.0
 Streptococcus anginosus	Cervical glandular intraepithelial neoplasia	Vagina	1	0	1	0	1	-1.0
 Streptococcus anginosus	Gastric adenocarcinoma	Other	1	0	1	0	1	-1.0
+Streptococcus anginosus	HIV infection	Feces	1	0	1	0	1	-1.0
 Streptococcus anginosus	Periodontitis	Subgingival dental plaque	1	0	1	0	1	-1.0
 Streptococcus anginosus	Psoriasis	Feces	1	0	1	0	1	-1.0
 Streptococcus anginosus	Smoking behaviour measurement	Other	1	0	1	0	1	-1.0
@@ -315,6 +312,7 @@ Veillonella dispar	Adverse effect	Feces	1	0	1	0	1	-1.0
 Veillonella dispar	Autoimmune disease	Feces	1	0	1	0	1	-1.0
 Veillonella dispar	Colorectal cancer	Feces	1	0	1	0	1	-1.0
 Veillonella dispar	Environmental exposure measurement	Feces	1	0	1	0	1	-1.0
+Veillonella dispar	HIV infection	Feces	1	0	1	0	1	-1.0
 Veillonella dispar	Human papilloma virus infection	Mouth	1	0	1	0	1	-1.0
 Veillonella dispar	Parkinson's disease	Saliva	1	0	1	0	1	-1.0
 Veillonella dispar	Response to immunochemotherapy	Feces	1	0	1	0	1	-1.0

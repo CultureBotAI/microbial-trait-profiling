@@ -2,9 +2,9 @@ condition	paired_study_count	passes_min_paired_studies	fdr_selected_taxon_count	
 Parkinson's disease	45	True	0	0	False	no association passes global BH q<=0.05
 Obesity	33	True	0	0	False	no association passes global BH q<=0.05
 Colorectal cancer	28	True	0	0	False	no association passes global BH q<=0.05
-HIV infection	18	True	0	0	False	no association passes global BH q<=0.05
 Antimicrobial agent	16	True	0	0	False	no association passes global BH q<=0.05
 Diet	16	True	0	0	False	no association passes global BH q<=0.05
+HIV infection	16	True	0	0	False	no association passes global BH q<=0.05
 Chronic constipation	14	True	0	0	False	no association passes global BH q<=0.05
 Schizophrenia	14	True	0	0	False	no association passes global BH q<=0.05
 Irritable bowel syndrome	13	True	0	0	False	no association passes global BH q<=0.05
@@ -82,7 +82,6 @@ Environmental exposure measurement	2	False	0	0	False	fewer than 3 paired human f
 Exercise	2	False	0	0	False	fewer than 3 paired human fecal studies
 Gastric adenocarcinoma	2	False	0	0	False	fewer than 3 paired human fecal studies
 Health study participation	2	False	0	0	False	fewer than 3 paired human fecal studies
-Human immunodeficiency virus	2	False	0	0	False	fewer than 3 paired human fecal studies
 Ischemic stroke	2	False	0	0	False	fewer than 3 paired human fecal studies
 Leukemia	2	False	0	0	False	fewer than 3 paired human fecal studies
 Low density lipoprotein cholesterol measurement	2	False	0	0	False	fewer than 3 paired human fecal studies
@@ -183,7 +182,6 @@ Growth delay	1	False	0	0	False	fewer than 3 paired human fecal studies
 HER2 Positive Breast Carcinoma	1	False	0	0	False	fewer than 3 paired human fecal studies
 HIV infection,Antimicrobial agent	1	False	0	0	False	fewer than 3 paired human fecal studies
 HIV mother to child transmission	1	False	0	0	False	fewer than 3 paired human fecal studies
-HIV-1 infection	1	False	0	0	False	fewer than 3 paired human fecal studies
 Hashimoto's thyroiditis	1	False	0	0	False	fewer than 3 paired human fecal studies
 Head and neck squamous cell carcinoma	1	False	0	0	False	fewer than 3 paired human fecal studies
 Health trait	1	False	0	0	False	fewer than 3 paired human fecal studies

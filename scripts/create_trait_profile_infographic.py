@@ -30,6 +30,7 @@ from mtp.composition_denominators import (
     DENOMINATOR_DEFINITION,
     retained_trait_counts,
 )
+from mtp.condition_harmonization import condition_strata
 from mtp.paths import file_sha256
 from mtp.profile_metadata import with_index_column
 from mtp.trait_key_policy import read_recorded_member_ids
@@ -1554,7 +1555,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     scored = add_pair_scores(matrix, metadata)
     condition_summary = summarize_groups(
-        scored,
+        condition_strata(scored),
         "condition",
         min_pairs=MIN_CONDITION_PAIRS,
     )

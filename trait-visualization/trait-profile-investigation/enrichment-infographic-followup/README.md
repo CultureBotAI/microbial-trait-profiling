@@ -30,12 +30,12 @@ The target conditions for this run are selected from the infographic top three c
 
 | condition | infographic avg enrichment depth | local profiles | studies | experiments | local mean nonzero traits/profile | local percentile | local outlier? |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Sleep Disorder | 216.00 | 7 | 2 | 5 | 111.3 | 49.4% | no |
-| Head and neck squamous cell carcinoma | 210.33 | 20 | 4 | 10 | 77.4 | 28.5% | no |
+| Sleep Disorder | 216.00 | 7 | 2 | 5 | 111.3 | 49.6% | no |
+| Head and neck squamous cell carcinoma | 210.33 | 20 | 4 | 10 | 77.4 | 28.7% | no |
 
 Target conditions with fewer than 2 profiles in this corpus are not summarized or queried: Thalassemia (0 profiles).
 
-Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels.
+Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels. `HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
 
 ## Study And Experiment Titles
 
@@ -95,10 +95,10 @@ Top five condition-centroid neighbors are also written to `target_condition_cent
 | query condition | rank | centroid neighbor | similarity | other target? |
 | --- | ---: | --- | ---: | --- |
 | Sleep Disorder | 1 | Type I diabetes mellitus | 0.962 | no |
-| Sleep Disorder | 2 | HIV-1 infection | 0.960 | no |
-| Sleep Disorder | 3 | Response to antiviral drug | 0.959 | no |
-| Sleep Disorder | 4 | Milk allergic reaction | 0.950 | no |
-| Sleep Disorder | 5 | Relapsing-remitting multiple sclerosis | 0.949 | no |
+| Sleep Disorder | 2 | Response to antiviral drug | 0.959 | no |
+| Sleep Disorder | 3 | Milk allergic reaction | 0.950 | no |
+| Sleep Disorder | 4 | Relapsing-remitting multiple sclerosis | 0.949 | no |
+| Sleep Disorder | 5 | Type II diabetes mellitus | 0.949 | no |
 | Head and neck squamous cell carcinoma | 1 | Response to diet | 0.980 | no |
 | Head and neck squamous cell carcinoma | 2 | Lifestyle measurement | 0.976 | no |
 | Head and neck squamous cell carcinoma | 3 | Crohn's disease | 0.974 | no |

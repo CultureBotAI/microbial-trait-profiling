@@ -18,6 +18,7 @@ import seaborn as sns
 from matplotlib.patches import Patch
 
 from mtp.composition_denominators import retained_trait_counts, trait_fractions
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
 from mtp.trait_guilds import OXYGEN_GUILDS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -584,7 +585,7 @@ def compute_condition_centroids(
     min_profiles: int,
 ) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """Compute unit centroids for condition-level profile vectors."""
-    active_metadata = metadata.loc[profile_ids]
+    active_metadata = condition_strata(metadata.loc[profile_ids])
     centroids: dict[str, np.ndarray] = {}
     records: list[dict[str, object]] = []
     for condition, group in active_metadata.groupby("condition", sort=False):
@@ -1380,7 +1381,7 @@ def write_report(
         [
             "",
             "Interpretation: condition support matters because profile counts, study counts, "
-            "and body-site mix vary across exact BugSigDB condition labels.",
+            "and body-site mix vary across exact BugSigDB condition labels. " + HIV_STRATUM_NOTE,
             "",
             "## Study And Experiment Titles",
             "",
@@ -1754,7 +1755,9 @@ def main() -> None:
                 "target-condition traits selected with the original heatmap ranking logic"
             )
 
-    condition_depth = summarize_condition_depth(metadata, args.min_condition_profiles)
+    condition_depth = summarize_condition_depth(
+        condition_strata(metadata), args.min_condition_profiles
+    )
     dropped_targets = dropped_target_conditions(metadata, condition_depth)
     if dropped_targets:
         print(f"Target conditions too rare to summarize here: {dropped_targets}")
