@@ -7680,7 +7680,7 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
         "cut at its 98% quantile (2 shares above it)",
         "Excluded: 43 experiment pairs without retained annotations on a side",
         # What the map draws, of everything its data hold (#2640, #2661)
-        "Drawn: 2 of 429 conditions and 1 of 147 body sites in the map data.",
+        "Drawn: 2 of 429 conditions and 1 of 147 body sites in the data.",
         "369 rarer conditions (40% of profiles) are on no map",
         "Other pools 139 rarer sites (21%)",
     ):
@@ -7700,7 +7700,7 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
     assert "Other pools" not in feces[2]
     assert "are on no map; 139 rarer sites (21%) are not drawn." in feces[2]
     # The maps that keep one row per condition separate the row clusters (#2641)
-    assert "Gaps separate clusters of rows." in feces[2]
+    assert "Gaps split row clusters." in feces[2]
 
 
 def test_table1_map_slides_name_traits_as_the_map_draws_them() -> None:

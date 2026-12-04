@@ -1069,15 +1069,15 @@ def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any], *, gr
     named_sites = sum(site != OTHER_LABEL for site in drawn["body_sites"])
     return (
         "Descriptive map, not a test: each cell is a study-level mean share of trait assertions "
-        "(taxonomic rollups can count one taxon many times), not abundance or a patient trait. "
+        "(rollups can count one taxon many times), not abundance or a patient trait. "
         "Blank: not sampled, too few studies or no trait signal. Each trait has its own colour "
         f"scale, cut at its {record['range_quantile']:.0%} quantile "
         f"({plural(drawn['saturated'], 'share')} above it). "
-        + ("Gaps separate clusters of rows. " if grouped else "")
+        + ("Gaps split row clusters. " if grouped else "")
         + f"Excluded: {record['excluded_pairs']} experiment pairs without retained annotations on "
         "a side. "
         f"Drawn: {drawn['conditions']} of {conditions['total']} conditions and {named_sites} of "
-        f"{sites['total']} body sites in the map data. {conditions['labels']} rarer conditions "
+        f"{sites['total']} body sites in the data. {conditions['labels']} rarer conditions "
         f"({conditions['profile_percent']}% of profiles) are on no map; "
         + (
             f"{OTHER_LABEL} pools {rare_sites}."
