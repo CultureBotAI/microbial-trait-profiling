@@ -932,8 +932,9 @@ def direction_shift_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
 
 
 def table1_map_quoted_tables() -> list[str]:
-    """The tables a Table 1 map slide's text reads: the map's own and the trait labels."""
-    return [*TABLE1_MAP_TABLES.values(), TRAIT_COLUMNS.as_posix()]
+    """What a Table 1 map slide's text reads: the map's own tables, the trait labels and the
+    provenance of the image (#2637)."""
+    return [*TABLE1_MAP_TABLES.values(), TRAIT_COLUMNS.as_posix(), TABLE1_MAP_PROVENANCE]
 
 
 def table1_map_cut(
@@ -1065,7 +1066,8 @@ def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any]) -> st
         "Blank: not sampled, too few studies or no trait signal. Each trait has its own colour "
         f"scale, cut at its {record['range_quantile']:.0%} quantile ({drawn['saturated']} drawn "
         f"{'share' if drawn['saturated'] == 1 else 'shares'} above it). "
-        f"{record['excluded_pairs']} experiment pairs without annotations on a side are excluded. "
+        f"{record['excluded_pairs']} experiment pairs without retained annotations on a side "
+        "are excluded. "
         f"Not drawn: {conditions['labels']} rarer conditions ({conditions['profile_percent']}% of "
         "profiles)"
         + (

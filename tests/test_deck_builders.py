@@ -7596,7 +7596,7 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
         "study-level mean share of trait assertions",
         "not abundance or a patient trait",
         "cut at its 98% quantile (2 drawn shares above it)",
-        "43 experiment pairs without annotations on a side are excluded",
+        "43 experiment pairs without retained annotations on a side are excluded",
         "Not drawn: 369 rarer conditions (40% of profiles)",
         "Other pools 139 rarer body sites (21%), so its cells are not one site",
     ):
