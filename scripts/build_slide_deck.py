@@ -42,6 +42,7 @@ import yaml
 from git import Repo
 from git.exc import GitError
 
+from mtp.condition_harmonization import GROUPS_HIV_VS_CONTROL_ONLY
 from mtp.figure_provenance import (
     DECK_SECTIONS,
     FIGURE_LINKS,
@@ -414,6 +415,7 @@ def load_rerun_metrics(repo: Path) -> dict[str, Any]:
     metrics["ind_tested"] = sum(_has_finite(r, "fisher_p_value") for r in ind_rows)
     metrics["grp_tested"] = sum(_has_finite(r, "fisher_p_value") for r in grp_rows)
     metrics["ind_sig_count"] = len(ind_sig)
+    metrics["grouped_hiv"] = read_tsv(repo / GROUP_HIV_TABLE)
     metrics["grp_sig_count"] = len(grp_sig)
     metrics["ind_sig_rows"] = sorted(ind_sig, key=lambda r: float(r.get("fisher_q_value", "1")))
 
@@ -1215,6 +1217,20 @@ PD_DIR = f"{INVESTIGATION_DIR}PD-cellulose/"
 PAIRED_POOLED = f"{INVESTIGATION_DIR}trait_profile_paired_contrast_trait_stats_pooled.tsv"
 DIRECTION_CONTRASTS = f"{SIX_DIR}six_shared_trait_condition_body_site_direction_contrasts.tsv"
 TRAIT_PATTERN_MATRIX = f"{SIX_DIR}six_shared_trait_condition_body_site_trait_pattern_matrix.tsv"
+GROUP_HIV_TABLE = f"{SIX_DIR}six_shared_trait_grouped_hiv_sensitivity.tsv"
+# Figures that draw HIV infection beside other conditions, and what their slides say (#2605)
+HIV_SLIDE_NOTE = "HIV infection: HIV-vs-control contrasts only; other conditions: all contrasts."
+HIV_FIGURES = re.compile(
+    r"tufte_plate[45]_|six_shared_traits_.*individual_conditions_|"
+    r"pd_condition_taxon_trait_network|guild_condition_body_site_heatmap|"
+    r"table1_traits_(condition_body_site_heatmap|focus_feces)|"
+    r"oxygen_guild_sankey_combined|six_trait_sankey_|"
+    r"condition_(trait_module|taxon)_clustered_heatmap|"
+    r"(aerobe-enrichment|anaerobe-depletion)-v2/.*(guild_map_v2|target_taxa|breakdown)|"
+    r"anaerobe-depletion-v2/condition_body_site_guild_map\.|"
+    r"all_bugsigdb_(in|de)creased_profile_condition_body_site_map(_v2)?\.|"
+    r"profile-condition-bars/condition_depleted_"
+)
 ECO_SUMMARY = f"{PD_DIR}pd_ecological_reporter_combined_condition_trait_summary.tsv"
 ECO_SELECTION = f"{PD_DIR}pd_ecological_reporter_combined_condition_selection.tsv"
 PD_TRAIT_TESTS = f"{PD_DIR}pd_condition_taxon_trait_network_condition_trait_tests.tsv"
@@ -1287,6 +1303,7 @@ INHERITED_SLIDE_TABLES: dict[str, list[str]] = {
     **{
         f"six_shared_traits_{direction}_shared_high_support_profile_sankey.png": [
             DIRECTION_CONTRASTS,
+            *([GROUP_HIV_TABLE] if direction == "increased" else []),
             shared_sankey_table(direction, "selected_pairs"),
             shared_sankey_table(direction, "display_edges"),
         ]
@@ -1427,6 +1444,34 @@ def paired_infographic_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
         "study-level test addresses by averaging each study's pairs first."
     )
     return title, takeaway, caveat
+
+
+def group_hiv_text(metrics: Mapping[str, Any], traits: Sequence[str]) -> str:
+    """What the infectious-disease group's fecal results become under the other choice for its
+    HIV experiments (#2605)."""
+    rows = {
+        row["trait_label"]: row
+        for row in metrics["grouped_hiv"]
+        if row["view_key"] == "grouped_direction_contrast"
+        and row["condition"] == "Infectious disease"
+    }
+    shown, other = "all_contrasts", "hiv_vs_control"
+    verb, without = "holds", "without"
+    if GROUPS_HIV_VS_CONTROL_ONLY:
+        shown, other = other, shown
+        verb, without = "leaves out", "with"
+    values = listing(
+        [
+            f"{trait.split()[0]} q = {float(rows[trait][f'fisher_q_value_{other}']):.3f}, not "
+            f"{float(rows[trait][f'fisher_q_value_{shown}']):.3f}"
+            for trait in traits
+        ]
+    )
+    count = rows[traits[0]]["other_hiv_experiments"]
+    return (
+        f"The infectious-disease group {verb} {count} fecal HIV experiments that do not compare "
+        f"people with and without HIV; {without} them, {values}."
+    )
 
 
 def shared_sankey_caveat(metrics: dict[str, Any], direction: str) -> str:
@@ -2674,6 +2719,9 @@ def update_previous_slide_text(
             f"{w} cells pass the {n_grp_tot:,}-row Benjamini\N{EN DASH}Hochberg false "
             "discovery rate (FDR) correction; grouped labels summarize related conditions."
         )
+        caveat = (
+            f"{caveat} {group_hiv_text(metrics, ('coccus shaped', 'cellulose catabolic process'))}"
+        )
 
     elif fig_path.endswith("six_shared_traits_combined_shared_high_support_profile_sankey.png"):
         r = by_key.get(
@@ -2707,7 +2755,10 @@ def update_previous_slide_text(
             )
         else:
             raise ValueError(f"{DIRECTION_CONTRASTS} has no infectious-disease fecal coccus row")
-        caveat = shared_sankey_caveat(metrics, "increased")
+        caveat = (
+            f"{shared_sankey_caveat(metrics, 'increased')} "
+            f"{group_hiv_text(metrics, ('coccus shaped',))}"
+        )
 
     elif fig_path.endswith("six_shared_traits_decreased_shared_high_support_profile_sankey.png"):
         r = by_key.get(
@@ -6153,6 +6204,8 @@ def build_deck(
 
     for entry in ordered_entries:
         mark_unmerged(entry)
+        if HIV_FIGURES.search(entry["figure_file_path"]):
+            entry["caveat"] = f"{entry['caveat']} {HIV_SLIDE_NOTE}".strip()
         if entry["figure_file_path"] in TABLE1_MAP_FIGURES:
             entry["code_ref"] = table1_map_revision(repo) or ""
 

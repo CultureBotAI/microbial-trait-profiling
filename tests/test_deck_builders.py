@@ -6789,6 +6789,20 @@ def _inherited_metrics() -> dict[str, Any]:
     return {
         "contrasts": contrasts,
         "contrasts_by_key": by_key,
+        "grouped_hiv": [
+            {
+                "view_key": "grouped_direction_contrast",
+                "condition": "Infectious disease",
+                "trait_label": trait,
+                "fisher_q_value_all_contrasts": "0.0345763",
+                "fisher_q_value_hiv_vs_control": q,
+                "other_hiv_experiments": "15",
+            }
+            for trait, q in (
+                ("coccus shaped", "0.138251"),
+                ("cellulose catabolic process", "0.0716770"),
+            )
+        ],
         "ind_total_tests": 3060,
         "grp_total_tests": 872,
         "ind_tested": 2792,
@@ -6895,12 +6909,16 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
         "conditions; pairs from one study are not independent, which the study-level test "
         "addresses by averaging each study's pairs first.",
     )
-    for caveat in (inc_sankey[2], dec_sankey[2]):
-        assert caveat == (
-            "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 "
-            "links. Width is positive-z profile support; grouped BH family = 872 cells, 811 of "
-            "them tested and the rest held at p = 1."
-        )
+    links = (
+        "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 "
+        "links. Width is positive-z profile support; grouped BH family = 872 cells, 811 of "
+        "them tested and the rest held at p = 1."
+    )
+    assert dec_sankey[2] == links
+    assert inc_sankey[2] == (
+        f"{links} The infectious-disease group holds 15 fecal HIV experiments that do not compare "
+        "people with and without HIV; without them, coccus q = 0.138, not 0.035."
+    )
     assert inc_sankey[1].endswith(
         "62% of increased and 39% of decreased fecal profiles (grouped-screen q = 0.0346)."
     )
