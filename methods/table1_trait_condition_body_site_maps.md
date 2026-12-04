@@ -301,6 +301,33 @@ computed for the third figure, one value per study per trait, and could be drawn
 per condition on a diverging scale; that is a change of quantity, not of layout,
 and is not attempted here.
 
+## Slide versions of the maps
+
+At slide size the publication maps' row labels cannot be read, so the review deck shows
+versions drawn for the slide's shape by `just table1-map-slides`
+(`src/mtp/table1_map_slides.py`, #2637), which writes `table1_map_<name>.png` and `.svg`
+to `data/derived/table1_map_slides/`. The publication maps are unchanged.
+
+They are a redraw of the same cells. The module rebuilds the matrix with this recipe's own
+code and defaults and stops unless it reproduces the four tables `just table1-trait-maps`
+wrote, byte for byte; the row selection, the colours and the 98th-percentile colour ranges
+are the publication maps'. Only the layout differs:
+
+- `focus_feces` and `focus_feces_other` keep one row per condition in the clustered order,
+  wrapped into two side-by-side panels.
+- `condition_body_site_heatmap`, `focus_cervical` and `focus_oral` draw one row per drawn
+  condition and body site, grouped by site, so undrawn combinations take no room. The
+  combined map wraps into three panels; the two small cuts print each share in its cell.
+- Columns are numbered, with `+` for increased and `−` for decreased signatures, and a key
+  under the cells names the traits and their colour ranges.
+
+Every label is at least as large as the slide's caveat text (17 slide pixels); the recipe
+stops when one does not fit. The statements in the publication maps' headers are in the
+slide's caveat and in `table1_map_slides_provenance.json`, with the code commit, the inputs'
+SHA-256s and what each map draws. The deck build reports the slides when the images are
+missing, were drawn from other tables, or were drawn by older code, and does the same when
+the tables predate the code of `just table1-trait-maps` (#2619).
+
 ## Third figure: paired directional shift
 
 There is no aerobe-against-anaerobe contrast to test here, so each trait is

@@ -83,6 +83,11 @@ from mtp.table1_directions import (
     SignTest,
     populations,
 )
+from mtp.table1_map_slides import INPUT_FILES as TABLE1_MAP_INPUTS
+from mtp.table1_map_slides import LAYOUTS as TABLE1_MAP_LAYOUTS
+from mtp.table1_map_slides import PROVENANCE_NAME as TABLE1_MAP_PROVENANCE_NAME
+from mtp.table1_map_slides import SLIDES_DIR as TABLE1_MAP_SLIDES
+from mtp.table1_map_slides import figure_name as table1_map_figure_name
 from mtp.table1_trait_maps import FOCUS_PANELS, TRAIT_ORDER, heatmap_axis_label
 from mtp.taxon_contributions import MIN_LARGE_DIRECTION_SHARE_DIFFERENCE
 from mtp.trait_key_policy import display_trait_label, read_recorded_member_ids
@@ -229,20 +234,27 @@ SHIM_CODE = {"src/bsdbng/guild_maps.py": "scripts/create_guild_maps.py"}
 TABLE1_MAPS = "data/derived/table1_traits/"
 TABLE1_MAPS_METHODS = "methods/table1_trait_condition_body_site_maps.md"
 # The combined condition x body-site map and its focus panels, by the name the recipe gives
-# each figure: table1_traits_<name>.png (#2596)
+# each figure (#2596). The slides show the versions `just table1-map-slides` draws for the
+# slide's shape; the publication maps table1_traits_<name>.png stay out of the deck (#2637).
 TABLE1_MAP_PANELS = {f"focus_{panel.slug}": panel for panel in FOCUS_PANELS}
 TABLE1_MAP_FIGURES = {
-    f"{TABLE1_MAPS}table1_traits_{name}.png": name
-    for name in ("condition_body_site_heatmap", *TABLE1_MAP_PANELS)
+    f"{TABLE1_MAP_SLIDES}{table1_map_figure_name(name)}": name for name in TABLE1_MAP_LAYOUTS
 }
+TABLE1_MAP_PROVENANCE = f"{TABLE1_MAP_SLIDES}{TABLE1_MAP_PROVENANCE_NAME}"
+TABLE1_MAP_CODE = "src/mtp/table1_map_slides.py"
+FECES_OTHER_FIGURE = f"{TABLE1_MAP_SLIDES}{table1_map_figure_name('focus_feces_other')}"
+TABLE1_SHIFT_FIGURE = f"{TABLE1_MAPS}table1_traits_direction_shift.png"
 # The tables drawn with the maps, which their slides quote
 TABLE1_MAP_TABLES = {
     kind: f"{TABLE1_MAPS}table1_traits_condition_body_site_{kind}.tsv"
     for kind in ("matrix", "study_counts")
 }
 MOVED_FIGURES = {
-    f"methods/figures/{Path(figure).name}": figure
-    for figure in (f"{TABLE1_MAPS}table1_traits_direction_shift.png", *TABLE1_MAP_FIGURES)
+    f"methods/figures/{Path(TABLE1_SHIFT_FIGURE).name}": TABLE1_SHIFT_FIGURE,
+    **{
+        f"methods/figures/table1_traits_{name}.png": figure
+        for figure, name in TABLE1_MAP_FIGURES.items()
+    },
 }
 # Plates II's and VII's slides, under the names generate_tufte_plates.py draws them (#2459)
 PLATE2_FIGURE = f"{PLATES_DIR}tufte_plate2_trait_guild_dichotomy.png"
@@ -343,6 +355,8 @@ def cited_refs(repo: Path = REPO_ROOT) -> list[str]:
         guild_sankey_revision(REPO_ROOT),
         six_sankey_revision(REPO_ROOT),
         ora_summary_revision(repo),
+        table1_map_revision(repo),
+        table1_tables_revision(repo),
     )
     for ref in (*drawn, *unmerged):
         if ref and ref not in refs:
@@ -972,6 +986,9 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
     counts drawn with the map (#2596). The maps describe; nothing in them is tested, so the
     text counts the drawn cells whose increased-signature mean share is the larger one."""
     tables = metrics["table1_maps"]
+    # Without the images' provenance the text says so, and the build stops (#2637)
+    record = metrics.get("table1_map_record")
+    drawn = record["figures"][TABLE1_MAP_FIGURES[figure]] if record else {}
     conditions, sites, cells = table1_map_cut(figure, tables)
     values = {row["condition"]: row for row in tables["matrix"]}
     counts = {row["condition"]: row for row in tables["study_counts"]}
@@ -1030,21 +1047,78 @@ def table1_map_text(figure: str, metrics: Mapping[str, Any]) -> tuple[str, str, 
         "trait, those with the larger mean share in increased vs decreased signatures: "
         + "; ".join(tally(trait) for trait in TRAIT_ORDER)
         + "."
-        + (f" Not drawn: {listing(absent)} (the figure says why)." if absent else "")
+        + (f" {drawn.get('missing_note') or f'Not drawn: {listing(absent)}.'}" if absent else "")
     )
-    caveat = (
-        "Descriptive map, not a test: each cell is a study-level mean share of trait "
-        "assertions (taxonomic rollups can count one taxon many times), and the counts compare "
-        "two means without a significance test. Cells from too few studies are blank, and each "
-        "trait has its own colour scale."
+    if record is None:
+        return title, takeaway, "Not drawn: run `just table1-map-slides` (#2637)."
+    return title, takeaway, table1_map_caveat(record, drawn)
+
+
+def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any]) -> str:
+    """What the publication maps state in their headers, for a slide whose image has none
+    (#2637). The full sentences and the BugSigDB vintage are in the image's provenance."""
+    conditions, sites = drawn["left_out"]["condition"], drawn["left_out"]["body_site"]
+    rare_sites = f"{sites['labels']} rarer body sites ({sites['profile_percent']}%)"
+    return (
+        "Descriptive map, not a test: each cell is a study-level mean share of trait assertions "
+        "(taxonomic rollups can count one taxon many times), not abundance or a patient trait. "
+        "Blank: too few studies or no trait signal. Each trait has its own colour scale, cut at "
+        f"its {record['range_quantile']:.0%} quantile ({drawn['saturated']} drawn "
+        f"{'share' if drawn['saturated'] == 1 else 'shares'} above it). "
+        f"{record['excluded_pairs']} experiment pairs without annotations on a side are excluded. "
+        f"Not drawn: {conditions['labels']} rarer conditions ({conditions['profile_percent']}% of "
+        "profiles)"
         + (
-            f" {OTHER_LABEL} pools the remaining body sites, so its cells are not one site."
-            if OTHER_LABEL in sites
-            else ""
+            f"; {OTHER_LABEL} pools {rare_sites}, so its cells are not one site."
+            if drawn["other_drawn"]
+            else f" and {rare_sites}."
         )
-        + " Annotation shares are not measured abundance."
     )
-    return title, takeaway, caveat
+
+
+def table1_map_record(repo: Path) -> dict[str, Any]:
+    """The provenance of the Table 1 map slides in the input root; their text quotes it."""
+    path = repo / TABLE1_MAP_PROVENANCE
+    if not path.exists():
+        raise FileNotFoundError(
+            f"missing {path}: draw the slides' maps with `just table1-map-slides` (#2637)"
+        )
+    # Read without TABLES_READ: only these slides quote it
+    record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    missing = sorted(set(TABLE1_MAP_FIGURES.values()) - set(record.get("figures", {})))
+    if missing:
+        raise ValueError(f"{path} lacks {missing}: run `just table1-map-slides` again (#2637)")
+    return record
+
+
+def table1_map_revision(repo: Path) -> str | None:
+    """The commit that drew the Table 1 map slides, where their code is linked (#2637)."""
+    return recorded_commit(repo / TABLE1_MAP_PROVENANCE)
+
+
+def table1_tables_revision(repo: Path) -> str | None:
+    """The commit that ran `just table1-trait-maps` in the input root (#2619)."""
+    return recorded_commit(repo / TABLE1_MAPS / "corpus_identity.json")
+
+
+def table1_map_problems(repo: Path, record: Mapping[str, Any], figures: Sequence[str]) -> list[str]:
+    """Why the Table 1 map slides are not the images drawn from the input root's tables
+    (#2637)."""
+    found = []
+    for name, rel in TABLE1_MAP_INPUTS.items():
+        table = repo / rel
+        if not table.exists():
+            found.append(f"{rel}: missing")
+        elif sha256_file(table) != record.get("inputs", {}).get(name, {}).get("sha256"):
+            found.append(f"{rel}: not the file the maps were drawn from")
+    outputs = record.get("outputs", {})
+    for rel in figures:
+        for shown in (rel, rel.removesuffix(".png") + ".svg"):
+            name = shown.removeprefix(TABLE1_MAP_SLIDES)
+            path = repo / shown
+            if name not in outputs or not path.exists() or sha256_file(path) != outputs[name]:
+                found.append(f"{shown}: not the file that was drawn")
+    return found
 
 
 def table1_map_slide_text(figure: str, metrics: Mapping[str, Any]) -> dict[str, str]:
@@ -2297,7 +2371,9 @@ def moved_figure(row: dict[str, str]) -> None:
     main, with that recipe's script and the table its text is rebuilt from (#614, #2596)."""
     figure = MOVED_FIGURES[row["figure_file_path"]]
     row["figure_file_path"] = figure
-    row["code_path"] = "scripts/create_table1_trait_maps.py"
+    row["code_path"] = (
+        TABLE1_MAP_CODE if figure in TABLE1_MAP_FIGURES else "scripts/create_table1_trait_maps.py"
+    )
     row["methods_path"] = TABLE1_MAPS_METHODS
     row["evidence_path"] = (
         TABLE1_MAP_TABLES["matrix"]
@@ -3055,11 +3131,11 @@ def get_new_slides_metadata(metrics: dict[str, Any]) -> list[dict[str, Any]]:
         # --- Section B: Distinct Noel Figure (Table 1 Feces vs Other) ---
         {
             "owner": "Noel",
-            "tag": table1_map_tag(f"{TABLE1_MAPS}table1_traits_focus_feces_other.png"),
-            "figure_file_path": f"{TABLE1_MAPS}table1_traits_focus_feces_other.png",
-            "code_path": "scripts/create_table1_trait_maps.py",
+            "tag": table1_map_tag(FECES_OTHER_FIGURE),
+            "figure_file_path": FECES_OTHER_FIGURE,
+            "code_path": TABLE1_MAP_CODE,
             # Worded from the tables drawn with the map (#2596)
-            **table1_map_slide_text(f"{TABLE1_MAPS}table1_traits_focus_feces_other.png", metrics),
+            **table1_map_slide_text(FECES_OTHER_FIGURE, metrics),
             "methods_path": TABLE1_MAPS_METHODS,
             "evidence_path": TABLE1_MAP_TABLES["matrix"],
             "deck_section": "Main",
@@ -3498,6 +3574,7 @@ def get_remaining_appendix_slides(
         # the September combined guild Sankey (#2464)
         GUILD_SANKEYS_DIR,
         SIX_SANKEYS_DIR,  # shown as Main slides (#2471)
+        TABLE1_MAP_SLIDES,  # shown as Main slides (#2637)
     )
     excluded_exact = {
         "trait-visualization/trait-profile-investigation/six-shared-traits/"
@@ -3517,6 +3594,8 @@ def get_remaining_appendix_slides(
         # PR #315's September copies, which may still sit in the input root: ORA_SUMMARY
         # replaces them, and no slide shows them (#2599, #2627)
         *SEPTEMBER_ORA_SUMMARY,
+        # The publication maps the Main slides show in slide shape (#2637)
+        *(f"{TABLE1_MAPS}table1_traits_{name}.png" for name in TABLE1_MAP_FIGURES.values()),
         # Pruned redundant Main figures (consolidated into composite figures or Tufte plates)
         "data/derived/deck_figures/figure1_condition_anatomy_ora_heatmap.png",
         "data/derived/deck_figures/figure2_taxon_calibrated_ora_infographic.png",
@@ -4051,6 +4130,7 @@ PIPELINE_STEPS: tuple[dict[str, Any], ...] = (
             "guild-maps",
             "calibration-report",
             "table1-trait-maps",
+            "table1-map-slides",
             "table1-compositional-stats",
             "trait-direction-screen",
             "contrast-orientation",
@@ -4359,6 +4439,10 @@ def drawn_provenance(
         step for step in rec.get("pipeline_step_ids", []) if step in STEP_IDS and not unmerged
     ]
     if row["figure_file_path"] in TABLE1_MAP_FIGURES:
+        # The maps' tables come first (#2637)
+        tables = "just table1-trait-maps"
+        if tables not in rec["command_series"]:
+            rec["command_series"].insert(-1, tables)
         # Every table the slide text reads (#2615)
         rec["input_data_files"] = table1_map_quoted_tables()
         rec["input_data_sha256s"] = []
@@ -5104,13 +5188,25 @@ PLATE_SCRIPT = "scripts/generate_tufte_plates.py"
 PLATE_ENVIRONMENT = ("pyproject.toml", "uv.lock")
 
 
-def _imported_modules(path: Path, module: str | None) -> set[str]:
+def _import_time_nodes(tree: ast.AST) -> Iterable[ast.AST]:
+    """The nodes of a module outside its function bodies."""
+    todo = [tree]
+    while todo:
+        node = todo.pop()
+        yield node
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            todo.extend(ast.iter_child_nodes(node))
+
+
+def _imported_modules(path: Path, module: str | None, *, lazy: bool = True) -> set[str]:
     """The dotted names a Python file may import as modules: ``import a.b``, the module of
     ``from a import b`` and ``a.b`` itself (b may be a submodule), with relative imports
-    resolved against ``module``, the file's own dotted name (None for a script) (#2602)."""
+    resolved against ``module``, the file's own dotted name (None for a script) (#2602).
+    Without ``lazy``, imports inside functions are left out."""
     is_package = path.name == "__init__.py"
-    names = set()
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    names: set[str] = set()
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree) if lazy else _import_time_nodes(tree):
         if isinstance(node, ast.Import):
             names.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
@@ -5140,8 +5236,16 @@ def plate_code_files(root: Path = REPO_ROOT) -> list[str]:
     """The files whose content draws the plates (#2595): PLATE_SCRIPT, the src/mtp modules
     it imports directly or through each other, in any import form, with the package
     __init__.py files that importing them runs (#2602), and PLATE_ENVIRONMENT (#2604)."""
-    files = {PLATE_SCRIPT, *PLATE_ENVIRONMENT}
-    todo = sorted(_imported_modules(root / PLATE_SCRIPT, None))
+    return sorted(
+        {PLATE_SCRIPT, *PLATE_ENVIRONMENT}
+        | _module_closure(root, _imported_modules(root / PLATE_SCRIPT, None))
+    )
+
+
+def _module_closure(root: Path, modules: Iterable[str], *, lazy: bool = True) -> set[str]:
+    """The src/mtp files of ``modules`` and of everything they import."""
+    files: set[str] = set()
+    todo = sorted(modules)
     seen: set[str] = set()
     while todo:
         module = todo.pop()
@@ -5153,8 +5257,42 @@ def plate_code_files(root: Path = REPO_ROOT) -> list[str]:
             continue
         files.add(rel)
         parents = [module.rsplit(".", depth)[0] for depth in range(1, module.count(".") + 1)]
-        todo.extend(sorted((_imported_modules(root / rel, module) | set(parents)) - seen))
-    return sorted(files)
+        imported = _imported_modules(root / rel, module, lazy=lazy)
+        todo.extend(sorted((imported | set(parents)) - seen))
+    return files
+
+
+def changed_code(tree: Mapping[str, str], files: Iterable[str], root: Path) -> list[str]:
+    """The files that are not the same here as in a revision's listing."""
+    return [
+        rel
+        for rel in files
+        if tree.get(rel) != (git_blob_id(root / rel) if (root / rel).exists() else None)
+    ]
+
+
+def table1_code_problem(
+    drawn: str | None,
+    module: str,
+    recipe: str,
+    trees: Mapping[str, Mapping[str, str]],
+    root: Path = REPO_ROOT,
+) -> str | None:
+    """Why Table 1 map outputs were not written by this checkout's code, or None when they
+    were (#2619, #2637): the plates' rule, over ``module`` and what it imports on loading.
+    The workflow modules table1_trait_maps imports inside main() only record a run."""
+    if drawn is None:
+        return f"drawn without a clean commit; run `{recipe}`"
+    tree = trees.get(drawn)
+    if tree is None:
+        return f"no listing of {drawn[:12]}, the commit that drew it; run `{recipe}`"
+    files = sorted({*PLATE_ENVIRONMENT, *_module_closure(root, [module], lazy=False)})
+    changed = changed_code(tree, files, root)
+    if changed:
+        return (
+            f"drawn at {drawn[:12]}, before the last change to {', '.join(changed)}; run `{recipe}`"
+        )
+    return None
 
 
 def plate_code_problem(
@@ -5176,11 +5314,7 @@ def plate_code_problem(
     tree = trees.get(drawn)
     if tree is None:
         return f"no listing of {drawn[:12]}, the commit that drew the plates; {redraw}"
-    changed = [
-        rel
-        for rel in plate_code_files(root)
-        if tree.get(rel) != (git_blob_id(root / rel) if (root / rel).exists() else None)
-    ]
+    changed = changed_code(tree, plate_code_files(root), root)
     if changed:
         return (
             f"plates drawn at {drawn[:12]}, before the last change to {', '.join(changed)}; "
@@ -5555,7 +5689,9 @@ def base_revision_stamp(row: dict[str, str]) -> str:
         return f"Rerun revision {row['commit'][:12]} · {plates}"
     if row.get("not_rerun"):
         return f"Not rerun on main · code in {row['not_rerun']}"
-    if row["figure_file_path"].startswith((GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR, ORA_SUMMARY_DIR)):
+    if row["figure_file_path"].startswith(
+        (GUILD_SANKEYS_DIR, SIX_SANKEYS_DIR, ORA_SUMMARY_DIR, TABLE1_MAP_SLIDES)
+    ):
         drawn = row.get("code_commit", "")
         sankeys = f"drawn at {drawn[:12]}" if drawn else "drawn without a clean commit"
         return f"Rerun revision {row['commit'][:12]} · {sankeys}"
@@ -5714,6 +5850,10 @@ def build_deck(
     ORA_SUMMARY_LOADED.clear()
     metrics["ora_summary_record"] = (
         ora_summary_record(repo) if (repo / ORA_SUMMARY_PROVENANCE).exists() else None
+    )
+    # What the Table 1 map slides quote, from the input root, which their recipe draws into (#2637)
+    metrics["table1_map_record"] = (
+        table1_map_record(repo) if (repo / TABLE1_MAP_PROVENANCE).exists() else None
     )
     cellulose_classifier = json.loads(
         (REPO_ROOT / CELLULOSE_DIR / "cellulose_decr_provenance.json").read_text(encoding="utf-8")
@@ -5938,6 +6078,8 @@ def build_deck(
 
     for entry in ordered_entries:
         mark_unmerged(entry)
+        if entry["figure_file_path"] in TABLE1_MAP_FIGURES:
+            entry["code_ref"] = table1_map_revision(repo) or ""
 
     check_coverage_table_sync(metrics, ordered_entries, require_enrichment_infographic=True)
 
@@ -6012,6 +6154,23 @@ def build_deck(
         for reason in ora_summary_problems(repo, ora_summary_record(repo), ora_shown, metrics):
             for figure in ora_shown:
                 unverified.setdefault(figure, []).append(("ORA summary figures", reason))
+    # The slide images (#2637), and the tables and shift figure their recipe reads (#2619)
+    shown_figures = {entry["figure_file_path"] for entry in ordered_entries}
+    map_shown = [rel for rel in TABLE1_MAP_FIGURES if rel in shown_figures]
+    if map_shown:
+        map_found = table1_map_problems(repo, table1_map_record(repo), map_shown)
+        stale = table1_code_problem(
+            table1_map_revision(repo), "mtp.table1_map_slides", "just table1-map-slides", checks
+        )
+        for reason in [*map_found, *([stale] if stale else [])]:
+            for figure in map_shown:
+                unverified.setdefault(figure, []).append(("Table 1 map slides", reason))
+    stale = table1_code_problem(
+        table1_tables_revision(repo), "mtp.table1_trait_maps", "just table1-trait-maps", checks
+    )
+    if stale:
+        for figure in sorted(shown_figures & {*map_shown, TABLE1_SHIFT_FIGURE}):
+            unverified.setdefault(figure, []).append(("Table 1 trait maps", stale))
     cover_found = [
         (rel, reason)
         for rel, reason in (
@@ -6101,6 +6260,14 @@ def build_deck(
                 "just ora-summary-figures",
                 ORA_SUMMARY_PROVENANCE,
                 "#2599",
+            )
+        elif fig_rel in TABLE1_MAP_FIGURES:
+            vintage = metrics["table1_map_record"].get("bugsigdb_vintage")
+            source_note = (
+                f"Drawn at {links['code_commit'][:12]} by `just table1-map-slides` from the tables "
+                f"`just table1-trait-maps` wrote (BugSigDB {vintage}); the image, its inputs and "
+                f"its code match {TABLE1_MAP_PROVENANCE}, which holds the publication map's "
+                "statements (#2637)."
             )
         elif entry.get("not_rerun"):
             pull = entry["not_rerun"].split(" at ")[0]
