@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from mtp.condition_harmonization import HIV_SHORT_NOTE, condition_strata
 from mtp.density_adjustment import (
     NOMINAL_P_UNDERFLOW_BOUND,
     SIGNIFICANT_POST_ADJUSTMENT_STATUSES,
@@ -160,8 +161,8 @@ def load_profile_data(
     experiments_path: Path,
     use_cols: list[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load profiles and experiment metadata, ensuring compatible columns."""
-    exp_df = pd.read_csv(experiments_path, sep="\t")
+    """Load profiles and the experiments of each condition stratum (#2605)."""
+    exp_df = condition_strata(pd.read_csv(experiments_path, sep="\t"))
     if use_cols:
         cols_to_load = list({"study_id", "experiment_id", "inc_dec", *use_cols})
         profiles_df = pd.read_csv(profiles_path, sep="\t", usecols=cols_to_load)
@@ -329,7 +330,7 @@ def generate_figure1_condition_anatomy_ora_heatmap(
     subtitle = (
         f"Paired study-level directional contrasts across {n_cond_sites} clinical conditions and "
         "anatomical body sites for Table 1 canonical traits.<br>"
-        "Net contrast Delta = (N_inc - N_dec) / N_studies.<br>"
+        f"Net contrast Delta = (N_inc - N_dec) / N_studies. {HIV_SHORT_NOTE}<br>"
         "Cell asterisks denote uncorrected "
         "two-sided binomial sign test nominal p (* nominal p < 0.05, ** nominal p < 0.01, "
         f"*** nominal p < 0.001;<br>{n_tests} nominal tests across {n_cond_sites} x {n_traits} "
@@ -1019,7 +1020,7 @@ def generate_figure3_lead_findings_ora_evidence(
         f"Multi-scale consistency check of {n_leads} exploratory leads (Slide 1) across the "
         "continuous profile shift arm and discrete sign test arm on shared BugSigDB fecal "
         f"studies<br>({n_tests} nominal tests: {n_wilcoxon_tests} Wilcoxon + {n_binom_tests} "
-        "binomial, uncorrected).<br>"
+        f"binomial, uncorrected). {HIV_SHORT_NOTE}<br>"
         "Forest points show proportion of non-tied studies shifting in target direction "
         "with exact 95% Clopper-Pearson binomial intervals.<br>"
         "Evaluates internal consistency on shared data; does not claim independent "

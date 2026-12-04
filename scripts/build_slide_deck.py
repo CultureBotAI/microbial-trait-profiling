@@ -42,6 +42,7 @@ import yaml
 from git import Repo
 from git.exc import GitError
 
+from mtp.condition_harmonization import GROUPS_HIV_VS_CONTROL_ONLY, HIV_SHORT_NOTE
 from mtp.figure_provenance import (
     DECK_SECTIONS,
     FIGURE_LINKS,
@@ -1076,7 +1077,7 @@ def table1_map_caveat(record: Mapping[str, Any], drawn: Mapping[str, Any], *, gr
         + f"Excluded: {record['excluded_pairs']} experiment pairs without retained annotations on "
         "a side. "
         f"Drawn: {drawn['conditions']} of {conditions['total']} conditions and {named_sites} of "
-        f"{sites['total']} body sites. {conditions['labels']} rarer conditions "
+        f"{sites['total']} body sites in the map data. {conditions['labels']} rarer conditions "
         f"({conditions['profile_percent']}% of profiles) are on no map; "
         + (
             f"{OTHER_LABEL} pools {rare_sites}."
@@ -1217,8 +1218,7 @@ PAIRED_POOLED = f"{INVESTIGATION_DIR}trait_profile_paired_contrast_trait_stats_p
 DIRECTION_CONTRASTS = f"{SIX_DIR}six_shared_trait_condition_body_site_direction_contrasts.tsv"
 TRAIT_PATTERN_MATRIX = f"{SIX_DIR}six_shared_trait_condition_body_site_trait_pattern_matrix.tsv"
 GROUP_HIV_TABLE = f"{SIX_DIR}six_shared_trait_grouped_hiv_sensitivity.tsv"
-# Figures that draw HIV infection beside other conditions, and what their slides say (#2605)
-HIV_SLIDE_NOTE = "HIV: HIV-vs-control contrasts only; others: all."
+# Figures that draw HIV infection beside other conditions; their slides say HIV_SHORT_NOTE (#2605)
 HIV_FIGURES = re.compile(
     r"tufte_plate[45]_|six_shared_traits_.*individual_conditions_|"
     r"pd_condition_taxon_trait_network|guild_condition_body_site_heatmap|"
@@ -1228,7 +1228,7 @@ HIV_FIGURES = re.compile(
     r"(aerobe-enrichment|anaerobe-depletion)-v2/.*(guild_map_v2|target_taxa|breakdown)|"
     r"anaerobe-depletion-v2/condition_body_site_guild_map\.|"
     r"all_bugsigdb_(in|de)creased_profile_condition_body_site_map(_v2)?\.|"
-    r"profile-condition-bars/condition_depleted_"
+    r"profile-condition-bars/condition_depleted_|oral_six_trait_heatmap"
 )
 ECO_SUMMARY = f"{PD_DIR}pd_ecological_reporter_combined_condition_trait_summary.tsv"
 ECO_SELECTION = f"{PD_DIR}pd_ecological_reporter_combined_condition_selection.tsv"
@@ -1445,35 +1445,51 @@ def paired_infographic_text(metrics: dict[str, Any]) -> tuple[str, str, str]:
     return title, takeaway, caveat
 
 
-def group_hiv_dependent(metrics: Mapping[str, Any]) -> tuple[int, list[dict[str, str]]]:
-    """How many grouped results pass BH, and those that pass only with the HIV experiments that
+def group_hiv_dependent(metrics: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The grouped results that pass BH only with every HIV comparison, or only without those that
     are not HIV versus control (#2605)."""
     rows = [r for r in metrics["grouped_hiv"] if r["view_key"] == "grouped_direction_contrast"]
-    kept = [r for r in rows if r["selected_after_bh_all_contrasts"] == "True"]
-    dependent = [r for r in kept if r["selected_after_bh_hiv_vs_control"] != "True"]
+    dependent = [
+        r
+        for r in rows
+        if r["selected_after_bh_all_contrasts"] != r["selected_after_bh_hiv_vs_control"]
+    ]
     if len({r["condition"] for r in dependent}) != 1:
         raise ValueError(
             f"{GROUP_HIV_TABLE}: the HIV experiments do not decide one group's results"
         )
-    return len(kept), dependent
+    return dependent
 
 
 def group_hiv_text(metrics: Mapping[str, Any]) -> str:
-    """Which grouped findings depend on the owner's inclusion rule, and how (#2605)."""
-    count, dependent = group_hiv_dependent(metrics)
+    """Which grouped findings depend on the owner's inclusion rule, and how the other choice
+    changes them (#2605)."""
+    dependent = group_hiv_dependent(metrics)
+    used, other = "all_contrasts", "hiv_vs_control"
+    change, verb = "without the HIV comparisons other than HIV versus control", "rises"
+    if GROUPS_HIV_VS_CONTROL_ONLY:
+        used, other = other, used
+        change, verb = "with the other HIV comparisons too", "falls"
+    before, after = (
+        sum(
+            r[f"selected_after_bh_{choice}"] == "True"
+            for r in metrics["grouped_hiv"]
+            if r["view_key"] == "grouped_direction_contrast"
+        )
+        for choice in (used, other)
+    )
     group = dependent[0]["condition"].lower().replace(" ", "-")
     traits = [r["trait_label"].split()[0] for r in dependent]
     changes = listing(
         [
-            f"from {float(r['fisher_q_value_all_contrasts']):.3f} to "
-            f"{float(r['fisher_q_value_hiv_vs_control']):.3f} for {trait}"
+            f"from {float(r[f'fisher_q_value_{used}']):.3f} to "
+            f"{float(r[f'fisher_q_value_{other}']):.3f} for {trait}"
             for r, trait in zip(dependent, traits, strict=True)
         ]
     )
     return (
-        f"The {group} {listing(traits)} findings depend on the inclusion rule: without the HIV "
-        f"comparisons other than HIV versus control, {count} significant associations become "
-        f"{count - len(dependent)}; BH q rises {changes}."
+        f"The {group} {listing(traits)} findings depend on the inclusion rule: {change}, "
+        f"{before} significant associations become {after}; BH q {verb} {changes}."
     )
 
 
@@ -2717,10 +2733,10 @@ def update_previous_slide_text(
             15: "Fifteen",
         }
         w = num_words.get(n_grp_sig, str(n_grp_sig))
-        _, dependent = group_hiv_dependent(metrics)
+        dependent = count_word(len(group_hiv_dependent(metrics))).lower()
         title = (
-            f"{w} grouped trait associations pass FDR; {count_word(len(dependent)).lower()} "
-            "depend on which HIV comparisons count"
+            f"{w} grouped trait associations pass FDR; {dependent} "
+            f"{'more ' if GROUPS_HIV_VS_CONTROL_ONLY else ''}depend on which HIV comparisons count"
         )
         takeaway = (
             f"{w} cells pass the {n_grp_tot:,}-row Benjamini\N{EN DASH}Hochberg false "
@@ -6208,7 +6224,7 @@ def build_deck(
     for entry in ordered_entries:
         mark_unmerged(entry)
         if HIV_FIGURES.search(entry["figure_file_path"]):
-            entry["caveat"] = f"{entry['caveat']} {HIV_SLIDE_NOTE}".strip()
+            entry["caveat"] = f"{entry['caveat']} {HIV_SHORT_NOTE}".strip()
         if entry["figure_file_path"] in TABLE1_MAP_FIGURES:
             entry["code_ref"] = table1_map_revision(repo) or ""
 
@@ -6650,7 +6666,7 @@ def build_deck(
         f"<tbody>{''.join(cover_tr_html)}</tbody></table>"
         '<p class="lead">Δ = increased minus decreased proportion of profiles with a positive '
         f"trait z-score ({metrics['ind_total_tests']:,}-row profile-level Fisher family). "
-        f"{HIV_SLIDE_NOTE}<br>"
+        f"{HIV_SHORT_NOTE}<br>"
         f"{arm_two_text(metrics)} {cover_table1_text(metrics)}; {mcnemar_text(metrics)}."
         "</p></main>"
         '<aside class="note"><p><strong>Evidence across scales:</strong> '

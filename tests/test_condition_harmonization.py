@@ -7,7 +7,7 @@ import pytest
 
 from mtp.cellulose_decr.analysis import CONDITION_SYNONYMS, CONDITIONS
 from mtp.condition_harmonization import (
-    AUDIT_PATH,
+    GROUPS_HIV_VS_CONTROL_ONLY,
     HIV_VS_CONTROL,
     SCOPES,
     condition_strata,
@@ -52,9 +52,21 @@ def test_audit_covers_the_committed_corpus_and_gives_reasons() -> None:
     audit = read_audit()
     aliased = metadata[metadata["condition"].isin(read_aliases())]
     assert set(aliased["experiment_id"]) <= set(audit.index)
-    assert with_contrast_scope(metadata)["condition"].equals(metadata["condition"])
-    assert audit["scope"].value_counts().to_dict() == dict(zip(SCOPES, (47, 18, 5), strict=True))
-    assert (audit["reason"].str.len() > 0).all()
+    scoped = with_contrast_scope(metadata)
+    changed = scoped["harmonized_condition"] != metadata["condition"]
+    assert set(scoped.loc[changed, "condition"]) == set(read_aliases()) - {"HIV infection"}
+    assert set(scoped.loc[changed, "harmonized_condition"]) == {"HIV infection"}
+    assert (scoped["contrast_scope"] != "").equals(metadata["condition"].isin(read_aliases()))
+    assert audit["scope"].value_counts().to_dict() == dict(zip(SCOPES, (45, 18, 7), strict=True))
+    assert (audit[["description", "reason"]].map(len) > 0).all(axis=None)
+
+
+def test_biomarker_associations_are_not_hiv_vs_control() -> None:
+    """Their groups are named HIV-infected and HIV-uninfected, but their signatures are taxa linked
+    to inflammation markers within each group, as the BugSigDB description says (#2656)."""
+    audit = read_audit().loc[["bsdb:38045684-3", "bsdb:38045684-4"]]
+    assert audit["description"].str.endswith("after stratification by HIV infection status.").all()
+    assert set(audit["scope"]) == {"neither"}
 
 
 def test_condition_strata_merge_labels_and_drop_other_hiv_contrasts() -> None:
@@ -94,17 +106,14 @@ def test_grouped_sensitivity_table_matches_the_grouped_screen() -> None:
     )
     key = ["view_key", "condition", "body_site_group", "trait_id"]
     both = sensitivity.merge(screen, on=key, validate="one_to_one")
-    assert (
-        len(both)
-        == screen["view_key"]
-        .eq("grouped_direction_contrast")
-        .mul(screen["selected_after_bh"])
-        .sum()
-    )
-    assert both["fisher_q_value_all_contrasts"].to_numpy() == pytest.approx(
+    used = "hiv_vs_control" if GROUPS_HIV_VS_CONTROL_ONLY else "all_contrasts"
+    grouped = screen[screen["view_key"] == "grouped_direction_contrast"]
+    assert both[f"selected_after_bh_{used}"].sum() == grouped["selected_after_bh"].sum() > 0
+    assert both[f"fisher_q_value_{used}"].to_numpy() == pytest.approx(
         both["fisher_q_value"].to_numpy(), rel=1e-4
     )
     moved = both.set_index(["condition", "trait_label_x"]).loc["Infectious disease"]
+    assert moved["selected_after_bh_all_contrasts"].all()
     assert not moved["selected_after_bh_hiv_vs_control"].any()
 
 
@@ -140,7 +149,7 @@ def test_new_columns_leave_the_recorded_label() -> None:
 
 def test_stops_on_an_experiment_the_audit_does_not_cover() -> None:
     rows = frame(OTHER | {"condition": "HIV infection"})
-    with pytest.raises(ValueError, match=f"{AUDIT_PATH.name} does not cover 1 experiments"):
+    with pytest.raises(ValueError, match=r"does not cover 1 experiments.* add its row"):
         condition_strata(rows)
 
 

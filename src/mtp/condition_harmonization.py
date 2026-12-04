@@ -25,7 +25,7 @@ AUDIT_PATH = REPO_ROOT / "methods" / "hiv_contrast_audit.tsv"
 
 HIV_VS_CONTROL = "hiv_vs_control"
 WITHIN_HIV = "within_hiv"
-NEITHER = "neither"
+NEITHER = "neither"  # groups alike in HIV status, or signatures that do not compare the groups
 SCOPES = (HIV_VS_CONTROL, WITHIN_HIV, NEITHER)
 
 HARMONIZED_CONDITION = "harmonized_condition"
@@ -38,9 +38,13 @@ HIV_STRATUM_NOTE = (
     "Human immunodeficiency virus; every other condition holds all its contrasts (#2605)."
 )
 
+#: The same in a few words, for slides and figures.
+HIV_SHORT_NOTE = "HIV: HIV-vs-control contrasts only; others: all."
+
 #: Whether condition groups ("Infectious disease") hold only the HIV-vs-control experiments of
-#: HIV infection. The owner kept every HIV comparison in them (2026-12-04, #2605). Change this
-#: line and regenerate to make the other choice.
+#: HIV infection. The owner kept every HIV comparison in them (2026-12-04, #2605). To make the
+#: other choice, change this line and regenerate; the slides and tests follow it. The "Condition
+#: groups" section of methods/condition_harmonization.md is written by hand.
 GROUPS_HIV_VS_CONTROL_ONLY = False
 
 
@@ -86,14 +90,22 @@ def with_contrast_scope(
     rows = frame[aliased]
     missing = sorted(set(rows["experiment_id"]).difference(audit.index))
     if missing:
-        msg = f"{AUDIT_PATH.name} does not cover {len(missing)} experiments: {missing[:5]}"
+        msg = (
+            f"{AUDIT_PATH.name} does not cover {len(missing)} experiments: {missing[:5]}. Read "
+            "what each compares and add its row, with the recorded names, a scope "
+            f"({', '.join(SCOPES)}) and the reason, to {AUDIT_PATH}; "
+            "methods/condition_harmonization.md gives the rules"
+        )
         raise ValueError(msg)
     read = audit.loc[rows["experiment_id"]]
     for column in ("condition", *(c for c in GROUP_NAMES if c in frame.columns)):
         changed = _one_line(rows[column]).to_numpy() != _one_line(read[column]).to_numpy()
         if changed.any():
             ids = sorted(set(rows.loc[changed, "experiment_id"]))
-            msg = f"{column} differs from {AUDIT_PATH.name} in {len(ids)} experiments: {ids[:5]}"
+            msg = (
+                f"{column} differs from {AUDIT_PATH.name} in {len(ids)} experiments: {ids[:5]}. "
+                f"Read them again and update their rows in {AUDIT_PATH}"
+            )
             raise ValueError(msg)
     result[HARMONIZED_CONDITION] = frame["condition"].replace(aliases)
     result[CONTRAST_SCOPE] = ""
@@ -104,9 +116,9 @@ def with_contrast_scope(
 def condition_strata(frame: pd.DataFrame, *, all_contrasts: bool = False) -> pd.DataFrame:
     """The rows that belong to a condition stratum, with ``condition`` harmonized.
 
-    Rows of experiments that compare people with HIV among themselves, or groups that do
-    not differ in HIV, are left out and belong to no stratum. ``all_contrasts`` keeps them
-    under the harmonized name, which is the sensitivity result. Use the frame itself, not
+    Rows of experiments that compare people with HIV among themselves, or that do not compare
+    people with and without HIV, are left out and belong to no stratum. ``all_contrasts`` keeps
+    them under the harmonized name, which is the sensitivity result. Use the frame itself, not
     this one, for anything pooled over conditions.
     """
     scoped = with_contrast_scope(frame)

@@ -1024,7 +1024,7 @@ def _coverage_note(matrix: GuildMatrix) -> list[str]:
         return f"{verb} ({pool.pooled_share:.0f}% of profiles)"
 
     lines = [
-        f"Rows and columns are a cut of the corpus: {condition_part} and {site_part}.",
+        f"Rows and columns are a cut of the map data: {condition_part} and {site_part}.",
         f"The remaining {condition.pooled_labels} conditions are {fate(condition)} and the "
         f"remaining {site.pooled_labels} body sites are {fate(site)}.",
     ]

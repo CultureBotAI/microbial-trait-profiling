@@ -12,6 +12,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import pandas as pd
 import pytest
 
 from mtp.table1_directions import ALL_STUDIES, CODES, ORIENTED, populations
@@ -6800,8 +6801,8 @@ def _inherited_metrics() -> dict[str, Any]:
                 "selected_after_bh_hiv_vs_control": "False",
             }
             for trait, q in (
-                ("coccus shaped", "0.138251"),
-                ("cellulose catabolic process", "0.0716770"),
+                ("coccus shaped", "0.0698"),
+                ("cellulose catabolic process", "0.0644"),
             )
         ],
         "ind_total_tests": 3060,
@@ -6919,7 +6920,7 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
     assert inc_sankey[2] == (
         f"{links} The infectious-disease coccus and cellulose findings depend on the inclusion "
         "rule: without the HIV comparisons other than HIV versus control, 2 significant "
-        "associations become 0; BH q rises from 0.035 to 0.138 for coccus and from 0.035 to 0.072 "
+        "associations become 0; BH q rises from 0.035 to 0.070 for coccus and from 0.035 to 0.064 "
         "for cellulose."
     )
     assert inc_sankey[1].endswith(
@@ -6975,6 +6976,46 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
         "whose largest increased\N{EN DASH}decreased contributor-share difference across the "
         "traits is ≥ 5 percentage points (range 5.1\N{EN DASH}43.6).",
     )
+
+
+def test_grouped_hiv_text_follows_the_choice_of_experiments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If condition groups held HIV-vs-control experiments only, the slides would say what adding
+    the others changes (#2660)."""
+    monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", True)
+    assert deck.group_hiv_text(_inherited_metrics()) == (
+        "The infectious-disease coccus and cellulose findings depend on the inclusion rule: with "
+        "the other HIV comparisons too, 0 significant associations become 2; BH q falls from "
+        "0.070 to 0.035 for coccus and from 0.064 to 0.035 for cellulose."
+    )
+
+
+#: Endings of the committed tables that list the rows or nodes a figure draws, and the endings of
+#: their figures' names
+DRAWN_ROWS = {
+    "_display_edges": "",
+    "_nodes": "",
+    "_matrix": "",
+    "_scatter": "_scatter",
+    "_six_trait_rows": "_six_trait_heatmap",
+}
+
+
+def test_every_figure_whose_table_holds_an_hiv_row_is_noted() -> None:
+    """HIV_FIGURES had missed the oral heatmap, which a list of chosen names cannot show (#2658)."""
+    noted = set()
+    for table in (deck.REPO_ROOT / "trait-visualization").rglob("*.tsv"):
+        ending = next((e for e in DRAWN_ROWS if table.stem.endswith(e)), None)
+        if ending is None:
+            continue
+        rows = pd.read_csv(table, sep="\t", dtype=str, keep_default_na=False)
+        labels = rows.drop(columns="raw_conditions", errors="ignore")
+        if labels.apply(lambda column: column.str.startswith("HIV infection")).any(axis=None):
+            figure = table.with_name(f"{table.stem.removesuffix(ending)}{DRAWN_ROWS[ending]}.png")
+            assert deck.HIV_FIGURES.search(figure.as_posix()), figure
+            noted.add(figure.name)
+    assert {"oral_six_trait_heatmap.png", "condition_trait_module_clustered_heatmap.png"} <= noted
 
 
 def test_single_condition_figures_that_draw_hiv_are_noted() -> None:
@@ -7637,8 +7678,8 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
         "not abundance or a patient trait",
         "cut at its 98% quantile (2 shares above it)",
         "Excluded: 43 experiment pairs without retained annotations on a side",
-        # What the map draws, of everything the corpus holds (#2640)
-        "Drawn: 2 of 429 conditions and 1 of 147 body sites.",
+        # What the map draws, of everything its data hold (#2640, #2661)
+        "Drawn: 2 of 429 conditions and 1 of 147 body sites in the map data.",
         "369 rarer conditions (40% of profiles) are on no map",
         "Other pools 139 rarer sites (21%)",
     ):
