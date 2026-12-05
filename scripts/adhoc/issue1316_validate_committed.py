@@ -64,6 +64,10 @@ VISUAL_JSON = {
     "trait-visualization/trait-profile-investigation/taxa-coverage/provenance.json",
     (
         "trait-visualization/trait-profile-investigation/"
+        "anatomical-15site-tier1-2-subject-controls/provenance.json"
+    ),
+    (
+        "trait-visualization/trait-profile-investigation/"
         "taxa-coverage-tier1-2-subject-controls/provenance.json"
     ),
 }
