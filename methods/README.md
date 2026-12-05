@@ -8,7 +8,7 @@ BugSigDB vintage the numbers came from.
 | Figure | Produced by | Recipe | Methods |
 | --- | --- | --- | --- |
 | `guild_condition_body_site_heatmap.png` | `src/mtp/guild_maps.py` | `just guild-maps` | [`guild_condition_body_site_heatmap.md`](guild_condition_body_site_heatmap.md) |
-| `table1_traits_condition_body_site_heatmap.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
+| `table1_traits_condition_body_site_heatmap.png`, with evidence marks from `src/mtp/table1_evidence.py` (tables `table1_traits_cell_support.tsv`, `table1_traits_composition_contrasts.tsv`, `table1_traits_composition_screen.tsv`, `table1_traits_evidence_provenance.json`) | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_first_last_body_site_panels.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_direction_shift.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_map_<name>.png`, `.svg` (the review deck's slide versions) | `src/mtp/table1_map_slides.py` | `just table1-map-slides` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md#slide-versions-of-the-maps) |
