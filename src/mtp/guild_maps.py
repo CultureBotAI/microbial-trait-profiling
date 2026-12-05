@@ -384,7 +384,7 @@ def _profile_strata(profiles: Sequence[Profile]) -> list[Profile]:
         [(i, p.experiment_id, p.condition) for i, p in enumerate(profiles)],
         columns=["position", "experiment_id", "condition"],
     )
-    strata = condition_strata(labels)
+    strata = condition_strata(labels, unit="paired")
     return [
         replace(profiles[int(i)], condition=str(name))
         for i, name in zip(strata["position"], strata["condition"], strict=True)

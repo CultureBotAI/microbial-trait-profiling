@@ -3327,14 +3327,6 @@ Atopic eczema	Other	bsdb:25944283	METPO:2000103|pathways:arsenate_reduction	arse
 Atopic eczema	Other	bsdb:25944283	METPO:1000623	moderately halophilic	1.3260184	mean z increased - mean z decreased	1	1
 Atopic eczema	Other	bsdb:25944283	composite	three-trait increased-side composite	1.4736337	mean increased-minus-decreased z for three increased-side traits	1	1
 Atopic eczema	Other	bsdb:25944283	composite	ecological-reporter composite	1.217625	three-trait composite minus cellulose increased-minus-decreased z	1	1
-HIV infection	HIV infection	bsdb:29411528	METPO:1000608	facultative (aerobe or anaerobe)	1.7012948	mean z increased - mean z decreased	5	3
-HIV infection	HIV infection	bsdb:29411528	METPO:2000103|GO:0030245	cellulose catabolic process	-1.1131202	mean z increased - mean z decreased	5	3
-HIV infection	HIV infection	bsdb:29411528	METPO:1000668	coccus shaped	1.4185936	mean z increased - mean z decreased	5	3
-HIV infection	HIV infection	bsdb:29411528	METPO:1000683	sphere shaped	0.65641052	mean z increased - mean z decreased	5	3
-HIV infection	HIV infection	bsdb:29411528	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	1.0862234	mean z increased - mean z decreased	5	3
-HIV infection	HIV infection	bsdb:29411528	METPO:1000623	moderately halophilic	0.74369677	mean z increased - mean z decreased	5	3
-HIV infection	HIV infection	bsdb:29411528	composite	three-trait increased-side composite	1.1770716	mean increased-minus-decreased z for three increased-side traits	5	3
-HIV infection	HIV infection	bsdb:29411528	composite	ecological-reporter composite	2.2901919	three-trait composite minus cellulose increased-minus-decreased z	5	3
 Irritable bowel syndrome	Irritable bowel syndrome	bsdb:28457228	METPO:1000608	facultative (aerobe or anaerobe)	1.0105373	mean z increased - mean z decreased	6	6
 Irritable bowel syndrome	Irritable bowel syndrome	bsdb:28457228	METPO:2000103|GO:0030245	cellulose catabolic process	0.49312236	mean z increased - mean z decreased	6	6
 Irritable bowel syndrome	Irritable bowel syndrome	bsdb:28457228	METPO:1000668	coccus shaped	1.7565645	mean z increased - mean z decreased	6	6
@@ -3839,6 +3831,14 @@ Neuromyelitis optica	Other	bsdb:31841737	METPO:2000103|pathways:arsenate_reducti
 Neuromyelitis optica	Other	bsdb:31841737	METPO:1000623	moderately halophilic	0.9277157	mean z increased - mean z decreased	1	1
 Neuromyelitis optica	Other	bsdb:31841737	composite	three-trait increased-side composite	0.85437705	mean increased-minus-decreased z for three increased-side traits	1	1
 Neuromyelitis optica	Other	bsdb:31841737	composite	ecological-reporter composite	2.7754997	three-trait composite minus cellulose increased-minus-decreased z	1	1
+HIV infection	HIV infection	bsdb:29411528	METPO:1000608	facultative (aerobe or anaerobe)	1.5216996	mean z increased - mean z decreased	1	1
+HIV infection	HIV infection	bsdb:29411528	METPO:2000103|GO:0030245	cellulose catabolic process	-1.1862864	mean z increased - mean z decreased	1	1
+HIV infection	HIV infection	bsdb:29411528	METPO:1000668	coccus shaped	1.1574116	mean z increased - mean z decreased	1	1
+HIV infection	HIV infection	bsdb:29411528	METPO:1000683	sphere shaped	0.41983065	mean z increased - mean z decreased	1	1
+HIV infection	HIV infection	bsdb:29411528	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.51892705	mean z increased - mean z decreased	1	1
+HIV infection	HIV infection	bsdb:29411528	METPO:1000623	moderately halophilic	1.1924788	mean z increased - mean z decreased	1	1
+HIV infection	HIV infection	bsdb:29411528	composite	three-trait increased-side composite	1.0777018	mean increased-minus-decreased z for three increased-side traits	1	1
+HIV infection	HIV infection	bsdb:29411528	composite	ecological-reporter composite	2.2639882	three-trait composite minus cellulose increased-minus-decreased z	1	1
 Glioma	Other	bsdb:40568683	METPO:1000608	facultative (aerobe or anaerobe)	1.8482139	mean z increased - mean z decreased	1	1
 Glioma	Other	bsdb:40568683	METPO:2000103|GO:0030245	cellulose catabolic process	-1.6505742	mean z increased - mean z decreased	1	1
 Glioma	Other	bsdb:40568683	METPO:1000668	coccus shaped	0.4688356	mean z increased - mean z decreased	1	1
@@ -4591,14 +4591,6 @@ Antimicrobial agent	Other	bsdb:32380969	METPO:2000103|pathways:arsenate_reductio
 Antimicrobial agent	Other	bsdb:32380969	METPO:1000623	moderately halophilic	1.2204258	mean z increased - mean z decreased	3	2
 Antimicrobial agent	Other	bsdb:32380969	composite	three-trait increased-side composite	-0.041251673	mean increased-minus-decreased z for three increased-side traits	3	2
 Antimicrobial agent	Other	bsdb:32380969	composite	ecological-reporter composite	-0.041251673	three-trait composite minus cellulose increased-minus-decreased z	3	2
-HIV infection	HIV infection	bsdb:31078141	METPO:1000608	facultative (aerobe or anaerobe)	1.0274995	mean z increased - mean z decreased	1	1
-HIV infection	HIV infection	bsdb:31078141	METPO:2000103|GO:0030245	cellulose catabolic process	0	mean z increased - mean z decreased	1	1
-HIV infection	HIV infection	bsdb:31078141	METPO:1000668	coccus shaped	2.6230929	mean z increased - mean z decreased	1	1
-HIV infection	HIV infection	bsdb:31078141	METPO:1000683	sphere shaped	4.3605459	mean z increased - mean z decreased	1	1
-HIV infection	HIV infection	bsdb:31078141	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0	mean z increased - mean z decreased	1	1
-HIV infection	HIV infection	bsdb:31078141	METPO:1000623	moderately halophilic	0	mean z increased - mean z decreased	1	1
-HIV infection	HIV infection	bsdb:31078141	composite	three-trait increased-side composite	0.34249983	mean increased-minus-decreased z for three increased-side traits	1	1
-HIV infection	HIV infection	bsdb:31078141	composite	ecological-reporter composite	0.34249983	three-trait composite minus cellulose increased-minus-decreased z	1	1
 Asthma	Other	bsdb:29321519	METPO:1000608	facultative (aerobe or anaerobe)	0.49923828	mean z increased - mean z decreased	3	3
 Asthma	Other	bsdb:29321519	METPO:2000103|GO:0030245	cellulose catabolic process	-1.2164799	mean z increased - mean z decreased	3	3
 Asthma	Other	bsdb:29321519	METPO:1000668	coccus shaped	1.0972377	mean z increased - mean z decreased	3	3

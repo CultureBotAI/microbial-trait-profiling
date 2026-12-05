@@ -108,28 +108,27 @@ def build_condition_genus_matrix(
     if study_conditions.empty:
         msg = "No condition labels found in full_dump.csv"
         raise ValueError(msg)
-    study_conditions = condition_strata(study_conditions)
-
+    taxa_columns = {
+        "study_id",
+        "experiment_id",
+        "signature_id",
+        "direction",
+        "taxon_name",
+        "taxonomic_rank",
+    }
     taxa = pd.read_csv(
         taxa_path,
         sep="\t",
-        usecols=["study_id", "experiment_id", "taxon_name", "taxonomic_rank"],
+        usecols=lambda column: column in taxa_columns,
     )
-    study_conditions = study_conditions.merge(
-        taxa[["study_id", "experiment_id"]].drop_duplicates(), on=["study_id", "experiment_id"]
-    )
-    if study_conditions.empty:
+    eligible = condition_strata(taxa.merge(study_conditions, on=["study_id", "experiment_id"]))
+    if eligible.empty:
         msg = f"No full_dump.csv condition labels for the experiments in {taxa_path}"
         raise ValueError(msg)
-    taxa = taxa[taxa["taxonomic_rank"] == "genus"].copy()
-    taxa = taxa[["study_id", "experiment_id", "taxon_name"]].drop_duplicates()
-
-    condition_sizes = rank_by_study_count(study_conditions, "condition").head(top_conditions)
-    study_conditions = study_conditions[
-        study_conditions["condition"].isin(condition_sizes.index)
-    ].copy()
-
-    merged = study_conditions.merge(taxa, on=["study_id", "experiment_id"], how="inner")
+    condition_sizes = rank_by_study_count(eligible, "condition").head(top_conditions)
+    merged = eligible[
+        eligible["condition"].isin(condition_sizes.index) & eligible["taxonomic_rank"].eq("genus")
+    ]
     if merged.empty:
         msg = "No overlap between condition labels and genus taxa"
         raise ValueError(msg)

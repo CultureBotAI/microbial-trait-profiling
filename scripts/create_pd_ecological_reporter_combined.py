@@ -945,7 +945,7 @@ def main() -> None:
         raise ValueError(f"Figure traits missing from the trait summary: {sorted(missing_traits)}")
     metadata = load_profile_metadata()
     zscores = build_zscore_matrix(metadata, trait_ids)
-    strata = condition_strata(metadata)
+    strata = condition_strata(metadata, unit="paired")
     # The virus label is grouped under "Other"; under its harmonized name it has a group.
     named = strata["condition"].isin(set(metadata["condition_group"]))
     strata["condition_group"] = strata["condition_group"].mask(named, strata["condition"])

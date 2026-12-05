@@ -585,7 +585,7 @@ def compute_condition_centroids(
     min_profiles: int,
 ) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """Compute unit centroids for condition-level profile vectors."""
-    active_metadata = condition_strata(metadata.loc[profile_ids])
+    active_metadata = metadata.loc[profile_ids]
     centroids: dict[str, np.ndarray] = {}
     records: list[dict[str, object]] = []
     for condition, group in active_metadata.groupby("condition", sort=False):
@@ -617,7 +617,8 @@ def compute_profile_neighbors(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Find the most similar individual profiles to each target condition centroid."""
     values = retained_trait_counts(values)
-    metadata = metadata.loc[values.index].copy()
+    metadata = condition_strata(metadata.loc[values.index])
+    values = values.loc[metadata.index]
     metadata["profile_trait_count"] = values.gt(0).sum(axis=1).astype(int)
     metadata["total_trait_signal"] = values.sum(axis=1).astype(float)
     active_profile_ids = metadata.index[metadata["profile_trait_count"] > 0].tolist()
@@ -785,8 +786,10 @@ def parse_taxa_from_raw_row(row: dict[str, str]) -> list[dict[str, str]]:
     return taxa
 
 
-def load_target_taxa_occurrences(full_dump_path: Path) -> pd.DataFrame:
-    """Load target-condition taxon/profile occurrences from raw full_dump.csv."""
+def load_target_taxa_occurrences(
+    full_dump_path: Path, target_profile_ids: set[str]
+) -> pd.DataFrame:
+    """Load target-profile taxa from their eligible source signatures."""
     records: list[dict[str, object]] = []
     with full_dump_path.open(encoding="utf-8", newline="") as handle:
         rows = (line for line in handle if not line.startswith("#"))
@@ -794,9 +797,9 @@ def load_target_taxa_occurrences(full_dump_path: Path) -> pd.DataFrame:
         for row in reader:
             condition = clean_text(row.get("Condition"))
             direction = clean_text(row.get("Abundance in Group 1")).lower()
-            if condition not in TARGET_CONDITIONS or direction not in DIRECTION_TO_INC_DEC:
-                continue
             profile_id = profile_id_from_raw_row(row)
+            if profile_id not in target_profile_ids or direction not in DIRECTION_TO_INC_DEC:
+                continue
             for taxon in parse_taxa_from_raw_row(row):
                 records.append(
                     {
@@ -804,6 +807,7 @@ def load_target_taxa_occurrences(full_dump_path: Path) -> pd.DataFrame:
                         "profile_id": profile_id,
                         "study_id": study_id_from_bsdb_id(row.get("BSDB ID")),
                         "experiment_id": experiment_id_from_bsdb_id(row.get("BSDB ID")),
+                        "signature_id": clean_text(row.get("BSDB ID")).replace("/", "-"),
                         "direction": direction,
                         **taxon,
                     }
@@ -811,7 +815,8 @@ def load_target_taxa_occurrences(full_dump_path: Path) -> pd.DataFrame:
     if not records:
         msg = "No target-condition taxon occurrences were found in full_dump.csv."
         raise ValueError(msg)
-    return pd.DataFrame.from_records(records).drop_duplicates()
+    occurrences = condition_strata(pd.DataFrame.from_records(records))
+    return occurrences[occurrences["condition"].isin(TARGET_CONDITIONS)].drop_duplicates()
 
 
 def select_heatmap_traits(
@@ -1009,9 +1014,8 @@ def build_traits_vs_organisms_heatmap(
         preferred_traits,
         fill_with_high_signal_traits,
     )
-    occurrences = load_target_taxa_occurrences(full_dump_path)
-    # The dump also holds signatures outside the profile corpus, such as other hosts.
-    occurrences = occurrences[occurrences["profile_id"].isin(metadata.index)].copy()
+    target_profile_ids = set(metadata.index[metadata["condition"].isin(TARGET_CONDITIONS)])
+    occurrences = load_target_taxa_occurrences(full_dump_path, target_profile_ids)
     if occurrences.empty:
         msg = "No target-condition taxon occurrences belong to profiles in this corpus."
         raise ValueError(msg)
@@ -1755,10 +1759,9 @@ def main() -> None:
                 "target-condition traits selected with the original heatmap ranking logic"
             )
 
-    condition_depth = summarize_condition_depth(
-        condition_strata(metadata), args.min_condition_profiles
-    )
-    dropped_targets = dropped_target_conditions(metadata, condition_depth)
+    strata = condition_strata(metadata)
+    condition_depth = summarize_condition_depth(strata, args.min_condition_profiles)
+    dropped_targets = dropped_target_conditions(strata, condition_depth)
     if dropped_targets:
         print(f"Target conditions too rare to summarize here: {dropped_targets}")
     autism = summarize_autism_labels(metadata, experiments)
@@ -1768,10 +1771,10 @@ def main() -> None:
         args.top_neighbors,
         args.min_condition_profiles,
     )
-    guild_summary = summarize_guild_connections(values, metadata)
+    guild_summary = summarize_guild_connections(values, strata)
     organism_matrix, taxa_metadata, trait_metadata = build_traits_vs_organisms_heatmap(
         values,
-        metadata,
+        strata,
         trait_labels,
         args.full_dump_input,
         args.taxa_trait_matrix_input,
@@ -1784,7 +1787,7 @@ def main() -> None:
     validate_companion_heatmap_row_conditions(organism_matrix, taxa_metadata)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     titles = write_target_title_table(
-        metadata,
+        strata,
         experiments,
         studies,
         output_path(

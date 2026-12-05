@@ -7,7 +7,7 @@
 - Oxygen classes are based on direct KG-Microbe trait columns: aerobic = aerobic, microaerophilic, obligately aerobic; anaerobic = anaerobic, obligately anaerobic, strictly anaerobic; facultative = facultative (aerobe or anaerobe).
 - Note: this taxon oxygen-switch classification (`OXYGEN_SWITCH_AEROBIC_TERMS`) is its own construct and is not the shared oxygen guild (`OXYGEN_GUILDS`); its aerobic side includes microaerophilic (`METPO:1000604`) and obligately aerobic (`METPO:1000606`) assertions by design. The facultative column (`METPO:1000608`) is its own class, `facultative_only`, on neither side: under the `facultative_union_v1` trait-key policy it also holds facultative anaerobes (`METPO:1000605`, `METPO:1000612`) (#2437). The facultative annotation counts only for a taxon with no aerobic or anaerobic annotation; a taxon with both aerobic and anaerobic annotations is `mixed_oxygen_annotation` (#2462). The condition switch scores compare `aerobic_only` with `anaerobic_only` taxa only.
 - Disease-like filtering excludes Healthy/reference rows, broad cohort/design labels, measurements, exposures, diet/intervention response labels, and other non-disease metadata labels.
-- `HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605). The other HIV experiments count only in the global balance.
+- The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675). The other HIV profiles count only in the global balance.
 
 ## Global Direction Balance by Oxygen Class
 
@@ -49,11 +49,11 @@ Negative scores mean the reciprocal pattern: anaerobic-only taxa skew increased 
 
 ## HIV Infection: HIV-vs-Control and All Contrasts
 
-A score needs 12 taxon-profile occurrences of each oxygen class; one resting on no more than that is fragile.
+Each oxygen class needs at least 12 taxon-profile occurrences across at least 2 studies for a score.
 
 | hiv_contrasts | body_site_display | aerobe_up_anaerobe_down_score | aerobic_only_taxon_profile_count | anaerobic_only_taxon_profile_count |
 | --- | --- | --- | --- | --- |
-| hiv_vs_control | Feces | -0.201 | 12.0 | 234.0 |
+| hiv_vs_control | Feces | Below threshold | 11.0 | 219.0 |
 | all | Feces | 0.000 | 34.0 | 378.0 |
 
 ## Top Cross-Disease Taxon Switches
@@ -62,10 +62,10 @@ These taxa have at least one disease condition where they are predominantly repo
 
 | taxon_name | taxonomic_rank | oxygen_class | switch_score | increased_dominant_condition_count | decreased_dominant_condition_count | top_increased_conditions | top_decreased_conditions |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Bacteroides | genus | mixed_oxygen_annotation | 176.58 | 10 | 10 | Obesity (15 profiles, 5 studies); Chronic constipation (12 profiles, 5 studies); Gestational diabetes (7 profiles, 3 studies); Type II diabetes mellitus (5 profiles, 2 studies) | HIV infection (20 profiles, 12 studies); Diarrhea (8 profiles, 2 studies); Parkinson's disease (6 profiles, 6 studies); Gastric cancer (5 profiles, 3 studies) |
+| Bacteroides | genus | mixed_oxygen_annotation | 176.58 | 10 | 10 | Obesity (15 profiles, 5 studies); Chronic constipation (12 profiles, 5 studies); Gestational diabetes (7 profiles, 3 studies); Type II diabetes mellitus (5 profiles, 2 studies) | HIV infection (19 profiles, 12 studies); Diarrhea (8 profiles, 2 studies); Parkinson's disease (6 profiles, 6 studies); Gastric cancer (5 profiles, 3 studies) |
 | Prevotella | genus | anaerobic_only | 126.73 | 13 | 8 | HIV infection (10 profiles, 9 studies); Colorectal cancer (10 profiles, 7 studies); Obesity (9 profiles, 5 studies); Rheumatoid arthritis (8 profiles, 4 studies) | Irritable bowel syndrome (10 profiles, 5 studies); COVID-19 (9 profiles, 9 studies); Ulcerative colitis (5 profiles, 4 studies); Gestational diabetes (4 profiles, 2 studies) |
+| Lactobacillus | genus | mixed_oxygen_annotation | 105.36 | 8 | 7 | Parkinson's disease (16 profiles, 13 studies); Gastric cancer (8 profiles, 3 studies); Endometriosis (6 profiles, 5 studies); Obesity (6 profiles, 3 studies) | Human papilloma virus infection (8 profiles, 5 studies); Chronic constipation (7 profiles, 4 studies); Cervical glandular intraepithelial neoplasia (6 profiles, 4 studies); Gestational diabetes (5 profiles, 2 studies) |
 | Bifidobacterium | genus | mixed_oxygen_annotation | 105.16 | 5 | 7 | Parkinson's disease (26 profiles, 14 studies); Gestational diabetes (6 profiles, 3 studies); Gastric cancer (3 profiles, 3 studies); Ulcerative colitis (3 profiles, 3 studies) | Irritable bowel syndrome (11 profiles, 6 studies); Eczema (8 profiles, 2 studies); COVID-19 (6 profiles, 3 studies); Chronic constipation (6 profiles, 3 studies) |
-| Lactobacillus | genus | mixed_oxygen_annotation | 89.37 | 8 | 6 | Parkinson's disease (16 profiles, 13 studies); Gastric cancer (8 profiles, 3 studies); Endometriosis (6 profiles, 5 studies); Obesity (6 profiles, 3 studies) | Human papilloma virus infection (8 profiles, 5 studies); Chronic constipation (7 profiles, 4 studies); Cervical glandular intraepithelial neoplasia (6 profiles, 4 studies); Gestational diabetes (5 profiles, 2 studies) |
 | Streptococcus | genus | mixed_oxygen_annotation | 74.94 | 20 | 5 | Gastric cancer (14 profiles, 7 studies); Colorectal cancer (12 profiles, 9 studies); Parkinson's disease (10 profiles, 9 studies); Obesity (10 profiles, 4 studies) | COVID-19 (8 profiles, 7 studies); Chronic constipation (4 profiles, 3 studies); Eczema (4 profiles, 3 studies); Chlamydia trachomatis (4 profiles, 2 studies) |
 | Ruminococcus | genus | anaerobic_only | 68.62 | 4 | 9 | Obesity (14 profiles, 3 studies); Gestational diabetes (5 profiles, 2 studies); Chronic constipation (4 profiles, 4 studies); Type II diabetes mellitus (3 profiles, 2 studies) | COVID-19 (9 profiles, 8 studies); Parkinson's disease (9 profiles, 6 studies); Irritable bowel syndrome (9 profiles, 2 studies); Colorectal cancer (5 profiles, 5 studies) |
 | Veillonella | genus | anaerobic_only | 50.14 | 10 | 3 | COVID-19 (12 profiles, 6 studies); Parkinson's disease (5 profiles, 4 studies); Schizophrenia (5 profiles, 4 studies); Type II diabetes mellitus (5 profiles, 2 studies) | Gestational diabetes (8 profiles, 3 studies); Colorectal cancer (7 profiles, 7 studies); Food allergy (4 profiles, 3 studies) |

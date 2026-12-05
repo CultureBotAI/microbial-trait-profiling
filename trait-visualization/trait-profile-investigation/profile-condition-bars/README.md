@@ -16,7 +16,7 @@ They do not rerun the hypergeometric ORA. Instead, they use the selected profile
 - Focus-condition sort: depletion-bias
 - Minimum focus-direction profiles: 3
 
-`HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
+The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675).
 
 ## Outputs
 

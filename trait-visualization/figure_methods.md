@@ -207,7 +207,7 @@ enrichment or depletion in cases versus controls (#134). Pass `--direction inc` 
 `--direction dec` to `scripts/create_condition_trait_module_heatmap.py` for
 direction-stratified module heatmaps. The current matrix contains 80
 condition/body-site modules and 60 selected traits; the selected modules contain
-2,503 study/experiment/direction profiles from 552 distinct studies of the
+2,496 study/experiment/direction profiles from 552 distinct studies of the
 human-host corpus. Their per-module study counts sum to 617 because 53 studies
 have experiments in more than one selected module.
 
@@ -1152,8 +1152,9 @@ multiple occurrences if several focal taxa are observed in that profile.
 The largest condition labels after the broad-label filter are colorectal cancer
 (42 increased focal taxon-profile occurrences), aging (14), type II diabetes
 mellitus (10), COVID-19 (10), periodontitis (10), obesity (8), gastric cancer
-(8), mucositis (8), Parkinson's disease (7), HIV infection (6, HIV-vs-control contrasts
-only), and rheumatoid arthritis (6, tied with response to diet). Another 54 increased occurrences (49 profiles) come from
+(8), mucositis (8), Parkinson's disease (7), rheumatoid arthritis (6), and
+response to diet (6). The strict HIV-versus-control signatures contribute five
+increased occurrences. Another 54 increased occurrences (49 profiles) come from
 experiments whose host is not recorded as Homo sapiens, mostly mouse and rat. The
 human-host profile metadata has no condition for them, so the chart leaves them
 out and states their count in its footer; earlier versions showed them as an
@@ -1370,8 +1371,8 @@ with zero positive selected traits remain in the main trait-enrichment
 summaries but are dropped from these enrichment-filtered count views.
 
 The condition histogram removes broad condition labels using
-`is_excluded_condition_label` (retaining 1,615 decreased and 1,632 increased
-enriched profiles across 345 and 340 conditions, while 748 decreased and 974
+`is_excluded_condition_label` (retaining 1,612 decreased and 1,632 increased
+enriched profiles across 345 and 340 conditions, while 748 decreased and 970
 increased condition-filtered profiles have zero positive selected traits), then
 bins conditions by retained profile count within each BugSigDB direction. The
 trait histogram instead counts across all human-host retained enriched profiles

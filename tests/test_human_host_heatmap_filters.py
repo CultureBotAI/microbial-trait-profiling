@@ -131,6 +131,28 @@ def write_subset_run(tmp_path: Path) -> tuple[Path, Path]:
     return dump, taxa
 
 
+def test_condition_genus_prevalence_uses_the_supported_hiv_signature(tmp_path: Path) -> None:
+    module = load_script_module("create_condition_taxon_heatmap.py")
+    dump = write_full_dump(
+        tmp_path / "full_dump.csv",
+        [
+            dump_row(f"bsdb:31078141/1/{i}", side, "HIV infection", "Homo sapiens", "16S")
+            for i, side in [(1, "decreased"), (2, "increased")]
+        ],
+    )
+    taxa = write_taxa_table(
+        tmp_path / "taxa.tsv",
+        [
+            ("31078141", "1", "1", "decreased", "189330", "Dorea", "genus"),
+            ("31078141", "1", "2", "increased", "29465", "Veillonella", "genus"),
+        ],
+    )
+    matrix, studies = module.build_condition_genus_matrix(taxa, dump, 10, 10)
+
+    assert studies.to_dict() == {"HIV infection": 1}
+    assert matrix.loc["HIV infection"].to_dict() == {"Veillonella": 1.0}
+
+
 def write_tied_run(tmp_path: Path) -> tuple[Path, Path]:
     """Write a run whose condition and genus cuts both fall inside a tie.
 

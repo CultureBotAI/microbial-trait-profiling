@@ -168,9 +168,6 @@ def load_aggregated_study_profiles(
     trait_columns = [
         column for column in profiles.columns if column not in PROFILE_METADATA_COLUMNS
     ]
-    values = retained_trait_counts(
-        profiles[trait_columns].apply(pd.to_numeric, errors="coerce").fillna(0)
-    )
     aggregations: dict[str, tuple[str, object]] = {
         "study_id": ("study_id", "first"),
         "profile_count": ("experiment_id", "size"),
@@ -181,6 +178,10 @@ def load_aggregated_study_profiles(
     else:
         label_columns = experiment_metadata.columns.tolist()
         profiles = profiles.join(experiment_metadata, on=["study_id", "experiment_id"], how="left")
+        if "condition" in (group_by or []):
+            profiles = condition_strata(profiles)
+            if profiles.empty:
+                raise ValueError("No profiles remained after selecting eligible condition strata.")
         for column in label_columns:
             profiles[column] = profiles[column].map(clean_value)
             aggregations[column] = (column, most_common_label)
@@ -188,6 +189,9 @@ def load_aggregated_study_profiles(
     # study_id stays a column; an index of the same name breaks reset_index() and
     # join(on="study_id").
     row_ids = row_ids.rename("row_id")
+    values = retained_trait_counts(
+        profiles[trait_columns].apply(pd.to_numeric, errors="coerce").fillna(0)
+    )
     study_matrix = values.groupby(row_ids, sort=False).sum()
 
     profile_metadata = profiles.groupby(row_ids, sort=False).agg(**aggregations)
@@ -903,13 +907,6 @@ def main() -> None:
 
     group_by = normalize_group_fields(args.group_by)
     experiment_metadata = load_raw_experiment_metadata(args.full_dump_input)
-    # An experiment in no condition stratum has no condition here, so no module holds it.
-    strata = condition_strata(experiment_metadata.reset_index())
-    experiment_metadata["condition"] = (
-        strata.set_index(["study_id", "experiment_id"])["condition"]
-        .reindex(experiment_metadata.index)
-        .fillna("unknown")
-    )
     # A non-default profile input is held to the 16S and shotgun rule too (#742, #754)
     human_experiment_ids = set(
         experiment_metadata.index.get_level_values("experiment_id")[

@@ -5,7 +5,7 @@ These maps summarize all BugSigDB study/experiment/direction profiles available 
 Profiles summarized: 5,629
 Studies summarized: 1,047
 
-`HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605). Grouped conditions keep every HIV comparison.
+The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675). Grouped conditions keep every HIV comparison.
 
 ## Files
 

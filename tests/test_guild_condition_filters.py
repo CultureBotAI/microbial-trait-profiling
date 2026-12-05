@@ -335,6 +335,43 @@ def _oxygen_columns_table(path: Path, facultative_members: str) -> Path:
     return path
 
 
+@pytest.mark.parametrize("remove_direct", [False, True])
+def test_hiv_oxygen_sensitivity_reports_support_when_strict_score_drops_out(
+    monkeypatch: pytest.MonkeyPatch,
+    remove_direct: bool,
+) -> None:
+    monkeypatch.setattr(oxygen_switches, "MIN_CONDITION_CLASS_OCCURRENCES", 2)
+    monkeypatch.setattr(oxygen_switches, "MIN_CONDITION_STUDIES", 1)
+    frame = pd.DataFrame(
+        [
+            ("bsdb:24399150-1", "aerobic_only"),
+            ("bsdb:29411528-2", "aerobic_only"),
+            ("bsdb:31078141-1", "anaerobic_only"),
+            ("bsdb:24451087-1", "anaerobic_only"),
+        ],
+        columns=["experiment_id", "oxygen_class"],
+    )
+    frame = frame.assign(
+        condition="HIV infection",
+        study_id=frame["experiment_id"].str.split("-").str[0],
+        direction="increased",
+        profile_id=frame["experiment_id"] + "|inc",
+        taxon_id="example",
+        body_site="Feces",
+        body_site_display="Feces",
+    )
+    if remove_direct:
+        frame["experiment_id"] = "bsdb:29411528-2"
+    sensitivity = oxygen_switches.hiv_contrast_sensitivity(frame).set_index("hiv_contrasts")
+    strict = sensitivity.loc["hiv_vs_control"]
+    assert strict["aerobic_only_taxon_profile_count"] == (0 if remove_direct else 1)
+    assert not strict["meets_score_threshold"]
+    assert pd.isna(strict["aerobe_up_anaerobe_down_score"])
+    assert sensitivity.loc["all", "aerobic_only_taxon_profile_count"] == 2
+    assert sensitivity.loc["all", "meets_score_threshold"]
+    assert sensitivity.loc["all", "aerobe_up_anaerobe_down_score"] == 0
+
+
 def test_oxygen_switches_group_hiv_by_contrast_scope_and_keep_pooled_rows() -> None:
     occurrences = pd.DataFrame(
         {
