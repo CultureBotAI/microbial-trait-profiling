@@ -60,6 +60,9 @@ experiments, 32 have profiles in both directions. The earlier experiment-only ru
 - Directional analyses include `hiv_vs_control` experiments plus the specified signature
   and direction from `mixed_support`. A paired analysis excludes the mixed experiment. Missing
   support for its decreased profile cannot supply a zero in a paired difference.
+- For deck Figures 1 and 3, an HIV experiment enters the condition and body-site ranking
+  only when its input profile table contains both an increased and a decreased row for that
+  experiment. A measured trait count of zero on either row is valid (#2687).
 - In this release, 31078141-1 has one raw signature per direction. That allows a collapsed
   increased profile to identify its supported signature. If a newer release combines several
   signatures in that direction, rebuild the strict profile from the eligible raw signature

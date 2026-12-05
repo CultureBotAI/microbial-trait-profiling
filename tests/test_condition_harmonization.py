@@ -45,7 +45,10 @@ def test_generated_report_uses_current_signature_scope(path: str) -> None:
     report = REPO_ROOT / "trait-visualization/trait-profile-investigation" / path
     expected = HIV_STRATUM_NOTE
     if path == "taxa-oxygen-switches/README.md":
-        expected += " The other HIV profiles count only in the global balance."
+        expected += (
+            " HIV profiles outside the direct comparison contribute to the global balance "
+            "and the all-contrast HIV sensitivity analysis."
+        )
     assert report.read_text().count(expected) == 1
 
 

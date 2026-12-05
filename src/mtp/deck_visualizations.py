@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from mtp.cellulose_decr.analysis import CONDITIONS
 from mtp.condition_harmonization import HIV_SHORT_NOTE, condition_strata
 from mtp.density_adjustment import (
     NOMINAL_P_UNDERFLOW_BOUND,
@@ -63,7 +64,7 @@ EXPLORATORY_LEADS = [
         "expected_direction": "Decreased",
     },
     {
-        "condition": "HIV infection",
+        "condition": CONDITIONS["HIV"],
         "trait": "Cellulose catabolism",
         "trait_id": "METPO:2000103|GO:0030245",
         "expected_direction": "Decreased",
@@ -164,11 +165,23 @@ def load_profile_data(
     """Load profiles and eligible experiments for the paired contrasts in Figures 1 and 3."""
     exp_df = condition_strata(pd.read_csv(experiments_path, sep="\t"), unit="paired")
     if use_cols:
-        cols_to_load = list({"study_id", "experiment_id", "inc_dec", *use_cols})
-        profiles_df = pd.read_csv(profiles_path, sep="\t", usecols=cols_to_load)
+        cols_to_load = {"experiment_id", "inc_dec", *use_cols}
+        if "study_id" in pd.read_csv(profiles_path, sep="\t", nrows=0):
+            cols_to_load.add("study_id")
+        profiles_df = pd.read_csv(profiles_path, sep="\t", usecols=list(cols_to_load))
     else:
         profiles_df = pd.read_csv(profiles_path, sep="\t")
-    return profiles_df, exp_df
+    # Check the rows actually measured in this input before ranking condition/site labels.
+    # An observed zero still supplies a direction. Two experiments in one study cannot pair.
+    # Compact tables omit study_id. Their BugSigDB experiment IDs already include the study.
+    keys = ["experiment_id"]
+    if "study_id" in profiles_df and "study_id" in exp_df:
+        keys = ["study_id", "experiment_id"]
+    observed = profiles_df.loc[profiles_df["inc_dec"].isin(["inc", "dec"])]
+    direction_counts = observed.groupby(keys)["inc_dec"].nunique()
+    paired = direction_counts.index[direction_counts.eq(2)]
+    eligible = exp_df["condition"].ne(CONDITIONS["HIV"]) | exp_df.set_index(keys).index.isin(paired)
+    return profiles_df, exp_df.loc[eligible]
 
 
 def generate_figure1_condition_anatomy_ora_heatmap(

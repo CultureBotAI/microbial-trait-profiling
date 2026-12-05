@@ -188,20 +188,85 @@ def mock_pipeline_data(tmp_path: Path) -> dict[str, Path]:
     }
 
 
-def test_paired_deck_figures_exclude_mixed_hiv_experiment(tmp_path: Path) -> None:
+@pytest.mark.parametrize("use_cols", [None, ["trait"]])
+def test_paired_deck_figures_require_observed_directions_per_hiv_experiment(
+    tmp_path: Path, use_cols: list[str] | None
+) -> None:
     experiments_path = tmp_path / "experiments.tsv"
     profiles_path = tmp_path / "profiles.tsv"
-    ids = ["bsdb:31078141-1", "bsdb:29411528-2", "bsdb:29411528-1"]
-    experiments = pd.DataFrame({"experiment_id": ids, "condition": "HIV infection"})
-    experiments.to_csv(experiments_path, sep="\t", index=False)
-    profiles = pd.DataFrame(
-        [(eid, direction) for eid in ids for direction in ("inc", "dec")],
-        columns=["experiment_id", "inc_dec"],
+    experiments = pd.DataFrame(
+        [
+            ("bsdb:31078141-1", "HIV infection", ["inc", "dec"]),  # mixed
+            ("bsdb:29411528-2", "HIV infection", ["inc", "dec"]),  # multiclass
+            ("bsdb:29411528-1", "HIV infection", ["inc", "dec"]),
+            ("bsdb:34336719-1", "Human immunodeficiency virus", ["inc"]),
+            ("bsdb:34336719-2", "Human immunodeficiency virus", ["dec"]),
+            ("bsdb:38310301-1", "HIV infection", ["inc", "inc", "unchanged"]),
+            ("bsdb:24451087-1", "HIV infection", []),
+            ("bsdb:10-1", "Asthma", ["inc"]),
+        ],
+        columns=["experiment_id", "condition", "directions"],
     )
+    experiments["study_id"] = experiments["experiment_id"].str.rsplit("-", n=1).str[0]
+    directions = experiments.pop("directions")
+    experiments.to_csv(experiments_path, sep="\t", index=False)
+    profiles = experiments[["study_id", "experiment_id"]].assign(inc_dec=directions)
+    profiles = profiles.explode("inc_dec").dropna(subset=["inc_dec"])
+    profiles["trait"] = profiles["inc_dec"].eq("inc").astype(int)
+    profiles["other_trait"] = 7
     profiles.to_csv(profiles_path, sep="\t", index=False)
 
-    loaded, eligible = load_profile_data(profiles_path, experiments_path)
-    assert loaded.merge(eligible, on="experiment_id")["experiment_id"].tolist() == [ids[2]] * 2
+    loaded, eligible = load_profile_data(profiles_path, experiments_path, use_cols=use_cols)
+    assert set(eligible["experiment_id"]) == {"bsdb:29411528-1", "bsdb:10-1"}
+    assert ("other_trait" in loaded) == (use_cols is None)
+    eligible_profiles = loaded.merge(eligible, on=["study_id", "experiment_id"])
+    observed = eligible_profiles.loc[eligible_profiles["condition"] == "HIV infection"]
+    assert observed.set_index("inc_dec")["trait"].to_dict() == {"inc": 1, "dec": 0}
+
+
+@pytest.mark.parametrize(
+    ("profiles_have_study", "experiments_have_study"),
+    [
+        (False, False),
+        (True, False),
+        (False, True),
+        (True, True),
+    ],
+)
+@pytest.mark.parametrize("use_cols", [None, ["trait"]])
+def test_paired_deck_loader_uses_available_study_identifiers(
+    tmp_path: Path,
+    profiles_have_study: bool,
+    experiments_have_study: bool,
+    use_cols: list[str] | None,
+) -> None:
+    profiles_path = tmp_path / "profiles.tsv"
+    experiments_path = tmp_path / "experiments.tsv"
+    paired, one_sided = "bsdb:24399150-1", "bsdb:24451087-1"
+    profiles = pd.DataFrame(
+        {
+            "experiment_id": [paired, paired, one_sided],
+            "inc_dec": ["inc", "dec", "inc"],
+            "trait": [1, 0, 2],
+        }
+    )
+    experiments = pd.DataFrame({"experiment_id": [paired, one_sided], "condition": "HIV infection"})
+    if profiles_have_study:
+        profiles["study_id"] = ["bsdb:24399150", "bsdb:24399150", "bsdb:24451087"]
+    if experiments_have_study:
+        experiments["study_id"] = ["bsdb:24399150", "bsdb:24451087"]
+    if profiles_have_study and experiments_have_study:
+        # A decreased row under another study must not complete this experiment's pair.
+        other_study_row = pd.DataFrame(
+            [[one_sided, "dec", 3, "bsdb:other_study"]], columns=profiles.columns
+        )
+        profiles = pd.concat([profiles, other_study_row], ignore_index=True)
+    profiles.to_csv(profiles_path, sep="\t", index=False)
+    experiments.to_csv(experiments_path, sep="\t", index=False)
+    loaded, eligible = load_profile_data(profiles_path, experiments_path, use_cols=use_cols)
+    assert eligible["experiment_id"].tolist() == [paired]
+    assert ("study_id" in loaded) == profiles_have_study
+    assert ("study_id" in eligible) == experiments_have_study
 
 
 def test_figure1_generation(mock_pipeline_data: dict[str, Path], tmp_path: Path) -> None:

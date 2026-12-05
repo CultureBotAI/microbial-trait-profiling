@@ -916,7 +916,8 @@ def write_report(
             "labels, measurements, exposures, diet/intervention response labels, and other "
             "non-disease metadata labels."
         ),
-        f"- {HIV_STRATUM_NOTE} The other HIV profiles count only in the global balance.",
+        f"- {HIV_STRATUM_NOTE} HIV profiles outside the direct comparison contribute to the "
+        "global balance and the all-contrast HIV sensitivity analysis.",
         "",
         "## Global Direction Balance by Oxygen Class",
         "",

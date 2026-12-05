@@ -424,6 +424,10 @@ def test_oxygen_switch_report_keeps_facultative_off_the_aerobic_side(
         hiv_sensitivity=pd.DataFrame({"aerobe_up_anaerobe_down_score": pd.Series(dtype=float)}),
     )
     report_text = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert (
+        "HIV profiles outside the direct comparison contribute to the global balance "
+        "and the all-contrast HIV sensitivity analysis."
+    ) in report_text
     assert "aerobic = aerobic, microaerophilic, obligately aerobic;" in report_text
     assert "facultative = facultative (aerobe or anaerobe)." in report_text
     assert "facultatively aerobic" not in report_text
