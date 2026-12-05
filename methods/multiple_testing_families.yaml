@@ -5347,6 +5347,156 @@
         }
       ],
       "launcher": true
+    },
+    {
+      "family_id": "mt-anatomical-cluster-condition-enrichment",
+      "inventory_ids": [
+        "anatomical-cluster-condition-enrichment"
+      ],
+      "area": "Diagonal trait-cluster condition enrichment (#2673)",
+      "hypotheses": "One (diagonal cluster, curated BugSigDB condition) pair: studies investigating the condition have higher continuous sign-aligned cluster scores than all other Tier 1+2 studies (one-sided Mann-Whitney U).",
+      "family_definition": "All empirically selected diagonal clusters crossed with all curated BugSigDB conditions having >= 5 unique Tier 1+2 studies.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Include every (cluster, condition) pair where the condition has >= min_studies unique studies in the 548-study Tier 1+2 cohort.",
+        "count_rule": "Count all evaluated (cluster, condition) hypotheses from this execution."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [],
+      "procedure_role": "Reporting designation under methods/multiple_testing_policy.md R1/R2/R4/R7; sensitivity checks (binary Fisher, within-anatomy stratified CMH, and Arm B ORA Fisher) are reported alongside without altering the primary BH family.",
+      "threshold": "BH q <= 0.05",
+      "outputs": [
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_condition_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/anatomical_cluster_enrichment.py",
+          "function": "render_cluster_enrichment_figure"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "Exploratory follow-up across empirically selected diagonal trait clusters using study-level one-sided Mann-Whitney U with BH FDR control; no primary cross-arm discovery claim overrides core Arm A/B/C screens.",
+      "open_issue": [
+        2673
+      ],
+      "conformance_status": "Registered in PR for #2673.",
+      "anchors": [
+        {
+          "path": "src/mtp/anatomical_cluster_enrichment.py",
+          "function": "score_condition_enrichment",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-anatomical-cluster-category-enrichment",
+      "inventory_ids": [
+        "anatomical-cluster-category-enrichment"
+      ],
+      "area": "Diagonal trait-cluster clinical disease category enrichment (#2673)",
+      "hypotheses": "One (diagonal cluster, clinical disease category) pair: studies in the clinical category have higher continuous sign-aligned cluster scores than all other Tier 1+2 studies (one-sided Mann-Whitney U).",
+      "family_definition": "All empirically selected diagonal clusters crossed with all standardized clinical disease categories having >= 5 unique Tier 1+2 studies.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Include every (cluster, clinical_category) pair where the category has >= min_studies unique studies in the 548-study Tier 1+2 cohort.",
+        "count_rule": "Count all evaluated (cluster, clinical_category) hypotheses from this execution."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [],
+      "procedure_role": "Reporting designation under methods/multiple_testing_policy.md R1/R2/R4/R7; sensitivity checks (binary Fisher, within-anatomy stratified CMH, and Arm B ORA Fisher) are reported alongside without altering the primary BH family.",
+      "threshold": "BH q <= 0.05",
+      "outputs": [
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_disease_category_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/anatomical_cluster_enrichment.py",
+          "function": "render_cluster_enrichment_figure"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "Exploratory follow-up grouping the 211 Tier 1+2 BugSigDB conditions into 14 clinical categories using study-level one-sided Mann-Whitney U with BH FDR control.",
+      "open_issue": [
+        2673
+      ],
+      "conformance_status": "Registered in PR for #2673.",
+      "anchors": [
+        {
+          "path": "src/mtp/anatomical_cluster_enrichment.py",
+          "function": "score_category_enrichment",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-anatomical-cluster-anatomy-enrichment",
+      "inventory_ids": [
+        "anatomical-cluster-anatomy-enrichment"
+      ],
+      "area": "Diagonal trait-cluster anatomical habitat association (#2673)",
+      "hypotheses": "One (diagonal cluster, anatomical body system or 15-site region) pair: studies sampled at the anatomical site or body system have higher continuous sign-aligned cluster scores than all other Tier 1+2 studies (one-sided Mann-Whitney U; explicitly post-selection descriptive).",
+      "family_definition": "All empirically selected diagonal clusters crossed with all 6 body systems and 15 anatomical regions.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Include every (cluster, anatomical_group) pair across the 6 body systems and 15 anatomical regions in the 548-study Tier 1+2 cohort.",
+        "count_rule": "Count all evaluated (cluster, anatomical_group) hypotheses from this execution."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [],
+      "procedure_role": "Post-selection descriptive summary under methods/multiple_testing_policy.md R1/R2/R4/R7 because diagonal clusters were discovered from the 15-region Top-2 matrix.",
+      "threshold": "BH q <= 0.05 (post-selection descriptive)",
+      "outputs": [
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_anatomy_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/anatomical_cluster_enrichment.py",
+          "function": "render_cluster_enrichment_figure"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "Post-selection descriptive anatomical association across 6 body systems and 15 regions; BH q-values are explicitly flagged post_selection_descriptive=True because diagonal clusters were discovered on the 15-region matrix.",
+      "open_issue": [
+        2673
+      ],
+      "conformance_status": "Registered in PR for #2673.",
+      "anchors": [
+        {
+          "path": "src/mtp/anatomical_cluster_enrichment.py",
+          "function": "score_anatomy_enrichment",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
     }
   ],
   "infrastructure": [
@@ -5565,6 +5715,27 @@
     {
       "path": "src/mtp/anatomical_15site_cooccurrence.py",
       "function": "compute_tier12_ora_upper_global",
+      "counts": {
+        "BH": 1
+      }
+    },
+    {
+      "path": "src/mtp/anatomical_cluster_enrichment.py",
+      "function": "score_anatomy_enrichment",
+      "counts": {
+        "BH": 1
+      }
+    },
+    {
+      "path": "src/mtp/anatomical_cluster_enrichment.py",
+      "function": "score_category_enrichment",
+      "counts": {
+        "BH": 1
+      }
+    },
+    {
+      "path": "src/mtp/anatomical_cluster_enrichment.py",
+      "function": "score_condition_enrichment",
       "counts": {
         "BH": 1
       }
