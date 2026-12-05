@@ -18,7 +18,7 @@ import csv
 import importlib.util
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -889,9 +889,20 @@ def _guild_of_column(column: str) -> str:
     return column.split("|", 1)[1].rsplit("_", 1)[0]
 
 
+def _column_tick(column: str, labels: Mapping[str, str]) -> str:
+    """A `site|guild_direction` column as `site|label direction`, with the group's
+    display label where one is given (#2618)."""
+    guild = _guild_of_column(column)
+    return f"{_site_of_column(column)}|{labels.get(guild, guild)} {column.rsplit('_', 1)[1]}"
+
+
 def _site_of_column(column: str) -> str:
     """Return the body site encoded in a `site|guild_direction` column label."""
     return column.split("|", 1)[0]
+
+
+# Characters a horizontal colour-bar title holds before it runs into the next bar's (#2618)
+COLORBAR_TITLE_WIDTH = 24
 
 
 def _wrapped(label: str, width: int = 16) -> str:
@@ -1218,7 +1229,21 @@ def write_figure(
     title_layout.update({"yref": "container", "yanchor": "top", "y": 1 - 20 / height})
     figure.update_layout(
         title=title_layout,
-        xaxis={"title": f"body site | {group_noun} _ direction", "tickangle": -60},
+        xaxis={
+            "title": f"body site | {group_noun} _ direction",
+            "tickangle": -60,
+            # Named columns read "site|label direction" with the display labels the colour
+            # bars use, not the trait keys (#2618); the categories stay the matrix columns
+            **(
+                {
+                    "tickmode": "array",
+                    "tickvals": list(matrix.columns),
+                    "ticktext": [_column_tick(column, labels) for column in matrix.columns],
+                }
+                if labels
+                else {}
+            ),
+        },
         yaxis={"title": "condition", "autorange": "reversed"},
         shapes=shapes,
         annotations=annotations,
@@ -1479,7 +1504,12 @@ def write_body_site_panels(
                     colorbar={
                         # The unit is in the subtitle: three bars across a narrow
                         # figure leave no room to repeat it under each one.
-                        "title": {"text": labels.get(guild, guild), "side": "bottom"},
+                        # A long display name is broken in two so it does not run into the
+                        # next bar's title (#2618)
+                        "title": {
+                            "text": _wrapped(labels.get(guild, guild), COLORBAR_TITLE_WIDTH),
+                            "side": "bottom",
+                        },
                         "orientation": "h",
                         "x": 0.07 + column * (0.88 / legend_columns),
                         "xanchor": "left",
