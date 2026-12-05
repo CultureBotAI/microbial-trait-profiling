@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from mtp.anatomical_15site_cooccurrence import (
     REGION_MAP,
@@ -15,6 +16,7 @@ from mtp.anatomical_15site_cooccurrence import (
     TraitCall,
     build_cooccurrence_matrix,
     classify_oxygen_axis,
+    compute_tier12_ora_upper_global,
     export_supp_table_tsv,
 )
 
@@ -104,3 +106,82 @@ def test_export_supp_table_tsv_per_trait_rows(tmp_path: Path) -> None:
                 assert int(row["arm_b_ora_inc"]) > int(row["arm_b_ora_dec"])
             else:
                 assert int(row["arm_b_ora_dec"]) > int(row["arm_b_ora_inc"])
+
+
+def test_compute_tier12_ora_upper_global_testable_set_and_thresholds() -> None:
+    # Build synthetic universe M=100 where t_rare has K=10, t_dense has K=80, t_zero has K=0
+    taxa_matrix = pd.DataFrame(
+        {
+            "taxon_id": [f"tax_{i}" for i in range(100)],
+            "t_rare": [1] * 10 + [0] * 90,
+            "t_dense": [1] * 80 + [0] * 20,
+            "t_zero": [0] * 100,
+        }
+    )
+    ora_df = pd.DataFrame(
+        [
+            # Pair 1: inc has strong enrichment in t_rare (10/10 hits, fold=10.0) and
+            # high count in t_dense (10/10 hits, fold=1.25 < 1.5 -> must fail fold threshold)
+            {
+                "study_id": "S1",
+                "experiment_id": "E1",
+                "inc_dec": "inc",
+                "taxa_count": 10,
+                "t_rare": 10,
+                "t_dense": 10,
+                "t_zero": 0,
+            },
+            {
+                "study_id": "S1",
+                "experiment_id": "E1",
+                "inc_dec": "dec",
+                "taxa_count": 10,
+                "t_rare": 1,
+                "t_dense": 8,
+                "t_zero": 0,
+            },
+            # Pair 2: empty draw profile (N=0) excluded from BH family size and never significant
+            {
+                "study_id": "S2",
+                "experiment_id": "E1",
+                "inc_dec": "inc",
+                "taxa_count": 0,
+                "t_rare": 0,
+                "t_dense": 0,
+                "t_zero": 0,
+            },
+            {
+                "study_id": "S2",
+                "experiment_id": "E1",
+                "inc_dec": "dec",
+                "taxa_count": 10,
+                "t_rare": 0,
+                "t_dense": 8,
+                "t_zero": 0,
+            },
+        ]
+    )
+    sig = compute_tier12_ora_upper_global(ora_df, taxa_matrix, ["t_rare", "t_dense", "t_zero"])
+    assert list(sig.columns) == [
+        "study_id",
+        "experiment_id",
+        "inc_dec",
+        "t_rare",
+        "t_dense",
+        "t_zero",
+    ]
+    assert bool(sig.loc[0, "t_rare"]) is True
+    assert bool(sig.loc[0, "t_dense"]) is False  # fold = 1.25 < 1.5
+    assert not sig["t_zero"].any()  # K == 0 excluded
+    assert not sig.loc[2, ["t_rare", "t_dense", "t_zero"]].any()  # N == 0 excluded
+
+
+def test_compute_tier12_ora_upper_global_rejects_unmatched_pairs() -> None:
+    taxa_matrix = pd.DataFrame({"t1": [1, 0, 1, 0]})
+    unmatched = pd.DataFrame(
+        [
+            {"study_id": "S1", "experiment_id": "E1", "inc_dec": "inc", "taxa_count": 2, "t1": 1},
+        ]
+    )
+    with pytest.raises(ValueError, match="unmatched inc/dec"):
+        compute_tier12_ora_upper_global(unmatched, taxa_matrix, ["t1"])

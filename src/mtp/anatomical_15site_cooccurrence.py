@@ -15,6 +15,7 @@ human anatomical regions (548 case-control studies, 935 paired comparisons, 1,87
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,8 @@ from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.spatial.distance import pdist
 
 from mtp import contrast_orientation as orientation
+from mtp.enrichment_stats import benjamini_hochberg, hypergeom_sf_many
+from mtp.trait_guilds import MEDIADIVE_MARKER
 
 REGION_ORDER: tuple[tuple[str, str], ...] = (
     ("Saliva", "Oral & dental"),
@@ -139,7 +142,7 @@ REGION_MAP: dict[str, str] = {
     ),
     "Upper part of vagina": "Vagina & reproductive tract",
     "Semen": "Vagina & reproductive tract",
-    "Prostate gland secretion": "Vagina & reproductive tract",
+    "Prostate gland secretion": "Vagina & reproductive tract",  # pragma: allowlist secret
     "Blood serum": "Blood, neonatal & multi-site",
     "Meconium": "Blood, neonatal & multi-site",
     "Feces,Blood": "Blood, neonatal & multi-site",
@@ -282,7 +285,89 @@ def build_cooccurrence_matrix(
     return all_traits, cooc
 
 
-def compute_15site_summaries(repo_root: Path) -> list[RegionSummary]:
+ORA_Q_THRESHOLD = 0.001
+ORA_MIN_FOLD = 1.5
+
+
+def compute_tier12_ora_upper_global(
+    ora_df: pd.DataFrame,
+    taxa_matrix_df: pd.DataFrame,
+    trait_cols: Sequence[str],
+) -> pd.DataFrame:
+    """Compute global upper-tail ORA significance (K>0 & N>0, q <= 0.001, fold >= 1.5)."""
+    required_keys = {"study_id", "experiment_id", "inc_dec", "taxa_count"}
+    if not required_keys <= set(ora_df.columns):
+        raise ValueError(f"ORA profiles missing required columns: {required_keys}")
+    directions = set(ora_df["inc_dec"].astype(str))
+    if not directions <= {"inc", "dec"}:
+        raise ValueError(f"Unexpected inc_dec values in ORA profiles: {sorted(directions)}")
+    if ora_df.duplicated(subset=["study_id", "experiment_id", "inc_dec"]).any():
+        raise ValueError("Duplicate (study_id, experiment_id, inc_dec) rows in ORA profiles")
+    inc_pairs = set(
+        zip(
+            ora_df.loc[ora_df["inc_dec"] == "inc", "study_id"],
+            ora_df.loc[ora_df["inc_dec"] == "inc", "experiment_id"],
+            strict=True,
+        )
+    )
+    dec_pairs = set(
+        zip(
+            ora_df.loc[ora_df["inc_dec"] == "dec", "study_id"],
+            ora_df.loc[ora_df["inc_dec"] == "dec", "experiment_id"],
+            strict=True,
+        )
+    )
+    if inc_pairs != dec_pairs:
+        raise ValueError("ORA profiles contain unmatched inc/dec experiment pairs")
+
+    cols = list(trait_cols)
+    universe_m = len(taxa_matrix_df)
+    if universe_m <= 0:
+        raise ValueError("Empty taxa_trait_matrix")
+    k_list = [int((pd.to_numeric(taxa_matrix_df[col], errors="raise") > 0).sum()) for col in cols]
+    all_obs = ora_df[cols].apply(pd.to_numeric, errors="raise").to_numpy(dtype=int)
+    n_draws = pd.to_numeric(ora_df["taxa_count"], errors="raise").to_numpy(dtype=int)
+    if (n_draws < 0).any() or (all_obs < 0).any():
+        raise ValueError("ORA profiles contain negative draw or observation counts")
+
+    pvals = np.ones_like(all_obs, dtype=float)
+    folds = np.zeros_like(all_obs, dtype=float)
+    k_arr = np.asarray(k_list, dtype=float)
+    for idx in range(len(ora_df)):
+        n_draw = int(n_draws[idx])
+        if n_draw > 0:
+            pvals[idx, :] = hypergeom_sf_many(all_obs[idx].tolist(), universe_m, k_list, n_draw)
+            expected = n_draw * (k_arr / float(universe_m))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                folds[idx, :] = np.where(expected > 0.0, all_obs[idx] / expected, 0.0)
+
+    testable_prof_mask = n_draws > 0
+    testable_trait_mask = np.asarray([k_val > 0 for k_val in k_list], dtype=bool)
+    n_testable_profs = int(testable_prof_mask.sum())
+    n_testable_traits = int(testable_trait_mask.sum())
+    qvals = np.ones_like(pvals, dtype=float)
+    if n_testable_profs > 0 and n_testable_traits > 0:
+        sub_idx = np.ix_(testable_prof_mask, testable_trait_mask)
+        flat_p = pvals[sub_idx].ravel().tolist()
+        qvals[sub_idx] = np.asarray(benjamini_hochberg(flat_p), dtype=float).reshape(
+            n_testable_profs, n_testable_traits
+        )
+    sig_mask = (
+        (qvals <= ORA_Q_THRESHOLD)
+        & (folds >= ORA_MIN_FOLD)
+        & testable_prof_mask[:, None]
+        & testable_trait_mask[None, :]
+    )
+    keys = ora_df[["study_id", "experiment_id", "inc_dec"]].reset_index(drop=True)
+    return pd.concat([keys, pd.DataFrame(sig_mask, columns=cols)], axis=1)
+
+
+def compute_15site_summaries(
+    repo_root: Path,
+    *,
+    ora_profiles_path: Path | None = None,
+    taxa_matrix_path: Path | None = None,
+) -> list[RegionSummary]:
     """Compute verified three-arm regional summaries directly from repository tables."""
     raw_dump = repo_root / "data/raw/full_dump.csv"
     records = orientation.read_experiment_records(raw_dump)
@@ -377,10 +462,34 @@ def compute_15site_summaries(repo_root: Path) -> list[RegionSummary]:
         dz_m[col] = dz_m[col] * sign_mult
         df_m[col] = df_m[col] * sign_mult
 
-    ora = pd.read_csv(
-        repo_root / "data/derived/trait_enrichment_results.tsv", sep="\t", comment="#"
+    default_ora_tsv = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv"
+    default_ora_gz = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv.gz"
+    ora_path = (
+        ora_profiles_path
+        if ora_profiles_path is not None
+        else (default_ora_tsv if default_ora_tsv.exists() else default_ora_gz)
     )
-    ora_t12 = ora.merge(
+    default_ttm_tsv = repo_root / "data/derived/taxa_trait_matrix.tsv"
+    default_ttm_gz = repo_root / "data/derived/taxa_trait_matrix.tsv.gz"
+    ttm_path = (
+        taxa_matrix_path
+        if taxa_matrix_path is not None
+        else (default_ttm_tsv if default_ttm_tsv.exists() else default_ttm_gz)
+    )
+    ora_wide = pd.read_csv(ora_path, sep="\t", low_memory=False)
+    ttm_df = pd.read_csv(ttm_path, sep="\t", low_memory=False)
+    ora_trait_cols = [
+        c
+        for c in ora_wide.columns
+        if c not in ("study_id", "experiment_id", "inc_dec", "taxa_count")
+        and MEDIADIVE_MARKER not in c.lower()
+    ]
+    ora_sub = ora_wide.merge(key_df, on=["study_id", "experiment_id"], how="inner")
+    if len(ora_sub) != len(t12) * 2:
+        msg = f"Expected {len(t12) * 2} Tier 1+2 ORA profiles, found {len(ora_sub)}"
+        raise ValueError(msg)
+    ora_sig = compute_tier12_ora_upper_global(ora_sub, ttm_df, ora_trait_cols)
+    ora_t12 = ora_sig.merge(
         t12[["study_id", "experiment_id", "region", "c_orient"]],
         on=["study_id", "experiment_id"],
         how="inner",
@@ -411,9 +520,8 @@ def compute_15site_summaries(repo_root: Path) -> list[RegionSummary]:
             n_dn = int(np.sum(s_vals < -1e-12))
             n_scored = n_up + n_dn
             pct_up = (100.0 * n_up / n_scored) if n_scored > 0 else 50.0
-            is_trait = sub_ora["trait"] == trait_id
-            ora_inc = int((is_trait & (sub_ora["oriented_dir"] == "inc")).sum())
-            ora_dec = int((is_trait & (sub_ora["oriented_dir"] == "dec")).sum())
+            ora_inc = int(sub_ora.loc[sub_ora["oriented_dir"] == "inc", trait_id].sum())
+            ora_dec = int(sub_ora.loc[sub_ora["oriented_dir"] == "dec", trait_id].sum())
 
             if mean_dz > 0.0 and pct_up >= 50.0 and n_scored >= 2:
                 inc_cands.append(
@@ -865,7 +973,9 @@ def render_cooccurrence_heatmap(
     traits_ord, cooc_ord = build_cooccurrence_matrix(summaries)
     out_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(cooc_ord, index=traits_ord, columns=traits_ord).to_csv(
-        out_dir / "anatomy_15site_trait_cooccurrence_matrix.tsv", sep="\t"
+        out_dir / "anatomy_15site_trait_cooccurrence_matrix.tsv",
+        sep="\t",
+        lineterminator="\n",
     )
 
     k = len(traits_ord)
@@ -1038,7 +1148,7 @@ def export_supp_table_tsv(summaries: list[RegionSummary], out_dir: Path) -> Path
                 )
     out_dir.mkdir(parents=True, exist_ok=True)
     tsv_path = out_dir / "Table_S_anatomy_15site_three_arm.tsv"
-    pd.DataFrame(rows).to_csv(tsv_path, sep="\t", index=False)
+    pd.DataFrame(rows).to_csv(tsv_path, sep="\t", index=False, lineterminator="\n")
     return tsv_path
 
 
@@ -1053,8 +1163,14 @@ def main(argv: list[str] | None = None) -> int:
             "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence"
         ),
     )
+    parser.add_argument("--ora-profiles", type=Path, default=None)
+    parser.add_argument("--taxa-matrix", type=Path, default=None)
     args = parser.parse_args(argv)
-    summaries = compute_15site_summaries(args.repo_root)
+    summaries = compute_15site_summaries(
+        args.repo_root,
+        ora_profiles_path=args.ora_profiles,
+        taxa_matrix_path=args.taxa_matrix,
+    )
     render_main_oxygen_figure(summaries, args.output_dir)
     render_cooccurrence_heatmap(summaries, args.output_dir)
     export_supp_table_tsv(summaries, args.output_dir)
