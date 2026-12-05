@@ -568,3 +568,43 @@ def test_deck_prints_the_commit_the_recipe_records(capsys: pytest.CaptureFixture
     deck = _deck()
     assert deck.main(["--print-commit"]) == 0
     assert capsys.readouterr().out.strip() == deck.COMMIT
+
+
+def test_the_table1_map_records_link_no_statistical_result(
+    run: tuple[Path, str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Main's Table 1 maps draw descriptive mean shares and no test, so under the generated
+    provenance their records link no result: none of the tables they read is a result's
+    source table (#2616, #2633)."""
+    root, commit, output = run
+    deck = _deck()
+    monkeypatch.setattr(deck, "COMMIT", commit)
+    monkeypatch.setattr(deck, "REPO_ROOT", root)
+    _write(root, commit, output)
+    loaded = deck.generated_provenance(output, root)
+    sources = {r["source_data_file"] for r in loaded["statistical_results"]}
+    assert not sources & set(deck.table1_map_quoted_tables())
+    loaded["figures"] = [
+        {
+            "figure_id": f"fig_slide_{n:03d}",
+            "analytical_arm": "cross_arm_synthesis",
+            "figure_file_path": figure,
+            "input_data_files": deck.table1_map_quoted_tables(),
+        }
+        for n, figure in enumerate(deck.TABLE1_MAP_FIGURES, start=24)
+    ]
+    # The direction-shift map reads the sign-test table, so it does link results
+    loaded["figures"].append(
+        {
+            "figure_id": "fig_slide_021",
+            "analytical_arm": "cross_arm_synthesis",
+            "figure_file_path": "data/derived/table1_traits/table1_traits_direction_shift.png",
+            "input_data_files": [fp.TABLE1_SHIFT],
+        }
+    )
+    deck.link_figures(loaded)
+    maps = [f for f in loaded["figures"] if f["figure_file_path"] in deck.TABLE1_MAP_FIGURES]
+    assert len(maps) == 5
+    assert all(f["input_table_result_ids"] == [] for f in maps)
+    assert loaded["figures"][-1]["input_table_result_ids"]
+    assert fp.link_problems(loaded) == []

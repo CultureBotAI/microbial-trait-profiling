@@ -11,6 +11,7 @@ BugSigDB vintage the numbers came from.
 | `table1_traits_condition_body_site_heatmap.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_first_last_body_site_panels.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_direction_shift.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
+| `table1_map_<name>.png`, `.svg` (the review deck's slide versions) | `src/mtp/table1_map_slides.py` | `just table1-map-slides` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md#slide-versions-of-the-maps) |
 | Matched-corpus Table 1-trait analog source contributions and genus/family influence TSVs | `src/mtp/taxon_contributions.py` | `just table1-taxon-influence` | [`table1_taxon_influence.md`](table1_taxon_influence.md); [measured results and cross-scale interpretation flags](table1_taxon_influence_results.md) |
 | Additional lineage exclusions, removed annotation mass and study omissions (no figure) | `src/mtp/influence_extension.py` | `just table1-influence-extension` | [`table1_influence_extension.md`](table1_influence_extension.md) |
 | `trait_direction_screen.tsv` (no figure) | `src/mtp/trait_screen.py` | `just trait-direction-screen` | [`trait_direction_screen.md`](trait_direction_screen.md) |
@@ -156,11 +157,12 @@ cellulose_decr tables against the revision their slides cite, using `git ls-tree
 the recipe writes. It refuses when a file differs. `--allow-unverified` builds a review
 deck instead: the files that differ are not linked, their slides say so, and the cover and
 every stamp read "review build" (#637). Slides whose code was never merged into main
-(PRs #148, #173 and #315) stay in the deck: they link that code at the pull request's head
-commit, and their stamp reads "not rerun on main" (#614). PR #173 also committed its Table 1
-maps, whose significance outlines and composition triangles main's `just table1-trait-maps`
-does not draw; the builder reads those five maps from that pull request's head and checks
-them there, so no checkout needs them on disk (#677, #704). The build also stops, or with
+(closed PR #315's) link that code at the pull request's head commit, and their stamp reads
+"not rerun on main" (#614). Five Table 1 map slides show the maps `just table1-map-slides`
+draws for the slide's shape from the tables of `just table1-trait-maps`, so run both before a
+build (#2637); the direction-shift slide shows `just table1-trait-maps`'s own figure. Their
+text is read from the tables; PR #173's maps and the PR #148 / #315 figures the paper does not cite have left the
+deck (#2596). The build also stops, or with
 `--allow-unverified` names the reason as a review build, when the plates' record lacks a
 count the slides quote (#682) or the cellulose_decr tables were built on another contrast
 classifier than the Table 1 tables (#679).

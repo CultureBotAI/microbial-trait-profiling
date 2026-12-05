@@ -14,7 +14,7 @@ Within each anatomical region, we evaluated the 14 declared traits under the rep
 
 - **Arm A (Paired composition contrast, `Δz`)**: Raw non-MediaDive trait counts were converted to within-profile relative fractions, transformed as `log1p(1000 × fraction)`, and column-wise z-scored (population SD, `ddof = 0`) across all 1,870 case–control profiles. For each matched experiment, `Δz = z_increased − z_decreased` was oriented toward disease-versus-control and averaged across comparisons within each anatomical region.
 - **Arm C (Study-level directional consistency, `Study %↑`)**: To remove within-study pseudoreplication from multi-experiment studies, raw relative fraction differences (`fraction_increased − fraction_decreased`) were averaged within each study before taking a single sign vote per study. Studies whose paired difference fell within floating-point tolerance (`|Δ| ≤ 1e-12`—primarily studies with zero recorded assertions for that trait on both sides) were recorded as ties and excluded from the denominator rather than split. Consequently, each trait within a region has its own non-tied study denominator (`n_scored ≤` total regional studies `S`), and `Study %↑ = 100 × n_up / n_scored`.
-- **Arm B (Profile-level hypergeometric ORA, `inc/dec`)**: Upper-tail hypergeometric over-representation tests were computed across `4,514` paired human 16S/WMS profiles (`2,257` experiments) over all `342` `phenotype` + `facultative_union_v1` traits against the `M = 5,184` reported-taxa universe (`1,543,788` global tests), retaining significant hits at global Benjamini–Hochberg `q ≤ 0.001` and `fold ≥ 1.5` (`63,136` hits across `1,874` profiles). Hits were joined to the case–control corpus by study and experiment identifier, oriented for reversed contrasts, and tallied separately for disease-increased (`ora_inc`) and disease-decreased (`ora_dec`) profiles within each region.
+- **Arm B (Profile-level hypergeometric ORA, `inc/dec`)**: Upper-tail hypergeometric over-representation tests were computed across all `1,870` paired case–control profiles (`935` experiments) over all `342` `phenotype` + `facultative_union_v1` traits against the canonical `M = 5,829` reported-taxa universe (`taxa_trait_matrix.tsv`, `--background-scope all_matrix`; `639,540` global tests under `Testable-Set: K > 0 & N > 0`, family `mt-core-ora-upper-global`), retaining significant hits at global Benjamini–Hochberg `q ≤ 0.001` and `fold ≥ 1.5` (`37,324` hits across `945` profiles). Hits were oriented for reversed contrasts and tallied separately for disease-increased (`ora_inc`) and disease-decreased (`ora_dec`) profiles within each region.
 
 Within each anatomical region, a trait qualified as an increased-side candidate only if Arm A and Arm C agreed in direction (regional mean `Δz > 0` and `Study %↑ ≥ 50%` across `n_scored ≥ 2` non-tied studies), and as a decreased-side candidate only if regional mean `Δz < 0` and `Study %↑ ≤ 50%` (`n_scored ≥ 2`). Qualifying candidates were ranked by `|Δz|`, retaining up to the top two increased and top two decreased traits per region (yielding 60 regional calls across all 15 regions). A trait received the three-arm concordance marker (`★`) strictly when Arm B independently agreed in directional hit balance (`ora_inc > ora_dec` for increased traits; `ora_dec > ora_inc` for decreased traits; 34 of 60 regional calls). Because profile-level ORA hits are sparse in small regions (4–6 studies), Arm B is reported as an explicit concordance count and badge rather than a hard exclusion filter, preserving 100% corpus coverage. Regional metrics are descriptive summaries of organism-level KG-Microbe/METPO annotations mapped to reported BugSigDB signatures rather than per-region FDR-controlled tests or direct measurements of in vivo physiology.
 
@@ -41,26 +41,26 @@ From the Top-2 increased and Top-2 decreased trait calls across all 15 anatomica
 
 | Anatomical region | Pairs (Studies) | Oxygen symbol | Direction & rank | Trait | Arm A mean Δz | Arm C Study %↑ (`n_up/n_scored`) | Arm B ORA (`inc/dec`) | Concordance |
 | --- | ---: | --- | --- | --- | ---: | ---: | ---: | --- |
-| Saliva | 68 (43) | ◐ Mixed / Neutral | ↑ Increased #1 | Facultative (aer./anaer.) | +0.2782 | 52.4% (22/42) | 5/8 | 2/3 (A+C) |
-| Saliva | 68 (43) | ◐ Mixed / Neutral | ↑ Increased #2 | Anaerobic | +0.1616 | 57.1% (24/42) | 8/10 | 2/3 (A+C) |
-| Saliva | 68 (43) | ◐ Mixed / Neutral | ↓ Decreased #1 | Thiosulfate oxid. | -0.2299 | 38.5% (5/13) | 0/0 | 2/3 (A+C) |
+| Saliva | 68 (43) | ◐ Mixed / Neutral | ↑ Increased #1 | Facultative (aer./anaer.) | +0.2782 | 52.4% (22/42) | 6/9 | 2/3 (A+C) |
+| Saliva | 68 (43) | ◐ Mixed / Neutral | ↑ Increased #2 | Anaerobic | +0.1616 | 57.1% (24/42) | 12/10 | ★ (3/3) |
+| Saliva | 68 (43) | ◐ Mixed / Neutral | ↓ Decreased #1 | Thiosulfate oxid. | -0.2299 | 38.5% (5/13) | 1/1 | 2/3 (A+C) |
 | Saliva | 68 (43) | ◐ Mixed / Neutral | ↓ Decreased #2 | Lignin catabolism | -0.1135 | 22.2% (2/9) | 1/1 | 2/3 (A+C) |
 | Ocular surface & conjunctiva | 22 (12) | ◐ Mixed / Neutral | ↑ Increased #1 | Arsenate reduction | +0.3432 | 81.8% (9/11) | 2/1 | ★ (3/3) |
-| Ocular surface & conjunctiva | 22 (12) | ◐ Mixed / Neutral | ↑ Increased #2 | Facultative (aer./anaer.) | +0.3384 | 58.3% (7/12) | 2/6 | 2/3 (A+C) |
+| Ocular surface & conjunctiva | 22 (12) | ◐ Mixed / Neutral | ↑ Increased #2 | Facultative (aer./anaer.) | +0.3384 | 58.3% (7/12) | 5/6 | 2/3 (A+C) |
 | Ocular surface & conjunctiva | 22 (12) | ◐ Mixed / Neutral | ↓ Decreased #1 | Lignin catabolism | -0.6138 | 37.5% (3/8) | 0/0 | 2/3 (A+C) |
-| Ocular surface & conjunctiva | 22 (12) | ◐ Mixed / Neutral | ↓ Decreased #2 | Mod. halophilic | -0.0986 | 41.7% (5/12) | 4/6 | ★ (3/3) |
+| Ocular surface & conjunctiva | 22 (12) | ◐ Mixed / Neutral | ↓ Decreased #2 | Mod. halophilic | -0.0986 | 41.7% (5/12) | 4/7 | ★ (3/3) |
 | Upper airway, nasal & pharynx | 43 (22) | ◐ Mixed / Neutral | ↑ Increased #1 | Thiosulfate oxid. | +0.5730 | 83.3% (5/6) | 2/1 | ★ (3/3) |
 | Upper airway, nasal & pharynx | 43 (22) | ◐ Mixed / Neutral | ↑ Increased #2 | Sphere shaped | +0.5262 | 55.0% (11/20) | 2/7 | 2/3 (A+C) |
-| Upper airway, nasal & pharynx | 43 (22) | ◐ Mixed / Neutral | ↓ Decreased #1 | Cellulose catabolism | -0.4548 | 26.7% (4/15) | 1/2 | ★ (3/3) |
-| Upper airway, nasal & pharynx | 43 (22) | ◐ Mixed / Neutral | ↓ Decreased #2 | Facultative (aer./anaer.) | -0.3229 | 42.9% (9/21) | 5/7 | ★ (3/3) |
+| Upper airway, nasal & pharynx | 43 (22) | ◐ Mixed / Neutral | ↓ Decreased #1 | Cellulose catabolism | -0.4548 | 26.7% (4/15) | 1/3 | ★ (3/3) |
+| Upper airway, nasal & pharynx | 43 (22) | ◐ Mixed / Neutral | ↓ Decreased #2 | Facultative (aer./anaer.) | -0.3229 | 42.9% (9/21) | 5/9 | ★ (3/3) |
 | Oral mucosa & tongue | 34 (20) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #1 | Acetogenesis | +0.4393 | 66.7% (6/9) | 0/0 | 2/3 (A+C) |
 | Oral mucosa & tongue | 34 (20) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #2 | Cellulose catabolism | +0.3041 | 70.0% (7/10) | 0/0 | 2/3 (A+C) |
-| Oral mucosa & tongue | 34 (20) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #1 | Facultative (aer./anaer.) | -0.2657 | 35.0% (7/20) | 1/2 | ★ (3/3) |
-| Oral mucosa & tongue | 34 (20) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Coccus shaped | -0.1390 | 45.0% (9/20) | 3/5 | ★ (3/3) |
-| Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #1 | Anaerobic | +0.7613 | 63.2% (12/19) | 5/4 | ★ (3/3) |
-| Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #2 | Obligately anaerobic | +0.7301 | 83.3% (15/18) | 4/2 | ★ (3/3) |
+| Oral mucosa & tongue | 34 (20) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #1 | Facultative (aer./anaer.) | -0.2657 | 35.0% (7/20) | 2/2 | 2/3 (A+C) |
+| Oral mucosa & tongue | 34 (20) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Coccus shaped | -0.1390 | 45.0% (9/20) | 5/5 | 2/3 (A+C) |
+| Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #1 | Anaerobic | +0.7613 | 63.2% (12/19) | 6/4 | ★ (3/3) |
+| Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #2 | Obligately anaerobic | +0.7301 | 83.3% (15/18) | 5/2 | ★ (3/3) |
 | Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #1 | Aerobic | -0.4001 | 26.3% (5/19) | 1/3 | ★ (3/3) |
-| Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Facultative (aer./anaer.) | -0.0764 | 47.4% (9/19) | 3/4 | ★ (3/3) |
+| Dental plaque & gingiva | 29 (21) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Facultative (aer./anaer.) | -0.0764 | 47.4% (9/19) | 3/6 | ★ (3/3) |
 | Lower airway, bronchus & lung | 10 (6) | ◐ Mixed / Neutral | ↑ Increased #1 | Obligately anaerobic | +0.3748 | 60.0% (3/5) | 2/1 | ★ (3/3) |
 | Lower airway, bronchus & lung | 10 (6) | ◐ Mixed / Neutral | ↑ Increased #2 | Facultative (aer./anaer.) | +0.0688 | 50.0% (3/6) | 1/1 | 2/3 (A+C) |
 | Lower airway, bronchus & lung | 10 (6) | ◐ Mixed / Neutral | ↓ Decreased #1 | Coccus shaped | -0.6223 | 50.0% (3/6) | 1/1 | 2/3 (A+C) |
@@ -70,34 +70,34 @@ From the Top-2 increased and Top-2 decreased trait calls across all 15 anatomica
 | Breast & human milk | 6 (5) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #1 | Arsenate reduction | -0.9595 | 33.3% (1/3) | 1/0 | 2/3 (A+C) |
 | Breast & human milk | 6 (5) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #2 | Obligately anaerobic | -0.9102 | 0.0% (0/4) | 0/1 | ★ (3/3) |
 | Stomach & esophagus | 7 (4) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #1 | Acetogenesis | +0.4251 | 50.0% (1/2) | 0/0 | 2/3 (A+C) |
-| Stomach & esophagus | 7 (4) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #2 | Sphere shaped | +0.2559 | 50.0% (2/4) | 0/0 | 2/3 (A+C) |
-| Stomach & esophagus | 7 (4) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #1 | Mod. halophilic | -0.8477 | 25.0% (1/4) | 0/1 | ★ (3/3) |
+| Stomach & esophagus | 7 (4) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #2 | Sphere shaped | +0.2559 | 50.0% (2/4) | 1/0 | ★ (3/3) |
+| Stomach & esophagus | 7 (4) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #1 | Mod. halophilic | -0.8477 | 25.0% (1/4) | 0/2 | ★ (3/3) |
 | Stomach & esophagus | 7 (4) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #2 | Aerobic | -0.4612 | 25.0% (1/4) | 0/0 | 2/3 (A+C) |
 | Skin | 12 (9) | ◐ Mixed / Neutral | ↑ Increased #1 | Coccus shaped | +0.8965 | 87.5% (7/8) | 2/1 | ★ (3/3) |
 | Skin | 12 (9) | ◐ Mixed / Neutral | ↑ Increased #2 | Facultative (aer./anaer.) | +0.5656 | 75.0% (6/8) | 1/0 | ★ (3/3) |
 | Skin | 12 (9) | ◐ Mixed / Neutral | ↓ Decreased #1 | Thiosulfate oxid. | -0.4220 | 0.0% (0/2) | 0/0 | 2/3 (A+C) |
-| Skin | 12 (9) | ◐ Mixed / Neutral | ↓ Decreased #2 | Aerobic | -0.2546 | 37.5% (3/8) | 1/0 | 2/3 (A+C) |
+| Skin | 12 (9) | ◐ Mixed / Neutral | ↓ Decreased #2 | Aerobic | -0.2546 | 37.5% (3/8) | 1/1 | 2/3 (A+C) |
 | Intestinal & colorectal mucosa | 33 (16) | ◐ Mixed / Neutral | ↑ Increased #1 | Obligately anaerobic | +0.6150 | 68.8% (11/16) | 1/3 | 2/3 (A+C) |
-| Intestinal & colorectal mucosa | 33 (16) | ◐ Mixed / Neutral | ↑ Increased #2 | Anaerobic | +0.4321 | 56.2% (9/16) | 3/2 | ★ (3/3) |
+| Intestinal & colorectal mucosa | 33 (16) | ◐ Mixed / Neutral | ↑ Increased #2 | Anaerobic | +0.4321 | 56.2% (9/16) | 6/3 | ★ (3/3) |
 | Intestinal & colorectal mucosa | 33 (16) | ◐ Mixed / Neutral | ↓ Decreased #1 | Acetogenesis | -0.1425 | 44.4% (4/9) | 0/1 | ★ (3/3) |
 | Intestinal & colorectal mucosa | 33 (16) | ◐ Mixed / Neutral | ↓ Decreased #2 | High temp. optimum | -0.1251 | 41.7% (5/12) | 0/0 | 2/3 (A+C) |
-| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #1 | Facultative (aer./anaer.) | +0.3881 | 63.5% (217/342) | 52/20 | ★ (3/3) |
-| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #2 | Arsenate reduction | +0.3849 | 64.5% (149/231) | 44/20 | ★ (3/3) |
-| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #1 | Xylan catabolism | -0.3701 | 34.8% (110/316) | 73/82 | ★ (3/3) |
-| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #2 | Cellulose catabolism | -0.3664 | 35.7% (111/311) | 65/90 | ★ (3/3) |
+| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #1 | Facultative (aer./anaer.) | +0.3881 | 63.5% (217/342) | 62/30 | ★ (3/3) |
+| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↑ Increased #2 | Arsenate reduction | +0.3849 | 64.5% (149/231) | 49/25 | ★ (3/3) |
+| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #1 | Xylan catabolism | -0.3701 | 34.8% (110/316) | 79/91 | ★ (3/3) |
+| Feces (stool) | 595 (355) | ○ Facultative ↑ / Anaerobe ↓ | ↓ Decreased #2 | Cellulose catabolism | -0.3664 | 35.7% (111/311) | 67/91 | ★ (3/3) |
 | Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #1 | Lignin catabolism | +0.3443 | 80.0% (4/5) | 1/0 | ★ (3/3) |
-| Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #2 | Anaerobic | +0.2223 | 66.7% (10/15) | 4/0 | ★ (3/3) |
-| Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #1 | Mod. halophilic | -0.6378 | 46.7% (7/15) | 5/7 | ★ (3/3) |
-| Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Facultative (aer./anaer.) | -0.6086 | 40.0% (6/15) | 4/2 | 2/3 (A+C) |
+| Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #2 | Anaerobic | +0.2223 | 66.7% (10/15) | 5/0 | ★ (3/3) |
+| Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #1 | Mod. halophilic | -0.6378 | 46.7% (7/15) | 5/8 | ★ (3/3) |
+| Uterine cervix & uterus | 21 (15) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Facultative (aer./anaer.) | -0.6086 | 40.0% (6/15) | 5/5 | 2/3 (A+C) |
 | Urinary tract | 6 (5) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #1 | High temp. optimum | +1.0725 | 75.0% (3/4) | 0/0 | 2/3 (A+C) |
 | Urinary tract | 6 (5) | ● Anaerobe ↑ / Facultative ↓ | ↑ Increased #2 | Coccus shaped | +0.2926 | 75.0% (3/4) | 1/0 | ★ (3/3) |
 | Urinary tract | 6 (5) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #1 | Mod. halophilic | -0.7205 | 25.0% (1/4) | 1/2 | ★ (3/3) |
 | Urinary tract | 6 (5) | ● Anaerobe ↑ / Facultative ↓ | ↓ Decreased #2 | Cellulose catabolism | -0.4133 | 25.0% (1/4) | 0/0 | 2/3 (A+C) |
-| Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↑ Increased #1 | Obligately anaerobic | +0.5166 | 52.2% (12/23) | 8/2 | ★ (3/3) |
-| Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↑ Increased #2 | Sphere shaped | +0.5011 | 62.5% (15/24) | 8/3 | ★ (3/3) |
-| Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↓ Decreased #1 | High temp. optimum | -0.4312 | 30.0% (6/20) | 3/6 | ★ (3/3) |
+| Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↑ Increased #1 | Obligately anaerobic | +0.5166 | 52.2% (12/23) | 9/2 | ★ (3/3) |
+| Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↑ Increased #2 | Sphere shaped | +0.5011 | 62.5% (15/24) | 9/5 | ★ (3/3) |
+| Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↓ Decreased #1 | High temp. optimum | -0.4312 | 30.0% (6/20) | 5/6 | ★ (3/3) |
 | Vagina & reproductive tract | 32 (25) | ◐ Mixed / Neutral | ↓ Decreased #2 | Acetogenesis | -0.0845 | 41.7% (5/12) | 1/1 | 2/3 (A+C) |
 | Blood, neonatal & multi-site | 17 (11) | ◐ Mixed / Neutral | ↑ Increased #1 | Thiosulfate oxid. | +0.2756 | 50.0% (2/4) | 0/0 | 2/3 (A+C) |
 | Blood, neonatal & multi-site | 17 (11) | ◐ Mixed / Neutral | ↑ Increased #2 | Aerobic | +0.2615 | 70.0% (7/10) | 0/0 | 2/3 (A+C) |
-| Blood, neonatal & multi-site | 17 (11) | ◐ Mixed / Neutral | ↓ Decreased #1 | Sphere shaped | -0.6884 | 44.4% (4/9) | 0/2 | ★ (3/3) |
+| Blood, neonatal & multi-site | 17 (11) | ◐ Mixed / Neutral | ↓ Decreased #1 | Sphere shaped | -0.6884 | 44.4% (4/9) | 1/2 | ★ (3/3) |
 | Blood, neonatal & multi-site | 17 (11) | ◐ Mixed / Neutral | ↓ Decreased #2 | Lignin catabolism | -0.4483 | 0.0% (0/3) | 0/0 | 2/3 (A+C) |
