@@ -140,10 +140,11 @@ Conditions and body sites were reduced to the most frequent 60 and 20 labels
 respectively, with the remainder pooled into an Other bucket. That bucket is
 large and its size is reported on every run rather than left implicit: the map data
 hold 427 distinct conditions and 146 distinct body-site labels, so keeping
-the top 60 conditions still pools 367 labels and 40.3 per cent of profiles, and
-keeping the top 20 body sites pools 126 labels and 13.5 per cent. HIV infection is one
-condition, its HIV-vs-control experiments ([`condition_harmonization.md`](condition_harmonization.md));
-under the recorded labels the map data hold 429 conditions and 147 body-site labels. The condition
+the top 60 conditions still pools 367 labels and 40.4 per cent of profiles, and
+keeping the top 20 body sites pools 126 labels and 13.5 per cent. The HIV infection
+row uses experiments with direct HIV-versus-control signatures in both directions.
+Under the recorded labels the map data hold 429 conditions and 147 body-site labels.
+[HIV contrast definitions](condition_harmonization.md). The condition
 tail is long and shallow, with several hundred labels attached to two profiles
 each, so no practical cut makes Other small; the figure should be read with that
 in mind. Note also that BugSigDB records study variables such as Diet, Age, and

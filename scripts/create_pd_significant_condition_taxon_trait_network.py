@@ -2078,7 +2078,7 @@ def main() -> None:
     """Run the complete FDR-tiered analysis and write audited outputs."""
     traits = load_traits()
     metadata = load_metadata()
-    strata = condition_strata(metadata)
+    strata = condition_strata(metadata, unit="paired")
     feces_metadata, eligibility = build_condition_eligibility(strata)
     annotated_taxa = load_annotated_taxa(traits)
     taxon_tests = build_condition_taxon_tests(feces_metadata, eligibility, annotated_taxa)

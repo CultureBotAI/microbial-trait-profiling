@@ -1583,12 +1583,6 @@ Atopic eczema	bsdb:25944283	METPO:1000668	coccus shaped	2.673398	mean z increase
 Atopic eczema	bsdb:25944283	METPO:1000683	sphere shaped	1.7437531	mean z increased - mean z decreased
 Atopic eczema	bsdb:25944283	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.54961129	mean z increased - mean z decreased
 Atopic eczema	bsdb:25944283	METPO:1000623	moderately halophilic	1.3260184	mean z increased - mean z decreased
-HIV infection	bsdb:29411528	METPO:1000608	facultative (aerobe or anaerobe)	1.7012948	mean z increased - mean z decreased
-HIV infection	bsdb:29411528	METPO:2000103|GO:0030245	cellulose catabolic process	-1.1131202	mean z increased - mean z decreased
-HIV infection	bsdb:29411528	METPO:1000668	coccus shaped	1.4185936	mean z increased - mean z decreased
-HIV infection	bsdb:29411528	METPO:1000683	sphere shaped	0.65641052	mean z increased - mean z decreased
-HIV infection	bsdb:29411528	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	1.0862234	mean z increased - mean z decreased
-HIV infection	bsdb:29411528	METPO:1000623	moderately halophilic	0.74369677	mean z increased - mean z decreased
 Irritable bowel syndrome	bsdb:28457228	METPO:1000608	facultative (aerobe or anaerobe)	1.0105373	mean z increased - mean z decreased
 Irritable bowel syndrome	bsdb:28457228	METPO:2000103|GO:0030245	cellulose catabolic process	0.49312236	mean z increased - mean z decreased
 Irritable bowel syndrome	bsdb:28457228	METPO:1000668	coccus shaped	1.7565645	mean z increased - mean z decreased
@@ -1853,6 +1847,12 @@ Colorectal cancer	bsdb:40021742	METPO:1000668	coccus shaped	0.7478541	mean z inc
 Colorectal cancer	bsdb:40021742	METPO:1000683	sphere shaped	-0.66638393	mean z increased - mean z decreased
 Colorectal cancer	bsdb:40021742	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	1.0197681	mean z increased - mean z decreased
 Colorectal cancer	bsdb:40021742	METPO:1000623	moderately halophilic	0.78114378	mean z increased - mean z decreased
+HIV infection	bsdb:29411528	METPO:1000608	facultative (aerobe or anaerobe)	1.5216996	mean z increased - mean z decreased
+HIV infection	bsdb:29411528	METPO:2000103|GO:0030245	cellulose catabolic process	-1.1862864	mean z increased - mean z decreased
+HIV infection	bsdb:29411528	METPO:1000668	coccus shaped	1.1574116	mean z increased - mean z decreased
+HIV infection	bsdb:29411528	METPO:1000683	sphere shaped	0.41983065	mean z increased - mean z decreased
+HIV infection	bsdb:29411528	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0.51892705	mean z increased - mean z decreased
+HIV infection	bsdb:29411528	METPO:1000623	moderately halophilic	1.1924788	mean z increased - mean z decreased
 Obesity	bsdb:31976177	METPO:1000608	facultative (aerobe or anaerobe)	1.8448899	mean z increased - mean z decreased
 Obesity	bsdb:31976177	METPO:2000103|GO:0030245	cellulose catabolic process	0.39914984	mean z increased - mean z decreased
 Obesity	bsdb:31976177	METPO:1000668	coccus shaped	-0.18129123	mean z increased - mean z decreased
@@ -2183,12 +2183,6 @@ Antimicrobial agent	bsdb:32380969	METPO:1000668	coccus shaped	0.42051342	mean z 
 Antimicrobial agent	bsdb:32380969	METPO:1000683	sphere shaped	1.3738545	mean z increased - mean z decreased
 Antimicrobial agent	bsdb:32380969	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	-1.8813789	mean z increased - mean z decreased
 Antimicrobial agent	bsdb:32380969	METPO:1000623	moderately halophilic	1.2204258	mean z increased - mean z decreased
-HIV infection	bsdb:31078141	METPO:1000608	facultative (aerobe or anaerobe)	1.0274995	mean z increased - mean z decreased
-HIV infection	bsdb:31078141	METPO:2000103|GO:0030245	cellulose catabolic process	0	mean z increased - mean z decreased
-HIV infection	bsdb:31078141	METPO:1000668	coccus shaped	2.6230929	mean z increased - mean z decreased
-HIV infection	bsdb:31078141	METPO:1000683	sphere shaped	4.3605459	mean z increased - mean z decreased
-HIV infection	bsdb:31078141	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	0	mean z increased - mean z decreased
-HIV infection	bsdb:31078141	METPO:1000623	moderately halophilic	0	mean z increased - mean z decreased
 Asthma	bsdb:29321519	METPO:1000608	facultative (aerobe or anaerobe)	0.49923828	mean z increased - mean z decreased
 Asthma	bsdb:29321519	METPO:2000103|GO:0030245	cellulose catabolic process	-1.2164799	mean z increased - mean z decreased
 Asthma	bsdb:29321519	METPO:1000668	coccus shaped	1.0972377	mean z increased - mean z decreased

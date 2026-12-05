@@ -20,7 +20,7 @@ For each trait, raw KG-Microbe trait counts were divided by the profile's total 
 - `combined_individual_conditions`: one figure per direction with raw individual condition labels on the left and grouped v3 body-site labels on the right. Same-trait records from one condition into one body-site group are summed into a single colored link, then bundled into one body-site trunk per trait color.
 - `single_trait_direction`: individual one-trait, one-direction Sankeys.
 
-Individual conditions: `HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605). Grouped conditions keep every HIV comparison, and the infectious-disease coccus and cellulose findings depend on that rule: `six_shared_trait_grouped_hiv_sensitivity.tsv` gives the grouped results both ways.
+Individual conditions: The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675). Grouped conditions keep every HIV comparison, and the infectious-disease coccus and cellulose findings depend on that rule: `six_shared_trait_grouped_hiv_sensitivity.tsv` gives the grouped results both ways.
 
 The combined maps retain the individual trait-direction edge records. Every colored curve in the combined maps is a trait-specific condition/body-site link. The individual maps show one trait and one profile direction per figure. Curve width is the focus-direction positive-z profile count for that trait and shade is the mean positive focus-profile z-score. The overlay maps use the same numeric color range for all six trait-specific monochrome scales. Light grey underlays show the z <= 0 background for the same condition/body-site/trait link. Parallel curves sharing a condition/body-site pair are ordered by edge width from thickest to thinnest. In `combined_direction` and `combined_individual_conditions`, links approaching each body-site node merge into at most six colored trunks, one per trait color scale.
 
@@ -165,7 +165,7 @@ The undefined fraction covers every candidate row pair before low-information ro
 | view | rows linked | insufficient-overlap rows | undefined candidate pairs | candidate tie excess | undefined linkage pairs | linkage tie excess |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Grouped conditions: signed direction contrast | 80 | 11 | 1153/4095 (28.2%) | 3814/4095 (93.1%) | 218/3160 (6.9%) | 2879/3160 (91.1%) |
-| Individual conditions: signed direction contrast | 119 | 21 | 3346/9730 (34.4%) | 9208/9730 (94.6%) | 637/7021 (9.1%) | 6499/7021 (92.6%) |
+| Individual conditions: signed direction contrast | 119 | 21 | 3346/9730 (34.4%) | 9220/9730 (94.8%) | 637/7021 (9.1%) | 6511/7021 (92.7%) |
 
 ### Signed Direction Pages
 

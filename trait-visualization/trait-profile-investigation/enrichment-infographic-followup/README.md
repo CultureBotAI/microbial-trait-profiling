@@ -35,7 +35,7 @@ The target conditions for this run are selected from the infographic top three c
 
 Target conditions with fewer than 2 profiles in this corpus are not summarized or queried: Thalassemia (0 profiles).
 
-Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels. `HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
+Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels. The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675).
 
 ## Study And Experiment Titles
 

@@ -1555,7 +1555,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     scored = add_pair_scores(matrix, metadata)
     condition_summary = summarize_groups(
-        condition_strata(scored),
+        condition_strata(scored, unit="paired"),
         "condition",
         min_pairs=MIN_CONDITION_PAIRS,
     )

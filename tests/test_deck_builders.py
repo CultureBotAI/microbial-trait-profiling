@@ -6922,9 +6922,9 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables(
     )
     assert dec_sankey[2] == links
     assert inc_sankey[2] == (
-        f"{links} The infectious-disease coccus and cellulose findings depend on the inclusion "
-        "rule: without the HIV comparisons other than HIV versus control, 2 significant "
-        "associations become 0; BH q rises from 0.035 to 0.070 for coccus and from 0.035 to 0.064 "
+        f"{links} In the two-sided grouped screen, restricting HIV to supported direct "
+        "comparisons changes the number of significant associations from 2 to 0. For "
+        "infectious disease, BH q rises from 0.035 to 0.070 for coccus and from 0.035 to 0.064 "
         "for cellulose."
     )
     assert inc_sankey[1].endswith(
@@ -6989,8 +6989,8 @@ def test_grouped_hiv_text_follows_the_choice_of_experiments(
     the others changes (#2660)."""
     monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", True)
     assert deck.group_hiv_text(_inherited_metrics()) == (
-        "The infectious-disease coccus and cellulose findings depend on the inclusion rule: with "
-        "the other HIV comparisons too, 0 significant associations become 2; BH q falls from "
+        "In the two-sided grouped screen, including every HIV comparison changes the number of "
+        "significant associations from 0 to 2. For infectious disease, BH q falls from "
         "0.070 to 0.035 for coccus and from 0.064 to 0.035 for cellulose."
     )
 

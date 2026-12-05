@@ -16,6 +16,7 @@ from mtp.deck_visualizations import (
     generate_figure3_lead_findings_ora_evidence,
     generate_figure4_annotation_density_pc1_landscape,
     generate_figure5_pd_crc_taxon_attribution_bubble,
+    load_profile_data,
     main,
 )
 
@@ -185,6 +186,22 @@ def mock_pipeline_data(tmp_path: Path) -> dict[str, Path]:
         "enrichment_results": enc_path,
         "depletion_results": dep_path,
     }
+
+
+def test_paired_deck_figures_exclude_mixed_hiv_experiment(tmp_path: Path) -> None:
+    experiments_path = tmp_path / "experiments.tsv"
+    profiles_path = tmp_path / "profiles.tsv"
+    ids = ["bsdb:31078141-1", "bsdb:29411528-2", "bsdb:29411528-1"]
+    experiments = pd.DataFrame({"experiment_id": ids, "condition": "HIV infection"})
+    experiments.to_csv(experiments_path, sep="\t", index=False)
+    profiles = pd.DataFrame(
+        [(eid, direction) for eid in ids for direction in ("inc", "dec")],
+        columns=["experiment_id", "inc_dec"],
+    )
+    profiles.to_csv(profiles_path, sep="\t", index=False)
+
+    loaded, eligible = load_profile_data(profiles_path, experiments_path)
+    assert loaded.merge(eligible, on="experiment_id")["experiment_id"].tolist() == [ids[2]] * 2
 
 
 def test_figure1_generation(mock_pipeline_data: dict[str, Path], tmp_path: Path) -> None:

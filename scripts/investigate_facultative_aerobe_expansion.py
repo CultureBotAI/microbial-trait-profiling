@@ -27,7 +27,7 @@ from mtp.composition_denominators import (
     load_retained_profiles,
     trait_fractions,
 )
-from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata, condition_taxon_profiles
 from mtp.human_host_corpus import (
     excluded_host_note,
     excluded_host_summary,
@@ -650,8 +650,10 @@ def build_guild_trait_selection(study_trait_metadata: pd.DataFrame) -> pd.DataFr
     return pd.DataFrame(records)
 
 
-def load_profile_taxa_occurrences(scored_profiles: pd.DataFrame) -> pd.DataFrame:
-    """Load all taxon/profile occurrences and join scored profile metadata."""
+def load_profile_taxa_occurrences(
+    scored_profiles: pd.DataFrame, *, condition_only: bool = False
+) -> pd.DataFrame:
+    """Load a profile's taxa from all signatures or just its eligible condition signatures."""
     taxa = read_tsv(
         REPO_ROOT / "data/derived/bugsigdb_taxa.tsv",
         usecols=[
@@ -665,7 +667,6 @@ def load_profile_taxa_occurrences(scored_profiles: pd.DataFrame) -> pd.DataFrame
         ],
     )
     taxa["profile_id"] = taxa.apply(profile_id_from_taxa_row, axis=1)
-    taxa = taxa.drop_duplicates(subset=["taxon_id", "profile_id"])
     profile_columns = [
         "study_id",
         "experiment_id",
@@ -683,13 +684,16 @@ def load_profile_taxa_occurrences(scored_profiles: pd.DataFrame) -> pd.DataFrame
         "oxygen_tolerance_z_mean",
     ]
     profiles = scored_profiles[profile_columns].copy()
-    return taxa.merge(
+    joined = taxa.merge(
         profiles,
         left_on="profile_id",
         right_index=True,
         how="inner",
         suffixes=("_taxa", ""),
     )
+    if condition_only:
+        return condition_taxon_profiles(joined)
+    return joined.drop_duplicates(["taxon_id", "profile_id"])
 
 
 def trait_metadata_for_inference(
@@ -1077,9 +1081,9 @@ def load_target_taxa_trait_counts() -> pd.DataFrame:
 
 
 def load_target_taxa_occurrences(
-    scored_profiles: pd.DataFrame,
+    scored_profiles: pd.DataFrame, *, by_signature: bool = False
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return target-taxon occurrences in human-host profiles and those set aside (#587)."""
+    """Return human target taxa and excluded profile counts; optionally keep signed source rows."""
     taxa = read_tsv(
         REPO_ROOT / "data/derived/bugsigdb_taxa.tsv",
         usecols=[
@@ -1094,7 +1098,6 @@ def load_target_taxa_occurrences(
     )
     taxa = taxa[taxa["taxon_id"].isin(TARGET_TAXA)].copy()
     taxa["profile_id"] = taxa.apply(profile_id_from_taxa_row, axis=1)
-    taxa = taxa.drop_duplicates(subset=["taxon_id", "profile_id"])
     taxa["target_taxon_name"] = taxa["taxon_id"].map(TARGET_TAXA)
     # The human-host corpus filter reads the host from full_dump.csv, so the set-aside
     # check reads it, and the sequencing type (#742), from the same file with the same
@@ -1118,7 +1121,12 @@ def load_target_taxa_occurrences(
         "guild_z_mean",
         "oxygen_tolerance_z_mean",
     ]
-    return join_human_host_profiles(taxa, scored_profiles[profile_columns], experiment_hosts)
+    joined, excluded = join_human_host_profiles(
+        taxa, scored_profiles[profile_columns], experiment_hosts
+    )
+    if not by_signature:
+        joined = joined.drop_duplicates(["taxon_id", "profile_id"])
+    return joined, excluded.drop_duplicates(["taxon_id", "profile_id"])
 
 
 def summarize_taxa_conditions(occurrences: pd.DataFrame) -> pd.DataFrame:
@@ -2015,10 +2023,13 @@ def main() -> None:
     condition_summary_output = remove_excluded_condition_labels(condition_summary)
     taxa_summary = load_taxa_direction_summary()
     trait_presence = load_target_taxa_trait_counts()
-    occurrences, excluded_occurrences = load_target_taxa_occurrences(scored_profiles)
-    occurrence_strata = condition_strata(occurrences)
+    signature_rows, excluded_occurrences = load_target_taxa_occurrences(
+        scored_profiles, by_signature=True
+    )
+    occurrences = signature_rows.drop_duplicates(["taxon_id", "profile_id"])
+    occurrence_strata = condition_taxon_profiles(signature_rows)
     condition_taxa_summary = summarize_taxa_conditions(occurrence_strata)
-    profile_taxa_occurrences = load_profile_taxa_occurrences(scored_profiles)
+    profile_taxa_occurrences = load_profile_taxa_occurrences(scored_profiles, condition_only=True)
     kg_microbe_taxon_universe = build_kg_microbe_taxon_universe()
     kg_microbe_taxon_universe_ids = set(kg_microbe_taxon_universe["taxon_id"])
     guild_trait_selection = build_guild_trait_selection(study_trait_metadata)

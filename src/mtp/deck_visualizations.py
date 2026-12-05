@@ -161,8 +161,8 @@ def load_profile_data(
     experiments_path: Path,
     use_cols: list[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load profiles and the experiments of each condition stratum (#2605)."""
-    exp_df = condition_strata(pd.read_csv(experiments_path, sep="\t"))
+    """Load profiles and eligible experiments for the paired contrasts in Figures 1 and 3."""
+    exp_df = condition_strata(pd.read_csv(experiments_path, sep="\t"), unit="paired")
     if use_cols:
         cols_to_load = list({"study_id", "experiment_id", "inc_dec", *use_cols})
         profiles_df = pd.read_csv(profiles_path, sep="\t", usecols=cols_to_load)

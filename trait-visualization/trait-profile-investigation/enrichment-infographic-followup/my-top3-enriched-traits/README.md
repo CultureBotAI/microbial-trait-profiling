@@ -34,7 +34,7 @@ The target conditions for this run are selected from the top 3 paired-profile co
 | Stroke | 0.92 | 43 | 5 | 28 | 140.1 | 69.2% | no |
 | Helminthiasis | 0.76 | 27 | 1 | 15 | 223.7 | 91.4% | no |
 
-Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels. `HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
+Interpretation: condition support matters because profile counts, study counts, and body-site mix vary across exact BugSigDB condition labels. The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675).
 
 ## Study And Experiment Titles
 
@@ -114,10 +114,10 @@ Profile similarity uses cosine similarity over log1p-transformed full non-MediaD
 | query condition | rank | neighbor condition | similarity | study title | experiment |
 | --- | ---: | --- | ---: | --- | --- |
 | Multiple sclerosis | 1 | Chlamydia trachomatis | 0.935 | Cervicovaginal microbiome and natural history of Chlamydia trachomatis in adolescents and young women | Experiment 1: Chlamydia trichomonas Controls (t0) vs Chlamydia trichomonas Cases (t0) |
-| Multiple sclerosis | 2 | HIV infection | 0.932 | Longitudinal gut microbiota composition of South African and Nigerian infants in relation to tetanus vaccine responses | Experiment 3: Infants who are HIV unexposed and uninfected (iHUU) at week 15 vs Infants who are HIV exposed but uninfected (iHEU) at week 15 |
-| Multiple sclerosis | 3 | Root caries | 0.928 | Comparative analysis of microbiome in coronal and root caries | Experiment 1: Coronal Caries group vs Root Caries group |
-| Multiple sclerosis | 4 | Endometriosis | 0.928 | The Endobiota Study: Comparison of Vaginal, Cervical and Gut Microbiota Between Women with Stage 3/4 Endometriosis and Healthy Controls | Experiment 1: Healthy controls vs Stage 3/4 endometriosis patients |
-| Multiple sclerosis | 5 | Adverse effect | 0.927 | Intestinal microbiota influences clinical outcome and side effects of early breast cancer treatment | Experiment 13: No - increased BMI (Post-Chemo) vs Yes - increased BMI (Post-Chemo) |
+| Multiple sclerosis | 2 | Root caries | 0.928 | Comparative analysis of microbiome in coronal and root caries | Experiment 1: Coronal Caries group vs Root Caries group |
+| Multiple sclerosis | 3 | Endometriosis | 0.928 | The Endobiota Study: Comparison of Vaginal, Cervical and Gut Microbiota Between Women with Stage 3/4 Endometriosis and Healthy Controls | Experiment 1: Healthy controls vs Stage 3/4 endometriosis patients |
+| Multiple sclerosis | 4 | Adverse effect | 0.927 | Intestinal microbiota influences clinical outcome and side effects of early breast cancer treatment | Experiment 13: No - increased BMI (Post-Chemo) vs Yes - increased BMI (Post-Chemo) |
+| Multiple sclerosis | 5 | Age | 0.927 | Faecal microbiota of schoolchildren is associated with nutritional status and markers of inflammation: a double-blinded cluster-randomized controlled trial using multi-micronutrient fortified rice | Experiment 8: 10-14 years old vs 6-9 years old |
 | Stroke | 1 | Response to drug | 0.958 | The Parkinson's disease drug entacapone disrupts gut microbiome homoeostasis via iron sequestration | Experiment 10: No drug - Dimethyl sulfoxide only (DMSO only) vs Entacapone High Concentration(ENT-High) after 24 hrs of incubation - Donor 3 |
 | Stroke | 2 | Response to drug | 0.958 | The Parkinson's disease drug entacapone disrupts gut microbiome homoeostasis via iron sequestration | Experiment 9: No drug - Dimethyl sulfoxide only (DMSO only) vs Entacapone High Concentration(ENT-High) after 24 hrs of incubation - Donor 2 |
 | Stroke | 3 | HIV infection | 0.955 | Impact of Acute HIV Infection and Early Antiretroviral Therapy on the Human Gut Microbiome | Experiment 1: Human immunodeficiency virus negative (HIV-)Uninfected Controls vs Human immunodeficiency virus positive(HIV+) pre - antiretroviral therapy(ART) |
