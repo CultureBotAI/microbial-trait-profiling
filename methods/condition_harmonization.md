@@ -60,6 +60,10 @@ experiments, 32 have profiles in both directions. The earlier experiment-only ru
 - Directional analyses include `hiv_vs_control` experiments plus the specified signature
   and direction from `mixed_support`. A paired analysis excludes the mixed experiment. Missing
   support for its decreased profile cannot supply a zero in a paired difference.
+- In this release, 31078141-1 has one raw signature per direction. That allows a collapsed
+  increased profile to identify its supported signature. If a newer release combines several
+  signatures in that direction, rebuild the strict profile from the eligible raw signature
+  before using the combined trait counts.
 - `within_hiv`, `neither` and `multiclass_unverified` experiments belong to no strict
   condition stratum. Pooled analyses retain the source records for all scopes.
 - `condition_strata(..., all_contrasts=True)` groups all 70 experiments: the sensitivity result.

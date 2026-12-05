@@ -800,14 +800,16 @@ def load_target_taxa_occurrences(
             profile_id = profile_id_from_raw_row(row)
             if profile_id not in target_profile_ids or direction not in DIRECTION_TO_INC_DEC:
                 continue
+            raw_id = clean_text(row.get("BSDB ID"))
+            signature_id = "bsdb:" + raw_id.removeprefix("bsdb:").replace("/", "-")
             for taxon in parse_taxa_from_raw_row(row):
                 records.append(
                     {
                         "condition": condition,
                         "profile_id": profile_id,
-                        "study_id": study_id_from_bsdb_id(row.get("BSDB ID")),
-                        "experiment_id": experiment_id_from_bsdb_id(row.get("BSDB ID")),
-                        "signature_id": clean_text(row.get("BSDB ID")).replace("/", "-"),
+                        "study_id": study_id_from_bsdb_id(raw_id),
+                        "experiment_id": experiment_id_from_bsdb_id(raw_id),
+                        "signature_id": signature_id,
                         "direction": direction,
                         **taxon,
                     }

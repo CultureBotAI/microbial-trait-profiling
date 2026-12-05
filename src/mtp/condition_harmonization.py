@@ -31,7 +31,7 @@ MULTICLASS_UNVERIFIED = "multiclass_unverified"
 MIXED_SUPPORT = "mixed_support"
 SCOPES = (HIV_VS_CONTROL, WITHIN_HIV, NEITHER, MULTICLASS_UNVERIFIED, MIXED_SUPPORT)
 StratumUnit = Literal["auto", "paired", "experiment"]
-_DIRECTION_COLUMNS = ("inc_dec", "direction", "direction_label")
+SIGNATURE_DIRECTION_COLUMNS = ("inc_dec", "direction", "direction_label")
 _DIRECTIONS = {"inc": "inc", "increased": "inc", "dec": "dec", "decreased": "dec"}
 
 HARMONIZED_CONDITION = "harmonized_condition"
@@ -151,7 +151,7 @@ def _direct_signature_rows(rows: pd.DataFrame, audit: pd.DataFrame) -> pd.Series
     supported = rows["experiment_id"].map(audit["direct_direction"])
     observed = pd.Series("", index=rows.index, dtype=str)
     unknown = pd.Series(False, index=rows.index)
-    for column in _DIRECTION_COLUMNS:
+    for column in SIGNATURE_DIRECTION_COLUMNS:
         if column in rows.columns:
             raw = rows[column].fillna("").astype(str).str.strip().str.lower()
             direction = raw.map(_DIRECTIONS).fillna("")
@@ -195,7 +195,9 @@ def condition_strata(
         keep = scoped[CONTRAST_SCOPE].isin(("", HIV_VS_CONTROL))
         mixed = scoped[CONTRAST_SCOPE] == MIXED_SUPPORT
         if mixed.any() and unit != "paired":
-            has_signature_fields = bool({"signature_id", *_DIRECTION_COLUMNS}.intersection(frame))
+            has_signature_fields = bool(
+                {"signature_id", *SIGNATURE_DIRECTION_COLUMNS}.intersection(frame)
+            )
             if unit == "experiment" and not has_signature_fields:
                 keep |= mixed
             else:
@@ -213,3 +215,11 @@ def group_strata(
 ) -> pd.DataFrame:
     """The rows that condition groups such as "Infectious disease" summarize."""
     return condition_strata(frame, unit=unit) if hiv_vs_control_only else frame
+
+
+def condition_taxon_profiles(
+    signature_rows: pd.DataFrame, *, all_contrasts: bool = False
+) -> pd.DataFrame:
+    """Count a taxon once per profile after selecting the eligible source signatures."""
+    eligible = condition_strata(signature_rows, all_contrasts=all_contrasts)
+    return eligible.drop_duplicates(["profile_id", "taxon_id"])

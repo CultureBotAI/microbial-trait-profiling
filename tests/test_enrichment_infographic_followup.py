@@ -28,16 +28,17 @@ sys.modules[SPEC.name] = followup
 SPEC.loader.exec_module(followup)
 
 
+@pytest.mark.parametrize("raw_prefix", ["bsdb:", ""])
 def test_target_taxa_use_raw_signature_support_and_harmonized_label(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw_prefix: str
 ) -> None:
     monkeypatch.setattr(followup, "TARGET_CONDITIONS", ("HIV infection",))
     dump = tmp_path / "full_dump.csv"
     dump.write_text(
         "BSDB ID,Abundance in Group 1,Condition,NCBI Taxonomy IDs,MetaPhlAn taxon names\n"
-        "bsdb:31078141/1/1,decreased,HIV infection,189330,g__Dorea\n"
-        "bsdb:31078141/1/2,increased,HIV infection,29465,g__Veillonella\n"
-        "bsdb:26962942/1/1,increased,Human immunodeficiency virus,841,g__Roseburia\n"
+        f"{raw_prefix}31078141/1/1,decreased,HIV infection,189330,g__Dorea\n"
+        f"{raw_prefix}31078141/1/2,increased,HIV infection,29465,g__Veillonella\n"
+        f"{raw_prefix}26962942/1/1,increased,Human immunodeficiency virus,841,g__Roseburia\n"
     )
     profiles = {
         "bsdb:31078141|bsdb:31078141-1|dec",
@@ -46,6 +47,7 @@ def test_target_taxa_use_raw_signature_support_and_harmonized_label(
     }
     occurrences = followup.load_target_taxa_occurrences(dump, profiles)
     assert set(occurrences["taxon_name"]) == {"Veillonella", "Roseburia"}
+    assert set(occurrences["signature_id"]) == {"bsdb:31078141-1-2", "bsdb:26962942-1-1"}
     assert set(occurrences["condition"]) == {"HIV infection"}
 
 

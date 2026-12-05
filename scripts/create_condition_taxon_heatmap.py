@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-from mtp.condition_harmonization import condition_strata
+from mtp.condition_harmonization import SIGNATURE_DIRECTION_COLUMNS, condition_strata
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -112,7 +112,7 @@ def build_condition_genus_matrix(
         "study_id",
         "experiment_id",
         "signature_id",
-        "direction",
+        *SIGNATURE_DIRECTION_COLUMNS,
         "taxon_name",
         "taxonomic_rank",
     }

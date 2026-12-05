@@ -16,7 +16,7 @@ from create_condition_body_site_guild_maps import (
     v3_body_site_display_label,
     v3_fully_grouped_condition_display_label,
 )
-from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata, condition_taxon_profiles
 from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_lists import trait_labels
 
@@ -321,8 +321,10 @@ def load_oxygen_annotations(labels: dict[str, str]) -> pd.DataFrame:
     ]
 
 
-def load_taxa_occurrences(metadata: pd.DataFrame, annotations: pd.DataFrame) -> pd.DataFrame:
-    """Load unique taxon/profile occurrences and attach metadata plus oxygen class."""
+def load_taxa_occurrences(
+    metadata: pd.DataFrame, annotations: pd.DataFrame, *, by_signature: bool = False
+) -> pd.DataFrame:
+    """Join oxygen classes to taxon occurrences, retaining source signatures when requested."""
     taxa = pd.read_csv(
         TAXA_PATH,
         sep="\t",
@@ -343,7 +345,8 @@ def load_taxa_occurrences(metadata: pd.DataFrame, annotations: pd.DataFrame) -> 
         ].itertuples(index=False, name=None)
     ]
     taxa = taxa[taxa["taxonomic_rank"].isin(DISPLAY_RANKS)].copy()
-    taxa = taxa.drop_duplicates(["profile_id", "taxon_id"])
+    if not by_signature:
+        taxa = taxa.drop_duplicates(["profile_id", "taxon_id"])
 
     metadata_columns = [
         "profile_id",
@@ -392,10 +395,13 @@ def condition_occurrences(
 ) -> pd.DataFrame:
     """The occurrences that condition-keyed summaries group, under harmonized names (#2605).
 
-    Pooled summaries read ``occurrences`` itself, which keeps every experiment and its
-    recorded condition.
+    Select signatures before counting each taxon once per profile. A taxon may occur in
+    both an eligible and an ineligible signature for the same profile.
     """
-    strata = condition_strata(occurrences, all_contrasts=all_contrasts)
+    if {"profile_id", "taxon_id"}.issubset(occurrences.columns):
+        strata = condition_taxon_profiles(occurrences, all_contrasts=all_contrasts)
+    else:
+        strata = condition_strata(occurrences, all_contrasts=all_contrasts)
     pairs = strata["condition"].map(v3_fully_grouped_condition_display_label)
     strata["condition_display"] = [label for label, _rule in pairs]
     strata["condition_rollup_rule"] = [rule for _label, rule in pairs]
@@ -1046,13 +1052,14 @@ def main() -> None:
     metadata = load_profile_metadata()
     labels = oxygen_term_labels()
     annotations = load_oxygen_annotations(labels)
-    occurrences = load_taxa_occurrences(metadata, annotations)
+    signature_rows = load_taxa_occurrences(metadata, annotations, by_signature=True)
+    occurrences = signature_rows.drop_duplicates(["profile_id", "taxon_id"])
 
     global_oxygen = summarize_global_oxygen(occurrences)
-    by_condition = condition_occurrences(occurrences)
+    by_condition = condition_occurrences(signature_rows)
     condition_oxygen = summarize_condition_oxygen(by_condition)
     condition_scores = build_condition_switch_scores(condition_oxygen)
-    hiv_sensitivity = hiv_contrast_sensitivity(occurrences)
+    hiv_sensitivity = hiv_contrast_sensitivity(signature_rows)
     taxon_condition = summarize_taxon_condition_direction(by_condition)
     switch_summary = summarize_taxon_switches(taxon_condition)
     conflicts = summarize_within_condition_conflicts(taxon_condition)
