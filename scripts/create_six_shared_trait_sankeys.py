@@ -3052,7 +3052,7 @@ def group_hiv_sensitivity(
     both = choices[0].join(choices[1], how="outer")
     selected = both.filter(like="selected_after_bh").eq(True).any(axis=1)
     cells = both[selected].reset_index()
-    # The HIV experiments each group and site holds that are not HIV against no HIV
+    # Count experiments with at least one profile excluded from the direct comparison.
     config = single_trait_map_config(SHARED_TRAITS[0], "inc")
     scored = score_profiles(metadata, zscores, SHARED_TRAITS[0])
     profiles, _, _ = add_v3_display_rollups(scored, config, display_mode=V3_GROUPED_MODE)

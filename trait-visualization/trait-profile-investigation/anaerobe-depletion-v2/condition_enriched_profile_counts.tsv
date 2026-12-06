@@ -9,8 +9,8 @@ Diet	inc	increased profiles	54	45	9	0.8333333333333334	18	16	2
 COVID-19	dec	decreased profiles	62	42	20	0.6774193548387096	30	21	2
 Chronic constipation	inc	increased profiles	48	40	8	0.8333333333333334	15	14	2
 Irritable bowel syndrome	dec	decreased profiles	48	38	10	0.7916666666666666	16	15	2
-HIV infection	dec	decreased profiles	42	38	4	0.9047619047619048	27	23	2
 Diet	dec	decreased profiles	40	36	4	0.9	16	16	2
+HIV infection	dec	decreased profiles	39	35	4	0.8974358974358975	26	22	2
 Antimicrobial agent	dec	decreased profiles	50	34	16	0.68	18	16	2
 COVID-19	inc	increased profiles	61	32	29	0.5245901639344263	29	17	2
 Irritable bowel syndrome	inc	increased profiles	50	32	18	0.64	15	11	2
@@ -26,7 +26,7 @@ Metabolic toxicity	inc	increased profiles	26	23	3	0.8846153846153846	1	1	2
 Gestational diabetes	inc	increased profiles	35	22	13	0.6285714285714286	12	9	2
 Endometriosis	inc	increased profiles	28	21	7	0.75	12	9	2
 Crohn's disease	dec	decreased profiles	24	21	3	0.875	12	12	2
-HIV infection	inc	increased profiles	38	20	18	0.5263157894736842	25	18	2
+HIV infection	inc	increased profiles	34	20	14	0.5882352941176471	25	18	2
 Polycystic ovary syndrome	dec	decreased profiles	25	20	5	0.8	12	10	2
 Human papilloma virus infection	dec	decreased profiles	36	18	18	0.5	19	11	2
 Gastric cancer	inc	increased profiles	34	18	16	0.5294117647058824	13	11	2

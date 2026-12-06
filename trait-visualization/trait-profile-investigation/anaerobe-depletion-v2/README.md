@@ -78,7 +78,7 @@ Target-taxon occurrence views (`target_taxa_condition_breakdown_bar.png`, `condi
 | Colorectal carcinoma | 13 | 3 | 1.036 | 1.246 | 0.0283 | 6 | 0.450 |
 | Response to antiviral drug | 32 | 6 | 0.961 | 1.222 | 0.000525 | 14 | 0.718 |
 
-`HIV infection` holds only the HIV-vs-control experiments, recorded as HIV infection or Human immunodeficiency virus; every other condition holds all its contrasts (#2605).
+The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675).
 
 Reported paired p values are uncorrected two-sided paired t-test nominal p-values across 98 tested conditions after excluding broad study-design labels in `condition_guild_summary.tsv` (shown above: top 8 eligible conditions by guild-z difference, 4 of them tested). Paired d and nominal paired p are blank for conditions with fewer than 5 matched decreased/increased profile pairs, or with zero variance among the paired differences.
 
@@ -88,8 +88,8 @@ The enrichment-filtered histogram counts non-excluded conditions (`is_excluded_c
 
 | direction | conditions with retained profiles | retained profiles | zero-enriched profiles | retained / total profiles |
 | --- | ---: | ---: | ---: | ---: |
-| decreased profiles | 345 | 1615 | 748 | 0.683 |
-| increased profiles | 340 | 1632 | 974 | 0.626 |
+| decreased profiles | 345 | 1612 | 748 | 0.683 |
+| increased profiles | 340 | 1632 | 970 | 0.627 |
 
 ## Trait Enriched-Profile Histogram
 

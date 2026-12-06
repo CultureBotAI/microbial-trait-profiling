@@ -225,7 +225,6 @@ Escherichia coli	Irritable bowel syndrome	Feces	1	2	1	2	3	0.3333333333333333
 Fusobacterium nucleatum	Nasopharyngeal squamous cell carcinoma	Saliva	1	2	1	1	3	0.3333333333333333
 Klebsiella pneumoniae	Population	Saliva	4	7	1	1	11	0.2727272727272727
 Eggerthella lenta	Parkinson's disease	Feces	1	1	1	1	2	0.0
-Escherichia coli	HIV infection	Feces	1	1	1	1	2	0.0
 Escherichia coli	Lifestyle measurement	Feces	1	1	1	1	2	0.0
 Escherichia coli	Ovarian cancer	Other	1	1	1	1	2	0.0
 Escherichia coli	Schizophrenia	Feces	1	1	1	1	2	0.0
@@ -270,6 +269,7 @@ Escherichia coli	Acne	Other	1	0	1	0	1	-1.0
 Escherichia coli	Adverse effect	Feces	1	0	1	0	1	-1.0
 Escherichia coli	Breast carcinoma	Other	1	0	1	0	1	-1.0
 Escherichia coli	Delivery method	Feces	1	0	1	0	1	-1.0
+Escherichia coli	HIV infection	Feces	1	0	1	0	1	-1.0
 Escherichia coli	Pulmonary non-tuberculous mycobacterial infection	Other	1	0	1	0	1	-1.0
 Escherichia coli	Response to transplant	Feces	1	0	1	0	1	-1.0
 Escherichia coli	Smoking behaviour measurement	Saliva	1	0	1	0	1	-1.0

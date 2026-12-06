@@ -1515,10 +1515,10 @@ def group_hiv_text(metrics: Mapping[str, Any]) -> str:
     changes them (#2605)."""
     dependent = group_hiv_dependent(metrics)
     used, other = "all_contrasts", "hiv_vs_control"
-    change, verb = "without the HIV comparisons other than HIV versus control", "rises"
+    change, verb = "restricting HIV to supported direct comparisons", "rises"
     if GROUPS_HIV_VS_CONTROL_ONLY:
         used, other = other, used
-        change, verb = "with the other HIV comparisons too", "falls"
+        change, verb = "including every HIV comparison", "falls"
     before, after = (
         sum(
             r[f"selected_after_bh_{choice}"] == "True"
@@ -1527,7 +1527,7 @@ def group_hiv_text(metrics: Mapping[str, Any]) -> str:
         )
         for choice in (used, other)
     )
-    group = dependent[0]["condition"].lower().replace(" ", "-")
+    group = dependent[0]["condition"].lower()
     traits = [r["trait_label"].split()[0] for r in dependent]
     changes = listing(
         [
@@ -1537,8 +1537,8 @@ def group_hiv_text(metrics: Mapping[str, Any]) -> str:
         ]
     )
     return (
-        f"The {group} {listing(traits)} findings depend on the inclusion rule: {change}, "
-        f"{before} significant associations become {after}; BH q {verb} {changes}."
+        f"In the two-sided grouped screen, {change} changes the number of significant "
+        f"associations from {before} to {after}. For {group}, BH q {verb} {changes}."
     )
 
 
