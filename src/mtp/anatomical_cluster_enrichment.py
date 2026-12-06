@@ -41,6 +41,7 @@ from scipy.cluster.hierarchy import cophenet, dendrogram, fcluster, leaves_list,
 from scipy.spatial.distance import pdist, squareform
 from scipy.stats import fisher_exact, mannwhitneyu, norm
 
+from mtp import condition_harmonization
 from mtp import contrast_orientation as orientation
 from mtp.anatomical_15site_cooccurrence import (
     BLUE_DEC,
@@ -574,7 +575,18 @@ def build_study_level_cohort(
         sep="\t",
     )
     merged = meta.merge(
-        exp[["study_id", "experiment_id", "c_class", "c_type", "c_tier", "c_orient"]],
+        exp[
+            [
+                "study_id",
+                "experiment_id",
+                "group_0_name",
+                "group_1_name",
+                "c_class",
+                "c_type",
+                "c_tier",
+                "c_orient",
+            ]
+        ],
         on=["study_id", "experiment_id"],
     )
     t12 = merged[
@@ -635,11 +647,27 @@ def build_study_level_cohort(
     dz_df = (inc_z - dec_z).reset_index()
 
     dz_m = t12[
-        ["study_id", "experiment_id", "region", "system", "condition", "category", "c_orient"]
+        [
+            "study_id",
+            "experiment_id",
+            "group_0_name",
+            "group_1_name",
+            "region",
+            "system",
+            "condition",
+            "category",
+            "c_orient",
+        ]
     ].merge(dz_df, on=["study_id", "experiment_id"])
     sign_mult = np.where(dz_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
     for col in declared:
         dz_m[col] = dz_m[col] * sign_mult
+
+    # Apply repository-wide HIV harmonization & contrast scoping (#2605, #2675):
+    # individual conditions harmonize HIV labels (hiv_vs_control paired contrasts only),
+    # while clinical disease groups follow condition_harmonization.GROUPS_HIV_VS_CONTROL_ONLY.
+    cond_dz_m = condition_harmonization.condition_strata(dz_m, unit="paired")
+    cat_dz_m = condition_harmonization.group_strata(dz_m, unit="paired")
 
     # Arm B Tier 1+2 ORA hits per study (net inc - dec hits per trait)
     default_ora_tsv = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv"
@@ -685,12 +713,12 @@ def build_study_level_cohort(
     study_dz = dz_m.groupby("study_id")[declared].mean()
     study_ora_net = study_ora_net.reindex(study_dz.index, fill_value=0)
 
-    study_conditions = {
-        str(sid): set(grp["condition"].astype(str)) for sid, grp in dz_m.groupby("study_id")
-    }
-    study_categories = {
-        str(sid): set(grp["category"].astype(str)) for sid, grp in dz_m.groupby("study_id")
-    }
+    study_conditions: dict[str, set[str]] = {str(sid): set() for sid in study_dz.index}
+    for sid, grp in cond_dz_m.groupby("study_id"):
+        study_conditions[str(sid)] = set(grp["condition"].astype(str))
+    study_categories: dict[str, set[str]] = {str(sid): set() for sid in study_dz.index}
+    for sid, grp in cat_dz_m.groupby("study_id"):
+        study_categories[str(sid)] = set(grp["category"].astype(str))
     study_regions = {
         str(sid): set(grp["region"].astype(str)) for sid, grp in dz_m.groupby("study_id")
     }
@@ -699,14 +727,16 @@ def build_study_level_cohort(
     }
 
     study_region_dz = dz_m.groupby(["study_id", "region"])[declared].mean()
-    study_region_conditions = {
-        (str(k[0]), str(k[1])): set(grp["condition"].astype(str))
-        for k, grp in dz_m.groupby(["study_id", "region"])
+    study_region_conditions: dict[tuple[str, str], set[str]] = {
+        (str(k[0]), str(k[1])): set() for k in study_region_dz.index
     }
-    study_region_categories = {
-        (str(k[0]), str(k[1])): set(grp["category"].astype(str))
-        for k, grp in dz_m.groupby(["study_id", "region"])
+    for k, grp in cond_dz_m.groupby(["study_id", "region"]):
+        study_region_conditions[(str(k[0]), str(k[1]))] = set(grp["condition"].astype(str))
+    study_region_categories: dict[tuple[str, str], set[str]] = {
+        (str(k[0]), str(k[1])): set() for k in study_region_dz.index
     }
+    for k, grp in cat_dz_m.groupby(["study_id", "region"]):
+        study_region_categories[(str(k[0]), str(k[1]))] = set(grp["category"].astype(str))
 
     return StudyCohortData(
         study_dz=study_dz,
@@ -1283,7 +1313,8 @@ def render_cluster_enrichment_figure(
         cond_order,
         cluster_ids,
         "C. Clinical Disease Category & Condition Enrichment (Independent Test)",
-        "Bold ring = BH q ≤ 0.05; thin ring = p ≤ 0.05; diamond = within-anatomy CMH p ≤ 0.05",
+        f"Bold = BH q ≤ 0.05; thin = p ≤ 0.05; diamond = CMH p ≤ 0.05; "
+        f"{condition_harmonization.HIV_SHORT_NOTE}",
         norm_r,
         show_cmh_marker=True,
     )
