@@ -284,6 +284,7 @@ def test_oxygen_switch_set_is_labelled_as_its_own_construct(
         switch_summary=pd.DataFrame(),
         conflicts=pd.DataFrame(),
         labels=OXYGEN_TERM_LABELS,
+        hiv_sensitivity=pd.DataFrame({"aerobe_up_anaerobe_down_score": pd.Series(dtype=float)}),
     )
     report_text = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "not the shared oxygen guild" in report_text
@@ -334,6 +335,61 @@ def _oxygen_columns_table(path: Path, facultative_members: str) -> Path:
     return path
 
 
+@pytest.mark.parametrize("remove_direct", [False, True])
+def test_hiv_oxygen_sensitivity_reports_support_when_strict_score_drops_out(
+    monkeypatch: pytest.MonkeyPatch,
+    remove_direct: bool,
+) -> None:
+    monkeypatch.setattr(oxygen_switches, "MIN_CONDITION_CLASS_OCCURRENCES", 2)
+    monkeypatch.setattr(oxygen_switches, "MIN_CONDITION_STUDIES", 1)
+    frame = pd.DataFrame(
+        [
+            ("bsdb:24399150-1", "aerobic_only"),
+            ("bsdb:29411528-2", "aerobic_only"),
+            ("bsdb:31078141-1", "anaerobic_only"),
+            ("bsdb:24451087-1", "anaerobic_only"),
+        ],
+        columns=["experiment_id", "oxygen_class"],
+    )
+    frame = frame.assign(
+        condition="HIV infection",
+        study_id=frame["experiment_id"].str.split("-").str[0],
+        direction="increased",
+        profile_id=frame["experiment_id"] + "|inc",
+        taxon_id="example",
+        body_site="Feces",
+        body_site_display="Feces",
+    )
+    if remove_direct:
+        frame["experiment_id"] = "bsdb:29411528-2"
+    sensitivity = oxygen_switches.hiv_contrast_sensitivity(frame).set_index("hiv_contrasts")
+    strict = sensitivity.loc["hiv_vs_control"]
+    assert strict["aerobic_only_taxon_profile_count"] == (0 if remove_direct else 1)
+    assert not strict["meets_score_threshold"]
+    assert pd.isna(strict["aerobe_up_anaerobe_down_score"])
+    assert sensitivity.loc["all", "aerobic_only_taxon_profile_count"] == 2
+    assert sensitivity.loc["all", "meets_score_threshold"]
+    assert sensitivity.loc["all", "aerobe_up_anaerobe_down_score"] == 0
+
+
+def test_oxygen_switches_group_hiv_by_contrast_scope_and_keep_pooled_rows() -> None:
+    occurrences = pd.DataFrame(
+        {
+            "experiment_id": ["bsdb:39854172-1", "bsdb:26962942-3", "bsdb:1-1"],
+            "condition": ["Human immunodeficiency virus"] * 2 + ["Asthma"],
+            "condition_display": ["old"] * 3,
+            "condition_rollup_rule": ["old"] * 3,
+        }
+    )
+    before = occurrences.copy()
+    strata = oxygen_switches.condition_occurrences(occurrences)
+    assert strata["condition"].tolist() == ["HIV infection", "Asthma"]
+    assert "old" not in set(strata["condition_display"])
+    everything = oxygen_switches.condition_occurrences(occurrences, all_contrasts=True)
+    assert everything["condition"].tolist() == ["HIV infection", "HIV infection", "Asthma"]
+    pd.testing.assert_frame_equal(occurrences, before)
+
+
 def test_oxygen_switch_labels_name_the_merged_facultative_column(tmp_path: Path) -> None:
     merged = _oxygen_columns_table(
         tmp_path / "merged.tsv", '["METPO:1000605","METPO:1000608","METPO:1000612"]'
@@ -365,8 +421,13 @@ def test_oxygen_switch_report_keeps_facultative_off_the_aerobic_side(
         switch_summary=pd.DataFrame(),
         conflicts=pd.DataFrame(),
         labels=OXYGEN_TERM_LABELS,
+        hiv_sensitivity=pd.DataFrame({"aerobe_up_anaerobe_down_score": pd.Series(dtype=float)}),
     )
     report_text = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert (
+        "HIV profiles outside the direct comparison contribute to the global balance "
+        "and the all-contrast HIV sensitivity analysis."
+    ) in report_text
     assert "aerobic = aerobic, microaerophilic, obligately aerobic;" in report_text
     assert "facultative = facultative (aerobe or anaerobe)." in report_text
     assert "facultatively aerobic" not in report_text
