@@ -56,6 +56,9 @@ def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    ordered, *_ = enrichment.build_dendrogram_and_metrics(regions)
+    curated_two = (tuple(ordered[:2]), tuple(ordered[2:]))
+    monkeypatch.setattr(enrichment, "CURATED_C1_C8_MEMBERS", curated_two)
     monkeypatch.setattr(enrichment, "compute_15site_summaries", Mock(return_value=regions))
     monkeypatch.setattr(enrichment, "build_study_level_cohort", Mock())
     for method in (
@@ -71,13 +74,24 @@ def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
     assert enrichment.main(args) == 0
     canonical = tmp_path / "cluster_validation_metrics.tsv"
     before = canonical.read_bytes()
+    assert draw.call_args.kwargs["selection_method"] == "curated"
+
+    assert enrichment.main([*args, "--partition", "empirical"]) == 0
+    assert canonical.read_bytes() == before
     assert draw.call_args.kwargs["selection_method"] == "empirical"
+    empirical_dir = tmp_path / "empirical-k-2"
+    assert draw.call_args.args[-1] == empirical_dir
+
     assert enrichment.main([*args, "--n-clusters", "2"]) == 0
     assert canonical.read_bytes() == before
     assert draw.call_args.kwargs["selection_method"] == "sensitivity"
     sensitivity_dir = tmp_path / "sensitivity-k-2"
     assert draw.call_args.args[-1] == sensitivity_dir
-    for directory, mode in [(tmp_path, "empirical"), (sensitivity_dir, "sensitivity")]:
+
+    curated_metrics = pd.read_csv(canonical, sep="\t")
+    assert list(curated_metrics.loc[curated_metrics["selected"], "k"]) == [2]
+    assert list(curated_metrics.loc[curated_metrics["selected"], "selection_method"]) == ["curated"]
+    for directory, mode in [(empirical_dir, "empirical"), (sensitivity_dir, "sensitivity")]:
         metrics = pd.read_csv(directory / canonical.name, sep="\t")
         assert list(metrics.loc[metrics["selected"], "k"]) == [2]
         assert set(metrics["selection_method"]) == {mode}
