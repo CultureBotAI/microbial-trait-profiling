@@ -16,3 +16,16 @@
 ## Methods & Interpretation Limits
 
 Full Methods text, figure captions, and the formatted Supplementary Table S-4 live in [`methods/anatomical_15site_cooccurrence_and_supp.md`](../../../methods/anatomical_15site_cooccurrence_and_supp.md) and [`methods/anatomical_cluster_enrichment.md`](../../../methods/anatomical_cluster_enrichment.md). All outputs adhere to [`methods/biological_interpretation.md`](../../../methods/biological_interpretation.md): values quantify alignment between reported BugSigDB signatures and organism-level KG-Microbe/METPO trait annotations rather than in vivo physiological activity or metabolite flux.
+
+## Reproducing the cluster analysis
+
+The published run used BugSigDBExports v1.3.1, the phenotype profile build with the facultative union, and the 5,829-taxon ORA background. The full ORA profile table and its matching taxa-by-trait matrix are separate inputs from the paired composition profiles.
+
+The archived `full-phenotype/arms/ilyas/inputs/` bundle supplies `full_dump.csv`, `experiments.tsv`, `study_trait_profiles_ora_wide.tsv`, and `taxa_trait_matrix.tsv`. The ORA table and matrix are the same pair validated for the parent 15-site analysis in [PR #2672](https://github.com/CultureBotAI/microbial-trait-profiling/pull/2672). From the repository root, verify the eight source files against [the input checksums](cluster_input_checksums.sha256), then run the analysis:
+
+```sh
+shasum -a 256 -c trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_input_checksums.sha256
+just anatomical-cluster-enrichment
+```
+
+The default run selects the empirical cut. To evaluate a different realized cut, use e.g. `just anatomical-cluster-enrichment --n-clusters 4`. It writes to `sensitivity-k-4/` under the output directory and records the override in the validation table. See the [cluster methods](../../../methods/anatomical_cluster_enrichment.md) for study eligibility, endpoints and interpretation.

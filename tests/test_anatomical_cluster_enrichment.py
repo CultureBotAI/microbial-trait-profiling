@@ -13,6 +13,7 @@ from mtp.anatomical_cluster_enrichment import (
     ClusterCutMetric,
     DiagonalCluster,
     StudyCohortData,
+    _paired_profiles,
     cochran_mantel_haenszel_greater,
     compute_cluster_ora_activation,
     compute_cluster_study_scores,
@@ -106,44 +107,15 @@ def test_cluster_enrichment_scoring_and_flags() -> None:
         },
         index=study_ids,
     )
-    sr_index = pd.MultiIndex.from_tuples(
-        [
-            (f"S{i}", "Feces (stool)" if i < 10 else "Lower airway, bronchus & lung")
-            for i in range(20)
-        ],
-        names=["study_id", "region"],
-    )
-    sr_dz = dz.copy()
-    sr_dz.index = sr_index
-
+    comparisons = pd.concat([dz, ora_net.add_prefix("ora_")], axis=1)
+    comparisons["study_id"] = study_ids
+    comparisons["experiment_id"] = [sid + "-1" for sid in study_ids]
+    comparisons["condition"] = ["Crohn's disease"] * 10 + ["Asthma"] * 10
+    comparisons["category"] = comparisons["condition"].map(CONDITION_CATEGORY_MAP)
+    comparisons["region"] = ["Feces (stool)"] * 10 + ["Lower airway, bronchus & lung"] * 10
+    comparisons["system"] = ["Gastrointestinal"] * 10 + ["Airway & respiratory"] * 10
     cohort = StudyCohortData(
-        study_dz=dz,
-        study_ora_net=ora_net,
-        study_conditions={f"S{i}": {"Crohn's disease" if i < 10 else "Asthma"} for i in range(20)},
-        study_categories={
-            f"S{i}": {"Inflammatory bowel disease" if i < 10 else "Allergic & respiratory"}
-            for i in range(20)
-        },
-        study_regions={
-            f"S{i}": {"Feces (stool)" if i < 10 else "Lower airway, bronchus & lung"}
-            for i in range(20)
-        },
-        study_systems={
-            f"S{i}": {"Gastrointestinal" if i < 10 else "Airway & respiratory"} for i in range(20)
-        },
-        study_region_dz=sr_dz,
-        study_region_conditions={
-            (f"S{i}", "Feces (stool)" if i < 10 else "Lower airway, bronchus & lung"): {
-                "Crohn's disease" if i < 10 else "Asthma"
-            }
-            for i in range(20)
-        },
-        study_region_categories={
-            (f"S{i}", "Feces (stool)" if i < 10 else "Lower airway, bronchus & lung"): {
-                "Inflammatory bowel disease" if i < 10 else "Allergic & respiratory"
-            }
-            for i in range(20)
-        },
+        comparisons=comparisons,
         condition_ontology={"Crohn's disease": "EFO:0000384", "Asthma": "MONDO:0004979"},
     )
     cluster = DiagonalCluster(
@@ -180,3 +152,111 @@ def test_cluster_enrichment_scoring_and_flags() -> None:
     assert bool(anat_df["post_selection_descriptive"].all())
     feces = anat_df[anat_df["anatomical_group"] == "Feces (stool)"].iloc[0]
     assert bool(feces["significant_bh_005"])
+
+
+def test_scope_before_study_scoring_and_disjoint_comparison_studies() -> None:
+    # The audited paper has one direct HIV comparison and one unsupported comparison.
+    # The all-contrasts category sensitivity includes both. A second paper has only
+    # a mixed-support HIV experiment and should disappear from the paired condition family.
+    rows = [
+        ("bsdb:29411528", "bsdb:29411528-1", "HIV infection", "Feces (stool)", 1, 1),
+        ("bsdb:29411528", "bsdb:29411528-2", "HIV infection", "Skin", -9, -2),
+        ("bsdb:29411528", "other-1", "Asthma", "Skin", 30, 5),
+        ("bsdb:31078141", "bsdb:31078141-1", "HIV infection", "Skin", -10, -3),
+        ("other", "other-2", "Asthma", "Feces (stool)", -1, 0),
+    ]
+    traits = ["METPO:1000608"]
+    contrasts = pd.DataFrame(
+        rows,
+        columns=["study_id", "experiment_id", "condition", "region", *traits, "ora_METPO:1000608"],
+    )
+    contrasts["category"] = contrasts["condition"].map(CONDITION_CATEGORY_MAP)
+    contrasts["system"] = contrasts["region"].map(
+        {"Feces (stool)": "Gastrointestinal", "Skin": "Integumentary"}
+    )
+    cluster = DiagonalCluster("C1", "C1", 0, 0, ("↑ Facultative",), tuple(traits), (1,))
+    cohort = StudyCohortData(contrasts, {})
+    conditions = score_condition_enrichment(cohort, [cluster], min_studies=1).set_index("condition")
+    hiv = conditions.loc["HIV infection"]
+    assert (hiv.n_studies, hiv.n_studies_out, hiv.median_score_in, hiv.median_score_out) == (
+        1,
+        1,
+        1,
+        -1,
+    )
+    assert (hiv.active_in, hiv.ora_active_in, hiv.cmh_single_region_studies) == (1, 1, 1)
+    categories = score_category_enrichment(cohort, [cluster], min_studies=1).set_index(
+        "clinical_category"
+    )
+    infectious = categories.loc["Infectious & viral diseases"]
+    assert (
+        infectious.n_studies,
+        infectious.n_studies_out,
+        infectious.median_score_in,
+        infectious.median_score_out,
+    ) == (2, 1, -7, -1)
+    assert (infectious.active_in, infectious.ora_active_in) == (0, 0)
+    sites = score_anatomy_enrichment(cohort, [cluster]).set_index("anatomical_group")
+    stool = sites.loc["Feces (stool)"]
+    assert (
+        stool.n_studies,
+        stool.n_studies_out,
+        stool.median_score_in,
+        stool.median_score_out,
+    ) == (2, 1, 0, -10)
+    assert (stool.active_in, stool.ora_active_in) == (1, 1)
+
+
+def test_cmh_uses_single_region_studies_and_reports_an_informative_crude_comparison() -> None:
+    # Four informative studies in one region, one study in an uninformative stratum
+    # and one study spanning both regions (excluded from CMH across the family).
+    rows = [
+        ("A", "Asthma", "Skin", 1),
+        ("B", "Asthma", "Skin", -1),
+        ("C", "Psoriasis", "Skin", -1),
+        ("D", "Psoriasis", "Skin", -1),
+        ("E", "Psoriasis", "Feces (stool)", 1),
+        ("F", "Asthma", "Feces (stool)", 1),
+        ("F", "Asthma", "Skin", 1),
+    ]
+    contrasts = pd.DataFrame(rows, columns=["study_id", "condition", "region", "trait"])
+    contrasts["experiment_id"] = contrasts.index.astype(str)
+    contrasts["ora_trait"] = 0
+    cluster = DiagonalCluster("C1", "C1", 0, 0, ("↑ trait",), ("trait",), (1,))
+    result = score_condition_enrichment(StudyCohortData(contrasts, {}), [cluster], min_studies=1)
+    asthma = result.set_index("condition").loc["Asthma"]
+    assert (asthma.n_studies, asthma.n_studies_out, asthma.cmh_single_region_studies) == (3, 3, 5)
+    assert (asthma.cmh_informative_strata, asthma.cmh_studies_in, asthma.cmh_studies_out) == (
+        1,
+        2,
+        2,
+    )
+    assert np.isposinf(asthma.cmh_unstratified_fisher_or)
+    assert asthma.cmh_unstratified_fisher_p == pytest.approx(0.5)
+    assert np.isnan(asthma.ora_fisher_or)
+
+
+def test_cmh_sparse_or_uninformative_strata() -> None:
+    # At residual 0.5 and 1 with symmetric margins, compare the signed score
+    # against its one-sided normal survival probability without a correction.
+    _, half = cochran_mantel_haenszel_greater([(1, 0, 0, 1)])
+    _, one = cochran_mantel_haenszel_greater([(2, 0, 0, 2)])
+    assert half == pytest.approx(0.15865525393145707)
+    assert one == pytest.approx(0.0416322583317752)
+    assert one < half
+    odds, p = cochran_mantel_haenszel_greater([(3, 2, 0, 0)])
+    assert np.isnan(odds)
+    assert np.isnan(p)
+
+
+def test_missing_and_duplicate_paired_profile_keys() -> None:
+    keys = pd.DataFrame({"study_id": ["A"], "experiment_id": ["A-1"]})
+    inc = keys.assign(inc_dec="inc")
+    complete = pd.concat([inc, keys.assign(inc_dec="dec")])
+    assert len(_paired_profiles(complete, keys)) == 2
+    with pytest.raises(ValueError, match="Expected paired"):
+        _paired_profiles(inc, keys)
+    with pytest.raises(ValueError, match="Expected paired"):
+        _paired_profiles(complete.iloc[:0], keys)
+    with pytest.raises(pd.errors.MergeError):
+        _paired_profiles(pd.concat([complete, inc]), keys)

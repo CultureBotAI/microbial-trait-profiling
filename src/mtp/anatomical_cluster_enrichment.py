@@ -8,15 +8,13 @@ partitions with zero directional contradictions and zero singletons), projects
 each cluster upstream to the 548 unique Tier 1+2 case-control studies, and tests
 enrichment across:
 
-1. Individual curated BugSigDB conditions (``>= 5`` unique studies; independent
-   of cluster discovery),
-2. Standardized clinical disease categories mapped 1-to-1 from all 211 Tier 1+2
-   conditions and their curated ontology IDs in ``data/raw/full_dump.csv``
-   (independent of cluster discovery), and
+1. Individual curated BugSigDB conditions with at least five eligible studies,
+2. Clinical categories assigned to the 211 recorded condition labels, and
 3. Body systems and anatomical regions (explicitly labeled post-selection /
    descriptive because cluster discovery used the 15-region Top-2 matrix).
 
-Every output adheres to ``methods/biological_interpretation.md``: values measure
+The clinical comparisons reuse the discovery studies with labels that were
+not used to define the clusters. Values measure
 alignment between reported BugSigDB taxon signatures and organism-level
 KG-Microbe/METPO trait annotations rather than in vivo physiological activity.
 """
@@ -24,16 +22,15 @@ KG-Microbe/METPO trait annotations rather than in vivo physiological activity.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import matplotlib.gridspec as gridspec
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.colors import TwoSlopeNorm
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 from PIL import Image
@@ -44,11 +41,7 @@ from scipy.stats import fisher_exact, mannwhitneyu, norm
 from mtp import condition_harmonization
 from mtp import contrast_orientation as orientation
 from mtp.anatomical_15site_cooccurrence import (
-    BLUE_DEC,
     INK_DARK,
-    INK_LIGHT,
-    INK_MID,
-    RED_INC,
     REGION_MAP,
     REGION_ORDER,
     SHARED_14_TRAITS,
@@ -62,6 +55,7 @@ from mtp.trait_guilds import MEDIADIVE_MARKER
 MIN_CONDITION_STUDIES = 5
 MIN_CATEGORY_STUDIES = 5
 BH_ALPHA = 0.05
+MAX_CLUSTERS = 12
 
 # Complete 1-to-1 clinical disease category map for all 211 conditions present in
 # the 548-study Tier 1+2 human case-control corpus (traceable to Condition and
@@ -294,19 +288,6 @@ CONDITION_CATEGORY_MAP: dict[str, str] = {
     "Inflammation": "Cardiovascular & other",
 }
 
-CLUSTER_PALETTE: tuple[str, ...] = (
-    "#C0392B",
-    "#2471A3",
-    "#1E8449",
-    "#B7950B",
-    "#7D3C98",
-    "#D35400",
-    "#17A589",
-    "#5D6D7E",
-    "#AF7AC5",
-    "#2E86C1",
-)
-
 
 @dataclass(frozen=True)
 class ClusterCutMetric:
@@ -342,17 +323,9 @@ class DiagonalCluster:
 
 @dataclass(frozen=True)
 class StudyCohortData:
-    """Study-level Tier 1+2 cohort matrices for cluster scoring and enrichment."""
+    """Paired contrasts with oriented Arm A shifts, Arm B hit balances and group labels."""
 
-    study_dz: pd.DataFrame
-    study_ora_net: pd.DataFrame
-    study_conditions: dict[str, set[str]]
-    study_categories: dict[str, set[str]]
-    study_regions: dict[str, set[str]]
-    study_systems: dict[str, set[str]]
-    study_region_dz: pd.DataFrame
-    study_region_conditions: dict[tuple[str, str], set[str]]
-    study_region_categories: dict[tuple[str, str], set[str]]
+    comparisons: pd.DataFrame
     condition_ontology: dict[str, str]
 
 
@@ -399,7 +372,7 @@ def _count_directional_contradictions(
 
 def build_dendrogram_and_metrics(
     summaries: list[RegionSummary],
-    max_k_eval: int = 12,
+    max_k_eval: int = MAX_CLUSTERS,
 ) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray, list[ClusterCutMetric]]:
     """Build the 15 x N directional-trait Jaccard UPGMA tree and validate cuts ``k``."""
     trait_to_regions: dict[str, set[str]] = {}
@@ -432,10 +405,13 @@ def build_dendrogram_and_metrics(
     metrics: list[ClusterCutMetric] = []
     for k in range(2, upper_k + 1):
         labels = fcluster(z_tree, t=k, criterion="maxclust")
+        counts = pd.Series(labels).value_counts()
+        # Tied merge heights can produce fewer than k clusters at any horizontal cut.
+        if len(counts) != k:
+            continue
         ordered_labels = [int(labels[int(i)]) for i in leaf_order]
         sil = _mean_silhouette_precomputed(dist_matrix, labels)
         contras = _count_directional_contradictions(ordered_traits, ordered_labels)
-        counts = pd.Series(labels).value_counts()
         n_sing = int((counts == 1).sum())
         in_sims: list[float] = []
         out_sims: list[float] = []
@@ -510,6 +486,10 @@ def extract_diagonal_clusters(
 ) -> list[DiagonalCluster]:
     """Extract contiguous non-overlapping diagonal clusters for tree cut ``k``."""
     raw_labels = fcluster(z_tree, t=k, criterion="maxclust")
+    realized = len(np.unique(raw_labels))
+    if realized != k:
+        msg = f"Requested k={k}, but the tree cut produces {realized} clusters"
+        raise ValueError(msg)
     ordered_labels = [int(raw_labels[int(i)]) for i in leaf_order]
     label_to_id = {v: tid for tid, v in SHARED_14_TRAITS.items()}
 
@@ -539,6 +519,25 @@ def extract_diagonal_clusters(
         cluster_num += 1
         pos = end + 1
     return clusters
+
+
+def _paired_profiles(profiles: pd.DataFrame, experiments: pd.DataFrame) -> pd.DataFrame:
+    """Select exactly one increased and one decreased profile for every eligible comparison."""
+    keys = ["study_id", "experiment_id"]
+    expected = experiments[keys].merge(pd.DataFrame({"inc_dec": ["inc", "dec"]}), how="cross")
+    selected = profiles.merge(experiments[keys], on=keys, validate="many_to_one")
+    direction_keys = [*keys, "inc_dec"]
+    coverage = expected.merge(
+        selected[direction_keys],
+        on=direction_keys,
+        how="outer",
+        validate="one_to_one",
+        indicator=True,
+    )
+    missing = coverage.loc[coverage["_merge"] != "both", direction_keys]
+    if not missing.empty:
+        raise ValueError(f"Expected paired inc/dec profiles for each contrast: {missing.head()}")
+    return selected
 
 
 def build_study_level_cohort(
@@ -588,7 +587,12 @@ def build_study_level_cohort(
             ]
         ],
         on=["study_id", "experiment_id"],
+        how="left",
+        validate="one_to_one",
+        indicator=True,
     )
+    if (merged["_merge"] != "both").any() or merged["c_class"].isna().any():
+        raise ValueError("Paired metadata lacks matching experiment or orientation records")
     t12 = merged[
         (merged["c_class"] == orientation.DISEASE_VS_HEALTHY)
         & (merged["c_type"] == orientation.CASE_VS_CONTROL_SUBJECT)
@@ -623,8 +627,7 @@ def build_study_level_cohort(
         if c not in ("study_id", "experiment_id", "inc_dec", "taxa_count")
         and MEDIADIVE_MARKER not in c.lower()
     ]
-    key_df = t12[["study_id", "experiment_id"]].drop_duplicates()
-    wide_t12 = wide.merge(key_df, on=["study_id", "experiment_id"], how="inner")
+    wide_t12 = _paired_profiles(wide, t12)
 
     x_raw = wide_t12[trait_cols].to_numpy(dtype=float)
     row_sum = x_raw.sum(axis=1, keepdims=True)
@@ -663,13 +666,9 @@ def build_study_level_cohort(
     for col in declared:
         dz_m[col] = dz_m[col] * sign_mult
 
-    # Apply repository-wide HIV harmonization & contrast scoping (#2605, #2675):
-    # individual conditions harmonize HIV labels (hiv_vs_control paired contrasts only),
-    # while clinical disease groups follow condition_harmonization.GROUPS_HIV_VS_CONTROL_ONLY.
-    cond_dz_m = condition_harmonization.condition_strata(dz_m, unit="paired")
-    cat_dz_m = condition_harmonization.group_strata(dz_m, unit="paired")
+    # Compute the canonical ORA family once. Select the eligible comparisons for each
+    # downstream family before aggregating either arm to studies.
 
-    # Arm B Tier 1+2 ORA hits per study (net inc - dec hits per trait)
     default_ora_tsv = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv"
     default_ora_gz = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv.gz"
     ora_path = (
@@ -692,12 +691,13 @@ def build_study_level_cohort(
         if c not in ("study_id", "experiment_id", "inc_dec", "taxa_count")
         and MEDIADIVE_MARKER not in c.lower()
     ]
-    ora_sub = ora_wide.merge(key_df, on=["study_id", "experiment_id"], how="inner")
+    ora_sub = _paired_profiles(ora_wide, t12)
     ora_sig = compute_tier12_ora_upper_global(ora_sub, ttm_df, ora_trait_cols)
     ora_m = ora_sig.merge(
         t12[["study_id", "experiment_id", "c_orient"]],
         on=["study_id", "experiment_id"],
         how="inner",
+        validate="many_to_one",
     )
     ora_m["oriented_sign"] = np.where(
         (ora_m["inc_dec"] == "inc") ^ (ora_m["c_orient"] == orientation.REVERSED),
@@ -705,51 +705,13 @@ def build_study_level_cohort(
         -1,
     )
     signed_ora = pd.DataFrame(
-        {col: ora_m[col].astype(int) * ora_m["oriented_sign"] for col in declared}
+        {f"ora_{col}": ora_m[col].astype(int) * ora_m["oriented_sign"] for col in declared}
     )
-    signed_ora["study_id"] = ora_m["study_id"].to_numpy()
-    study_ora_net = signed_ora.groupby("study_id")[declared].sum()
-
-    study_dz = dz_m.groupby("study_id")[declared].mean()
-    study_ora_net = study_ora_net.reindex(study_dz.index, fill_value=0)
-
-    study_conditions: dict[str, set[str]] = {str(sid): set() for sid in study_dz.index}
-    for sid, grp in cond_dz_m.groupby("study_id"):
-        study_conditions[str(sid)] = set(grp["condition"].astype(str))
-    study_categories: dict[str, set[str]] = {str(sid): set() for sid in study_dz.index}
-    for sid, grp in cat_dz_m.groupby("study_id"):
-        study_categories[str(sid)] = set(grp["category"].astype(str))
-    study_regions = {
-        str(sid): set(grp["region"].astype(str)) for sid, grp in dz_m.groupby("study_id")
-    }
-    study_systems = {
-        str(sid): set(grp["system"].astype(str)) for sid, grp in dz_m.groupby("study_id")
-    }
-
-    study_region_dz = dz_m.groupby(["study_id", "region"])[declared].mean()
-    study_region_conditions: dict[tuple[str, str], set[str]] = {
-        (str(k[0]), str(k[1])): set() for k in study_region_dz.index
-    }
-    for k, grp in cond_dz_m.groupby(["study_id", "region"]):
-        study_region_conditions[(str(k[0]), str(k[1]))] = set(grp["condition"].astype(str))
-    study_region_categories: dict[tuple[str, str], set[str]] = {
-        (str(k[0]), str(k[1])): set() for k in study_region_dz.index
-    }
-    for k, grp in cat_dz_m.groupby(["study_id", "region"]):
-        study_region_categories[(str(k[0]), str(k[1]))] = set(grp["category"].astype(str))
-
-    return StudyCohortData(
-        study_dz=study_dz,
-        study_ora_net=study_ora_net,
-        study_conditions=study_conditions,
-        study_categories=study_categories,
-        study_regions=study_regions,
-        study_systems=study_systems,
-        study_region_dz=study_region_dz,
-        study_region_conditions=study_region_conditions,
-        study_region_categories=study_region_categories,
-        condition_ontology=condition_ontology,
-    )
+    keys = ["study_id", "experiment_id"]
+    signed_ora[keys] = ora_m[keys]
+    ora_net = signed_ora.groupby(keys).sum()
+    comparisons = dz_m.merge(ora_net, on=keys, validate="one_to_one")
+    return StudyCohortData(comparisons=comparisons, condition_ontology=condition_ontology)
 
 
 def compute_cluster_study_scores(
@@ -812,124 +774,142 @@ def cochran_mantel_haenszel_greater(
 
     cmh_or = (num_or / den_or) if den_or > 0.0 else (float("inf") if num_or > 0.0 else float("nan"))
     if sum_var <= 0.0:
-        return cmh_or, 1.0
-    # Upper-tail continuity-corrected CMH Z-statistic
-    z_stat = (
-        (sum_diff - 0.5) / float(np.sqrt(sum_var))
-        if sum_diff > 0.5
-        else sum_diff / float(np.sqrt(sum_var))
-    )
+        return cmh_or, float("nan")
+    # Signed asymptotic CMH score test without a continuity correction.
+    z_stat = sum_diff / float(np.sqrt(sum_var))
     p_val = float(norm.sf(z_stat))
     return cmh_or, p_val
 
 
+def _binary_table(active: np.ndarray, in_group: np.ndarray) -> tuple[int, int, int, int]:
+    return (
+        int(np.count_nonzero(active & in_group)),
+        int(np.count_nonzero(~active & in_group)),
+        int(np.count_nonzero(active & ~in_group)),
+        int(np.count_nonzero(~active & ~in_group)),
+    )
+
+
+def _binary_fisher(table: tuple[int, int, int, int]) -> tuple[float, float]:
+    a, b, c, d = table
+    odds, p = fisher_exact([[a, b], [c, d]], alternative="greater")
+    # An all-inactive or all-active cohort has undefined odds, not infinite odds.
+    return round(float(odds), 4), float(p)
+
+
+def _single_region_sensitivity(
+    active: pd.Series, membership: np.ndarray, single_regions: pd.Series
+) -> dict[str, float | int]:
+    """Compare binary activation on independent studies with unambiguous anatomy.
+
+    Only strata with both comparison groups and both outcomes inform the CMH score.
+    The companion crude Fisher estimate uses exactly those same studies.
+    """
+    studies = pd.DataFrame({"active": active, "in_group": membership})
+    studies["region"] = single_regions.reindex(studies.index)
+    single = studies.dropna(subset=["region"])
+    informative = []
+    for _, group in single.groupby("region"):
+        table = _binary_table(group["active"].to_numpy(), group["in_group"].to_numpy())
+        a, b, c, d = table
+        if min(a + b, c + d, a + c, b + d) > 0:
+            informative.append(table)
+    odds, p = cochran_mantel_haenszel_greater(informative)
+    totals = np.asarray(informative, dtype=int).reshape(-1, 4).sum(axis=0)
+    a, b, c, d = (int(v) for v in totals)
+    crude_or, crude_p = (
+        _binary_fisher((a, b, c, d)) if informative else (float("nan"), float("nan"))
+    )
+    return {
+        "cmh_single_region_studies": len(single),
+        "cmh_informative_strata": len(informative),
+        "cmh_studies_in": a + b,
+        "cmh_studies_out": c + d,
+        "cmh_unstratified_fisher_or": crude_or,
+        "cmh_unstratified_fisher_p": crude_p,
+        "cmh_anatomy_or": round(odds, 4),
+        "cmh_anatomy_p": p,
+    }
+
+
 def _test_group_enrichment(
-    cohort: StudyCohortData,
+    family: pd.DataFrame,
     clusters: Sequence[DiagonalCluster],
-    group_names: Sequence[str],
-    study_membership: dict[str, set[str]],
     *,
-    strata_membership: dict[tuple[str, str], set[str]] | None = None,
+    label: str,
     group_col: str,
+    min_studies: int,
     post_selection: bool = False,
-    group_kind_map: Mapping[str, str] | None = None,
-    extra_meta: Mapping[str, Mapping[str, object]] | None = None,
 ) -> pd.DataFrame:
-    """Evaluate study-level MWU, Fisher, stratified CMH, and Arm B ORA across clusters."""
-    study_ids = [str(s) for s in cohort.study_dz.index]
-    regions = [r for r, _ in REGION_ORDER]
+    """Score each study once, using only focal contrasts for studies that have them.
+
+    A study without a focal contrast contributes all of its eligible contrasts to
+    the comparison group. An excluded contrast contributes to neither group.
+    """
+    counts = family.groupby(label)["study_id"].nunique()
+    traits = sorted({tid for cluster in clusters for tid in cluster.trait_ids})
+    ora_traits = [f"ora_{tid}" for tid in traits]
+    region_membership = family[["study_id", "region"]].drop_duplicates()
+    single_regions = region_membership.loc[
+        ~region_membership["study_id"].duplicated(keep=False)
+    ].set_index("study_id")["region"]
     rows: list[dict[str, object]] = []
-
-    for cluster in clusters:
-        sc, active = compute_cluster_study_scores(cohort.study_dz, cluster)
-        ora_active = compute_cluster_ora_activation(cohort.study_ora_net, cluster)
-        sr_active = (
-            compute_cluster_study_scores(cohort.study_region_dz, cluster)[1]
-            if strata_membership is not None
-            else None
-        )
-        n_active_total = int(active.sum())
-        n_ora_total = int(ora_active.sum())
-
-        for gname in group_names:
-            in_mask = np.asarray([gname in study_membership[sid] for sid in study_ids], dtype=bool)
-            n_in = int(in_mask.sum())
-            n_out = len(study_ids) - n_in
-            if n_in == 0 or n_out == 0:
-                continue
-            x_in = sc.to_numpy()[in_mask]
-            x_out = sc.to_numpy()[~in_mask]
+    for group_name in counts.index[counts >= min_studies]:
+        focal = family[label] == group_name
+        focal_studies = family.loc[focal, "study_id"].unique()
+        selected = family.loc[focal | ~family["study_id"].isin(focal_studies)]
+        by_study = selected.groupby("study_id")
+        dz = by_study[traits].mean()
+        ora = by_study[ora_traits].sum()
+        ora.columns = traits
+        membership = dz.index.isin(focal_studies)
+        n_in, n_out = int(membership.sum()), int((~membership).sum())
+        if n_out == 0:
+            continue
+        for cluster in clusters:
+            scores, activation = compute_cluster_study_scores(dz, cluster)
+            active = activation.to_numpy(dtype=bool)
+            ora_active = compute_cluster_ora_activation(ora, cluster).to_numpy(dtype=bool)
+            x_in, x_out = scores.to_numpy()[membership], scores.to_numpy()[~membership]
             u_stat, mwu_p = mannwhitneyu(x_in, x_out, alternative="greater")
-            r_rb = float(2.0 * u_stat / (n_in * n_out) - 1.0)
-
-            act_arr = active.to_numpy(dtype=bool)
-            a = int(np.sum(act_arr & in_mask))
-            b = int(np.sum((~act_arr) & in_mask))
-            c = int(np.sum(act_arr & (~in_mask)))
-            d = int(np.sum((~act_arr) & (~in_mask)))
-            fisher_or, fisher_p = fisher_exact([[a, b], [c, d]], alternative="greater")
-
-            ora_arr = ora_active.to_numpy(dtype=bool)
-            oa = int(np.sum(ora_arr & in_mask))
-            ob = int(np.sum((~ora_arr) & in_mask))
-            oc = int(np.sum(ora_arr & (~in_mask)))
-            od = int(np.sum((~ora_arr) & (~in_mask)))
-            ora_or, ora_p = fisher_exact([[oa, ob], [oc, od]], alternative="greater")
-
-            cmh_or = float("nan")
-            cmh_p = float("nan")
-            if strata_membership is not None and sr_active is not None:
-                strata_tables: list[tuple[int, int, int, int]] = []
-                sr_index = list(sr_active.index)
-                sr_vals = sr_active.to_numpy(dtype=bool)
-                for reg in regions:
-                    reg_indices = [idx for idx, (_, r_name) in enumerate(sr_index) if r_name == reg]
-                    if not reg_indices:
-                        continue
-                    sa = sb = sc_cnt = sd = 0
-                    for idx in reg_indices:
-                        key = (str(sr_index[idx][0]), str(sr_index[idx][1]))
-                        is_in = gname in strata_membership[key]
-                        is_act = bool(sr_vals[idx])
-                        if is_act and is_in:
-                            sa += 1
-                        elif (not is_act) and is_in:
-                            sb += 1
-                        elif is_act and (not is_in):
-                            sc_cnt += 1
-                        else:
-                            sd += 1
-                    strata_tables.append((sa, sb, sc_cnt, sd))
-                cmh_or, cmh_p = cochran_mantel_haenszel_greater(strata_tables)
-
+            act_table = _binary_table(active, membership)
+            ora_table = _binary_table(ora_active, membership)
+            fisher_or, fisher_p = _binary_fisher(act_table)
+            ora_or, ora_p = _binary_fisher(ora_table)
             row: dict[str, object] = {
                 "cluster_id": cluster.cluster_id,
                 "cluster_name": cluster.short_name,
                 "cluster_size": len(cluster.directional_traits),
-                "cluster_active_studies": n_active_total,
-                "cluster_ora_studies": n_ora_total,
-                group_col: gname,
+                "cluster_active_studies": int(active.sum()),
+                "cluster_ora_studies": int(ora_active.sum()),
+                group_col: group_name,
                 "n_studies": n_in,
+                "n_studies_out": n_out,
                 "median_score_in": round(float(np.median(x_in)), 4),
                 "median_score_out": round(float(np.median(x_out)), 4),
-                "rank_biserial_r": round(r_rb, 4),
+                "rank_biserial_r": round(float(2.0 * u_stat / (n_in * n_out) - 1.0), 4),
                 "mwu_p": float(mwu_p),
-                "active_in": a,
-                "fisher_or": round(float(fisher_or), 4) if np.isfinite(fisher_or) else float("inf"),
-                "fisher_p": float(fisher_p),
-                "cmh_anatomy_or": (round(float(cmh_or), 4) if np.isfinite(cmh_or) else cmh_or),
-                "cmh_anatomy_p": float(cmh_p) if np.isfinite(cmh_p) else float("nan"),
-                "ora_active_in": oa,
-                "ora_fisher_or": round(float(ora_or), 4) if np.isfinite(ora_or) else float("inf"),
-                "ora_fisher_p": float(ora_p),
+                "active_in": act_table[0],
+                "fisher_or": fisher_or,
+                "fisher_p": fisher_p,
+                "ora_active_in": ora_table[0],
+                "ora_fisher_or": ora_or,
+                "ora_fisher_p": ora_p,
                 "post_selection_descriptive": post_selection,
             }
-            if group_kind_map is not None:
-                row["anatomy_level"] = group_kind_map[gname]
-            if extra_meta is not None and gname in extra_meta:
-                row.update(extra_meta[gname])
+            if not post_selection:
+                row.update(_single_region_sensitivity(activation, membership, single_regions))
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+def _adjust_family(frame: pd.DataFrame) -> pd.DataFrame:
+    """Apply BH across the entire primary MWU family."""
+    if not frame.empty:
+        frame["bh_q"] = benjamini_hochberg(frame["mwu_p"].tolist())
+        frame["significant_bh_005"] = frame["bh_q"] <= BH_ALPHA
+        frame = frame.sort_values(["bh_q", "mwu_p", "cluster_id"]).reset_index(drop=True)
+    return frame
 
 
 def score_condition_enrichment(
@@ -937,35 +917,17 @@ def score_condition_enrichment(
     clusters: Sequence[DiagonalCluster],
     min_studies: int = MIN_CONDITION_STUDIES,
 ) -> pd.DataFrame:
-    """Family 1: individual BugSigDB condition enrichment (``>= min_studies``) with BH FDR."""
-    cond_counts: dict[str, int] = {}
-    for conds in cohort.study_conditions.values():
-        for cond in conds:
-            cond_counts[cond] = cond_counts.get(cond, 0) + 1
-    eligible = sorted(
-        [c for c, n in cond_counts.items() if n >= min_studies],
-        key=lambda c: (-cond_counts[c], c),
+    """Family 1: individual conditions, restricted to eligible paired contrasts."""
+    family = condition_harmonization.condition_strata(cohort.comparisons, unit="paired")
+    result = _test_group_enrichment(
+        family, clusters, label="condition", group_col="condition", min_studies=min_studies
     )
-    extra = {
-        c: {
-            "clinical_category": CONDITION_CATEGORY_MAP[c],
-            "ontology_id": cohort.condition_ontology.get(c, ""),
-        }
-        for c in eligible
-    }
-    df = _test_group_enrichment(
-        cohort,
-        clusters,
-        eligible,
-        cohort.study_conditions,
-        strata_membership=cohort.study_region_conditions,
-        group_col="condition",
-        post_selection=False,
-        extra_meta=extra,
-    )
-    df["bh_q"] = benjamini_hochberg(df["mwu_p"].tolist())
-    df["significant_bh_005"] = df["bh_q"] <= BH_ALPHA
-    return df.sort_values(["bh_q", "mwu_p", "cluster_id"]).reset_index(drop=True)
+    if not result.empty:
+        result["clinical_category"] = result["condition"].map(CONDITION_CATEGORY_MAP)
+        result["ontology_id"] = (
+            result["condition"].map(cohort.condition_ontology).astype("string").fillna("")
+        )
+    return _adjust_family(result)
 
 
 def score_category_enrichment(
@@ -973,70 +935,43 @@ def score_category_enrichment(
     clusters: Sequence[DiagonalCluster],
     min_studies: int = MIN_CATEGORY_STUDIES,
 ) -> pd.DataFrame:
-    """Family 2: clinical disease category enrichment (``>= min_studies``) with BH FDR."""
-    cat_counts: dict[str, int] = {}
-    for cats in cohort.study_categories.values():
-        for cat in cats:
-            cat_counts[cat] = cat_counts.get(cat, 0) + 1
-    eligible = sorted(
-        [cat for cat, n in cat_counts.items() if n >= min_studies],
-        key=lambda cat: (-cat_counts[cat], cat),
+    """Family 2: grouped conditions under the registered group-strata contrast policy."""
+    family = condition_harmonization.group_strata(cohort.comparisons, unit="paired")
+    result = _test_group_enrichment(
+        family, clusters, label="category", group_col="clinical_category", min_studies=min_studies
     )
-    cat_cond_counts: dict[str, int] = {}
-    for cat in CONDITION_CATEGORY_MAP.values():
-        cat_cond_counts[cat] = cat_cond_counts.get(cat, 0) + 1
-    extra = {cat: {"n_curated_conditions": cat_cond_counts.get(cat, 0)} for cat in eligible}
-    df = _test_group_enrichment(
-        cohort,
-        clusters,
-        eligible,
-        cohort.study_categories,
-        strata_membership=cohort.study_region_categories,
-        group_col="clinical_category",
-        post_selection=False,
-        extra_meta=extra,
-    )
-    df["bh_q"] = benjamini_hochberg(df["mwu_p"].tolist())
-    df["significant_bh_005"] = df["bh_q"] <= BH_ALPHA
-    return df.sort_values(["bh_q", "mwu_p", "cluster_id"]).reset_index(drop=True)
+    if not result.empty:
+        counts = pd.Series(CONDITION_CATEGORY_MAP).value_counts()
+        result["n_curated_conditions"] = result["clinical_category"].map(counts)
+    return _adjust_family(result)
 
 
 def score_anatomy_enrichment(
     cohort: StudyCohortData,
     clusters: Sequence[DiagonalCluster],
 ) -> pd.DataFrame:
-    """Family 3 (post-selection descriptive): body-system & 15-region study-level association."""
-    systems = sorted({sys for _, sys in REGION_ORDER})
-    regions = [reg for reg, _ in REGION_ORDER]
-    combined_membership: dict[str, set[str]] = {}
-    for sid in cohort.study_dz.index:
-        s_str = str(sid)
-        combined_membership[s_str] = set(cohort.study_systems[s_str]) | set(
-            cohort.study_regions[s_str]
+    """Family 3: body systems and regions share one post-selection descriptive BH family."""
+    blocks = []
+    for label, level in [("system", "body_system"), ("region", "anatomical_region")]:
+        frame = _test_group_enrichment(
+            cohort.comparisons,
+            clusters,
+            label=label,
+            group_col="anatomical_group",
+            min_studies=1,
+            post_selection=True,
         )
-    all_groups = systems + regions
-    kind_map = dict.fromkeys(systems, "body_system") | dict.fromkeys(regions, "anatomical_region")
-    df = _test_group_enrichment(
-        cohort,
-        clusters,
-        all_groups,
-        combined_membership,
-        strata_membership=None,
-        group_col="anatomical_group",
-        post_selection=True,
-        group_kind_map=kind_map,
-    )
-    df["bh_q"] = benjamini_hochberg(df["mwu_p"].tolist())
-    df["significant_bh_005"] = df["bh_q"] <= BH_ALPHA
-    return df.sort_values(["anatomy_level", "bh_q", "mwu_p", "cluster_id"]).reset_index(drop=True)
+        frame["anatomy_level"] = level
+        blocks.append(frame)
+    return _adjust_family(pd.concat(blocks, ignore_index=True))
 
 
-def _save_quantized_png(fig: Figure, out_png: Path, dpi: int = 220) -> None:
-    """Save a crisp PNG quantized to 256 colors to stay well below large-file limits."""
-    fig.savefig(out_png, dpi=dpi, bbox_inches="tight", facecolor="white")
+def _save_quantized_png(fig: Figure, out_png: Path, dpi: int = 320) -> None:
+    """Keep the raster companion compact while retaining print resolution."""
+    fig.savefig(out_png, dpi=dpi, facecolor="white")
     with Image.open(out_png) as img:
         quantized = img.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT)
-        quantized.save(out_png, format="PNG", optimize=True)
+        quantized.save(out_png, format="PNG", dpi=(dpi, dpi), optimize=True)
 
 
 def _draw_enrichment_dotplot(
@@ -1045,86 +980,53 @@ def _draw_enrichment_dotplot(
     row_col: str,
     row_order: Sequence[str],
     cluster_ids: Sequence[str],
-    title: str,
-    subtitle: str,
     norm_r: TwoSlopeNorm,
     *,
     show_cmh_marker: bool = False,
 ) -> None:
-    """Render a publication dot-plot (color = rank-biserial r, size = n_studies, ring = BH q)."""
-    ax.set_facecolor("white")
-    n_rows = len(row_order)
-    n_cols = len(cluster_ids)
+    """Encode each tested effect and study count, with separate primary and CMH marks."""
     cmap = plt.get_cmap("RdBu_r")
+    positions = {name: i for i, name in enumerate(row_order)}
+    columns = {cid: i for i, cid in enumerate(cluster_ids)}
+    row_counts = df.set_index(row_col)["n_studies"].to_dict()
 
-    for r_idx in range(n_rows):
-        if r_idx % 2 == 1:
-            ax.axhspan(r_idx - 0.5, r_idx + 0.5, color="#F7F8FA", zorder=0)
-    ax.grid(axis="x", color="#E2E8F0", linewidth=0.5, zorder=1)
-
-    lookup = {(str(row[row_col]), str(row["cluster_id"])): row for _, row in df.iterrows()}
-    for r_idx, r_name in enumerate(row_order):
-        for c_idx, cid in enumerate(cluster_ids):
-            rec = lookup.get((r_name, cid))
-            if rec is None:
-                continue
-            r_val = float(rec["rank_biserial_r"])
-            p_val = float(rec["mwu_p"])
-            q_val = float(rec["bh_q"])
-            n_st = int(rec["n_studies"])
-            if p_val > 0.20 and abs(r_val) < 0.10:
-                ax.scatter(
-                    c_idx, r_idx, s=14, color="#CBD5E1", alpha=0.45, edgecolors="none", zorder=2
-                )
-                continue
-            size = float(np.clip(35.0 + 18.0 * np.sqrt(n_st), 45.0, 260.0))
-            color = cmap(norm_r(np.clip(r_val, -0.6, 0.6)))
-            if q_val <= BH_ALPHA:
-                edge_col, lw = INK_DARK, 1.8
-            elif p_val <= 0.05:
-                edge_col, lw = "#475569", 0.9
-            else:
-                edge_col, lw = "none", 0.0
+    for i in range(1, len(row_order), 2):
+        ax.axhspan(i - 0.5, i + 0.5, color="#F3F5F6", linewidth=0, zorder=0)
+    for _, rec in df.iterrows():
+        x = columns[str(rec["cluster_id"])]
+        y = positions[str(rec[row_col])]
+        effect = float(rec["rank_biserial_r"])
+        color = cmap(norm_r(effect))
+        # A minimum area keeps small groups visible. The area then grows with n.
+        area = 28.0 + 0.16 * int(rec["n_studies"])
+        if float(rec["bh_q"]) <= BH_ALPHA:
+            width = 1.6
+        elif float(rec["mwu_p"]) <= 0.05:
+            width = 0.65
+        else:
+            width = 0.0
+        ax.scatter(
+            x,
+            y,
+            s=area,
+            marker="s" if effect < 0 else "o",
+            color=color,
+            edgecolors=INK_DARK,
+            linewidths=width,
+            zorder=2,
+        )
+        if show_cmh_marker and float(rec["cmh_anatomy_p"]) <= 0.05:
             ax.scatter(
-                c_idx,
-                r_idx,
-                s=size,
-                color=color,
-                edgecolors=edge_col,
-                linewidths=lw,
-                zorder=3,
+                x, y, s=10, marker="D", color="white", edgecolors=INK_DARK, linewidths=0.6, zorder=3
             )
-            if show_cmh_marker:
-                cmh_p = float(rec["cmh_anatomy_p"])
-                if np.isfinite(cmh_p) and cmh_p <= 0.05 and p_val <= 0.05:
-                    ax.scatter(
-                        c_idx,
-                        r_idx,
-                        s=16,
-                        marker="d",
-                        color="white",
-                        edgecolors=INK_DARK,
-                        linewidths=0.6,
-                        zorder=4,
-                    )
 
-    row_study_counts = {
-        str(r[row_col]): int(r["n_studies"])
-        for _, r in df.drop_duplicates(subset=[row_col]).iterrows()
-    }
-    y_labels = [f"{name} (n={row_study_counts.get(name, 0)})" for name in row_order]
-    ax.set_yticks(range(n_rows))
-    ax.set_yticklabels(y_labels, fontsize=7.6, color=INK_DARK)
-    ax.set_xticks(range(n_cols))
-    ax.set_xticklabels(cluster_ids, fontsize=8.5, fontweight="bold", color=INK_DARK)
-    ax.set_xlim(-0.6, n_cols - 0.4)
-    ax.set_ylim(n_rows - 0.5, -0.5)
-    for spine in ("top", "right"):
-        ax.spines[spine].set_visible(False)
-    ax.spines["left"].set_color("#CBD5E1")
-    ax.spines["bottom"].set_color("#CBD5E1")
-    ax.set_title(title, fontsize=10.2, fontweight="bold", color=INK_DARK, loc="left", pad=14)
-    ax.text(0.0, 1.01, subtitle, transform=ax.transAxes, fontsize=7.5, color=INK_MID)
+    ax.set_yticks(range(len(row_order)), [f"{name}  ({row_counts[name]})" for name in row_order])
+    ax.set_xticks(range(len(cluster_ids)), cluster_ids)
+    ax.tick_params(axis="both", labelsize=7.0, length=0, colors=INK_DARK, pad=2.5)
+    ax.set_xlim(-0.5, len(cluster_ids) - 0.5)
+    ax.set_ylim(len(row_order) - 0.5, -0.5)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
 
 
 def render_cluster_enrichment_figure(
@@ -1137,143 +1039,15 @@ def render_cluster_enrichment_figure(
     condition_df: pd.DataFrame,
     selected_metric: ClusterCutMetric,
     out_dir: Path,
+    *,
+    selection_method: str = "empirical",
 ) -> tuple[Path, Path]:
-    """Render the 3-panel diagonal cluster + anatomy/condition enrichment figure."""
+    """Draw the matrix and aligned enrichment panels at journal double-column width."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    fig = plt.figure(figsize=(17.8, 11.6), facecolor="white")
-    outer = gridspec.GridSpec(
-        1,
-        2,
-        width_ratios=[1.12, 1.0],
-        wspace=0.52,
-        left=0.11,
-        right=0.97,
-        top=0.91,
-        bottom=0.13,
-        figure=fig,
-    )
-
-    # Left column: dendrogram on top + bracketed 25x25 co-occurrence heatmap
-    left_gs = gridspec.GridSpecFromSubplotSpec(
-        2, 1, height_ratios=[0.17, 1.0], hspace=0.03, subplot_spec=outer[0]
-    )
-    ax_dend = fig.add_subplot(left_gs[0])
-    ax_heat = fig.add_subplot(left_gs[1])
-
-    cut_thresh = selected_metric.cut_distance - 1e-4
-    dendrogram(
-        z_tree,
-        ax=ax_dend,
-        color_threshold=cut_thresh,
-        above_threshold_color="#94A3B8",
-        no_labels=True,
-    )
-    ax_dend.axhline(cut_thresh, color=RED_INC, linestyle="--", linewidth=1.1, alpha=0.85)
-    for spine in ("top", "right", "bottom"):
-        ax_dend.spines[spine].set_visible(False)
-    ax_dend.spines["left"].set_color("#CBD5E1")
-    ax_dend.set_ylabel("Jaccard d", fontsize=7.5, color=INK_MID)
-    ax_dend.tick_params(axis="y", labelsize=6.8, colors=INK_MID)
-    ax_dend.set_ylim(0.0, 1.05)
-    ax_dend.set_xticks([])
-    ax_dend.set_title(
-        "A. Diagonal Trait Co-Occurrence Clusters (UPGMA / Jaccard)",
-        fontsize=10.5,
-        fontweight="bold",
-        color=INK_DARK,
-        loc="left",
-        pad=16,
-    )
-    ax_dend.text(
-        0.0,
-        1.03,
-        f"Empirical cut: k={selected_metric.k} "
-        f"(max silhouette={selected_metric.mean_silhouette:.3f}, "
-        f"cophenetic r={selected_metric.cophenetic_r:.2f}, 0 contradictions, 0 singletons)",
-        transform=ax_dend.transAxes,
-        ha="left",
-        fontsize=7.6,
-        color=RED_INC,
-        fontweight="bold",
-    )
-
-    k_dim = len(ordered_traits)
-    masked = np.ma.masked_where(ordered_cooc == 0, ordered_cooc)
-    cmap_h = plt.get_cmap("YlGnBu").copy()
-    cmap_h.set_bad("#FAFBFC")
-    vmax = max(int(ordered_cooc.max()), 5)
-    ax_heat.imshow(
-        masked, cmap=cmap_h, vmin=0.5, vmax=vmax, aspect="equal", interpolation="nearest"
-    )
-    ax_heat.set_xticks(range(k_dim))
-    ax_heat.set_yticks(range(k_dim))
-    ax_heat.set_xticklabels(ordered_traits, rotation=50, ha="right", fontsize=7.1)
-    ax_heat.set_yticklabels(ordered_traits, fontsize=7.1)
-    for idx, dt in enumerate(ordered_traits):
-        col = RED_INC if dt.startswith("↑ ") else BLUE_DEC
-        ax_heat.get_xticklabels()[idx].set_color(col)
-        ax_heat.get_yticklabels()[idx].set_color(col)
-    ax_heat.set_xticks(np.arange(-0.5, k_dim, 1), minor=True)
-    ax_heat.set_yticks(np.arange(-0.5, k_dim, 1), minor=True)
-    ax_heat.grid(which="minor", color="#E2E8F0", linewidth=0.4)
-    ax_heat.tick_params(which="minor", length=0)
-
-    for i in range(k_dim):
-        for j in range(k_dim):
-            val = int(ordered_cooc[i, j])
-            if val > 0:
-                ax_heat.text(
-                    j,
-                    i,
-                    str(val),
-                    ha="center",
-                    va="center",
-                    fontsize=6.3,
-                    fontweight="bold" if i == j else "normal",
-                    color="white" if val >= 3 else INK_DARK,
-                )
-
-    for c_idx, cl in enumerate(clusters):
-        col = CLUSTER_PALETTE[c_idx % len(CLUSTER_PALETTE)]
-        span = cl.end_idx - cl.start_idx + 1
-        ax_heat.add_patch(
-            Rectangle(
-                (cl.start_idx - 0.48, cl.start_idx - 0.48),
-                span - 0.04,
-                span - 0.04,
-                fill=False,
-                edgecolor=col,
-                linewidth=2.2,
-                zorder=5,
-            )
-        )
-        ax_heat.text(
-            cl.end_idx + 0.65,
-            (cl.start_idx + cl.end_idx) / 2.0,
-            cl.cluster_id,
-            va="center",
-            ha="left",
-            fontsize=8.2,
-            fontweight="bold",
-            color=col,
-            clip_on=False,
-        )
-
-    # Right column: Panel B (Body Systems & Regions) + Panel C (Categories & Conditions)
-    right_gs = gridspec.GridSpecFromSubplotSpec(
-        2, 1, height_ratios=[0.95, 1.15], hspace=0.34, subplot_spec=outer[1]
-    )
-    ax_anat = fig.add_subplot(right_gs[0])
-    ax_cond = fig.add_subplot(right_gs[1])
-
-    cluster_ids = [c.cluster_id for c in clusters]
-    norm_r = TwoSlopeNorm(vmin=-0.6, vcenter=0.0, vmax=0.6)
-
-    # Panel B rows: all 6 body systems + top regions with p <= 0.05 (up to 6)
     sys_df = anatomy_df[anatomy_df["anatomy_level"] == "body_system"]
     reg_df = anatomy_df[anatomy_df["anatomy_level"] == "anatomical_region"]
-    sys_order = sys_df.groupby("anatomical_group")["mwu_p"].min().sort_values().index.tolist()
-    top_regs = (
+    systems = sys_df.groupby("anatomical_group")["mwu_p"].min().sort_values().index.tolist()
+    top_regions = (
         reg_df[reg_df["mwu_p"] <= 0.05]
         .groupby("anatomical_group")["mwu_p"]
         .min()
@@ -1281,85 +1055,196 @@ def render_cluster_enrichment_figure(
         .head(6)
         .index.tolist()
     )
-    anat_order = sys_order + top_regs
-    _draw_enrichment_dotplot(
-        ax_anat,
-        anatomy_df[anatomy_df["anatomical_group"].isin(anat_order)],
-        "anatomical_group",
-        anat_order,
-        cluster_ids,
-        "B. Anatomical Habitat Association (Study-Level, N = 548)",
-        "Post-selection / descriptive (from 15-site Top-2 matrix); bold ring = BH q ≤ 0.05",
-        norm_r,
-    )
-    if top_regs:
-        ax_anat.axhline(len(sys_order) - 0.5, color="#94A3B8", linestyle=":", linewidth=0.9)
-
-    # Panel C rows: top 8 clinical categories + top 6 individual conditions by min p-value
-    cat_top = (
+    anatomy_order = systems + top_regions
+    categories = (
         category_df.groupby("clinical_category")["mwu_p"].min().sort_values().head(8).index.tolist()
     )
-    cond_top = condition_df.groupby("condition")["mwu_p"].min().sort_values().head(6).index.tolist()
-    cat_sub = category_df[category_df["clinical_category"].isin(cat_top)].copy()
-    cat_sub["label"] = cat_sub["clinical_category"].map(lambda s: f"[Cat] {s}")
-    cond_sub = condition_df[condition_df["condition"].isin(cond_top)].copy()
-    cond_sub["label"] = cond_sub["condition"]
-    combined_cond = pd.concat([cat_sub, cond_sub], ignore_index=True)
-    cond_order = [f"[Cat] {c}" for c in cat_top] + cond_top
+    conditions = (
+        condition_df.groupby("condition")["mwu_p"].min().sort_values().head(6).index.tolist()
+    )
+    selected_categories = category_df[category_df["clinical_category"].isin(categories)].assign(
+        label=lambda df: df["clinical_category"]
+    )
+    selected_conditions = condition_df[condition_df["condition"].isin(conditions)].assign(
+        label=lambda df: df["condition"]
+    )
+    clinical = pd.concat([selected_categories, selected_conditions], ignore_index=True)
+    clinical_order = categories + conditions
+
+    # Lay out in physical inches so fonts and row pitches survive print reduction.
+    page_width = 7.2
+    heat_left, heat_top, heat_size = 1.88, 1.32, 4.20
+    panels_top = heat_top + heat_size + 0.30
+    dots_top = panels_top + 0.58
+    anatomy_height = 0.15 * len(anatomy_order)
+    clinical_height = 0.15 * len(clinical_order)
+    legend_top = dots_top + max(anatomy_height, clinical_height) + 0.27
+    page_height = legend_top + 0.85
+    fig = plt.figure(figsize=(page_width, page_height), facecolor="white")
+
+    def axes_at(left: float, top: float, width: float, height: float) -> Axes:
+        return fig.add_axes(
+            (
+                left / page_width,
+                1 - (top + height) / page_height,
+                width / page_width,
+                height / page_height,
+            )
+        )
+
+    def label(top: float, content: str, *, left: float = 0.16, heading: bool = False) -> None:
+        fig.text(
+            left / page_width,
+            1 - top / page_height,
+            content,
+            va="top",
+            color=INK_DARK,
+            fontsize=9.5 if heading else 7.2,
+            fontweight="bold" if heading else "normal",
+        )
+
+    label(0.10, "A   Regional co-occurrence of directional trait calls", heading=True)
+    cut_label = "Empirical cut" if selection_method == "empirical" else "Sensitivity cut"
+    label(
+        0.30,
+        f"{cut_label} k = {selected_metric.k}    Silhouette {selected_metric.mean_silhouette:.3f}"
+        f"    Cophenetic r {selected_metric.cophenetic_r:.2f}"
+        f"    Contradictions {selected_metric.n_contradictions}"
+        f"    Singletons {selected_metric.n_singletons}",
+    )
+    label(0.46, "Cells count regions. The numbered rows and columns use the same trait order.")
+    ax_dend = axes_at(heat_left, 0.65, heat_size, 0.62)
+    cut = selected_metric.cut_distance - selected_metric.merge_gap / 2
+    dendrogram(z_tree, ax=ax_dend, no_labels=True, link_color_func=lambda _: "#405666")
+    ax_dend.axhline(cut, color="#8C3620", linestyle="--", linewidth=0.85)
+    ax_dend.set_ylabel("Jaccard\ndistance", fontsize=7, rotation=0, ha="right", va="center")
+    ax_dend.set_ylim(0, 1.05)
+    ax_dend.set_yticks([0, 0.5, 1])
+    ax_dend.tick_params(axis="both", labelsize=7, length=2, width=0.6)
+    ax_dend.set_xticks([])
+    for name in ("top", "right", "bottom"):
+        ax_dend.spines[name].set_visible(False)
+
+    ax_heat = axes_at(heat_left, heat_top, heat_size, heat_size)
+    dim = len(ordered_traits)
+    masked = np.ma.masked_where(ordered_cooc == 0, ordered_cooc)
+    heat_cmap = LinearSegmentedColormap.from_list("region_counts", ["#ECF4F7", "#80ABBC"])
+    heat_cmap.set_bad("white")
+    ax_heat.imshow(
+        masked,
+        cmap=heat_cmap,
+        vmin=1,
+        vmax=max(2, int(ordered_cooc.max())),
+        aspect="equal",
+        interpolation="nearest",
+    )
+    ax_heat.set_xticks(range(dim), [str(i + 1) for i in range(dim)])
+    ax_heat.set_yticks(range(dim), [f"{i + 1}  {trait}" for i, trait in enumerate(ordered_traits)])
+    ax_heat.tick_params(axis="both", length=0, pad=3, labelsize=7, colors=INK_DARK)
+    for tick, trait in zip(ax_heat.get_yticklabels(), ordered_traits, strict=True):
+        tick.set_color("#893422" if trait.startswith("↑") else "#24557B")
+    for i, j in zip(*np.nonzero(ordered_cooc), strict=True):
+        ax_heat.text(
+            j,
+            i,
+            str(int(ordered_cooc[i, j])),
+            ha="center",
+            va="center",
+            fontsize=6.7,
+            color=INK_DARK,
+        )
+    for cl in clusters:
+        span = cl.end_idx - cl.start_idx + 1
+        ax_heat.add_patch(
+            Rectangle(
+                (cl.start_idx - 0.5, cl.start_idx - 0.5),
+                span,
+                span,
+                fill=False,
+                edgecolor="#203F54",
+                linewidth=1.1,
+                clip_on=False,
+            )
+        )
+        ax_heat.text(
+            1.018,
+            (cl.start_idx + cl.end_idx) / 2,
+            cl.cluster_id,
+            transform=ax_heat.get_yaxis_transform(),
+            va="center",
+            ha="left",
+            fontsize=7.2,
+            fontweight="bold",
+            color=INK_DARK,
+        )
+    for spine in ax_heat.spines.values():
+        spine.set_linewidth(0.6)
+        spine.set_color("#71808A")
+
+    cluster_ids = [cl.cluster_id for cl in clusters]
+    largest_effect = max(
+        table["rank_biserial_r"].abs().max() for table in (anatomy_df, category_df, condition_df)
+    )
+    bound = max(0.1, np.ceil(10 * largest_effect) / 10)
+    norm_r = TwoSlopeNorm(vmin=-bound, vcenter=0.0, vmax=bound)
+    label(panels_top, "B   Post-selection anatomical associations", heading=True)
+    label(panels_top + 0.20, "All body systems, then up to six regions ranked")
+    label(panels_top + 0.35, "by minimum nominal Mann-Whitney p ≤ 0.05.")
+    ax_anat = axes_at(1.84, dots_top, 1.67, anatomy_height)
     _draw_enrichment_dotplot(
-        ax_cond,
-        combined_cond,
-        "label",
-        cond_order,
+        ax_anat,
+        anatomy_df[anatomy_df["anatomical_group"].isin(anatomy_order)],
+        "anatomical_group",
+        anatomy_order,
         cluster_ids,
-        "C. Clinical Disease Category & Condition Enrichment (Independent Test)",
-        f"Bold = BH q ≤ 0.05; thin = p ≤ 0.05; diamond = CMH p ≤ 0.05; "
-        f"{condition_harmonization.HIV_SHORT_NOTE}",
+        norm_r,
+    )
+    if top_regions:
+        ax_anat.axhline(len(systems) - 0.5, color="#6E7A81", linestyle=":", linewidth=0.8)
+
+    label(panels_top, "C   Exploratory clinical comparisons", left=3.72, heading=True)
+    label(panels_top + 0.20, "Up to eight categories, then up to six conditions,", left=3.72)
+    label(panels_top + 0.35, "ranked by minimum nominal Mann-Whitney p.", left=3.72)
+    ax_clin = axes_at(5.40, dots_top, 1.67, clinical_height)
+    _draw_enrichment_dotplot(
+        ax_clin,
+        clinical,
+        "label",
+        clinical_order,
+        cluster_ids,
         norm_r,
         show_cmh_marker=True,
     )
-    ax_cond.axhline(len(cat_top) - 0.5, color="#94A3B8", linestyle=":", linewidth=0.9)
+    if categories and conditions:
+        ax_clin.axhline(len(categories) - 0.5, color="#6E7A81", linestyle=":", linewidth=0.8)
 
-    # Align dendrogram box horizontally 1-to-1 with the square heatmap
-    fig.canvas.draw()
-    h_pos = ax_heat.get_position()
-    d_pos = ax_dend.get_position()
-    ax_dend.set_position((h_pos.x0, h_pos.y1 + 0.012, h_pos.width, d_pos.height))
-
-    # Shared colorbar cleanly above footer
+    label(
+        legend_top,
+        "Circles show nonnegative effects and squares show negative effects. "
+        "Area increases with study count (in parentheses).",
+    )
+    label(
+        legend_top + 0.15,
+        "Outlines mark BH q ≤ 0.05 (thick) or nominal Mann-Whitney p ≤ 0.05 (thin). "
+        "Diamonds mark nominal CMH p ≤ 0.05.",
+    )
+    label(legend_top + 0.39, "Rank-biserial correlation")
+    label(legend_top + 0.54, "Positive = higher score in group")
     sm = plt.cm.ScalarMappable(cmap=plt.get_cmap("RdBu_r"), norm=norm_r)
-    sm.set_array([])
-    cax = fig.add_axes((0.60, 0.055, 0.34, 0.014))
-    cbar = fig.colorbar(sm, cax=cax, orientation="horizontal")
-    cbar.set_label(
-        "Study-level rank-biserial r_rb (positive = stronger cluster alignment in group)",
-        fontsize=7.8,
-        color=INK_DARK,
+    colorbar = fig.colorbar(
+        sm,
+        cax=axes_at(2.60, legend_top + 0.40, 4.30, 0.11),
+        orientation="horizontal",
+        ticks=[-bound, 0, bound],
     )
-    cbar.ax.tick_params(labelsize=7.2, colors=INK_MID)
-
-    fig.suptitle(
-        "Diagonal Trait-Cluster Enrichment Across Human Body Regions and Clinical Conditions",
-        fontsize=13.5,
-        fontweight="bold",
-        color=INK_DARK,
-        y=0.97,
-    )
-    fig.text(
-        0.5,
-        0.006,
-        "Curated human case-control BugSigDB corpus (548 studies, 935 paired comparisons, "
-        "342 phenotype + facultative_union_v1 traits). "
-        "Trait annotations reflect organism-level KG-Microbe/METPO records mapped to signatures.",
-        ha="center",
-        fontsize=7.4,
-        color=INK_LIGHT,
-    )
+    colorbar.ax.tick_params(labelsize=7, length=2.5, width=0.6)
 
     out_png = out_dir / "anatomy_15site_cluster_enrichment.png"
     out_pdf = out_dir / "anatomy_15site_cluster_enrichment.pdf"
-    _save_quantized_png(fig, out_png, dpi=220)
-    fig.savefig(out_pdf, bbox_inches="tight", facecolor="white")
+    _save_quantized_png(fig, out_png)
+    fig.savefig(
+        out_pdf, dpi=320, facecolor="white", metadata={"CreationDate": None, "ModDate": None}
+    )
     plt.close(fig)
     return out_png, out_pdf
 
@@ -1372,6 +1257,8 @@ def export_cluster_enrichment_tables(
     category_df: pd.DataFrame,
     anatomy_df: pd.DataFrame,
     out_dir: Path,
+    *,
+    selection_method: str = "empirical",
 ) -> dict[str, Path]:
     """Write machine-readable validation, cluster-definition, and enrichment TSVs."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1393,6 +1280,7 @@ def export_cluster_enrichment_tables(
             "within_between_ratio": round(m.within_between_ratio, 3),
             "admissible": m.admissible,
             "selected": m.k == selected_k,
+            "selection_method": selection_method,
         }
         for m in metrics
     ]
@@ -1447,8 +1335,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--n-clusters",
         type=int,
-        default=None,
-        help="Optional override for cluster count k (default: empirically selected).",
+        choices=range(2, MAX_CLUSTERS + 1),
+        help="Use an explicit dendrogram cut and save outputs under OUTPUT_DIR/sensitivity-k-K/.",
     )
     parser.add_argument("--ora-profiles", type=Path, default=None)
     parser.add_argument("--taxa-matrix", type=Path, default=None)
@@ -1462,8 +1350,17 @@ def main(argv: list[str] | None = None) -> int:
     ordered_traits, ordered_cooc, z_tree, leaf_order, metrics = build_dendrogram_and_metrics(
         summaries
     )
-    selected_k = args.n_clusters if args.n_clusters is not None else select_empirical_k(metrics)
-    selected_metric = next(m for m in metrics if m.k == selected_k)
+    selection_method = "empirical" if args.n_clusters is None else "sensitivity"
+    selected_k = select_empirical_k(metrics) if args.n_clusters is None else args.n_clusters
+    metrics_by_k = {m.k: m for m in metrics}
+    if selected_k not in metrics_by_k:
+        parser.error(
+            f"k={selected_k} is not realized by the tree; available cuts: {sorted(metrics_by_k)}"
+        )
+    selected_metric = metrics_by_k[selected_k]
+    out_dir = args.output_dir
+    if selection_method == "sensitivity":
+        out_dir = out_dir / f"sensitivity-k-{selected_k}"
     clusters = extract_diagonal_clusters(ordered_traits, z_tree, leaf_order, selected_k)
 
     cohort = build_study_level_cohort(
@@ -1476,7 +1373,14 @@ def main(argv: list[str] | None = None) -> int:
     anatomy_df = score_anatomy_enrichment(cohort, clusters)
 
     export_cluster_enrichment_tables(
-        metrics, selected_k, clusters, condition_df, category_df, anatomy_df, args.output_dir
+        metrics,
+        selected_k,
+        clusters,
+        condition_df,
+        category_df,
+        anatomy_df,
+        out_dir,
+        selection_method=selection_method,
     )
     render_cluster_enrichment_figure(
         ordered_traits,
@@ -1487,7 +1391,8 @@ def main(argv: list[str] | None = None) -> int:
         category_df,
         condition_df,
         selected_metric,
-        args.output_dir,
+        out_dir,
+        selection_method=selection_method,
     )
     return 0
 

@@ -5354,16 +5354,16 @@
         "anatomical-cluster-condition-enrichment"
       ],
       "area": "Diagonal trait-cluster condition enrichment (#2673)",
-      "hypotheses": "One (diagonal cluster, curated BugSigDB condition) pair: studies investigating the condition have higher continuous sign-aligned cluster scores than all other Tier 1+2 studies (one-sided Mann-Whitney U).",
+      "hypotheses": "For each cluster and condition, compare the alignment scores from eligible focal contrasts with those from other eligible studies, using a one-sided Mann-Whitney U test.",
       "family_definition": "All empirically selected diagonal clusters crossed with all curated BugSigDB conditions having >= 5 unique Tier 1+2 studies.",
       "size_source": {
         "kind": "executed_inventory",
-        "selection_rule": "Include every (cluster, condition) pair where the condition has >= min_studies unique studies in the 548-study Tier 1+2 cohort.",
+        "selection_rule": "Restrict individual HIV contrasts to supported direct pairs before scoring. Include conditions represented by at least five eligible studies. Count each study once in each comparison.",
         "count_rule": "Count all evaluated (cluster, condition) hypotheses from this execution."
       },
       "primary_procedure": "BH",
       "comparison_procedure": [],
-      "procedure_role": "Reporting designation under methods/multiple_testing_policy.md R1/R2/R4/R7; sensitivity checks (binary Fisher, within-anatomy stratified CMH, and Arm B ORA Fisher) are reported alongside without altering the primary BH family.",
+      "procedure_role": "Exploratory clinical comparison under R1/R2/R4/R7. Only primary Mann-Whitney p-values enter this BH family. Fisher and single-region-study CMH sensitivities use nominal p-values.",
       "threshold": "BH q <= 0.05",
       "outputs": [
         {
@@ -5391,7 +5391,7 @@
       "anchors": [
         {
           "path": "src/mtp/anatomical_cluster_enrichment.py",
-          "function": "score_condition_enrichment",
+          "function": "_adjust_family",
           "procedures": [
             "BH"
           ]
@@ -5404,7 +5404,7 @@
         "anatomical-cluster-category-enrichment"
       ],
       "area": "Diagonal trait-cluster clinical disease category enrichment (#2673)",
-      "hypotheses": "One (diagonal cluster, clinical disease category) pair: studies in the clinical category have higher continuous sign-aligned cluster scores than all other Tier 1+2 studies (one-sided Mann-Whitney U).",
+      "hypotheses": "For each cluster and clinical category, compare study scores from focal-category contrasts with those from studies outside the category, using a one-sided Mann-Whitney U test.",
       "family_definition": "All empirically selected diagonal clusters crossed with all standardized clinical disease categories having >= 5 unique Tier 1+2 studies.",
       "size_source": {
         "kind": "executed_inventory",
@@ -5413,7 +5413,7 @@
       },
       "primary_procedure": "BH",
       "comparison_procedure": [],
-      "procedure_role": "Reporting designation under methods/multiple_testing_policy.md R1/R2/R4/R7; sensitivity checks (binary Fisher, within-anatomy stratified CMH, and Arm B ORA Fisher) are reported alongside without altering the primary BH family.",
+      "procedure_role": "Exploratory clinical comparison under R1/R2/R4/R7. Only primary Mann-Whitney p-values enter this BH family. Fisher and single-region-study CMH sensitivities use nominal p-values.",
       "threshold": "BH q <= 0.05",
       "outputs": [
         {
@@ -5441,7 +5441,7 @@
       "anchors": [
         {
           "path": "src/mtp/anatomical_cluster_enrichment.py",
-          "function": "score_category_enrichment",
+          "function": "_adjust_family",
           "procedures": [
             "BH"
           ]
@@ -5454,7 +5454,7 @@
         "anatomical-cluster-anatomy-enrichment"
       ],
       "area": "Diagonal trait-cluster anatomical habitat association (#2673)",
-      "hypotheses": "One (diagonal cluster, anatomical body system or 15-site region) pair: studies sampled at the anatomical site or body system have higher continuous sign-aligned cluster scores than all other Tier 1+2 studies (one-sided Mann-Whitney U; explicitly post-selection descriptive).",
+      "hypotheses": "For each cluster and anatomical group, compare scores from focal-region or focal-system contrasts with those from studies outside that group. These one-sided Mann-Whitney U tests describe the data used to select the clusters.",
       "family_definition": "All empirically selected diagonal clusters crossed with all 6 body systems and 15 anatomical regions.",
       "size_source": {
         "kind": "executed_inventory",
@@ -5491,7 +5491,7 @@
       "anchors": [
         {
           "path": "src/mtp/anatomical_cluster_enrichment.py",
-          "function": "score_anatomy_enrichment",
+          "function": "_adjust_family",
           "procedures": [
             "BH"
           ]
@@ -5721,21 +5721,7 @@
     },
     {
       "path": "src/mtp/anatomical_cluster_enrichment.py",
-      "function": "score_anatomy_enrichment",
-      "counts": {
-        "BH": 1
-      }
-    },
-    {
-      "path": "src/mtp/anatomical_cluster_enrichment.py",
-      "function": "score_category_enrichment",
-      "counts": {
-        "BH": 1
-      }
-    },
-    {
-      "path": "src/mtp/anatomical_cluster_enrichment.py",
-      "function": "score_condition_enrichment",
+      "function": "_adjust_family",
       "counts": {
         "BH": 1
       }

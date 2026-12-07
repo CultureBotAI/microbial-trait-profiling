@@ -548,6 +548,12 @@ cellulose-decr-selection-scan run output *ARGS:
 cellulose-decr-selection-scan-scopes scan_a scan_b output *ARGS:
 	uv run python -m mtp.cellulose_decr.selection_scan_scopes --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --scan "$1" --scan "$2" --output-dir "$3" "${@:4}"
 
+# Regenerate the diagonal clusters and their enrichment tables. Pass --n-clusters K
+# for a sensitivity cut under a separate sensitivity-k-K/ output directory (#2673).
+[positional-arguments]
+anatomical-cluster-enrichment *ARGS:
+	uv run python -m mtp.anatomical_cluster_enrichment "$@"
+
 # The two methods plates and seven Tufte plates of the selected-figure deck, drawn
 # from the rerun tables into this checkout's data/derived/tufte_plates/ (#573). Plates IV
 # and V also quote the cellulose_decr results, so run `just cellulose-decr-figures` first.

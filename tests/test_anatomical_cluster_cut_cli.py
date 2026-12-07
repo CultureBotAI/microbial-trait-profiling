@@ -1,0 +1,83 @@
+"""Exercise the empirical and sensitivity cut paths through the command-line entry point."""
+
+from pathlib import Path
+from unittest.mock import Mock
+
+import pandas as pd
+import pytest
+
+from mtp import anatomical_cluster_enrichment as enrichment
+from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS, RegionSummary, TraitCall
+
+
+@pytest.fixture
+def regions() -> list[RegionSummary]:
+    # Two pairs of traits share a site. Both within-site merges occur at distance zero,
+    # so there is a two-cluster horizontal cut but no three-cluster horizontal cut.
+    calls = [
+        TraitCall(tid, label, 1.0, 100.0, 1, 1, 0, 0, False)
+        for tid, label in list(SHARED_14_TRAITS.items())[:4]
+    ]
+    return [
+        RegionSummary(site, "system", 1, 2, 1, 1, "white", 0.0, 0.0, tuple(pair), ())
+        for site, pair in [("site A", calls[:2]), ("site B", calls[2:])]
+    ]
+
+
+def test_tied_merge_heights_cannot_be_reported_as_an_extra_cut(
+    regions: list[RegionSummary],
+) -> None:
+    ordered, _, tree, leaves, metrics = enrichment.build_dendrogram_and_metrics(regions)
+    assert [m.k for m in metrics] == [2]
+    assert len(enrichment.extract_diagonal_clusters(ordered, tree, leaves, 2)) == 2
+    with pytest.raises(ValueError, match=r"Requested k=3.*produces 2"):
+        enrichment.extract_diagonal_clusters(ordered, tree, leaves, 3)
+
+
+@pytest.mark.parametrize(("k", "message"), [(3, "not realized"), (13, "invalid choice")])
+def test_unavailable_cut_reports_usage_error_without_writing(
+    regions: list[RegionSummary],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    k: int,
+    message: str,
+) -> None:
+    monkeypatch.setattr(enrichment, "compute_15site_summaries", Mock(return_value=regions))
+    with pytest.raises(SystemExit) as exc:
+        enrichment.main(["--n-clusters", str(k), "--output-dir", str(tmp_path)])
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
+    regions: list[RegionSummary],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(enrichment, "compute_15site_summaries", Mock(return_value=regions))
+    monkeypatch.setattr(enrichment, "build_study_level_cohort", Mock())
+    for method in (
+        "score_anatomy_enrichment",
+        "score_category_enrichment",
+        "score_condition_enrichment",
+    ):
+        monkeypatch.setattr(enrichment, method, Mock(return_value=pd.DataFrame()))
+    draw = Mock()
+    monkeypatch.setattr(enrichment, "render_cluster_enrichment_figure", draw)
+
+    args = ["--output-dir", str(tmp_path)]
+    assert enrichment.main(args) == 0
+    canonical = tmp_path / "cluster_validation_metrics.tsv"
+    before = canonical.read_bytes()
+    assert draw.call_args.kwargs["selection_method"] == "empirical"
+    assert enrichment.main([*args, "--n-clusters", "2"]) == 0
+    assert canonical.read_bytes() == before
+    assert draw.call_args.kwargs["selection_method"] == "sensitivity"
+    sensitivity_dir = tmp_path / "sensitivity-k-2"
+    assert draw.call_args.args[-1] == sensitivity_dir
+    for directory, mode in [(tmp_path, "empirical"), (sensitivity_dir, "sensitivity")]:
+        metrics = pd.read_csv(directory / canonical.name, sep="\t")
+        assert list(metrics.loc[metrics["selected"], "k"]) == [2]
+        assert set(metrics["selection_method"]) == {mode}
