@@ -1,0 +1,12 @@
+k	cut_distance	merge_gap	cophenetic_r	mean_silhouette	n_contradictions	n_singletons	min_size	max_size	mean_within_jaccard	mean_between_jaccard	within_between_ratio	admissible	selected	selection_method
+2	0.9745	0.0195	0.8008	0.1028	4	0	11	14	0.1247	0.0255	4.881	False	False	empirical
+3	0.9549	0.0195	0.8008	0.1263	1	0	7	11	0.1649	0.0303	5.449	False	False	empirical
+4	0.9354	0.0089	0.8008	0.1597	0	0	3	8	0.1979	0.0339	5.839	True	False	empirical
+5	0.9265	0.0092	0.8008	0.1983	0	0	3	7	0.2328	0.0365	6.378	True	False	empirical
+6	0.9173	0.0006	0.8008	0.216	0	0	3	7	0.2729	0.0387	7.054	True	False	empirical
+7	0.9167	0.0476	0.8008	0.2356	0	0	2	5	0.327	0.0404	8.101	True	True	empirical
+8	0.869	0.0218	0.8008	0.2207	0	1	1	5	0.3454	0.0414	8.347	False	False	empirical
+9	0.8472	0.0437	0.8008	0.2486	0	1	1	4	0.3898	0.0438	8.897	False	False	empirical
+10	0.8036	0.0091	0.8008	0.2447	0	1	1	4	0.425	0.046	9.236	False	False	empirical
+11	0.7944	0.0444	0.8008	0.2523	0	2	1	3	0.4596	0.0477	9.633	False	False	empirical
+12	0.75	0.0417	0.8008	0.2428	0	4	1	3	0.4713	0.0484	9.731	False	False	empirical
