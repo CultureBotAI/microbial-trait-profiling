@@ -548,8 +548,7 @@ cellulose-decr-selection-scan run output *ARGS:
 cellulose-decr-selection-scan-scopes scan_a scan_b output *ARGS:
 	uv run python -m mtp.cellulose_decr.selection_scan_scopes --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --scan "$1" --scan "$2" --output-dir "$3" "${@:4}"
 
-# Regenerate the curated C1-C8 diagonal clusters and their enrichment tables. Pass
-# --partition empirical or --n-clusters K for separate empirical-k-K/ or sensitivity-k-K/ runs (#2673).
+# Rebuild the primary empirical clusters. Pass --partition curated or --n-clusters K for sensitivity analyses (#2673).
 [positional-arguments]
 anatomical-cluster-enrichment *ARGS:
 	uv run python -m mtp.anatomical_cluster_enrichment "$@"

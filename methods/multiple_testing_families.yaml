@@ -5355,7 +5355,7 @@
       ],
       "area": "Diagonal trait-cluster condition enrichment (#2673)",
       "hypotheses": "For each cluster and condition, compare the alignment scores from eligible focal contrasts with those from other eligible studies, using a one-sided Mann-Whitney U test.",
-      "family_definition": "All selected diagonal clusters crossed with all curated BugSigDB conditions having >= 5 eligible Tier 1+2 studies.",
+      "family_definition": "Cross the empirically selected clusters with conditions having >= 5 eligible Tier 1+2 studies. For the eight-cluster curated sensitivity, repeat the same comparison and adjust within that partition's condition family.",
       "size_source": {
         "kind": "executed_inventory",
         "selection_rule": "Restrict individual HIV contrasts to supported direct pairs before scoring. Include conditions represented by at least five eligible studies. Count each study once in each comparison.",
@@ -5368,6 +5368,10 @@
       "outputs": [
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_condition_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_condition_enrichment.tsv",
           "column": "mwu_p,bh_q,significant_bh_005"
         }
       ],
@@ -5405,7 +5409,7 @@
       ],
       "area": "Diagonal trait-cluster clinical disease category enrichment (#2673)",
       "hypotheses": "For each cluster and clinical category, compare study scores from focal-category contrasts with those from studies outside the category, using a one-sided Mann-Whitney U test.",
-      "family_definition": "All selected diagonal clusters crossed with all standardized clinical disease categories having >= 5 unique Tier 1+2 studies.",
+      "family_definition": "Cross the empirically selected clusters with clinical categories having >= 5 unique Tier 1+2 studies. For the eight-cluster curated sensitivity, repeat the same comparison and adjust within that partition's category family.",
       "size_source": {
         "kind": "executed_inventory",
         "selection_rule": "Include every (cluster, clinical_category) pair where the category has >= min_studies unique studies in the 548-study Tier 1+2 cohort.",
@@ -5418,6 +5422,10 @@
       "outputs": [
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_disease_category_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_disease_category_enrichment.tsv",
           "column": "mwu_p,bh_q,significant_bh_005"
         }
       ],
@@ -5455,7 +5463,7 @@
       ],
       "area": "Diagonal trait-cluster anatomical habitat association (#2673)",
       "hypotheses": "For each cluster and anatomical group, compare scores from focal-region or focal-system contrasts with those from studies outside that group. These one-sided Mann-Whitney U tests describe the data used to select the clusters.",
-      "family_definition": "All selected diagonal clusters crossed with all 6 body systems and 15 anatomical regions.",
+      "family_definition": "Cross the empirically selected clusters with all 6 body systems and 15 anatomical regions. For the eight-cluster curated sensitivity, repeat the same comparison and adjust within that partition's anatomy family.",
       "size_source": {
         "kind": "executed_inventory",
         "selection_rule": "Include every (cluster, anatomical_group) pair across the 6 body systems and 15 anatomical regions in the 548-study Tier 1+2 cohort.",
@@ -5468,6 +5476,10 @@
       "outputs": [
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_anatomy_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_anatomy_enrichment.tsv",
           "column": "mwu_p,bh_q,significant_bh_005"
         }
       ],

@@ -2,25 +2,25 @@ cluster_id	cluster_name	diagonal_start_idx	diagonal_end_idx	cluster_size	directi
 C1	C1: ↓ Coccus / ↑ Acetogenesis (+1)	0	2	3	↓ Coccus shaped	METPO:1000668	-1
 C1	C1: ↓ Coccus / ↑ Acetogenesis (+1)	0	2	3	↑ Acetogenesis	METPO:1000845	1
 C1	C1: ↓ Coccus / ↑ Acetogenesis (+1)	0	2	3	↑ Cellulose catabolism	METPO:2000103|GO:0030245	1
-C2	C2: ↑ Sphere / ↓ Acetogenesis (+3)	3	7	5	↑ Sphere shaped	METPO:1000683	1
-C2	C2: ↑ Sphere / ↓ Acetogenesis (+3)	3	7	5	↓ Acetogenesis	METPO:1000845	-1
-C2	C2: ↑ Sphere / ↓ Acetogenesis (+3)	3	7	5	↑ Obligately anaerobic	METPO:1000607	1
-C2	C2: ↑ Sphere / ↓ Acetogenesis (+3)	3	7	5	↓ High temp. optimum	METPO:1000447	-1
-C2	C2: ↑ Sphere / ↓ Acetogenesis (+3)	3	7	5	↑ Anaerobic	METPO:1000603	1
-C3	C3: ↓ Facultative / ↑ Lignin (+1)	8	10	3	↓ Facultative (aer./anaer.)	METPO:1000608	-1
-C3	C3: ↓ Facultative / ↑ Lignin (+1)	8	10	3	↑ Lignin catabolism	METPO:2000103|GO:0046274	1
-C3	C3: ↓ Facultative / ↑ Lignin (+1)	8	10	3	↓ Mod. halophilic	METPO:1000623	-1
+C2	C2: ↑ Sphere / ↓ Acetogenesis (+2)	3	6	4	↑ Sphere shaped	METPO:1000683	1
+C2	C2: ↑ Sphere / ↓ Acetogenesis (+2)	3	6	4	↓ Acetogenesis	METPO:1000845	-1
+C2	C2: ↑ Sphere / ↓ Acetogenesis (+2)	3	6	4	↑ Obligately anaerobic	METPO:1000607	1
+C2	C2: ↑ Sphere / ↓ Acetogenesis (+2)	3	6	4	↓ High temp. optimum	METPO:1000447	-1
+C3	C3: ↑ Anaerobic / ↓ Facultative (+2)	7	10	4	↑ Anaerobic	METPO:1000603	1
+C3	C3: ↑ Anaerobic / ↓ Facultative (+2)	7	10	4	↓ Facultative (aer./anaer.)	METPO:1000608	-1
+C3	C3: ↑ Anaerobic / ↓ Facultative (+2)	7	10	4	↑ Lignin catabolism	METPO:2000103|GO:0046274	1
+C3	C3: ↑ Anaerobic / ↓ Facultative (+2)	7	10	4	↓ Mod. halophilic	METPO:1000623	-1
 C4	C4: ↑ Thiosulfate / ↓ Sphere	11	12	2	↑ Thiosulfate oxid.	METPO:2000103|pathways:thiosulfate_oxidation	1
 C4	C4: ↑ Thiosulfate / ↓ Sphere	11	12	2	↓ Sphere shaped	METPO:1000683	-1
-C5	C5: ↑ Aerobic / ↓ Arsenate (+1)	13	15	3	↑ Aerobic	METPO:1000602	1
-C5	C5: ↑ Aerobic / ↓ Arsenate (+1)	13	15	3	↓ Arsenate reduction	METPO:2000103|pathways:arsenate_reduction	-1
-C5	C5: ↑ Aerobic / ↓ Arsenate (+1)	13	15	3	↓ Obligately anaerobic	METPO:1000607	-1
-C6	C6: ↑ Coccus / ↑ High temp.	16	17	2	↑ Coccus shaped	METPO:1000668	1
-C6	C6: ↑ Coccus / ↑ High temp.	16	17	2	↑ High temp. optimum	METPO:1000447	1
-C7	C7: ↓ Cellulose / ↑ Arsenate (+1)	18	20	3	↓ Cellulose catabolism	METPO:2000103|GO:0030245	-1
-C7	C7: ↓ Cellulose / ↑ Arsenate (+1)	18	20	3	↑ Arsenate reduction	METPO:2000103|pathways:arsenate_reduction	1
-C7	C7: ↓ Cellulose / ↑ Arsenate (+1)	18	20	3	↓ Xylan catabolism	METPO:2000103|GO:0045493	-1
-C8	C8: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↓ Aerobic	METPO:1000602	-1
-C8	C8: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↓ Lignin catabolism	METPO:2000103|GO:0046274	-1
-C8	C8: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↑ Facultative (aer./anaer.)	METPO:1000608	1
-C8	C8: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↓ Thiosulfate oxid.	METPO:2000103|pathways:thiosulfate_oxidation	-1
+C5	C5: ↑ Aerobic / ↓ Arsenate (+3)	13	17	5	↑ Aerobic	METPO:1000602	1
+C5	C5: ↑ Aerobic / ↓ Arsenate (+3)	13	17	5	↓ Arsenate reduction	METPO:2000103|pathways:arsenate_reduction	-1
+C5	C5: ↑ Aerobic / ↓ Arsenate (+3)	13	17	5	↓ Obligately anaerobic	METPO:1000607	-1
+C5	C5: ↑ Aerobic / ↓ Arsenate (+3)	13	17	5	↑ Coccus shaped	METPO:1000668	1
+C5	C5: ↑ Aerobic / ↓ Arsenate (+3)	13	17	5	↑ High temp. optimum	METPO:1000447	1
+C6	C6: ↓ Cellulose / ↑ Arsenate (+1)	18	20	3	↓ Cellulose catabolism	METPO:2000103|GO:0030245	-1
+C6	C6: ↓ Cellulose / ↑ Arsenate (+1)	18	20	3	↑ Arsenate reduction	METPO:2000103|pathways:arsenate_reduction	1
+C6	C6: ↓ Cellulose / ↑ Arsenate (+1)	18	20	3	↓ Xylan catabolism	METPO:2000103|GO:0045493	-1
+C7	C7: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↓ Aerobic	METPO:1000602	-1
+C7	C7: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↓ Lignin catabolism	METPO:2000103|GO:0046274	-1
+C7	C7: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↑ Facultative (aer./anaer.)	METPO:1000608	1
+C7	C7: ↓ Aerobic / ↓ Lignin (+2)	21	24	4	↓ Thiosulfate oxid.	METPO:2000103|pathways:thiosulfate_oxidation	-1

@@ -4,19 +4,13 @@ Companion figure and machine-readable TSVs live in [`trait-visualization/trait-p
 
 ## Methods
 
-### Selection and curation of non-overlapping diagonal trait clusters
+### Empirical selection of non-overlapping diagonal trait clusters
 
 Starting from the binary `15 × 25` incidence matrix `M` of regional Top-2 increased (`↑`) and Top-2 decreased (`↓`) directional trait calls across all 15 anatomical regions (548 unique Tier 1+2 case–control studies, 935 paired comparisons, 1,870 profiles; `phenotype` rollup, `facultative_union_v1`, 342 retained traits), we computed pairwise **Jaccard distance** between directional traits across the 15 regions (`d = 1 − |R_i ∩ R_j| / |R_i ∪ R_j|`) and applied **average-linkage (UPGMA) hierarchical clustering** (`scipy.cluster.hierarchy.linkage(..., method="average")`; cophenetic correlation `r = 0.8008`).
 
-Across flat horizontal tree cuts `k = 2..12`, enforcing (1) **directional non-contradiction** (no `↑ T` and `↓ T` in the same cluster; eliminates `k = 2, 3`) and (2) **no singletons** (eliminates `k ≥ 8`, where singleton `↓ Aerobic` first splits off) selects **`k = 7`** among horizontal cuts (next merge height `0.9167`, separating interval width `0.0476`, mean silhouette `0.2356`, within- vs. between-cluster Jaccard similarity ratio `8.10×`, cluster sizes `[5, 4, 4, 4, 3, 3, 2]`).
+The primary analysis evaluated each distinct horizontal cut of the dendrogram with `k = 2..12`. We discarded cuts that grouped the increased and decreased directions of the same trait (`k = 2, 3`) or contained a singleton (`k = 8..12`). Four cuts qualified (`k = 4, 5, 6, 7`). We selected the cut with the highest mean Jaccard silhouette width, using the ratio of mean within-cluster to mean between-cluster similarity to break a tie. This selected **seven clusters** (silhouette 0.2356, within/between similarity ratio 8.10, next merge height 0.9167). [Empirical cut metrics](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_validation_metrics.tsv)
 
-Refining that `k = 7` partition along the ordered 25-trait diagonal defines the curated **`k = 8` (`C1`–`C8`)** non-overlapping partition:
-
-1. **Add `↑ Anaerobic` to `C2`** (moving `↑ Anaerobic` from `C3`, so `C2` spans indices `3–7` and `C3` spans `8–10`).
-2. **Remove `↑ Coccus shaped` and `↑ High temp. optimum` from `C5`** (trimming `C5` to the `{↑ Aerobic, ↓ Arsenate reduction, ↓ Obligately anaerobic}` clade at indices `13–15`).
-3. **Add `C6` (`↑ Coccus shaped`, `↑ High temp. optimum`, indices `16–17`)** between `C5` and the stool polysaccharide/arsenate cluster (`C7`, formerly `C6`, indices `18–20`, shifting old `C6`/`C7` to `C7`/`C8`).
-
-This curated `C1`–`C8` partition retains **zero directional contradictions** and **zero singletons** (sizes `[3, 5, 3, 2, 3, 2, 3, 4]`, range `2–5`) while increasing mean Jaccard silhouette width (`0.2384` vs. `0.2356`), mean within-cluster Jaccard similarity (`0.3501` vs. `0.3270`), and within- vs. between-cluster Jaccard similarity ratio (`8.12×` vs. `8.10×`; complete metrics in [`cluster_validation_metrics.tsv`](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_validation_metrics.tsv)). The flat empirical cut (`--partition empirical`) and explicit `k` sensitivity cuts (`--n-clusters K`) remain available via separate subdirectories without overwriting the canonical outputs.
+We also evaluated a manually specified **eight-cluster sensitivity analysis** on the same ordered traits. Relative to the empirical partition, `↑ Anaerobic` moves from C3 to C2. The five traits in empirical C5 split into curated C5 (`↑ Aerobic`, `↓ Arsenate reduction`, `↓ Obligately anaerobic`) and curated C6 (`↑ Coccus shaped`, `↑ High temp. optimum`). Empirical C6 and C7 retain their members as curated C7 and C8, respectively. These eight groups cover all 25 directional traits, contain no singletons or directional contradictions, and have a mean silhouette of 0.2384 in the same 15 regions. This value describes the curated partition in the discovery data. [Curated memberships](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_definitions.tsv) · [Curated partition metrics](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_validation_metrics.tsv)
 
 ### Study-level cluster scores
 
@@ -26,47 +20,61 @@ Each comparison of a focal group with other studies uses two disjoint sets of st
 
 ### Comparisons and multiplicity
 
-We compared each focal group’s continuous scores with its reference group using a one-sided Mann–Whitney U test. Each table reports the two study counts, group medians, the rank-biserial effect size and the BH-adjusted p-value. BH adjustment was applied separately across all primary tests in each of three [registered families](multiple_testing_families.yaml).
+We compared each focal group’s continuous scores with its reference group using a one-sided Mann–Whitney U test. Each table reports the two study counts, group medians, the rank-biserial effect size and the BH-adjusted p-value. Within each partition, we applied BH across all primary tests in each of three families. The eight-cluster sensitivity has its own adjusted values because its family sizes differ from those of the primary analysis. [Registered families](multiple_testing_families.yaml)
 
 1. **Individual conditions.** We included conditions with at least five eligible studies. We harmonized the HIV labels and required source-supported direct HIV-versus-control evidence for both directions of a pair before assigning studies or computing scores. Studies with no eligible comparison dropped out of this family. [Contrast rules](condition_harmonization.md)
 2. **Clinical categories.** The 211 recorded condition labels map to 14 clinical categories. Categories qualify with at least five studies. The grouped analysis retains all HIV contrast types under the repository’s grouped-condition rule.
-3. **Anatomical groups.** We tested six body systems and 15 regions as a single family. Anatomical labels were used to discover the clusters. The resulting effects and adjusted p-values describe the discovery data. The clinical labels were not used to select the clusters, but the clinical comparisons reuse the same studies.
+3. **Anatomical groups.** We tested six body systems and 15 regions as a single family. The empirical selection used regional trait co-occurrence. Anatomical effects and adjusted p-values therefore describe the discovery data. Both clinical analyses reuse these studies. Results from the empirical clinical comparisons were available before the manual curation. The record does not establish whether they informed the eight-cluster choices. We treat the clinical comparisons for both partitions as exploratory.
 
 Fisher’s exact tests of binary Arm A activation and Arm B alignment are nominal sensitivities. A separate, one-sided Cochran–Mantel–Haenszel (CMH) score test compares Arm A activation across clinical groups within anatomical regions. It includes only studies represented in a single region of the eligible family. A stratum contributes when it has both comparison groups and both activation outcomes. We report the common odds ratio, the signed asymptotic p-value without continuity correction, the numbers of contributing strata and studies, and the crude Fisher estimate on those same studies. An undefined odds ratio or uninformative CMH test is blank. These sensitivity tests do not enter the primary BH adjustment.
 
 ## Results
 
-### Selected Diagonal Clusters (`cluster_definitions.tsv`)
+### Primary empirical clusters
 
 | Cluster | Size | Member Directional Traits |
 | --- | ---: | --- |
 | **C1** | 3 | `↓ Coccus shaped`, `↑ Acetogenesis`, `↑ Cellulose catabolism` |
-| **C2** | 5 | `↑ Sphere shaped`, `↓ Acetogenesis`, `↑ Obligately anaerobic`, `↓ High temp. optimum`, `↑ Anaerobic` |
-| **C3** | 3 | `↓ Facultative (aer./anaer.)`, `↑ Lignin catabolism`, `↓ Mod. halophilic` |
+| **C2** | 4 | `↑ Sphere shaped`, `↓ Acetogenesis`, `↑ Obligately anaerobic`, `↓ High temp. optimum` |
+| **C3** | 4 | `↑ Anaerobic`, `↓ Facultative (aer./anaer.)`, `↑ Lignin catabolism`, `↓ Mod. halophilic` |
 | **C4** | 2 | `↑ Thiosulfate oxid.`, `↓ Sphere shaped` |
-| **C5** | 3 | `↑ Aerobic`, `↓ Arsenate reduction`, `↓ Obligately anaerobic` |
-| **C6** | 2 | `↑ Coccus shaped`, `↑ High temp. optimum` |
-| **C7** | 3 | `↓ Cellulose catabolism`, `↑ Arsenate reduction`, `↓ Xylan catabolism` |
-| **C8** | 4 | `↓ Aerobic`, `↓ Lignin catabolism`, `↑ Facultative (aer./anaer.)`, `↓ Thiosulfate oxid.` |
+| **C5** | 5 | `↑ Aerobic`, `↓ Arsenate reduction`, `↓ Obligately anaerobic`, `↑ Coccus shaped`, `↑ High temp. optimum` |
+| **C6** | 3 | `↓ Cellulose catabolism`, `↑ Arsenate reduction`, `↓ Xylan catabolism` |
+| **C7** | 4 | `↓ Aerobic`, `↓ Lignin catabolism`, `↑ Facultative (aer./anaer.)`, `↓ Thiosulfate oxid.` |
 
 ### Anatomical associations
 
-Five of the 168 cluster-by-anatomy comparisons had BH q ≤ 0.05 (with C8 in Oral & dental and Saliva next at q = 0.0537). The largest study group, feces, showed stronger C7 alignment than the other studies (355 versus 193 studies, rank-biserial correlation 0.320). Arm B also identified more ORA-aligned studies in this group (odds ratio 2.29, nominal Fisher p = 0.0012). Splitting C5 from the new C6 (`↑ Coccus shaped`, `↑ High temp. optimum`) also revealed nominal fecal and gastrointestinal alignment on C5 (rank-biserial correlation 0.130, p = 0.0060; Arm B ORA odds ratio 1.71, p = 0.026). The table includes all five anatomical results at BH q ≤ 0.05. Systems and their constituent regions share studies.
+Seven of the 147 cluster-by-anatomy comparisons had BH q ≤ 0.05. The largest study group, feces, showed stronger C6 alignment than the other studies (355 versus 193 studies, rank-biserial correlation 0.320). Arm B also identified more ORA-aligned studies in this group (odds ratio 2.29, nominal Fisher p = 0.0012). The table includes all seven anatomical results at this threshold. Systems and their constituent regions share studies.
 
 | Cluster | System or region | Focal studies | Rank-biserial correlation | BH q |
 | --- | --- | ---: | ---: | ---: |
-| C7 | Feces (stool) | 355 | 0.320 | 5.19 × 10⁻⁸ |
-| C7 | Gastrointestinal | 372 | 0.299 | 6.62 × 10⁻⁷ |
-| C1 | Oral & dental | 81 | 0.231 | 0.0248 |
-| C3 | Uterine cervix & uterus | 15 | 0.485 | 0.0286 |
-| C3 | Urogenital & reproductive | 50 | 0.256 | 0.0476 |
+| C6 | Feces (stool) | 355 | 0.320 | 4.54 × 10⁻⁸ |
+| C6 | Gastrointestinal | 372 | 0.299 | 5.79 × 10⁻⁷ |
+| C1 | Oral & dental | 81 | 0.231 | 0.0217 |
+| C3 | Uterine cervix & uterus | 15 | 0.467 | 0.0369 |
+| C3 | Urogenital & reproductive | 50 | 0.246 | 0.0470 |
+| C7 | Oral & dental | 81 | 0.198 | 0.0470 |
+| C7 | Saliva | 43 | 0.261 | 0.0470 |
 
 ### Clinical comparisons
 
-None of the 224 individual-condition comparisons (28 conditions, 547 eligible studies) or the 112 category comparisons (14 categories, 548 studies) met BH q ≤ 0.05 on the primary continuous endpoint. The smallest q-values were 0.340 and 0.140, respectively. These comparisons do not establish that anatomical effects exceed disease effects.
+None of the 196 individual-condition comparisons (28 conditions, 547 eligible studies) or the 98 category comparisons (14 categories, 548 studies) met BH q ≤ 0.05 on the primary continuous endpoint. The smallest q-values were 0.297 and 0.123, respectively. These comparisons do not establish that anatomical effects exceed disease effects.
 
-The binary sensitivity addresses a different question: how often studies meet the cluster activation criterion within the same anatomical region. For example, the 19 eligible HIV studies had a primary C7 rank-biserial correlation of 0.293 (q = 0.478). In the six informative strata, comprising 19 focal and 430 reference studies, the crude activation odds ratio was 3.22 and the stratified odds ratio was 3.62 (nominal CMH p = 0.0060). For Parkinson’s disease and C7, the corresponding crude and stratified odds ratios were 1.46 and 1.38 (nominal CMH p = 0.188). These comparisons use the same studies and binary endpoint for both odds ratios. The [condition](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_condition_enrichment.tsv) and [category](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_disease_category_enrichment.tsv) tables report all sensitivities, including comparisons with insufficient stratum information.
+The binary sensitivity addresses a different question: how often studies meet the cluster activation criterion within the same anatomical region. For example, the 19 eligible HIV studies had a primary C6 rank-biserial correlation of 0.293 (q = 0.366). In the six informative strata, comprising 19 focal and 430 reference studies, the crude activation odds ratio was 3.22 and the stratified odds ratio was 3.62 (nominal CMH p = 0.0060). For Parkinson’s disease and C6, the corresponding crude and stratified odds ratios were 1.46 and 1.38 (nominal CMH p = 0.188). These comparisons use the same studies and binary endpoint for both odds ratios. The [condition](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_condition_enrichment.tsv) and [category](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_disease_category_enrichment.tsv) tables report all sensitivities, including comparisons with insufficient stratum information.
 
-## Figure caption
+### Curated eight-cluster sensitivity
 
-**Diagonal trait-cluster enrichment across human anatomical regions and clinical conditions.** (A) Average-linkage clustering of the 25 directional traits using Jaccard distances across 15 regions. The matrix counts regions sharing each pair of Top-2 calls. Boxes mark the eight curated non-overlapping diagonal clusters (`C1`–`C8`). (B) All six body systems and up to six regions selected by their smallest nominal Mann–Whitney p-value (≤ 0.05). (C) Up to eight clinical categories and six individual conditions ranked by their smallest nominal Mann–Whitney p-values. Color shows the rank-biserial correlation. Circles indicate nonnegative effects and squares indicate negative effects. Symbol area increases with the number of focal studies, also given in parentheses. A thick outline marks BH q ≤ 0.05 in the full family. A thin outline marks nominal Mann–Whitney p ≤ 0.05 when the BH threshold is not met. A white diamond in panel C marks nominal CMH p ≤ 0.05, regardless of the primary test result. Markers use the unrounded p- and q-values. The associations describe organism-level trait annotations among reported taxon signatures.
+Five of 168 anatomical comparisons met BH q ≤ 0.05. These comprised curated C7 in feces and the gastrointestinal system, C1 in the oral and dental system, and C3 in the uterine cervix and uterus and in the urogenital and reproductive system. The oral and dental and saliva associations for empirical C7 (q = 0.0470 each) had the same effect estimates for curated C8, with q = 0.0537 each. None of the 224 individual-condition or 112 category tests met BH q ≤ 0.05 in the curated partition. [Curated anatomy](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_anatomy_enrichment.tsv) · [Curated conditions](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_condition_enrichment.tsv) · [Curated categories](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_disease_category_enrichment.tsv)
+
+For the three-trait curated C5, fecal studies had higher alignment scores than their reference studies, as did the broader gastrointestinal group. These groups share studies. The table gives the one-sided Mann–Whitney p-value and BH q-value for the continuous score and the odds ratio and nominal Fisher p-value for Arm B ORA alignment.
+
+| Curated C5 comparison | Focal/reference studies | Rank-biserial correlation | Nominal Mann–Whitney p | BH q | Arm B odds ratio | Nominal Arm B Fisher p |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Feces | 355/193 | 0.1256 | 0.007546 | 0.1268 | 1.6770 | 0.031315 |
+| Gastrointestinal | 372/176 | 0.1164 | 0.013853 | 0.1939 | 1.9282 | 0.011414 |
+
+## Primary figure caption
+
+**Diagonal trait-cluster enrichment across human anatomical regions and clinical conditions.** (A) Average-linkage clustering of the 25 directional traits using Jaccard distances across 15 regions. The matrix counts regions sharing each pair of Top-2 calls. Boxes mark the seven selected clusters. (B) All six body systems and up to six regions selected by their smallest nominal Mann–Whitney p-value (≤ 0.05). (C) Up to eight clinical categories and six individual conditions ranked by their smallest nominal Mann–Whitney p-values. Color shows the rank-biserial correlation. Circles indicate nonnegative effects and squares indicate negative effects. Symbol area increases with the number of focal studies, also given in parentheses. A thick outline marks BH q ≤ 0.05 in the full family. A thin outline marks nominal Mann–Whitney p ≤ 0.05 when the BH threshold is not met. A white diamond in panel C marks nominal CMH p ≤ 0.05, regardless of the primary test result. Markers use the unrounded p- and q-values. The associations describe organism-level trait annotations among reported taxon signatures.
+
+The sensitivity figure uses the same encodings for its eight curated groups. Panels B and C rank rows using the results for that partition. [Curated eight-cluster figure](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/anatomy_15site_cluster_enrichment.pdf)

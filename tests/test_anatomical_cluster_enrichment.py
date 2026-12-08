@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -301,3 +303,24 @@ def test_curated_c1_c8_partition_structure_and_metrics() -> None:
 
     with pytest.raises(ValueError, match="do not match ordered heatmap traits"):
         extract_curated_clusters(list(reversed(ordered)))
+
+
+def test_partition_metrics_require_exact_nonoverlapping_membership() -> None:
+    groups = CURATED_C1_C8_MEMBERS[:2]
+    ordered = [trait for group in groups for trait in group]
+    with pytest.raises(ValueError, match="nonempty groups"):
+        extract_curated_clusters(ordered, (groups[0], (), groups[1]))
+    first, second = extract_curated_clusters(ordered, groups)
+    cooc = np.eye(len(ordered), dtype=int)
+    with pytest.raises(ValueError, match="cover every"):
+        evaluate_partition_metric(ordered, cooc, 0.8, [second])
+    with pytest.raises(ValueError, match="Overlapping"):
+        evaluate_partition_metric(ordered, cooc, 0.8, [first, first, second])
+    with pytest.raises(ValueError, match="Invalid diagonal interval"):
+        evaluate_partition_metric(
+            ordered, cooc, 0.8, [first, replace(second, end_idx=len(ordered))]
+        )
+    with pytest.raises(ValueError, match="do not match"):
+        evaluate_partition_metric(
+            ordered, cooc, 0.8, [first, replace(second, directional_traits=groups[0])]
+        )
