@@ -56,6 +56,9 @@ def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    ordered, *_ = enrichment.build_dendrogram_and_metrics(regions)
+    curated_two = (tuple(ordered[:2]), tuple(ordered[2:]))
+    monkeypatch.setattr(enrichment, "CURATED_C1_C8_MEMBERS", curated_two)
     monkeypatch.setattr(enrichment, "compute_15site_summaries", Mock(return_value=regions))
     monkeypatch.setattr(enrichment, "build_study_level_cohort", Mock())
     for method in (
@@ -72,12 +75,68 @@ def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
     canonical = tmp_path / "cluster_validation_metrics.tsv"
     before = canonical.read_bytes()
     assert draw.call_args.kwargs["selection_method"] == "empirical"
+    assert draw.call_args.args[-1] == tmp_path
+
+    assert enrichment.main([*args, "--partition", "empirical"]) == 0
+    assert canonical.read_bytes() == before
+    assert draw.call_args.kwargs["selection_method"] == "empirical"
+    assert draw.call_args.args[-1] == tmp_path
+
+    assert enrichment.main([*args, "--partition", "curated"]) == 0
+    assert canonical.read_bytes() == before
+    assert draw.call_args.kwargs["selection_method"] == "curated"
+    curated_dir = tmp_path / "curated-k-2"
+    assert draw.call_args.args[-1] == curated_dir
+
     assert enrichment.main([*args, "--n-clusters", "2"]) == 0
     assert canonical.read_bytes() == before
     assert draw.call_args.kwargs["selection_method"] == "sensitivity"
     sensitivity_dir = tmp_path / "sensitivity-k-2"
     assert draw.call_args.args[-1] == sensitivity_dir
+
+    curated_metrics = pd.read_csv(curated_dir / canonical.name, sep="\t")
+    assert list(curated_metrics.loc[curated_metrics["selected"], "k"]) == [2]
+    assert list(curated_metrics.loc[curated_metrics["selected"], "selection_method"]) == ["curated"]
     for directory, mode in [(tmp_path, "empirical"), (sensitivity_dir, "sensitivity")]:
         metrics = pd.read_csv(directory / canonical.name, sep="\t")
         assert list(metrics.loc[metrics["selected"], "k"]) == [2]
         assert set(metrics["selection_method"]) == {mode}
+
+
+@pytest.mark.parametrize("partition", ["empirical", "curated"])
+def test_explicit_selection_flags_conflict_before_loading_inputs(
+    partition: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    load_inputs = Mock()
+    monkeypatch.setattr(enrichment, "compute_15site_summaries", load_inputs)
+    with pytest.raises(SystemExit) as exc:
+        enrichment.main(
+            ["--output-dir", str(tmp_path), "--partition", partition, "--n-clusters", "8"]
+        )
+    assert exc.value.code == 2
+    load_inputs.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_export_defaults_to_empirical_and_requires_a_curated_partition_metric(
+    regions: list[RegionSummary], tmp_path: Path
+) -> None:
+    ordered, cooc, tree, leaves, metrics = enrichment.build_dendrogram_and_metrics(regions)
+    clusters = enrichment.extract_diagonal_clusters(ordered, tree, leaves, 2)
+    frame = pd.DataFrame()
+    args = (metrics, 2, clusters, frame, frame, frame)
+    paths = enrichment.export_cluster_enrichment_tables(*args, tmp_path)
+    table = pd.read_csv(paths["validation"], sep="\t")
+    assert table.loc[table["selected"], "selection_method"].tolist() == ["empirical"]
+
+    invalid = tmp_path / "invalid"
+    with pytest.raises(ValueError, match="Supply a curated metric"):
+        enrichment.export_cluster_enrichment_tables(*args, invalid, selection_method="curated")
+    with pytest.raises(ValueError, match="selected partition"):
+        enrichment.export_cluster_enrichment_tables(
+            *args, invalid, selection_method="curated", curated_metric=metrics[0]
+        )
+    curated = enrichment.evaluate_partition_metric(ordered, cooc, metrics[0].cophenetic_r, clusters)
+    with pytest.raises(ValueError, match="Supply a curated metric"):
+        enrichment.export_cluster_enrichment_tables(*args, invalid, curated_metric=curated)
+    assert not invalid.exists()

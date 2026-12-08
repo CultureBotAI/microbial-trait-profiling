@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -10,6 +12,7 @@ from scipy.spatial.distance import pdist
 
 from mtp.anatomical_cluster_enrichment import (
     CONDITION_CATEGORY_MAP,
+    CURATED_C1_C8_MEMBERS,
     ClusterCutMetric,
     DiagonalCluster,
     StudyCohortData,
@@ -17,6 +20,8 @@ from mtp.anatomical_cluster_enrichment import (
     cochran_mantel_haenszel_greater,
     compute_cluster_ora_activation,
     compute_cluster_study_scores,
+    evaluate_partition_metric,
+    extract_curated_clusters,
     extract_diagonal_clusters,
     score_anatomy_enrichment,
     score_category_enrichment,
@@ -260,3 +265,62 @@ def test_missing_and_duplicate_paired_profile_keys() -> None:
         _paired_profiles(complete.iloc[:0], keys)
     with pytest.raises(pd.errors.MergeError):
         _paired_profiles(pd.concat([complete, inc]), keys)
+
+
+def test_curated_c1_c8_partition_structure_and_metrics() -> None:
+    ordered = [t for grp in CURATED_C1_C8_MEMBERS for t in grp]
+    assert len(CURATED_C1_C8_MEMBERS) == 8
+    assert len(ordered) == 25
+    clusters = extract_curated_clusters(ordered)
+    assert [c.cluster_id for c in clusters] == [f"C{i}" for i in range(1, 9)]
+    assert [len(c.directional_traits) for c in clusters] == [3, 5, 3, 2, 3, 2, 3, 4]
+    assert "↑ Anaerobic" in clusters[1].directional_traits
+    assert "↑ Anaerobic" not in clusters[2].directional_traits
+    assert clusters[4].directional_traits == (
+        "↑ Aerobic",
+        "↓ Arsenate reduction",
+        "↓ Obligately anaerobic",
+    )
+    assert clusters[5].directional_traits == ("↑ Coccus shaped", "↑ High temp. optimum")
+    assert clusters[6].directional_traits == (
+        "↓ Cellulose catabolism",
+        "↑ Arsenate reduction",
+        "↓ Xylan catabolism",
+    )
+
+    cooc = np.eye(25, dtype=int) * 2
+    for cl in clusters:
+        for i in range(cl.start_idx, cl.end_idx + 1):
+            for j in range(cl.start_idx, cl.end_idx + 1):
+                if i != j:
+                    cooc[i, j] = 1
+    metric = evaluate_partition_metric(ordered, cooc, 0.8008, clusters)
+    assert metric.k == 8
+    assert metric.n_contradictions == 0
+    assert metric.n_singletons == 0
+    assert metric.admissible
+    assert metric.mean_silhouette > 0.0
+
+    with pytest.raises(ValueError, match="do not match ordered heatmap traits"):
+        extract_curated_clusters(list(reversed(ordered)))
+
+
+def test_partition_metrics_require_exact_nonoverlapping_membership() -> None:
+    groups = CURATED_C1_C8_MEMBERS[:2]
+    ordered = [trait for group in groups for trait in group]
+    with pytest.raises(ValueError, match="nonempty groups"):
+        extract_curated_clusters(ordered, (groups[0], (), groups[1]))
+    first, second = extract_curated_clusters(ordered, groups)
+    cooc = np.eye(len(ordered), dtype=int)
+    with pytest.raises(ValueError, match="cover every"):
+        evaluate_partition_metric(ordered, cooc, 0.8, [second])
+    with pytest.raises(ValueError, match="Overlapping"):
+        evaluate_partition_metric(ordered, cooc, 0.8, [first, first, second])
+    with pytest.raises(ValueError, match="Invalid diagonal interval"):
+        evaluate_partition_metric(
+            ordered, cooc, 0.8, [first, replace(second, end_idx=len(ordered))]
+        )
+    with pytest.raises(ValueError, match="do not match"):
+        evaluate_partition_metric(
+            ordered, cooc, 0.8, [first, replace(second, directional_traits=groups[0])]
+        )

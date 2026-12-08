@@ -2,19 +2,19 @@
 
 Follow-up to ``mtp.anatomical_15site_cooccurrence`` (#2598 / #2673). Takes the
 15-region Top-2 directional trait co-occurrence dendrogram (average-linkage UPGMA
-on pairwise Jaccard distance), selects the number of non-overlapping diagonal
-clusters ``k`` empirically (maximizing mean Jaccard silhouette width over all
-partitions with zero directional contradictions and zero singletons), projects
-each cluster upstream to the 548 unique Tier 1+2 case-control studies, and tests
-enrichment across:
+on pairwise Jaccard distance), selects the flat cut maximizing mean silhouette
+among cuts with no directional contradictions or singletons, and offers the
+curated ``C1``-``C8`` partition and explicit tree cuts as sensitivity analyses.
+It projects each cluster upstream to the 548 unique Tier 1+2 case-control studies
+and tests enrichment across:
 
 1. Individual curated BugSigDB conditions with at least five eligible studies,
 2. Clinical categories assigned to the 211 recorded condition labels, and
 3. Body systems and anatomical regions (explicitly labeled post-selection /
    descriptive because cluster discovery used the 15-region Top-2 matrix).
 
-The clinical comparisons reuse the discovery studies with labels that were
-not used to define the clusters. Values measure
+The clinical comparisons reuse the discovery studies. The empirical selection
+algorithm uses the anatomical trait matrix. Values measure
 alignment between reported BugSigDB taxon signatures and organism-level
 KG-Microbe/METPO trait annotations rather than in vivo physiological activity.
 """
@@ -56,6 +56,34 @@ MIN_CONDITION_STUDIES = 5
 MIN_CATEGORY_STUDIES = 5
 BH_ALPHA = 0.05
 MAX_CLUSTERS = 12
+
+# Curated non-overlapping 8-cluster diagonal partition (C1-C8) refining the flat k=7
+# UPGMA partition along the ordered 25-trait diagonal:
+#   - C2 adds '↑ Anaerobic' (moved from C3),
+#   - C5 removes '↑ Coccus shaped' and '↑ High temp. optimum',
+#   - C6 captures the {'↑ Coccus shaped', '↑ High temp. optimum'} UPGMA clade
+#     between C5 and old C6 (shifting old C6/C7 to C7/C8).
+CURATED_C1_C8_MEMBERS: tuple[tuple[str, ...], ...] = (
+    ("↓ Coccus shaped", "↑ Acetogenesis", "↑ Cellulose catabolism"),
+    (
+        "↑ Sphere shaped",
+        "↓ Acetogenesis",
+        "↑ Obligately anaerobic",
+        "↓ High temp. optimum",
+        "↑ Anaerobic",
+    ),
+    ("↓ Facultative (aer./anaer.)", "↑ Lignin catabolism", "↓ Mod. halophilic"),
+    ("↑ Thiosulfate oxid.", "↓ Sphere shaped"),
+    ("↑ Aerobic", "↓ Arsenate reduction", "↓ Obligately anaerobic"),
+    ("↑ Coccus shaped", "↑ High temp. optimum"),
+    ("↓ Cellulose catabolism", "↑ Arsenate reduction", "↓ Xylan catabolism"),
+    (
+        "↓ Aerobic",
+        "↓ Lignin catabolism",
+        "↑ Facultative (aer./anaer.)",
+        "↓ Thiosulfate oxid.",
+    ),
+)
 
 # Complete 1-to-1 clinical disease category map for all 211 conditions present in
 # the 548-study Tier 1+2 human case-control corpus (traceable to Condition and
@@ -476,6 +504,117 @@ def _make_cluster_short_name(cluster_id: str, members: Sequence[str]) -> str:
     short_parts = [f"{m[:2]}{abbrevs.get(m[2:], m[2:])}" for m in members[:2]]
     suffix = f" (+{len(members) - 2})" if len(members) > 2 else ""
     return f"{cluster_id}: {' / '.join(short_parts)}{suffix}"
+
+
+def extract_curated_clusters(
+    ordered_traits: Sequence[str],
+    curated_groups: Sequence[Sequence[str]] | None = None,
+) -> list[DiagonalCluster]:
+    """Build contiguous non-overlapping diagonal clusters from an explicit partition."""
+    groups = CURATED_C1_C8_MEMBERS if curated_groups is None else curated_groups
+    if not groups or any(not group for group in groups):
+        raise ValueError("A curated partition requires nonempty groups")
+    if len(set(ordered_traits)) != len(ordered_traits):
+        raise ValueError("Ordered directional traits must be unique")
+    flat_expected = [t for grp in groups for t in grp]
+    if list(ordered_traits) != flat_expected:
+        msg = (
+            "Curated diagonal clusters do not match ordered heatmap traits: "
+            f"expected {flat_expected}, got {list(ordered_traits)}"
+        )
+        raise ValueError(msg)
+    label_to_id = {v: tid for tid, v in SHARED_14_TRAITS.items()}
+    clusters: list[DiagonalCluster] = []
+    pos = 0
+    for cluster_num, grp in enumerate(groups, 1):
+        members = tuple(grp)
+        end = pos + len(members) - 1
+        tids = tuple(label_to_id[m[2:]] for m in members)
+        signs = tuple(1 if m.startswith("↑ ") else -1 for m in members)
+        cid = f"C{cluster_num}"
+        clusters.append(
+            DiagonalCluster(
+                cluster_id=cid,
+                short_name=_make_cluster_short_name(cid, members),
+                start_idx=pos,
+                end_idx=end,
+                directional_traits=members,
+                trait_ids=tids,
+                signs=signs,
+            )
+        )
+        pos = end + 1
+    return clusters
+
+
+def evaluate_partition_metric(
+    ordered_traits: Sequence[str],
+    ordered_cooc: np.ndarray,
+    cophenetic_r: float,
+    clusters: Sequence[DiagonalCluster],
+) -> ClusterCutMetric:
+    """Compute Jaccard silhouette, within/between similarity, and admissibility for ``clusters``."""
+    n_traits = len(ordered_traits)
+    if not n_traits or len(set(ordered_traits)) != n_traits:
+        raise ValueError("A partition requires a nonempty sequence of unique directional traits")
+    if ordered_cooc.shape != (n_traits, n_traits):
+        raise ValueError("Co-occurrence matrix dimensions must match the ordered traits")
+    ordered_labels = np.zeros(n_traits, dtype=int)
+    for c_idx, cl in enumerate(clusters, 1):
+        if not 0 <= cl.start_idx <= cl.end_idx < n_traits:
+            raise ValueError(f"Invalid diagonal interval for {cl.cluster_id}")
+        span = slice(cl.start_idx, cl.end_idx + 1)
+        if tuple(ordered_traits[span]) != cl.directional_traits:
+            raise ValueError(f"Members of {cl.cluster_id} do not match its diagonal interval")
+        if np.any(ordered_labels[span]):
+            raise ValueError(f"Overlapping diagonal interval for {cl.cluster_id}")
+        ordered_labels[span] = c_idx
+    if np.any(ordered_labels == 0):
+        raise ValueError("The partition must cover every ordered directional trait")
+
+    diag = np.diag(ordered_cooc).astype(float)
+    union = diag[:, None] + diag[None, :] - ordered_cooc.astype(float)
+    sim_matrix = np.divide(
+        ordered_cooc.astype(float),
+        union,
+        out=np.ones_like(union, dtype=float),
+        where=union > 0.0,
+    )
+    np.fill_diagonal(sim_matrix, 1.0)
+    dist_matrix = 1.0 - sim_matrix
+
+    sil = _mean_silhouette_precomputed(dist_matrix, ordered_labels)
+    contras = _count_directional_contradictions(ordered_traits, ordered_labels.tolist())
+    sizes = [len(cl.directional_traits) for cl in clusters]
+    n_sing = sum(1 for sz in sizes if sz == 1)
+
+    in_sims: list[float] = []
+    out_sims: list[float] = []
+    for i in range(n_traits):
+        for j in range(i + 1, n_traits):
+            if ordered_labels[i] == ordered_labels[j]:
+                in_sims.append(float(sim_matrix[i, j]))
+            else:
+                out_sims.append(float(sim_matrix[i, j]))
+    mean_in = float(np.mean(in_sims)) if in_sims else 0.0
+    mean_out = float(np.mean(out_sims)) if out_sims else 0.0
+    ratio = mean_in / mean_out if mean_out > 0.0 else float("inf")
+
+    return ClusterCutMetric(
+        k=len(clusters),
+        cut_distance=float("nan"),
+        merge_gap=float("nan"),
+        cophenetic_r=float(cophenetic_r),
+        mean_silhouette=sil,
+        n_contradictions=contras,
+        n_singletons=n_sing,
+        min_size=min(sizes) if sizes else 0,
+        max_size=max(sizes) if sizes else 0,
+        mean_within_jaccard=mean_in,
+        mean_between_jaccard=mean_out,
+        within_between_ratio=ratio,
+        admissible=(contras == 0 and n_sing == 0),
+    )
 
 
 def extract_diagonal_clusters(
@@ -1104,7 +1243,12 @@ def render_cluster_enrichment_figure(
         )
 
     label(0.10, "A   Regional co-occurrence of directional trait calls", heading=True)
-    cut_label = "Empirical cut" if selection_method == "empirical" else "Sensitivity cut"
+    if selection_method == "curated":
+        cut_label = "Curated sensitivity"
+    elif selection_method == "empirical":
+        cut_label = "Empirical cut"
+    else:
+        cut_label = "Sensitivity cut"
     label(
         0.30,
         f"{cut_label} k = {selected_metric.k}    Silhouette {selected_metric.mean_silhouette:.3f}"
@@ -1114,9 +1258,10 @@ def render_cluster_enrichment_figure(
     )
     label(0.46, "Cells count regions. The numbered rows and columns use the same trait order.")
     ax_dend = axes_at(heat_left, 0.65, heat_size, 0.62)
-    cut = selected_metric.cut_distance - selected_metric.merge_gap / 2
     dendrogram(z_tree, ax=ax_dend, no_labels=True, link_color_func=lambda _: "#405666")
-    ax_dend.axhline(cut, color="#8C3620", linestyle="--", linewidth=0.85)
+    if np.isfinite(selected_metric.cut_distance) and np.isfinite(selected_metric.merge_gap):
+        cut = selected_metric.cut_distance - selected_metric.merge_gap / 2
+        ax_dend.axhline(cut, color="#8C3620", linestyle="--", linewidth=0.85)
     ax_dend.set_ylabel("Jaccard\ndistance", fontsize=7, rotation=0, ha="right", va="center")
     ax_dend.set_ylim(0, 1.05)
     ax_dend.set_yticks([0, 0.5, 1])
@@ -1259,11 +1404,32 @@ def export_cluster_enrichment_tables(
     out_dir: Path,
     *,
     selection_method: str = "empirical",
+    curated_metric: ClusterCutMetric | None = None,
 ) -> dict[str, Path]:
     """Write machine-readable validation, cluster-definition, and enrichment TSVs."""
+    if selection_method not in {"empirical", "sensitivity", "curated"}:
+        raise ValueError(f"Unknown selection method {selection_method!r}")
+    if (selection_method == "curated") != (curated_metric is not None):
+        raise ValueError("Supply a curated metric exactly when exporting a curated partition")
+    if curated_metric is not None and (
+        curated_metric.k != selected_k
+        or curated_metric.k != len(clusters)
+        or not np.isnan(curated_metric.cut_distance)
+        or not np.isnan(curated_metric.merge_gap)
+    ):
+        raise ValueError(
+            "The curated metric must describe the selected partition and have no tree cut"
+        )
     out_dir.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
 
+    flat_method = "empirical" if curated_metric is not None else selection_method
+    candidates = [
+        (metric, flat_method, curated_metric is None and metric.k == selected_k)
+        for metric in metrics
+    ]
+    if curated_metric is not None:
+        candidates.append((curated_metric, "curated", True))
     val_rows = [
         {
             "k": m.k,
@@ -1279,10 +1445,10 @@ def export_cluster_enrichment_tables(
             "mean_between_jaccard": round(m.mean_between_jaccard, 4),
             "within_between_ratio": round(m.within_between_ratio, 3),
             "admissible": m.admissible,
-            "selected": m.k == selected_k,
-            "selection_method": selection_method,
+            "selected": selected,
+            "selection_method": method,
         }
-        for m in metrics
+        for m, method, selected in candidates
     ]
     p_val = out_dir / "cluster_validation_metrics.tsv"
     pd.DataFrame(val_rows).to_csv(p_val, sep="\t", index=False, lineterminator="\n")
@@ -1322,7 +1488,7 @@ def export_cluster_enrichment_tables(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run empirical diagonal cluster selection and anatomy/condition enrichment."""
+    """Run diagonal cluster selection and study-level anatomy/condition enrichment."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=Path())
     parser.add_argument(
@@ -1332,7 +1498,16 @@ def main(argv: list[str] | None = None) -> int:
             "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence"
         ),
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--partition",
+        choices=("curated", "empirical"),
+        help=(
+            "Use the empirical publication cut (default) or write the curated sensitivity "
+            "partition under OUTPUT_DIR/curated-k-K/."
+        ),
+    )
+    selection.add_argument(
         "--n-clusters",
         type=int,
         choices=range(2, MAX_CLUSTERS + 1),
@@ -1350,18 +1525,30 @@ def main(argv: list[str] | None = None) -> int:
     ordered_traits, ordered_cooc, z_tree, leaf_order, metrics = build_dendrogram_and_metrics(
         summaries
     )
-    selection_method = "empirical" if args.n_clusters is None else "sensitivity"
-    selected_k = select_empirical_k(metrics) if args.n_clusters is None else args.n_clusters
-    metrics_by_k = {m.k: m for m in metrics}
-    if selected_k not in metrics_by_k:
-        parser.error(
-            f"k={selected_k} is not realized by the tree; available cuts: {sorted(metrics_by_k)}"
-        )
-    selected_metric = metrics_by_k[selected_k]
     out_dir = args.output_dir
-    if selection_method == "sensitivity":
-        out_dir = out_dir / f"sensitivity-k-{selected_k}"
-    clusters = extract_diagonal_clusters(ordered_traits, z_tree, leaf_order, selected_k)
+    curated_metric: ClusterCutMetric | None = None
+    if args.partition == "curated":
+        selection_method = "curated"
+        clusters = extract_curated_clusters(ordered_traits)
+        coph_r = metrics[0].cophenetic_r if metrics else 0.0
+        selected_metric = evaluate_partition_metric(ordered_traits, ordered_cooc, coph_r, clusters)
+        curated_metric = selected_metric
+        selected_k = selected_metric.k
+        out_dir = out_dir / f"curated-k-{selected_k}"
+    else:
+        metrics_by_k = {m.k: m for m in metrics}
+        if args.n_clusters is None:
+            selection_method = "empirical"
+            selected_k = select_empirical_k(metrics)
+        else:
+            selection_method = "sensitivity"
+            selected_k = args.n_clusters
+            if selected_k not in metrics_by_k:
+                avail = sorted(metrics_by_k)
+                parser.error(f"k={selected_k} is not realized by the tree; available cuts: {avail}")
+            out_dir = out_dir / f"sensitivity-k-{selected_k}"
+        selected_metric = metrics_by_k[selected_k]
+        clusters = extract_diagonal_clusters(ordered_traits, z_tree, leaf_order, selected_k)
 
     cohort = build_study_level_cohort(
         args.repo_root,
@@ -1381,6 +1568,7 @@ def main(argv: list[str] | None = None) -> int:
         anatomy_df,
         out_dir,
         selection_method=selection_method,
+        curated_metric=curated_metric,
     )
     render_cluster_enrichment_figure(
         ordered_traits,

@@ -10,8 +10,9 @@
 - `anatomy_15site_trait_cooccurrence_heatmap.{png,pdf}` — Cross-anatomy co-occurrence heatmap (`25 × 25`, Jaccard-clustered) of Top-2 `↑` increased (red) and `↓` decreased (blue) directional traits across the 15 anatomical regions.
 - `anatomy_15site_trait_cooccurrence_matrix.tsv` — Symmetric integer co-occurrence matrix (`C = M^T M`) underlying the heatmap.
 - `Table_S_anatomy_15site_three_arm.tsv` — Split-off Supplementary Table S-4 reporting each retained regional trait individually with its Arm A (`mean Δz`), Arm C (`study %↑` with non-tied denominator `n_up / n_scored`), and Arm B (`ORA inc/dec` and `★` 3-arm concordance flag).
-- `anatomy_15site_cluster_enrichment.{png,pdf}` — Three-panel diagonal cluster-enrichment figure (`python -m mtp.anatomical_cluster_enrichment`, `#2673`): UPGMA dendrogram + empirically selected `k = 7` diagonal cluster brackets alongside study-level anatomical habitat and clinical condition/category enrichment dot-plots.
-- `cluster_validation_metrics.tsv`, `cluster_definitions.tsv`, `cluster_condition_enrichment.tsv`, `cluster_disease_category_enrichment.tsv`, `cluster_anatomy_enrichment.tsv` — Machine-readable cluster-cut validation diagnostics (`k = 2..12`), diagonal cluster memberships, and BH-controlled study-level enrichment tables.
+- `anatomy_15site_cluster_enrichment.{png,pdf}` shows the seven empirical clusters and their anatomical, condition and category comparisons.
+- `cluster_validation_metrics.tsv` records the eligible tree cuts and the selected primary cut. `cluster_definitions.tsv` lists primary cluster members. `cluster_condition_enrichment.tsv`, `cluster_disease_category_enrichment.tsv` and `cluster_anatomy_enrichment.tsv` report the three BH-adjusted families.
+- [Curated eight-cluster sensitivity](curated-k-8/) contains a separate figure and the same five tables for the manually specified partition. Cluster IDs refer to the partition named in the figure or directory.
 
 ## Methods & Interpretation Limits
 
@@ -28,4 +29,4 @@ shasum -a 256 -c trait-visualization/trait-profile-investigation/anatomical-15si
 just anatomical-cluster-enrichment
 ```
 
-The default run selects the empirical cut. To evaluate a different realized cut, use e.g. `just anatomical-cluster-enrichment --n-clusters 4`. It writes to `sensitivity-k-4/` under the output directory and records the override in the validation table. See the [cluster methods](../../../methods/anatomical_cluster_enrichment.md) for study eligibility, endpoints and interpretation.
+The default command generates the primary analysis in this directory. It selects the highest mean silhouette among horizontal cuts with no singletons or directional contradictions (seven clusters in the pinned data). To reproduce the eight-cluster sensitivity as a standalone run, use `just anatomical-cluster-enrichment --partition curated`. Its outputs go to [curated-k-8/](curated-k-8/). An explicit horizontal cut, for example `just anatomical-cluster-enrichment --n-clusters 4`, writes to `sensitivity-k-4/`. Each partition has its own BH adjustment within each family. [Study eligibility, endpoints and interpretation](../../../methods/anatomical_cluster_enrichment.md)
