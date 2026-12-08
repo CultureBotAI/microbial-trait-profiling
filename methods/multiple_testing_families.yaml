@@ -420,6 +420,10 @@
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/Table_S_anatomy_15site_three_arm.tsv",
           "column": "arm_b_ora_inc,arm_b_ora_dec"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/Table_S_anatomy_15site_three_arm.tsv",
+          "column": "arm_b_ora_inc,arm_b_ora_dec"
         }
       ],
       "consumers": [
@@ -487,7 +491,7 @@
         "R5",
         "R7"
       ],
-      "deliberate_difference": "BH remains the native upper-tail global ORA procedure supplying enrichment-direction evidence; the joint-tail BY multiplicity table is a separately declared comparison (methods/multiple_testing_policy.md R4).",
+      "deliberate_difference": "BH remains the native upper-tail global ORA procedure supplying enrichment-direction evidence. Each anatomical Table S-4 counts hits from its own cohort-wide BH adjustment: 342 traits across 1,870 profiles in the 548-study primary cohort and 342 traits across 1,868 profiles after excluding the within-patient tissue comparison. The joint-tail BY multiplicity table is a separately declared comparison (methods/multiple_testing_policy.md R4).",
       "open_issue": [
         1416
       ],
@@ -5355,7 +5359,7 @@
       ],
       "area": "Diagonal trait-cluster condition enrichment (#2673)",
       "hypotheses": "For each cluster and condition, compare the alignment scores from eligible focal contrasts with those from other eligible studies, using a one-sided Mann-Whitney U test.",
-      "family_definition": "Cross the empirically selected clusters with conditions having >= 5 eligible Tier 1+2 studies. For the eight-cluster curated sensitivity, repeat the same comparison and adjust within that partition's condition family.",
+      "family_definition": "Cross all clusters in one partition with conditions having >= 5 eligible Tier 1+2 studies. Apply BH separately for the empirical nine and the fixed historical eight in each of the 548-study primary and 547-study exclusion cohorts.",
       "size_source": {
         "kind": "executed_inventory",
         "selection_rule": "Restrict individual HIV contrasts to supported direct pairs before scoring. Include conditions represented by at least five eligible studies. Count each study once in each comparison.",
@@ -5372,6 +5376,14 @@
         },
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_condition_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/cluster_condition_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/curated-k-8/cluster_condition_enrichment.tsv",
           "column": "mwu_p,bh_q,significant_bh_005"
         }
       ],
@@ -5409,10 +5421,10 @@
       ],
       "area": "Diagonal trait-cluster clinical disease category enrichment (#2673)",
       "hypotheses": "For each cluster and clinical category, compare study scores from focal-category contrasts with those from studies outside the category, using a one-sided Mann-Whitney U test.",
-      "family_definition": "Cross the empirically selected clusters with clinical categories having >= 5 unique Tier 1+2 studies. For the eight-cluster curated sensitivity, repeat the same comparison and adjust within that partition's category family.",
+      "family_definition": "Cross all clusters in one partition with clinical categories having >= 5 unique Tier 1+2 studies. Apply BH separately for the empirical nine and the fixed historical eight in each of the 548-study primary and 547-study exclusion cohorts.",
       "size_source": {
         "kind": "executed_inventory",
-        "selection_rule": "Include every (cluster, clinical_category) pair where the category has >= min_studies unique studies in the 548-study Tier 1+2 cohort.",
+        "selection_rule": "Include every (cluster, clinical_category) pair where the category has >= min_studies unique studies in the cohort analyzed.",
         "count_rule": "Count all evaluated (cluster, clinical_category) hypotheses from this execution."
       },
       "primary_procedure": "BH",
@@ -5426,6 +5438,14 @@
         },
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_disease_category_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/cluster_disease_category_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/curated-k-8/cluster_disease_category_enrichment.tsv",
           "column": "mwu_p,bh_q,significant_bh_005"
         }
       ],
@@ -5441,7 +5461,7 @@
         "R4",
         "R7"
       ],
-      "deliberate_difference": "Exploratory follow-up grouping the 211 Tier 1+2 BugSigDB conditions into 14 clinical categories using study-level one-sided Mann-Whitney U with BH FDR control.",
+      "deliberate_difference": "Exploratory follow-up grouping the 211 primary or 210 exclusion-cohort condition labels into 14 clinical categories using study-level one-sided Mann-Whitney U with BH FDR control.",
       "open_issue": [
         2673
       ],
@@ -5463,10 +5483,10 @@
       ],
       "area": "Diagonal trait-cluster anatomical habitat association (#2673)",
       "hypotheses": "For each cluster and anatomical group, compare scores from focal-region or focal-system contrasts with those from studies outside that group. These one-sided Mann-Whitney U tests describe the data used to select the clusters.",
-      "family_definition": "Cross the empirically selected clusters with all 6 body systems and 15 anatomical regions. For the eight-cluster curated sensitivity, repeat the same comparison and adjust within that partition's anatomy family.",
+      "family_definition": "Cross all clusters in one partition with all 6 body systems and 15 anatomical regions. Apply BH separately for the empirical nine and the fixed historical eight in each of the 548-study primary and 547-study exclusion cohorts.",
       "size_source": {
         "kind": "executed_inventory",
-        "selection_rule": "Include every (cluster, anatomical_group) pair across the 6 body systems and 15 anatomical regions in the 548-study Tier 1+2 cohort.",
+        "selection_rule": "Include every (cluster, anatomical_group) pair across the 6 body systems and 15 anatomical regions in the cohort analyzed.",
         "count_rule": "Count all evaluated (cluster, anatomical_group) hypotheses from this execution."
       },
       "primary_procedure": "BH",
@@ -5480,6 +5500,14 @@
         },
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_anatomy_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/cluster_anatomy_enrichment.tsv",
+          "column": "mwu_p,bh_q,significant_bh_005"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/curated-k-8/cluster_anatomy_enrichment.tsv",
           "column": "mwu_p,bh_q,significant_bh_005"
         }
       ],
@@ -5512,6 +5540,14 @@
     }
   ],
   "infrastructure": [
+    {
+      "path": "scripts/adhoc/verify_2636_published_partitions.py",
+      "function": "verify",
+      "procedures": [
+        "BH"
+      ],
+      "reason": "Independently recomputes the BH q-values for the anatomy, individual-condition and clinical-category cluster enrichment tables and checks them against each published cohort and partition."
+    },
     {
       "path": "scripts/adhoc/issue976_measure_ora_validation.py",
       "function": "main",
@@ -5650,6 +5686,13 @@
     }
   ],
   "literal_procedure_counts": [
+    {
+      "path": "scripts/adhoc/verify_2636_published_partitions.py",
+      "function": "verify",
+      "counts": {
+        "BH": 1
+      }
+    },
     {
       "path": "scripts/adhoc/issue1321_doc_table_bh_q.py",
       "function": "relabel",

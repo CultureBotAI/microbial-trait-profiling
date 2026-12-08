@@ -5,7 +5,7 @@ Follow-up to ``mtp.anatomical_15site_cooccurrence`` (#2598 / #2673). Takes the
 on pairwise Jaccard distance), selects the flat cut maximizing mean silhouette
 among cuts with no directional contradictions or singletons, and offers the
 curated ``C1``-``C8`` partition and explicit tree cuts as sensitivity analyses.
-It projects each cluster upstream to the 548 unique Tier 1+2 case-control studies
+It projects each cluster to the studies in the released Tier 1+2 cohort
 and tests enrichment across:
 
 1. Individual curated BugSigDB conditions with at least five eligible studies,
@@ -42,15 +42,20 @@ from mtp import condition_harmonization
 from mtp import contrast_orientation as orientation
 from mtp.anatomical_15site_cooccurrence import (
     INK_DARK,
-    REGION_MAP,
     REGION_ORDER,
     SHARED_14_TRAITS,
     RegionSummary,
+    assign_anatomical_regions,
+    composition_counts,
     compute_15site_summaries,
     compute_tier12_ora_upper_global,
+    paired_profiles,
+    release_ora_traits,
 )
 from mtp.enrichment_stats import benjamini_hochberg
-from mtp.trait_guilds import MEDIADIVE_MARKER
+from mtp.trait_guilds import retained_trait_columns
+
+_paired_profiles = paired_profiles
 
 MIN_CONDITION_STUDIES = 5
 MIN_CATEGORY_STUDIES = 5
@@ -355,6 +360,7 @@ class StudyCohortData:
 
     comparisons: pd.DataFrame
     condition_ontology: dict[str, str]
+    methods_dir: Path = condition_harmonization.METHODS_DIR
 
 
 def _mean_silhouette_precomputed(dist_matrix: np.ndarray, labels: np.ndarray) -> float:
@@ -453,13 +459,14 @@ def build_dendrogram_and_metrics(
         mean_out = float(np.mean(out_sims)) if out_sims else 0.0
         ratio = mean_in / mean_out if mean_out > 0.0 else float("inf")
         merge_idx = n_traits - k
-        cut_d = float(z_tree[merge_idx, 2])
-        prev_d = float(z_tree[merge_idx - 1, 2]) if merge_idx > 0 else 0.0
-        gap = cut_d - prev_d
+        next_merge = float(z_tree[merge_idx, 2])
+        last_merge = float(z_tree[merge_idx - 1, 2])
+        gap = next_merge - last_merge
+        cut_distance = last_merge + gap / 2
         metrics.append(
             ClusterCutMetric(
                 k=k,
-                cut_distance=cut_d,
+                cut_distance=cut_distance,
                 merge_gap=gap,
                 cophenetic_r=float(coph_r),
                 mean_silhouette=sil,
@@ -660,32 +667,14 @@ def extract_diagonal_clusters(
     return clusters
 
 
-def _paired_profiles(profiles: pd.DataFrame, experiments: pd.DataFrame) -> pd.DataFrame:
-    """Select exactly one increased and one decreased profile for every eligible comparison."""
-    keys = ["study_id", "experiment_id"]
-    expected = experiments[keys].merge(pd.DataFrame({"inc_dec": ["inc", "dec"]}), how="cross")
-    selected = profiles.merge(experiments[keys], on=keys, validate="many_to_one")
-    direction_keys = [*keys, "inc_dec"]
-    coverage = expected.merge(
-        selected[direction_keys],
-        on=direction_keys,
-        how="outer",
-        validate="one_to_one",
-        indicator=True,
-    )
-    missing = coverage.loc[coverage["_merge"] != "both", direction_keys]
-    if not missing.empty:
-        raise ValueError(f"Expected paired inc/dec profiles for each contrast: {missing.head()}")
-    return selected
-
-
 def build_study_level_cohort(
     repo_root: Path,
     *,
     ora_profiles_path: Path | None = None,
     taxa_matrix_path: Path | None = None,
+    exclude_within_patient: bool = False,
 ) -> StudyCohortData:
-    """Load and orient the 548-study Tier 1+2 corpus for study-level enrichment."""
+    """Load and orient eligible contrasts before composition scaling and ORA adjustment."""
     raw_dump = repo_root / "data/raw/full_dump.csv"
     records = orientation.read_experiment_records(raw_dump)
     classes = {k: orientation.classify(r) for k, r in records.items()}
@@ -744,11 +733,7 @@ def build_study_level_cohort(
             )
         )
     ].copy()
-    t12["region"] = t12["body_site"].map(REGION_MAP)
-    if t12["region"].isna().any():
-        missing_sites = sorted(t12.loc[t12["region"].isna(), "body_site"].unique())
-        msg = f"Unmapped body_site values in Tier 1+2 corpus: {missing_sites}"
-        raise ValueError(msg)
+    t12 = assign_anatomical_regions(t12, exclude_within_patient=exclude_within_patient)
     region_to_system = dict(REGION_ORDER)
     t12["system"] = t12["region"].map(region_to_system)
     t12["category"] = t12["condition"].map(CONDITION_CATEGORY_MAP)
@@ -760,15 +745,10 @@ def build_study_level_cohort(
     wide_gz = repo_root / "data/derived/study_trait_profiles_wide.tsv.gz"
     wide_tsv = repo_root / "data/derived/study_trait_profiles_wide.tsv"
     wide = pd.read_csv(wide_gz if wide_gz.exists() else wide_tsv, sep="\t")
-    trait_cols = [
-        c
-        for c in wide.columns
-        if c not in ("study_id", "experiment_id", "inc_dec", "taxa_count")
-        and MEDIADIVE_MARKER not in c.lower()
-    ]
+    _, trait_cols, _ = retained_trait_columns(wide.columns.tolist())
     wide_t12 = _paired_profiles(wide, t12)
 
-    x_raw = wide_t12[trait_cols].to_numpy(dtype=float)
+    x_raw = composition_counts(wide_t12, trait_cols)
     row_sum = x_raw.sum(axis=1, keepdims=True)
     row_sum[row_sum == 0.0] = 1.0
     log_f = np.log1p(1000.0 * (x_raw / row_sum))
@@ -824,12 +804,9 @@ def build_study_level_cohort(
     )
     ora_wide = pd.read_csv(ora_path, sep="\t", low_memory=False)
     ttm_df = pd.read_csv(ttm_path, sep="\t", low_memory=False)
-    ora_trait_cols = [
-        c
-        for c in ora_wide.columns
-        if c not in ("study_id", "experiment_id", "inc_dec", "taxa_count")
-        and MEDIADIVE_MARKER not in c.lower()
-    ]
+    ora_trait_cols = release_ora_traits(
+        trait_cols, ora_wide.columns.tolist(), ttm_df.columns.tolist()
+    )
     ora_sub = _paired_profiles(ora_wide, t12)
     ora_sig = compute_tier12_ora_upper_global(ora_sub, ttm_df, ora_trait_cols)
     ora_m = ora_sig.merge(
@@ -850,7 +827,11 @@ def build_study_level_cohort(
     signed_ora[keys] = ora_m[keys]
     ora_net = signed_ora.groupby(keys).sum()
     comparisons = dz_m.merge(ora_net, on=keys, validate="one_to_one")
-    return StudyCohortData(comparisons=comparisons, condition_ontology=condition_ontology)
+    return StudyCohortData(
+        comparisons=comparisons,
+        condition_ontology=condition_ontology,
+        methods_dir=repo_root / "methods",
+    )
 
 
 def compute_cluster_study_scores(
@@ -1057,7 +1038,9 @@ def score_condition_enrichment(
     min_studies: int = MIN_CONDITION_STUDIES,
 ) -> pd.DataFrame:
     """Family 1: individual conditions, restricted to eligible paired contrasts."""
-    family = condition_harmonization.condition_strata(cohort.comparisons, unit="paired")
+    family = condition_harmonization.condition_strata(
+        cohort.comparisons, unit="paired", methods_dir=cohort.methods_dir
+    )
     result = _test_group_enrichment(
         family, clusters, label="condition", group_col="condition", min_studies=min_studies
     )
@@ -1075,7 +1058,9 @@ def score_category_enrichment(
     min_studies: int = MIN_CATEGORY_STUDIES,
 ) -> pd.DataFrame:
     """Family 2: grouped conditions under the registered group-strata contrast policy."""
-    family = condition_harmonization.group_strata(cohort.comparisons, unit="paired")
+    family = condition_harmonization.group_strata(
+        cohort.comparisons, unit="paired", methods_dir=cohort.methods_dir
+    )
     result = _test_group_enrichment(
         family, clusters, label="category", group_col="clinical_category", min_studies=min_studies
     )
@@ -1180,6 +1165,7 @@ def render_cluster_enrichment_figure(
     out_dir: Path,
     *,
     selection_method: str = "empirical",
+    exclude_within_patient: bool = False,
 ) -> tuple[Path, Path]:
     """Draw the matrix and aligned enrichment panels at journal double-column width."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1212,7 +1198,9 @@ def render_cluster_enrichment_figure(
 
     # Lay out in physical inches so fonts and row pitches survive print reduction.
     page_width = 7.2
-    heat_left, heat_top, heat_size = 1.88, 1.32, 4.20
+    fixed_membership = selection_method == "curated"
+    heat_left, heat_size = 1.88, 4.20
+    heat_top = 0.72 if fixed_membership else 1.32
     panels_top = heat_top + heat_size + 0.30
     dots_top = panels_top + 0.58
     anatomy_height = 0.15 * len(anatomy_order)
@@ -1242,33 +1230,39 @@ def render_cluster_enrichment_figure(
             fontweight="bold" if heading else "normal",
         )
 
-    label(0.10, "A   Regional co-occurrence of directional trait calls", heading=True)
+    cohort_note = " (within-patient pair excluded)" if exclude_within_patient else ""
+    label(0.10, f"A   Regional co-occurrence of directional trait calls{cohort_note}", heading=True)
     if selection_method == "curated":
-        cut_label = "Curated sensitivity"
+        cut_label = "Fixed-membership sensitivity"
     elif selection_method == "empirical":
         cut_label = "Empirical cut"
     else:
         cut_label = "Sensitivity cut"
+    tree_metric = "" if fixed_membership else f"    Cophenetic r {selected_metric.cophenetic_r:.2f}"
     label(
         0.30,
         f"{cut_label} k = {selected_metric.k}    Silhouette {selected_metric.mean_silhouette:.3f}"
-        f"    Cophenetic r {selected_metric.cophenetic_r:.2f}"
+        f"{tree_metric}"
         f"    Contradictions {selected_metric.n_contradictions}"
         f"    Singletons {selected_metric.n_singletons}",
     )
-    label(0.46, "Cells count regions. The numbered rows and columns use the same trait order.")
-    ax_dend = axes_at(heat_left, 0.65, heat_size, 0.62)
-    dendrogram(z_tree, ax=ax_dend, no_labels=True, link_color_func=lambda _: "#405666")
-    if np.isfinite(selected_metric.cut_distance) and np.isfinite(selected_metric.merge_gap):
-        cut = selected_metric.cut_distance - selected_metric.merge_gap / 2
-        ax_dend.axhline(cut, color="#8C3620", linestyle="--", linewidth=0.85)
-    ax_dend.set_ylabel("Jaccard\ndistance", fontsize=7, rotation=0, ha="right", va="center")
-    ax_dend.set_ylim(0, 1.05)
-    ax_dend.set_yticks([0, 0.5, 1])
-    ax_dend.tick_params(axis="both", labelsize=7, length=2, width=0.6)
-    ax_dend.set_xticks([])
-    for name in ("top", "right", "bottom"):
-        ax_dend.spines[name].set_visible(False)
+    if fixed_membership:
+        label(0.46, "Cells count regions. Boxes group traits by their original C1-C8 membership.")
+    else:
+        label(0.46, "Cells count regions. The numbered rows and columns use the same trait order.")
+        ax_dend = axes_at(heat_left, 0.65, heat_size, 0.62)
+        dendrogram(z_tree, ax=ax_dend, no_labels=True, link_color_func=lambda _: "#405666")
+        if np.isfinite(selected_metric.cut_distance):
+            ax_dend.axhline(
+                selected_metric.cut_distance, color="#8C3620", linestyle="--", linewidth=0.85
+            )
+        ax_dend.set_ylabel("Jaccard\ndistance", fontsize=7, rotation=0, ha="right", va="center")
+        ax_dend.set_ylim(0, 1.05)
+        ax_dend.set_yticks([0, 0.5, 1])
+        ax_dend.tick_params(axis="both", labelsize=7, length=2, width=0.6)
+        ax_dend.set_xticks([])
+        for name in ("top", "right", "bottom"):
+            ax_dend.spines[name].set_visible(False)
 
     ax_heat = axes_at(heat_left, heat_top, heat_size, heat_size)
     dim = len(ordered_traits)
@@ -1433,7 +1427,7 @@ def export_cluster_enrichment_tables(
     val_rows = [
         {
             "k": m.k,
-            "cut_distance": round(m.cut_distance, 4),
+            "cut_distance": m.cut_distance,
             "merge_gap": round(m.merge_gap, 4),
             "cophenetic_r": round(m.cophenetic_r, 4),
             "mean_silhouette": round(m.mean_silhouette, 4),
@@ -1515,20 +1509,35 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ora-profiles", type=Path, default=None)
     parser.add_argument("--taxa-matrix", type=Path, default=None)
+    parser.add_argument(
+        "--exclude-within-patient",
+        action="store_true",
+        help="Exclude the paired colon tissues and write under OUTPUT_DIR/without-within-patient/.",
+    )
     args = parser.parse_args(argv)
 
     summaries = compute_15site_summaries(
         args.repo_root,
         ora_profiles_path=args.ora_profiles,
         taxa_matrix_path=args.taxa_matrix,
+        exclude_within_patient=args.exclude_within_patient,
     )
     ordered_traits, ordered_cooc, z_tree, leaf_order, metrics = build_dendrogram_and_metrics(
         summaries
     )
     out_dir = args.output_dir
+    if args.exclude_within_patient:
+        out_dir = out_dir / "without-within-patient"
     curated_metric: ClusterCutMetric | None = None
     if args.partition == "curated":
         selection_method = "curated"
+        fixed_order = [trait for group in CURATED_C1_C8_MEMBERS for trait in group]
+        if len(fixed_order) != len(ordered_traits) or set(fixed_order) != set(ordered_traits):
+            raise ValueError("Fixed C1-C8 membership must cover all observed directional traits")
+        positions = {trait: i for i, trait in enumerate(ordered_traits)}
+        order = [positions[trait] for trait in fixed_order]
+        ordered_cooc = ordered_cooc[np.ix_(order, order)]
+        ordered_traits = fixed_order
         clusters = extract_curated_clusters(ordered_traits)
         coph_r = metrics[0].cophenetic_r if metrics else 0.0
         selected_metric = evaluate_partition_metric(ordered_traits, ordered_cooc, coph_r, clusters)
@@ -1554,6 +1563,7 @@ def main(argv: list[str] | None = None) -> int:
         args.repo_root,
         ora_profiles_path=args.ora_profiles,
         taxa_matrix_path=args.taxa_matrix,
+        exclude_within_patient=args.exclude_within_patient,
     )
     condition_df = score_condition_enrichment(cohort, clusters)
     category_df = score_category_enrichment(cohort, clusters)
@@ -1581,6 +1591,7 @@ def main(argv: list[str] | None = None) -> int:
         selected_metric,
         out_dir,
         selection_method=selection_method,
+        exclude_within_patient=args.exclude_within_patient,
     )
     return 0
 

@@ -1,26 +1,26 @@
-	↓ Coccus shaped	↑ Acetogenesis	↑ Cellulose catabolism	↑ Sphere shaped	↓ Acetogenesis	↑ Obligately anaerobic	↓ High temp. optimum	↑ Anaerobic	↓ Facultative (aer./anaer.)	↑ Lignin catabolism	↓ Mod. halophilic	↑ Thiosulfate oxid.	↓ Sphere shaped	↑ Aerobic	↓ Arsenate reduction	↓ Obligately anaerobic	↑ Coccus shaped	↑ High temp. optimum	↓ Cellulose catabolism	↑ Arsenate reduction	↓ Xylan catabolism	↓ Aerobic	↓ Lignin catabolism	↑ Facultative (aer./anaer.)	↓ Thiosulfate oxid.
-↓ Coccus shaped	2	1	1	0	0	1	1	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
-↑ Acetogenesis	1	2	1	1	0	0	0	0	1	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0
-↑ Cellulose catabolism	1	1	1	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-↑ Sphere shaped	0	1	0	3	1	1	1	0	1	0	1	1	0	0	0	0	0	0	1	0	0	1	0	0	0
-↓ Acetogenesis	0	0	0	1	2	2	2	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-↑ Obligately anaerobic	1	0	0	1	2	4	3	2	1	0	0	0	0	0	0	0	0	0	0	0	0	1	0	1	0
-↓ High temp. optimum	1	0	0	1	2	3	3	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
-↑ Anaerobic	0	0	0	0	1	2	1	4	2	1	1	0	0	0	0	0	0	0	0	0	0	1	1	1	1
-↓ Facultative (aer./anaer.)	1	1	1	1	0	1	0	2	4	1	1	1	0	0	0	0	0	0	1	0	0	1	0	0	0
-↑ Lignin catabolism	0	0	0	0	0	0	0	1	1	1	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-↓ Mod. halophilic	0	1	0	1	0	0	0	1	1	1	4	0	0	0	0	0	1	1	1	1	0	1	1	1	0
-↑ Thiosulfate oxid.	0	0	0	1	0	0	0	0	1	0	0	2	1	1	0	0	0	0	1	0	0	0	1	0	0
-↓ Sphere shaped	0	0	0	0	0	0	0	0	0	0	0	1	1	1	0	0	0	0	0	0	0	0	1	0	0
-↑ Aerobic	0	0	0	0	0	0	0	0	0	0	0	1	1	2	1	1	1	0	0	0	0	0	1	0	0
-↓ Arsenate reduction	0	0	0	0	0	0	0	0	0	0	0	0	0	1	1	1	1	0	0	0	0	0	0	0	0
-↓ Obligately anaerobic	0	0	0	0	0	0	0	0	0	0	0	0	0	1	1	1	1	0	0	0	0	0	0	0	0
-↑ Coccus shaped	0	0	0	0	0	0	0	0	0	0	1	0	0	1	1	1	3	1	1	0	0	1	0	1	1
-↑ High temp. optimum	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	1	1	1	0	0	0	0	0	0
-↓ Cellulose catabolism	0	0	0	1	0	0	0	0	1	0	1	1	0	0	0	0	1	1	3	1	1	0	0	1	0
-↑ Arsenate reduction	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	1	2	1	0	1	2	0
-↓ Xylan catabolism	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	1	1	0	0	1	0
-↓ Aerobic	0	1	0	1	0	1	0	1	1	0	1	0	0	0	0	0	1	0	0	0	0	3	0	1	1
-↓ Lignin catabolism	0	0	0	0	0	0	0	1	0	0	1	1	1	1	0	0	0	0	0	1	0	0	3	2	1
-↑ Facultative (aer./anaer.)	1	0	0	0	0	1	1	1	0	0	1	0	0	0	0	0	1	0	1	2	1	1	2	5	2
-↓ Thiosulfate oxid.	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	1	0	0	0	0	1	1	2	2
+	↓ Coccus shaped	↑ Acetogenesis	↑ Cellulose catabolism	↑ Aerobic	↓ Arsenate reduction	↓ Obligately anaerobic	↑ Thiosulfate oxid.	↓ Sphere shaped	↑ Lignin catabolism	↑ Anaerobic	↓ Facultative (aer./anaer.)	↑ Sphere shaped	↓ Acetogenesis	↑ Obligately anaerobic	↓ High temp. optimum	↑ Arsenate reduction	↓ Xylan catabolism	↓ Thiosulfate oxid.	↑ Facultative (aer./anaer.)	↓ Lignin catabolism	↑ High temp. optimum	↓ Cellulose catabolism	↓ Mod. halophilic	↑ Coccus shaped	↓ Aerobic
+↓ Coccus shaped	3	1	1	1	0	0	1	1	0	0	1	0	0	1	1	0	0	0	1	0	0	0	0	0	0
+↑ Acetogenesis	1	1	1	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+↑ Cellulose catabolism	1	1	1	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+↑ Aerobic	1	0	0	2	1	1	1	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
+↓ Arsenate reduction	0	0	0	1	1	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
+↓ Obligately anaerobic	0	0	0	1	1	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
+↑ Thiosulfate oxid.	1	0	0	1	0	0	2	1	0	0	1	1	0	0	0	0	0	0	0	0	0	1	0	0	0
+↓ Sphere shaped	1	0	0	1	0	0	1	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+↑ Lignin catabolism	0	0	0	0	0	0	0	0	1	1	1	0	0	0	0	0	0	0	0	0	0	0	1	0	0
+↑ Anaerobic	0	0	0	0	0	0	0	0	1	4	2	0	1	2	1	0	0	1	1	1	0	0	1	0	1
+↓ Facultative (aer./anaer.)	1	1	1	0	0	0	1	0	1	2	4	1	0	1	0	0	0	0	0	0	0	1	1	0	1
+↑ Sphere shaped	0	0	0	0	0	0	1	0	0	0	1	3	1	1	1	0	0	0	0	0	0	1	1	1	1
+↓ Acetogenesis	0	0	0	0	0	0	0	0	0	1	0	1	2	2	2	0	0	0	0	0	0	0	0	0	0
+↑ Obligately anaerobic	1	0	0	0	0	0	0	0	0	2	1	1	2	4	3	0	0	0	1	0	0	0	0	0	1
+↓ High temp. optimum	1	0	0	0	0	0	0	0	0	1	0	1	2	3	3	0	0	0	1	0	0	0	0	0	0
+↑ Arsenate reduction	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	2	1	0	2	1	0	1	1	0	0
+↓ Xylan catabolism	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	1	0	1	0	0	1	0	0	0
+↓ Thiosulfate oxid.	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	2	2	1	0	0	0	1	1
+↑ Facultative (aer./anaer.)	1	0	0	0	0	0	0	0	0	1	0	0	0	1	1	2	1	2	5	2	0	1	1	1	1
+↓ Lignin catabolism	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	1	0	1	2	2	0	0	1	0	0
+↑ High temp. optimum	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	1	1	1	0
+↓ Cellulose catabolism	0	0	0	0	0	0	1	0	0	0	1	1	0	0	0	1	1	0	1	0	1	3	1	1	0
+↓ Mod. halophilic	0	0	0	0	0	0	0	0	1	1	1	1	0	0	0	1	0	0	1	1	1	1	4	2	1
+↑ Coccus shaped	0	0	0	1	1	1	0	0	0	0	0	1	0	0	0	0	0	1	1	0	1	1	2	4	2
+↓ Aerobic	0	0	0	0	0	0	0	0	0	1	1	1	0	1	0	0	0	1	1	0	0	0	1	2	3

@@ -3,8 +3,10 @@
 from pathlib import Path
 from unittest.mock import Mock
 
+import numpy as np
 import pandas as pd
 import pytest
+from scipy.cluster.hierarchy import fcluster
 
 from mtp import anatomical_cluster_enrichment as enrichment
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS, RegionSummary, TraitCall
@@ -56,11 +58,14 @@ def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    ordered, *_ = enrichment.build_dendrogram_and_metrics(regions)
-    curated_two = (tuple(ordered[:2]), tuple(ordered[2:]))
+    ordered, cooc, *_ = enrichment.build_dendrogram_and_metrics(regions)
+    # The original fixed groups need not be adjacent in the new empirical tree.
+    curated_two = ((ordered[0], ordered[2]), (ordered[1], ordered[3]))
     monkeypatch.setattr(enrichment, "CURATED_C1_C8_MEMBERS", curated_two)
-    monkeypatch.setattr(enrichment, "compute_15site_summaries", Mock(return_value=regions))
-    monkeypatch.setattr(enrichment, "build_study_level_cohort", Mock())
+    load_regions = Mock(return_value=regions)
+    load_cohort = Mock()
+    monkeypatch.setattr(enrichment, "compute_15site_summaries", load_regions)
+    monkeypatch.setattr(enrichment, "build_study_level_cohort", load_cohort)
     for method in (
         "score_anatomy_enrichment",
         "score_category_enrichment",
@@ -87,6 +92,16 @@ def test_explicit_cut_keeps_publication_outputs_and_records_selection_method(
     assert draw.call_args.kwargs["selection_method"] == "curated"
     curated_dir = tmp_path / "curated-k-2"
     assert draw.call_args.args[-1] == curated_dir
+    assert draw.call_args.args[0] == [trait for group in curated_two for trait in group]
+    order = [0, 2, 1, 3]
+    np.testing.assert_array_equal(draw.call_args.args[1], cooc[np.ix_(order, order)])
+
+    assert enrichment.main([*args, "--partition", "curated", "--exclude-within-patient"]) == 0
+    assert draw.call_args.args[-1] == tmp_path / "without-within-patient" / "curated-k-2"
+    assert draw.call_args.kwargs["exclude_within_patient"] is True
+    assert load_regions.call_args.kwargs["exclude_within_patient"] is True
+    assert load_cohort.call_args.kwargs["exclude_within_patient"] is True
+    assert canonical.read_bytes() == before
 
     assert enrichment.main([*args, "--n-clusters", "2"]) == 0
     assert canonical.read_bytes() == before
@@ -128,6 +143,11 @@ def test_export_defaults_to_empirical_and_requires_a_curated_partition_metric(
     paths = enrichment.export_cluster_enrichment_tables(*args, tmp_path)
     table = pd.read_csv(paths["validation"], sep="\t")
     assert table.loc[table["selected"], "selection_method"].tolist() == ["empirical"]
+    for row in table.itertuples():
+        np.testing.assert_array_equal(
+            fcluster(tree, t=row.cut_distance, criterion="distance"),
+            fcluster(tree, t=row.k, criterion="maxclust"),
+        )
 
     invalid = tmp_path / "invalid"
     with pytest.raises(ValueError, match="Supply a curated metric"):

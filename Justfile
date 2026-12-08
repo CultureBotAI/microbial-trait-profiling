@@ -548,7 +548,12 @@ cellulose-decr-selection-scan run output *ARGS:
 cellulose-decr-selection-scan-scopes scan_a scan_b output *ARGS:
 	uv run python -m mtp.cellulose_decr.selection_scan_scopes --code-commit "$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)" --scan "$1" --scan "$2" --output-dir "$3" "${@:4}"
 
-# Rebuild the primary empirical clusters. Pass --partition curated or --n-clusters K for sensitivity analyses (#2673).
+# Rebuild the 15-site map, co-occurrence heatmap and per-trait Supplementary Table S-4 (#2598).
+[positional-arguments]
+anatomical-15site-cooccurrence *ARGS:
+	uv run python -m mtp.anatomical_15site_cooccurrence "$@"
+
+# Rebuild the empirical clusters or request fixed membership and cohort sensitivities (#2673).
 [positional-arguments]
 anatomical-cluster-enrichment *ARGS:
 	uv run python -m mtp.anatomical_cluster_enrichment "$@"

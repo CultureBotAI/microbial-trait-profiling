@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -39,6 +40,44 @@ def test_condition_category_map_complete_and_clean() -> None:
         assert cond
         assert cat.strip() == cat
         assert cat
+
+
+def test_condition_scoring_uses_both_tables_from_cohorts_checkout(tmp_path: Path) -> None:
+    methods = tmp_path / "methods"
+    methods.mkdir()
+    (methods / "condition_aliases.tsv").write_text(
+        "condition\tharmonized_condition\nHIV infection\tHIV-1 infection\n"
+    )
+    (methods / "hiv_contrast_audit.tsv").write_text(
+        "experiment_id\tcondition\tscope\n"
+        "bsdb:24399150-1\tHIV infection\thiv_vs_control\n"
+        "bsdb:24451087-1\tHIV infection\tneither\n"
+    )
+    contrasts = pd.DataFrame(
+        [
+            ("bsdb:24399150", "bsdb:24399150-1", "HIV infection", "Skin", 2, 1),
+            ("bsdb:24451087", "bsdb:24451087-1", "HIV infection", "Skin", -3, -1),
+            ("S3", "E3", "Obesity", "Skin", 0, 0),
+        ],
+        columns=["study_id", "experiment_id", "condition", "region", "trait", "ora_trait"],
+    )
+    cluster = DiagonalCluster("C1", "C1", 0, 0, ("↑ trait",), ("trait",), (1,))
+    default = StudyCohortData(contrasts, {})
+    default_rows = score_condition_enrichment(default, [cluster], min_studies=1).set_index(
+        "condition"
+    )
+    assert default_rows.loc["HIV infection", "n_studies"] == 2
+    selected = replace(default, methods_dir=methods)
+    selected_rows = score_condition_enrichment(selected, [cluster], min_studies=1).set_index(
+        "condition"
+    )
+    assert set(selected_rows.index) == {"HIV-1 infection", "Obesity"}
+    selected_group = selected_rows.loc["HIV-1 infection"]
+    assert (
+        selected_group.n_studies,
+        selected_group.n_studies_out,
+        selected_group.median_score_in,
+    ) == (1, 1, 2)
 
 
 def test_select_empirical_k_excludes_contradictions_and_singletons() -> None:

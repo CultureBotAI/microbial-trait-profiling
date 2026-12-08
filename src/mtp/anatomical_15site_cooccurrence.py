@@ -1,7 +1,8 @@
 """Streamlined 15-site oxygen-axis figure, Top-2 trait co-occurrence heatmap, and Table S-4.
 
-Generates the reviewer-requested companion outputs aligned 1-to-1 with the 15 head-to-toe
-human anatomical regions (548 case-control studies, 935 paired comparisons, 1,870 profiles):
+Generates manuscript companion outputs for 15 human anatomical regions. The primary
+analysis uses the released Tier 1+2 cohort. A sensitivity excludes one comparison
+of tumor and normal tissue from the same patients.
   1. Streamlined main-text figure (`anatomy_15site_main_figure.{png,pdf}`) showing the
      15-region homunculus, region names with pair/study counts, and black/white/half-filled
      oxygen-axis circle symbols grounded in METPO terms (`METPO:1000608`/`612` vs `603`/`607`).
@@ -26,7 +27,7 @@ from scipy.spatial.distance import pdist
 
 from mtp import contrast_orientation as orientation
 from mtp.enrichment_stats import benjamini_hochberg, hypergeom_sf_many
-from mtp.trait_guilds import MEDIADIVE_MARKER
+from mtp.trait_guilds import retained_trait_columns
 
 REGION_ORDER: tuple[tuple[str, str], ...] = (
     ("Saliva", "Oral & dental"),
@@ -47,12 +48,12 @@ REGION_ORDER: tuple[tuple[str, str], ...] = (
 )
 
 SYSTEM_COLORS: dict[str, str] = {
-    "Gastrointestinal": "#C4451C",
-    "Oral & dental": "#1382B8",
-    "Airway & respiratory": "#219653",
-    "Urogenital & reproductive": "#7F47C7",
-    "Ocular & cutaneous": "#D4930D",
-    "Systemic & multi-site": "#4F5D75",
+    "Gastrointestinal": "#642A08",
+    "Oral & dental": "#638BBE",
+    "Airway & respiratory": "#166450",
+    "Urogenital & reproductive": "#351D4B",
+    "Ocular & cutaneous": "#D5A337",
+    "Systemic & multi-site": "#ACD1DE",
 }
 
 REGION_MAP: dict[str, str] = {
@@ -83,7 +84,6 @@ REGION_MAP: dict[str, str] = {
     "Tongue": "Oral mucosa & tongue",
     "Internal cheek pouch": "Oral mucosa & tongue",
     "Superior surface of tongue": "Oral mucosa & tongue",
-    "Cheek,Forehead": "Oral mucosa & tongue",
     "Subgingival dental plaque": "Dental plaque & gingiva",
     "Supragingival dental plaque": "Dental plaque & gingiva",
     "Dental plaque": "Dental plaque & gingiva",
@@ -150,27 +150,37 @@ REGION_MAP: dict[str, str] = {
     "Blood": "Blood, neonatal & multi-site",
     "Placenta": "Blood, neonatal & multi-site",
     "Vaginal fluid,Feces,Endocervix": "Blood, neonatal & multi-site",
-    "Mucosa": "Blood, neonatal & multi-site",
-    "Mucus": "Blood, neonatal & multi-site",
-    "Mucosa of pyloric antrum": "Blood, neonatal & multi-site",
 }
 
+# The original labels below require an experiment-specific interpretation, validated
+# against the source records. Do not reuse a generic mucosal label for another study.
+WITHIN_PATIENT_CONTRAST = ("bsdb:40013792", "bsdb:40013792-1")
+REGION_OVERRIDES = {
+    ("bsdb:39469457", "bsdb:39469457-5"): ("Mucosa of pyloric antrum", "Stomach & esophagus"),
+    ("bsdb:33565055", "bsdb:33565055-1"): ("Cheek,Forehead", "Skin"),
+    ("bsdb:33565055", "bsdb:33565055-3"): ("Cheek,Forehead", "Skin"),
+    ("bsdb:33565055", "bsdb:33565055-4"): ("Cheek,Forehead", "Skin"),
+    ("bsdb:33879972", "bsdb:33879972-2"): ("Mucus", "Intestinal & colorectal mucosa"),
+    WITHIN_PATIENT_CONTRAST: ("Mucosa", "Intestinal & colorectal mucosa"),
+}
+# Indexed by exclude_within_patient. Totals are unique studies, contrasts and conditions.
+COHORT_TOTALS = {False: (548, 935, 211), True: (547, 934, 210)}
 REGION_TARGETS: dict[str, tuple[int, int, int]] = {
     "Saliva": (136, 43, 39),
     "Ocular surface & conjunctiva": (44, 12, 5),
     "Upper airway, nasal & pharynx": (86, 22, 11),
-    "Oral mucosa & tongue": (68, 20, 19),
+    "Oral mucosa & tongue": (62, 19, 18),
     "Dental plaque & gingiva": (58, 21, 15),
     "Lower airway, bronchus & lung": (20, 6, 5),
     "Breast & human milk": (12, 5, 5),
-    "Stomach & esophagus": (14, 4, 4),
-    "Skin": (24, 9, 8),
-    "Intestinal & colorectal mucosa": (66, 16, 8),
+    "Stomach & esophagus": (16, 4, 4),
+    "Skin": (30, 10, 9),
+    "Intestinal & colorectal mucosa": (70, 18, 10),
     "Feces (stool)": (1190, 355, 138),
     "Uterine cervix & uterus": (42, 15, 12),
     "Urinary tract": (12, 5, 6),
     "Vagina & reproductive tract": (64, 25, 15),
-    "Blood, neonatal & multi-site": (34, 11, 10),
+    "Blood, neonatal & multi-site": (28, 8, 7),
 }
 
 # Declared 13-trait phenotype list (methods/trait_lists/density_headline_table1_phenotype.txt)
@@ -215,6 +225,19 @@ class TraitCall:
     ora_inc: int
     ora_dec: int
     concordant_3arm: bool
+
+    @property
+    def arm_c_tied(self) -> bool:
+        return 2 * self.n_up == self.n_scored
+
+    @property
+    def concordance_label(self) -> str:
+        """Report directional agreement using the exact study vote."""
+        if self.arm_c_tied:
+            if self.mean_dz * (self.ora_inc - self.ora_dec) > 0:
+                return "2/3 (A+B; C tied)"
+            return "1/3 (A; C tied)"
+        return "★ (3/3)" if self.concordant_3arm else "2/3 (A+C)"
 
 
 @dataclass(frozen=True)
@@ -289,6 +312,97 @@ ORA_Q_THRESHOLD = 0.001
 ORA_MIN_FOLD = 1.5
 
 
+def assign_anatomical_regions(
+    eligible: pd.DataFrame, *, exclude_within_patient: bool = False
+) -> pd.DataFrame:
+    """Map eligible contrasts to anatomy and optionally omit the paired tissue comparison."""
+    result = eligible.copy()
+    regions = result["body_site"].map(REGION_MAP)
+    for (study, experiment), (source_site, region) in REGION_OVERRIDES.items():
+        match = result["study_id"].eq(study) & result["experiment_id"].eq(experiment)
+        if not result.loc[match, "body_site"].eq(source_site).fillna(False).all():
+            raise ValueError(f"Source body site changed for {experiment}; expected {source_site}")
+        regions.loc[match] = region
+    if regions.isna().any():
+        missing = result.loc[regions.isna(), ["experiment_id", "body_site"]]
+        raise ValueError(f"Unmapped body sites in Tier 1+2 contrasts: {missing.to_dict('records')}")
+    result["region"] = regions
+    if exclude_within_patient:
+        study, experiment = WITHIN_PATIENT_CONTRAST
+        exclude = result["study_id"].eq(study) & result["experiment_id"].eq(experiment)
+        result = result.loc[~exclude].copy()
+    return result
+
+
+def paired_profiles(profiles: pd.DataFrame, experiments: pd.DataFrame) -> pd.DataFrame:
+    """Select exactly one inc and one dec profile for each intended study/experiment key."""
+    keys = ["study_id", "experiment_id"]
+    for key in keys:
+        values = experiments[key].astype("string").str.strip()
+        if values.isna().any() or values.eq("").any():
+            raise ValueError(f"Missing {key} in eligible contrasts")
+    expected = experiments[keys].merge(pd.DataFrame({"inc_dec": ["inc", "dec"]}), how="cross")
+    selected = profiles.merge(experiments[keys], on=keys, validate="many_to_one")
+    direction_keys = [*keys, "inc_dec"]
+    coverage = expected.merge(
+        selected[direction_keys],
+        on=direction_keys,
+        how="outer",
+        validate="one_to_one",
+        indicator=True,
+    )
+    invalid = coverage.loc[coverage["_merge"] != "both", direction_keys]
+    if not invalid.empty:
+        raise ValueError(f"Expected paired inc/dec profiles for each contrast: {invalid.head()}")
+    return selected
+
+
+def _count_values(frame: pd.DataFrame, columns: Sequence[str], source: str) -> np.ndarray:
+    cols = list(columns)
+    if not cols or len(set(cols)) != len(cols) or not frame.columns.is_unique:
+        raise ValueError(f"{source} must have a nonempty set of unique count columns")
+    missing = set(cols) - set(frame.columns)
+    if missing:
+        raise ValueError(f"{source} lacks count columns: {sorted(missing)}")
+    counts = frame[cols]
+    if any(pd.api.types.is_complex_dtype(dtype) for dtype in counts.dtypes):
+        raise ValueError(f"{source} counts must be finite nonnegative integers")
+    values = counts.to_numpy(dtype=float, na_value=np.nan)
+    if not np.isfinite(values).all() or (values < 0).any() or (values != np.floor(values)).any():
+        raise ValueError(f"{source} counts must be finite nonnegative integers")
+    return values
+
+
+def composition_counts(profiles: pd.DataFrame, trait_cols: Sequence[str]) -> np.ndarray:
+    """Read validated raw annotation counts, including traits with multiple assertions."""
+    return _count_values(profiles, trait_cols, "Composition profile")
+
+
+def release_ora_traits(
+    composition_traits: Sequence[str], ora_columns: Sequence[str], background_columns: Sequence[str]
+) -> list[str]:
+    """Reconcile the release's complete non-MediaDive family before adjusting ORA p-values."""
+    expected = set(composition_traits)
+    if len(composition_traits) != 342 or len(expected) != 342:
+        raise ValueError(
+            "Composition profiles must contain 342 distinct retained trait identifiers"
+        )
+    _, ora_traits, _ = retained_trait_columns(ora_columns)
+    background_metadata = {"taxon_id", "taxon_name", "taxonomic_rank"}
+    _, background_traits, _ = retained_trait_columns(
+        [col for col in background_columns if col not in background_metadata]
+    )
+    for name, traits in (("ORA profiles", ora_traits), ("Taxa background", background_traits)):
+        present = set(traits)
+        if present != expected or len(present) != len(traits):
+            raise ValueError(
+                f"{name} retained traits differ from the composition matrix: "
+                f"missing {sorted(expected - present)}, extra {sorted(present - expected)}, "
+                f"duplicates {len(traits) - len(present)}"
+            )
+    return ora_traits
+
+
 def compute_tier12_ora_upper_global(
     ora_df: pd.DataFrame,
     taxa_matrix_df: pd.DataFrame,
@@ -298,6 +412,12 @@ def compute_tier12_ora_upper_global(
     required_keys = {"study_id", "experiment_id", "inc_dec", "taxa_count"}
     if not required_keys <= set(ora_df.columns):
         raise ValueError(f"ORA profiles missing required columns: {required_keys}")
+    if not ora_df.columns.is_unique or not taxa_matrix_df.columns.is_unique:
+        raise ValueError("ORA and background matrix column names must be unique")
+    for key in ("study_id", "experiment_id"):
+        values = ora_df[key].astype("string").str.strip()
+        if values.isna().any() or values.eq("").any():
+            raise ValueError(f"Missing {key} in ORA profiles")
     directions = set(ora_df["inc_dec"].astype(str))
     if not directions <= {"inc", "dec"}:
         raise ValueError(f"Unexpected inc_dec values in ORA profiles: {sorted(directions)}")
@@ -324,15 +444,29 @@ def compute_tier12_ora_upper_global(
     universe_m = len(taxa_matrix_df)
     if universe_m <= 0:
         raise ValueError("Empty taxa_trait_matrix")
-    k_list = [int((pd.to_numeric(taxa_matrix_df[col], errors="raise") > 0).sum()) for col in cols]
-    all_obs = ora_df[cols].apply(pd.to_numeric, errors="raise").to_numpy(dtype=int)
-    n_draws = pd.to_numeric(ora_df["taxa_count"], errors="raise").to_numpy(dtype=int)
-    if (n_draws < 0).any() or (all_obs < 0).any():
-        raise ValueError("ORA profiles contain negative draw or observation counts")
+    if "taxon_id" not in taxa_matrix_df:
+        raise ValueError("Taxa matrix must identify each background taxon with taxon_id")
+    taxon_ids = taxa_matrix_df["taxon_id"].astype("string").str.strip()
+    if taxon_ids.isna().any() or taxon_ids.eq("").any() or taxon_ids.duplicated().any():
+        raise ValueError("Taxa matrix requires nonempty, unique taxon_id values")
+    background = _count_values(taxa_matrix_df, cols, "Background taxon-trait matrix")
+    # Entries count annotations. A taxon with two annotations still contributes one
+    # success to its trait's background prevalence.
+    k_arr = (background > 0).sum(axis=0)
+    draws = _count_values(ora_df, ["taxa_count"], "ORA sample")[:, 0]
+    observed = _count_values(ora_df, cols, "ORA observation")
+    if (draws > universe_m).any():
+        raise ValueError("ORA draw count exceeds the background population")
+    n_draws = draws.astype(int)
+    lower = np.maximum(0, n_draws[:, None] - (universe_m - k_arr))
+    upper = np.minimum(n_draws[:, None], k_arr)
+    if ((observed < lower) | (observed > upper)).any():
+        raise ValueError("ORA observations outside the hypergeometric support")
+    all_obs = observed.astype(int)
+    k_list = k_arr.tolist()
 
     pvals = np.ones_like(all_obs, dtype=float)
     folds = np.zeros_like(all_obs, dtype=float)
-    k_arr = np.asarray(k_list, dtype=float)
     for idx in range(len(ora_df)):
         n_draw = int(n_draws[idx])
         if n_draw > 0:
@@ -367,6 +501,7 @@ def compute_15site_summaries(
     *,
     ora_profiles_path: Path | None = None,
     taxa_matrix_path: Path | None = None,
+    exclude_within_patient: bool = False,
 ) -> list[RegionSummary]:
     """Compute verified three-arm regional summaries directly from repository tables."""
     raw_dump = repo_root / "data/raw/full_dump.csv"
@@ -387,7 +522,12 @@ def compute_15site_summaries(
     merged = meta.merge(
         exp[["study_id", "experiment_id", "c_class", "c_type", "c_tier", "c_orient"]],
         on=["study_id", "experiment_id"],
+        how="left",
+        validate="one_to_one",
+        indicator=True,
     )
+    if (merged["_merge"] != "both").any() or merged["c_class"].isna().any():
+        raise ValueError("Paired metadata lacks matching experiment or orientation records")
     t12 = merged[
         (merged["c_class"] == orientation.DISEASE_VS_HEALTHY)
         & (merged["c_type"] == orientation.CASE_VS_CONTROL_SUBJECT)
@@ -400,13 +540,14 @@ def compute_15site_summaries(
             )
         )
     ].copy()
-    t12["region"] = t12["body_site"].map(REGION_MAP)
-    if t12["region"].isna().any():
-        missing = sorted(t12.loc[t12["region"].isna(), "body_site"].unique())
-        msg = f"Unmapped body_site values in 548-study corpus: {missing}"
-        raise ValueError(msg)
-
-    for reg, expected in REGION_TARGETS.items():
+    t12 = assign_anatomical_regions(t12, exclude_within_patient=exclude_within_patient)
+    totals = (int(t12["study_id"].nunique()), len(t12), int(t12["condition"].nunique()))
+    if totals != COHORT_TOTALS[exclude_within_patient]:
+        raise ValueError(f"Unexpected study, contrast and condition totals: {totals}")
+    targets = REGION_TARGETS.copy()
+    if exclude_within_patient:
+        targets["Intestinal & colorectal mucosa"] = (68, 17, 9)
+    for reg, expected in targets.items():
         sub = t12[t12["region"] == reg]
         actual = (len(sub) * 2, int(sub["study_id"].nunique()), int(sub["condition"].nunique()))
         if actual != expected:
@@ -417,15 +558,10 @@ def compute_15site_summaries(
     wide_tsv = repo_root / "data/derived/study_trait_profiles_wide.tsv"
     wide_path = wide_gz if wide_gz.exists() else wide_tsv
     wide = pd.read_csv(wide_path, sep="\t")
-    trait_cols = [
-        c
-        for c in wide.columns
-        if c not in ("study_id", "experiment_id", "inc_dec") and "mediadive.medium" not in c
-    ]
-    key_df = t12[["study_id", "experiment_id"]].drop_duplicates()
-    wide_t12 = wide.merge(key_df, on=["study_id", "experiment_id"], how="inner")
+    _, trait_cols, _ = retained_trait_columns(wide.columns.tolist())
+    wide_t12 = paired_profiles(wide, t12)
 
-    counts = wide_t12[trait_cols].to_numpy(dtype=float)
+    counts = composition_counts(wide_t12, trait_cols)
     row_sums = counts.sum(axis=1, keepdims=True)
     fracs = np.divide(counts, row_sums, out=np.zeros_like(counts), where=row_sums > 0)
     log_comp = np.log1p(1000.0 * fracs)
@@ -455,8 +591,8 @@ def compute_15site_summaries(
     dec_f = f_df[f_df["inc_dec"] == "dec"].set_index(["study_id", "experiment_id"])[trait_cols]
     df_df = (inc_f - dec_f).reset_index()
 
-    dz_m = t12.merge(dz_df, on=["study_id", "experiment_id"])
-    df_m = t12.merge(df_df, on=["study_id", "experiment_id"])
+    dz_m = t12.merge(dz_df, on=["study_id", "experiment_id"], validate="one_to_one")
+    df_m = t12.merge(df_df, on=["study_id", "experiment_id"], validate="one_to_one")
     sign_mult = np.where(dz_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
     for col in trait_cols:
         dz_m[col] = dz_m[col] * sign_mult
@@ -478,21 +614,16 @@ def compute_15site_summaries(
     )
     ora_wide = pd.read_csv(ora_path, sep="\t", low_memory=False)
     ttm_df = pd.read_csv(ttm_path, sep="\t", low_memory=False)
-    ora_trait_cols = [
-        c
-        for c in ora_wide.columns
-        if c not in ("study_id", "experiment_id", "inc_dec", "taxa_count")
-        and MEDIADIVE_MARKER not in c.lower()
-    ]
-    ora_sub = ora_wide.merge(key_df, on=["study_id", "experiment_id"], how="inner")
-    if len(ora_sub) != len(t12) * 2:
-        msg = f"Expected {len(t12) * 2} Tier 1+2 ORA profiles, found {len(ora_sub)}"
-        raise ValueError(msg)
+    ora_trait_cols = release_ora_traits(
+        trait_cols, ora_wide.columns.tolist(), ttm_df.columns.tolist()
+    )
+    ora_sub = paired_profiles(ora_wide, t12)
     ora_sig = compute_tier12_ora_upper_global(ora_sub, ttm_df, ora_trait_cols)
     ora_t12 = ora_sig.merge(
         t12[["study_id", "experiment_id", "region", "c_orient"]],
         on=["study_id", "experiment_id"],
         how="inner",
+        validate="many_to_one",
     )
     ora_t12["oriented_dir"] = np.where(
         ora_t12["c_orient"] == orientation.REVERSED,
@@ -523,7 +654,7 @@ def compute_15site_summaries(
             ora_inc = int(sub_ora.loc[sub_ora["oriented_dir"] == "inc", trait_id].sum())
             ora_dec = int(sub_ora.loc[sub_ora["oriented_dir"] == "dec", trait_id].sum())
 
-            if mean_dz > 0.0 and pct_up >= 50.0 and n_scored >= 2:
+            if mean_dz > 0.0 and n_up >= n_dn and n_scored >= 2:
                 inc_cands.append(
                     TraitCall(
                         trait_id=trait_id,
@@ -534,10 +665,10 @@ def compute_15site_summaries(
                         n_scored=n_scored,
                         ora_inc=ora_inc,
                         ora_dec=ora_dec,
-                        concordant_3arm=ora_inc > ora_dec,
+                        concordant_3arm=n_up > n_dn and ora_inc > ora_dec,
                     )
                 )
-            elif mean_dz < 0.0 and pct_up <= 50.0 and n_scored >= 2:
+            elif mean_dz < 0.0 and n_up <= n_dn and n_scored >= 2:
                 dec_cands.append(
                     TraitCall(
                         trait_id=trait_id,
@@ -548,7 +679,7 @@ def compute_15site_summaries(
                         n_scored=n_scored,
                         ora_inc=ora_inc,
                         ora_dec=ora_dec,
-                        concordant_3arm=ora_dec > ora_inc,
+                        concordant_3arm=n_up < n_dn and ora_dec > ora_inc,
                     )
                 )
 
@@ -583,10 +714,30 @@ def _save_optimized_png(png_path: Path) -> None:
     with Image.open(png_path) as img:
         rgb = img.convert("RGB")
         pal = rgb.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
-        pal.save(png_path, format="PNG", optimize=True)
+        pal.save(png_path, format="PNG", optimize=True, dpi=img.info.get("dpi", (320, 320)))
 
 
-def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> None:
+def _cohort_caption(
+    summaries: list[RegionSummary], cohort_totals: tuple[int, int, int] | None
+) -> str:
+    """Describe the disjoint pairs and use the validated unique totals when supplied."""
+    pairs = sum(summary.comparisons for summary in summaries)
+    profiles = sum(summary.profiles for summary in summaries)
+    caption = f"{pairs:,} paired comparisons · {profiles:,} profiles"
+    if cohort_totals is None:
+        return caption
+    studies, expected_pairs, diseases = cohort_totals
+    if expected_pairs != pairs:
+        raise ValueError("Regional pair counts disagree with the cohort total")
+    return f"{studies:,} studies · {caption} · {diseases:,} condition labels"
+
+
+def render_main_oxygen_figure(
+    summaries: list[RegionSummary],
+    out_dir: Path,
+    *,
+    cohort_totals: tuple[int, int, int] | None = None,
+) -> None:
     """Render streamlined main-text 15-region figure with oxygen-axis circle symbols."""
     import matplotlib.patches as mpatches
     import matplotlib.pyplot as plt
@@ -601,7 +752,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
                     (cx, cy),
                     radius=radius,
                     facecolor="#FFFFFF",
-                    edgecolor="#1A202C",
+                    edgecolor="#151515",
                     lw=1.4,
                     zorder=zorder,
                 )
@@ -611,8 +762,8 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
                 mpatches.Circle(
                     (cx, cy),
                     radius=radius,
-                    facecolor="#1A202C",
-                    edgecolor="#1A202C",
+                    facecolor="#151515",
+                    edgecolor="#151515",
                     lw=1.4,
                     zorder=zorder,
                 )
@@ -623,7 +774,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
                     (cx, cy),
                     radius=radius,
                     facecolor="#FFFFFF",
-                    edgecolor="#1A202C",
+                    edgecolor="#151515",
                     lw=1.4,
                     zorder=zorder,
                 )
@@ -634,7 +785,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
                     r=radius,
                     theta1=90,
                     theta2=270,
-                    facecolor="#1A202C",
+                    facecolor="#151515",
                     edgecolor="none",
                     zorder=zorder + 1,
                 )
@@ -644,13 +795,13 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
                     (cx, cy),
                     radius=radius,
                     facecolor="none",
-                    edgecolor="#1A202C",
+                    edgecolor="#151515",
                     lw=1.4,
                     zorder=zorder + 2,
                 )
             )
 
-    fig = plt.figure(figsize=(8.6, 8.8), dpi=220, facecolor="#FFFFFF")
+    fig = plt.figure(figsize=(7.2, 7.6), dpi=320, facecolor="#FFFFFF")
     ax = fig.add_axes((0.0, 0.0, 1.0, 1.0), facecolor="#FFFFFF")
     ax.set_xlim(0, 540)
     ax.set_ylim(560, 0)
@@ -659,7 +810,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
     ax.text(
         16,
         24,
-        "Anatomical Distribution of Oxygen-Axis Trait Shifts Across 15 Human Body Regions",
+        f"Oxygen-axis trait shifts across {len(summaries)} human anatomical regions",
         fontsize=11.6,
         fontweight="bold",
         fontfamily="DejaVu Sans",
@@ -670,8 +821,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
     ax.text(
         16,
         40,
-        "548 human case-control studies · 935 paired comparisons (1,870 profiles) · "
-        "Detailed 3-arm trait calls in Table S-4",
+        _cohort_caption(summaries, cohort_totals),
         fontsize=7.7,
         fontfamily="DejaVu Sans",
         color=INK_MID,
@@ -679,85 +829,32 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         ha="left",
     )
 
-    lx = 16.0
-    for i, (sys_name, col) in enumerate(SYSTEM_COLORS.items()):
-        r_off = (i // 2) * 12.5
-        c_off = (i % 2) * 126
-        bx, by = lx + c_off, 50 + r_off
-        ax.add_patch(mpatches.Rectangle((bx, by), 8.5, 6.2, facecolor=col, edgecolor="none"))
-        ax.text(
-            bx + 11.5,
-            by + 5.7,
-            sys_name,
-            fontsize=7.1,
-            fontfamily="DejaVu Sans",
-            color=INK_DARK,
-            va="baseline",
-            ha="left",
-        )
-
-    n_white = sum(s.oxygen_symbol == "white" for s in summaries)
-    n_black = sum(s.oxygen_symbol == "black" for s in summaries)
-    n_half = sum(s.oxygen_symbol == "half" for s in summaries)
-
-    rx = 282.0
-    ax.add_patch(
-        mpatches.FancyBboxPatch(
-            (rx, 48),
-            242,
-            40,
-            boxstyle="round,pad=0,rounding_size=3.5",
-            facecolor="#F8FAFC",
-            edgecolor="#CBD5E1",
-            lw=0.8,
-        )
-    )
     ax.text(
-        rx + 8,
-        58.5,
-        "Oxygen-axis direction (METPO:1000608 union vs 603/607)",
-        fontsize=6.7,
+        16,
+        60,
+        "Direction of the paired oxygen-trait shift",
+        fontsize=7.4,
         fontweight="bold",
-        fontfamily="DejaVu Sans",
         color=INK_DARK,
-        va="baseline",
-        ha="left",
     )
-    legend_syms = [
-        ("white", rx + 14, 70.0, f"Facultative ↑ / Anaerobe ↓ ({n_white} regions)"),
-        ("black", rx + 14, 81.5, f"Anaerobe ↑ / Facultative ↓ ({n_black} regions)"),
-        ("half", rx + 165, 70.0, "Mixed / Neutral"),
-    ]
-    for kind, sx, sy, lbl in legend_syms:
-        draw_oxygen_circle(ax, sx, sy - 2.3, radius=4.0, kind=kind)
-        ax.text(
-            sx + 7.5,
-            sy,
-            lbl,
-            fontsize=6.6,
-            fontfamily="DejaVu Sans",
-            color=INK_DARK,
-            va="baseline",
-            ha="left",
-        )
-    ax.text(
-        rx + 172.5,
-        81.5,
-        f"({n_half} regions)",
-        fontsize=6.6,
-        fontfamily="DejaVu Sans",
-        color=INK_MID,
-        va="baseline",
-        ha="left",
+    legend = (
+        ("white", 21, "Facultative ↑ / anaerobe ↓"),
+        ("black", 206, "Anaerobe ↑ / facultative ↓"),
+        ("half", 401, "Mixed or neutral"),
     )
+    for kind, symbol_x, label in legend:
+        count = sum(res.oxygen_symbol == kind for res in summaries)
+        draw_oxygen_circle(ax, symbol_x, 74, radius=3.8, kind=kind)
+        ax.text(symbol_x + 8, 74, f"{label} ({count})", va="center", fontsize=7, color=INK_DARK)
 
     y_hdr = 104.0
     x_reg = 216.0
-    x_sym = 478.0
+    x_system = 375.0
+    x_sym = 505.0
     ax.text(
         x_reg,
         y_hdr,
-        "Anatomical region (pairs · studies)",
+        "Anatomical region",
         fontsize=8.0,
         fontweight="bold",
         fontfamily="DejaVu Sans",
@@ -765,6 +862,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         va="baseline",
         ha="left",
     )
+    ax.text(x_system, y_hdr, "Body system", fontsize=8.0, fontweight="bold", color=INK_DARK)
     ax.text(
         x_sym,
         y_hdr,
@@ -776,7 +874,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         va="baseline",
         ha="center",
     )
-    ax.plot([212, 524], [y_hdr + 4.5, y_hdr + 4.5], color="#94A3B8", lw=0.9)
+    ax.plot([212, 524], [y_hdr + 4.5, y_hdr + 4.5], color="#999999", lw=0.9)
 
     y_start = 113.0
     row_h = 26.8
@@ -827,7 +925,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
             48,
             boxstyle="round,pad=0,rounding_size=4.5",
             facecolor="#F9F9F7",
-            edgecolor="#94A3B8",
+            edgecolor="#999999",
             lw=1.0,
             ls="--",
             zorder=2,
@@ -837,7 +935,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         43,
         503,
         "Systemic /\nmulti-site",
-        fontsize=6.4,
+        fontsize=6.6,
         color=INK_MID,
         ha="center",
         va="center",
@@ -883,11 +981,11 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
                     (212, y_top), 312, row_h, facecolor=ROW_ALT, edgecolor="none", zorder=0
                 )
             )
-        ax.plot([212, 524], [y_top + row_h, y_top + row_h], color="#ECEEF2", lw=0.5, zorder=1)
+        ax.plot([212, 524], [y_top + row_h, y_top + row_h], color="#E4E4E4", lw=0.6, zorder=1)
 
         col = SYSTEM_COLORS[res.system]
         rad = 4.4 + 8.8 * ((res.profiles / max_prof) ** 0.42)
-        ax.plot([ax_x, x_elbow, x_row_left], [ax_y, ry, ry], color="#7A8699", lw=0.85, zorder=4)
+        ax.plot([ax_x, x_elbow, x_row_left], [ax_y, ry, ry], color="#777777", lw=0.85, zorder=4)
         ax.add_patch(
             mpatches.Circle(
                 (ax_x, ax_y), radius=rad, facecolor=col, edgecolor="#FFFFFF", lw=1.0, zorder=6
@@ -908,67 +1006,55 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         ax.text(
             x_reg,
             ry + 8.6,
-            f"{res.comparisons} pairs ({res.profiles} prof) · {res.studies} studies",
+            f"{res.comparisons} pairs · {res.profiles:,} profiles · {res.studies} studies",
             fontsize=6.6,
             fontfamily="DejaVu Sans",
-            color=INK_LIGHT,
+            color=INK_MID,
             va="baseline",
             ha="left",
         )
+        ax.text(x_system, ry, res.system, fontsize=6.7, va="center", color=INK_DARK)
         draw_oxygen_circle(ax, x_sym, ry, radius=6.4, kind=res.oxygen_symbol)
 
     y_bot = y_start + len(summaries) * row_h
-    ax.plot([212, 524], [y_bot + 4, y_bot + 4], color="#475569", lw=1.0)
+    ax.plot([212, 524], [y_bot + 4, y_bot + 4], color="#555555", lw=1.0)
     ax.text(
-        x_reg,
-        y_bot + 16,
-        "Total corpus: 935 pairs (1,870 profiles) · 548* studies · 211* diseases",
-        fontsize=7.3,
-        fontweight="bold",
-        fontfamily="DejaVu Sans",
-        color=INK_DARK,
-        va="baseline",
-        ha="left",
+        16,
+        535,
+        "Bubble sizes use a compressed profile-count scale. Rows give exact counts.",
+        fontsize=6.8,
+        color=INK_MID,
     )
     ax.text(
         16,
-        543,
-        "*Unique corpus-wide totals. Bubble area scales with regional profile count; "
-        "colors denote body system (matching intro figure).",
-        fontsize=6.3,
-        fontfamily="DejaVu Sans",
-        color=INK_LIGHT,
-        va="baseline",
-        ha="left",
-    )
-    ax.text(
-        16,
-        553,
-        "Oxygen symbol: ○ mean Δz_fac ≥ +0.10 & Δz_ana ≤ -0.10; "
-        "● mean Δz_ana ≥ +0.10 & Δz_fac < 0; ◐ mixed/neutral. "
-        "Full 3-arm trait calls in Table S-4.",
-        fontsize=6.3,
-        fontfamily="DejaVu Sans",
-        color=INK_LIGHT,
-        va="baseline",
-        ha="left",
+        547,
+        "Open: facultative Δz ≥ 0.10 and anaerobe Δz ≤ -0.10. "
+        "Filled: anaerobe Δz ≥ 0.10 and facultative Δz < 0. Half-filled: other shifts.",
+        fontsize=6.8,
+        color=INK_MID,
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)
     png_path = out_dir / "anatomy_15site_main_figure.png"
     pdf_path = out_dir / "anatomy_15site_main_figure.pdf"
-    fig.savefig(png_path, dpi=220, facecolor="#FFFFFF")
-    fig.savefig(pdf_path, facecolor="#FFFFFF")
+    fig.savefig(png_path, dpi=320, facecolor="#FFFFFF")
+    fig.savefig(
+        pdf_path, dpi=320, facecolor="#FFFFFF", metadata={"CreationDate": None, "ModDate": None}
+    )
     plt.close(fig)
     _save_optimized_png(png_path)
 
 
 def render_cooccurrence_heatmap(
-    summaries: list[RegionSummary], out_dir: Path
+    summaries: list[RegionSummary],
+    out_dir: Path,
+    *,
+    cohort_totals: tuple[int, int, int] | None = None,
 ) -> tuple[list[str], np.ndarray]:
-    """Render Top-2 directional trait co-occurrence heatmap and export matrix TSV."""
+    """Render the Top-2 regional co-occurrence matrix at journal double-column width."""
     import matplotlib.patches as mpatches
     import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap
 
     traits_ord, cooc_ord = build_cooccurrence_matrix(summaries)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -979,133 +1065,104 @@ def render_cooccurrence_heatmap(
     )
 
     k = len(traits_ord)
-    fig = plt.figure(figsize=(12.2, 10.6), dpi=220, facecolor="#FFFFFF")
-    ax_hm = fig.add_axes((0.21, 0.21, 0.57, 0.65))
-    ax_bar = fig.add_axes((0.795, 0.21, 0.145, 0.65), sharey=ax_hm)
-    ax_cb = fig.add_axes((0.21, 0.055, 0.28, 0.018))
-
-    cmap = plt.get_cmap("YlGnBu").copy()
-    cmap.set_under("#FFFFFF")
-    vmax = int(cooc_ord.max()) if k > 0 else 1
-    im = ax_hm.imshow(
-        cooc_ord, cmap=cmap, vmin=0.5, vmax=vmax, aspect="equal", interpolation="nearest"
+    width, height = 7.2, 6.22
+    bottom, side = 0.62, 4.63
+    fig = plt.figure(figsize=(width, height), facecolor="white")
+    ax_hm = fig.add_axes((1.77 / width, bottom / height, side / width, side / height))
+    ax_bar = fig.add_axes(
+        (6.54 / width, bottom / height, 0.50 / width, side / height), sharey=ax_hm
+    )
+    fig.text(
+        0.025,
+        0.965,
+        "Regional co-occurrence of directional trait calls",
+        fontsize=10,
+        fontweight="bold",
+        color=INK_DARK,
+    )
+    fig.text(
+        0.025,
+        0.93,
+        f"{len(summaries)} anatomical regions · {_cohort_caption(summaries, cohort_totals)}",
+        fontsize=7.0,
+        color=INK_DARK,
+    )
+    fig.text(
+        0.025,
+        0.897,
+        "Cells count regions sharing a pair of Top-2 calls. "
+        "Bars count regions per trait. Blank cells indicate zero.",
+        fontsize=6.9,
+        color=INK_DARK,
     )
 
-    ax_hm.set_xticks(np.arange(-0.5, k, 1), minor=True)
-    ax_hm.set_yticks(np.arange(-0.5, k, 1), minor=True)
-    ax_hm.grid(which="minor", color="#E2E8F0", linestyle="-", linewidth=0.7)
-    ax_hm.tick_params(which="minor", bottom=False, left=False)
-
+    vmax = int(cooc_ord.max()) if k else 1
+    cmap = LinearSegmentedColormap.from_list("regional_counts", ["#EDF4F6", "#81ABBC"])
+    cmap.set_under("white")
+    ax_hm.imshow(cooc_ord, cmap=cmap, vmin=0.5, vmax=vmax, aspect="equal", interpolation="nearest")
     for i in range(k):
+        ax_hm.add_patch(
+            mpatches.Rectangle(
+                (i - 0.47, i - 0.47), 0.94, 0.94, facecolor="none", edgecolor="#555555", lw=0.6
+            )
+        )
         for j in range(k):
-            val = int(cooc_ord[i, j])
-            if i == j:
-                ax_hm.add_patch(
-                    mpatches.Rectangle(
-                        (j - 0.48, i - 0.48),
-                        0.96,
-                        0.96,
-                        facecolor="none",
-                        edgecolor="#334155",
-                        lw=1.1,
-                        zorder=4,
-                    )
-                )
-            if val > 0:
-                txt_col = "#FFFFFF" if val >= 3 else "#1E293B"
+            count = int(cooc_ord[i, j])
+            if count:
                 ax_hm.text(
                     j,
                     i,
-                    str(val),
+                    str(count),
                     ha="center",
                     va="center",
-                    fontsize=7.6 if i != j else 8.0,
-                    fontweight="bold" if (i == j or val >= 2) else "normal",
-                    color=txt_col,
-                    zorder=5,
+                    fontsize=6.7,
+                    color=INK_DARK,
+                    fontweight="bold" if i == j else "normal",
                 )
 
-    ax_hm.set_xticks(range(k))
-    ax_hm.set_yticks(range(k))
-    ax_hm.set_xticklabels(traits_ord, rotation=48, ha="right", fontsize=8.0, fontweight="bold")
-    ax_hm.set_yticklabels(traits_ord, fontsize=8.0, fontweight="bold")
-    for lbl in ax_hm.get_xticklabels():
-        lbl.set_color(RED_INC if lbl.get_text().startswith("↑") else BLUE_DEC)
-    for lbl in ax_hm.get_yticklabels():
-        lbl.set_color(RED_INC if lbl.get_text().startswith("↑") else BLUE_DEC)
-
+    colors = ["#933A19" if trait.startswith("↑") else "#164C7A" for trait in traits_ord]
+    ax_hm.set_yticks(
+        range(k), [f"{i + 1}  {trait}" for i, trait in enumerate(traits_ord)], fontsize=6.8
+    )
+    ax_hm.set_xticks(range(k), [str(i + 1) for i in range(k)], fontsize=6.7)
+    ax_hm.tick_params(axis="both", length=0, pad=2)
+    for label, color in zip(ax_hm.get_yticklabels(), colors, strict=True):
+        label.set_color(color)
     for spine in ax_hm.spines.values():
-        spine.set_edgecolor("#94A3B8")
-        spine.set_linewidth(0.9)
+        spine.set_edgecolor("#869399")
+        spine.set_linewidth(0.6)
+    ax_hm.set_xlabel(
+        "Column numbers follow the trait order on the left.",
+        fontsize=6.9,
+        color=INK_DARK,
+        labelpad=5,
+    )
 
-    diag_counts = np.diag(cooc_ord)
-    bar_cols = [RED_INC if t.startswith("↑") else BLUE_DEC for t in traits_ord]
-    ax_bar.barh(range(k), diag_counts, height=0.68, color=bar_cols, alpha=0.85, edgecolor="none")
-    for i, cval in enumerate(diag_counts):
+    counts = np.diag(cooc_ord)
+    ax_bar.barh(range(k), counts, height=0.48, color=colors)
+    for i, count in enumerate(counts):
         ax_bar.text(
-            float(cval) + 0.15,
+            float(count) + 0.18,
             i,
-            f"{int(cval)}",
+            str(int(count)),
             va="center",
             ha="left",
-            fontsize=7.6,
-            fontweight="bold",
-            color=bar_cols[i],
+            fontsize=6.6,
+            color=INK_DARK,
         )
-    ax_bar.set_xlim(0, vmax + 1.4)
-    ax_bar.set_xticks([0, 2, 4, 6])
-    ax_bar.tick_params(axis="y", left=False, labelleft=False)
-    ax_bar.tick_params(axis="x", labelsize=7.5, colors=INK_MID)
-    ax_bar.set_xlabel("Regions (of 15)", fontsize=8.0, fontweight="bold", color=INK_DARK)
-    ax_bar.spines["top"].set_visible(False)
-    ax_bar.spines["right"].set_visible(False)
-    ax_bar.spines["left"].set_color("#94A3B8")
-    ax_bar.spines["bottom"].set_color("#94A3B8")
-    ax_bar.grid(axis="x", color="#E2E8F0", lw=0.6, zorder=0)
-    ax_bar.set_axisbelow(True)
-
-    cb = fig.colorbar(im, cax=ax_cb, orientation="horizontal", ticks=range(1, vmax + 1))
-    cb.set_label(
-        "Number of anatomical regions sharing both traits (diagonal = single-trait region count)",
-        fontsize=7.6,
-        color=INK_DARK,
-    )
-    cb.ax.tick_params(labelsize=7.5, colors=INK_MID)
-    cb.outline.set_edgecolor("#94A3B8")
-
-    fig.text(
-        0.04,
-        0.955,
-        "Cross-Anatomy Co-Occurrence of Top Increased and Decreased Microbial Traits",
-        fontsize=14.2,
-        fontweight="bold",
-        fontfamily="DejaVu Sans",
-        color=INK_DARK,
-    )
-    fig.text(
-        0.04,
-        0.922,
-        "Counts across all 15 anatomical regions (548 case-control studies, "
-        "935 paired comparisons) using up to 2 ↑ increased (red) & 2 ↓ decreased (blue) traits",
-        fontsize=8.2,
-        fontfamily="DejaVu Sans",
-        color=INK_MID,
-    )
-    fig.text(
-        0.04,
-        0.896,
-        "Off-diagonal cells count regions where two directional traits co-occur in the same "
-        "region's Top-2 set; outlined diagonal cells show total regions per trait "
-        "(Jaccard-clustered).",
-        fontsize=7.5,
-        fontfamily="DejaVu Sans",
-        color=INK_LIGHT,
-    )
+    ax_bar.set_xlim(0, vmax + 1.35)
+    ax_bar.set_xticks([])
+    ax_bar.tick_params(axis="y", length=0, labelleft=False)
+    ax_bar.set_title("Regions", fontsize=6.9, fontweight="bold", pad=3)
+    for spine in ax_bar.spines.values():
+        spine.set_visible(False)
 
     png_path = out_dir / "anatomy_15site_trait_cooccurrence_heatmap.png"
     pdf_path = out_dir / "anatomy_15site_trait_cooccurrence_heatmap.pdf"
-    fig.savefig(png_path, dpi=220, facecolor="#FFFFFF")
-    fig.savefig(pdf_path, facecolor="#FFFFFF")
+    fig.savefig(png_path, dpi=320, facecolor="white")
+    fig.savefig(
+        pdf_path, dpi=320, facecolor="white", metadata={"CreationDate": None, "ModDate": None}
+    )
     plt.close(fig)
     _save_optimized_png(png_path)
     return traits_ord, cooc_ord
@@ -1143,7 +1200,7 @@ def export_supp_table_tsv(summaries: list[RegionSummary], out_dir: Path) -> Path
                         "arm_c_n_scored": call.n_scored,
                         "arm_b_ora_inc": call.ora_inc,
                         "arm_b_ora_dec": call.ora_dec,
-                        "concordance": "★ (3/3)" if call.concordant_3arm else "2/3 (A+C)",
+                        "concordance": call.concordance_label,
                     }
                 )
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1165,15 +1222,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ora-profiles", type=Path, default=None)
     parser.add_argument("--taxa-matrix", type=Path, default=None)
+    parser.add_argument(
+        "--exclude-within-patient",
+        action="store_true",
+        help="Exclude the within-patient comparison and write under without-within-patient/.",
+    )
     args = parser.parse_args(argv)
     summaries = compute_15site_summaries(
         args.repo_root,
         ora_profiles_path=args.ora_profiles,
         taxa_matrix_path=args.taxa_matrix,
+        exclude_within_patient=args.exclude_within_patient,
     )
-    render_main_oxygen_figure(summaries, args.output_dir)
-    render_cooccurrence_heatmap(summaries, args.output_dir)
-    export_supp_table_tsv(summaries, args.output_dir)
+    out_dir = (
+        args.output_dir / "without-within-patient"
+        if args.exclude_within_patient
+        else args.output_dir
+    )
+    totals = COHORT_TOTALS[args.exclude_within_patient]
+    render_main_oxygen_figure(summaries, out_dir, cohort_totals=totals)
+    render_cooccurrence_heatmap(summaries, out_dir, cohort_totals=totals)
+    export_supp_table_tsv(summaries, out_dir)
     return 0
 
 
