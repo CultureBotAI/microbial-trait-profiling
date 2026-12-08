@@ -1118,13 +1118,10 @@ def render_cooccurrence_heatmap(
     )
 
     k = len(traits_ord)
-    width, height = 7.2, 6.22
+    width, height = 6.65, 6.22
     bottom, side = 0.62, 4.63
     fig = plt.figure(figsize=(width, height), facecolor="white")
-    ax_hm = fig.add_axes((1.77 / width, bottom / height, side / width, side / height))
-    ax_bar = fig.add_axes(
-        (6.54 / width, bottom / height, 0.50 / width, side / height), sharey=ax_hm
-    )
+    ax_hm = fig.add_axes((1.82 / width, bottom / height, side / width, side / height))
     fig.text(
         0.025,
         0.965,
@@ -1143,8 +1140,8 @@ def render_cooccurrence_heatmap(
     fig.text(
         0.025,
         0.897,
-        "Cells count regions sharing a pair of Top-2 calls. "
-        "Bars count regions per trait. Blank cells indicate zero.",
+        "Cells count regions sharing a pair of Top-2 calls "
+        "(outlined diagonal = regions per trait). Blank cells indicate zero.",
         fontsize=6.9,
         color=INK_DARK,
     )
@@ -1190,25 +1187,6 @@ def render_cooccurrence_heatmap(
         color=INK_DARK,
         labelpad=5,
     )
-
-    counts = np.diag(cooc_ord)
-    ax_bar.barh(range(k), counts, height=0.48, color=colors)
-    for i, count in enumerate(counts):
-        ax_bar.text(
-            float(count) + 0.18,
-            i,
-            str(int(count)),
-            va="center",
-            ha="left",
-            fontsize=6.6,
-            color=INK_DARK,
-        )
-    ax_bar.set_xlim(0, vmax + 1.35)
-    ax_bar.set_xticks([])
-    ax_bar.tick_params(axis="y", length=0, labelleft=False)
-    ax_bar.set_title("Regions", fontsize=6.9, fontweight="bold", pad=3)
-    for spine in ax_bar.spines.values():
-        spine.set_visible(False)
 
     png_path = out_dir / "anatomy_15site_trait_cooccurrence_heatmap.png"
     pdf_path = out_dir / "anatomy_15site_trait_cooccurrence_heatmap.pdf"

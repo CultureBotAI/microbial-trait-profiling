@@ -10,7 +10,7 @@ Across 15 anatomical regions, we recorded the two leading increased and two lead
 
 For the primary analysis we evaluated the distinct horizontal cuts of the tree between two and twelve clusters. A cut qualified when each cluster had at least two members and none contained both directions of the same trait. Six cuts qualified (3, 4, 5, 6, 8 and 9 clusters). We selected the cut with the highest mean Jaccard silhouette, using the within/between similarity ratio to break ties. This selected nine clusters (mean silhouette 0.3021, within/between similarity ratio 10.21). The corrected tree has no horizontal cut yielding seven clusters. [Cut metrics](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/cluster_validation_metrics.tsv)
 
-The fixed-membership sensitivity uses the eight groups specified in the earlier curation. All 25 directional traits are present after the site corrections. We kept the members and signs of each historical group and calculated its metrics from the corrected matrix. Its mean silhouette was 0.2489. The sensitivity figure shows the traits in their historical order. Several groups span separate branches of the corrected tree. Cluster numbers apply within each partition. [Fixed groups](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_definitions.tsv) · [Sensitivity metrics](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_validation_metrics.tsv)
+The fixed-membership sensitivity uses the eight manually curated diagonal groups (`C1–C8`) specified in PR `#2705` to address partially overlapping co-occurrence structure that a single horizontal dendrogram cut cannot resolve. Because broad directional traits (e.g., `↑ Facultative (aer./anaer.)`, `↓ Mod. halophilic`, `↑ Coccus shaped`, `↑ Anaerobic`) co-occur across multiple anatomical regions and bridge adjacent blocks off the diagonal, any horizontal tree cut enforces strictly disjoint subtrees. Manual curation therefore refined the original seven-cluster ordering by grouping `↑ Anaerobic` with the obligate-anaerobe block (`C2` vs. `C3`) and splitting the `C5–C7` region—separating the five-trait `C5` block into `C5` (`↑ Aerobic`, `↓ Arsenate reduction`, `↓ Obligately anaerobic`) and `C6` (`↑ Coccus shaped`, `↑ High temp. optimum`), while retaining `C7` (`↓ Cellulose catabolism`, `↑ Arsenate reduction`, `↓ Xylan catabolism`) and `C8` (`↓ Aerobic`, `↓ Lignin catabolism`, `↑ Facultative (aer./anaer.)`, `↓ Thiosulfate oxid.`). All 25 directional traits are present after the site corrections; we kept the members and signs of each curated group and calculated its metrics from the corrected matrix (`mean silhouette = 0.2489`, `0` contradictions, `0` singletons). The sensitivity figure shows the traits in their curated `C1–C8` order (several groups span separate branches of the corrected tree), and cluster numbers apply within each partition. [Fixed groups](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_definitions.tsv) · [Sensitivity metrics](../trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/curated-k-8/cluster_validation_metrics.tsv)
 
 ### Cohort and study scores
 
@@ -41,6 +41,19 @@ Binary Arm A activation and Arm B alignment use nominal Fisher tests. The one-si
 | C7 | ↓ Thiosulfate oxidation, ↑ Facultative (aerobic/anaerobic), ↓ Lignin catabolism |
 | C8 | ↑ High temperature optimum, ↓ Cellulose catabolism |
 | C9 | ↓ Moderately halophilic, ↑ Coccus shaped, ↓ Aerobic |
+
+### Manually curated eight-cluster sensitivity (`curated-k-8`)
+
+| Curated cluster | Directional traits |
+| --- | --- |
+| C1 | ↓ Coccus shaped, ↑ Acetogenesis, ↑ Cellulose catabolism |
+| C2 | ↑ Sphere shaped, ↓ Acetogenesis, ↑ Obligately anaerobic, ↓ High temperature optimum, ↑ Anaerobic |
+| C3 | ↓ Facultative (aerobic/anaerobic), ↑ Lignin catabolism, ↓ Moderately halophilic |
+| C4 | ↑ Thiosulfate oxidation, ↓ Sphere shaped |
+| C5 | ↑ Aerobic, ↓ Arsenate reduction, ↓ Obligately anaerobic |
+| C6 | ↑ Coccus shaped, ↑ High temperature optimum |
+| C7 | ↓ Cellulose catabolism, ↑ Arsenate reduction, ↓ Xylan catabolism |
+| C8 | ↓ Aerobic, ↓ Lignin catabolism, ↑ Facultative (aerobic/anaerobic), ↓ Thiosulfate oxidation |
 
 ### Anatomical and clinical associations
 
