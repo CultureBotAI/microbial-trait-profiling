@@ -21,8 +21,9 @@ import pandas as pd
 
 from mtp.paths import REPO_ROOT
 
-ALIASES_PATH = REPO_ROOT / "methods" / "condition_aliases.tsv"
-AUDIT_PATH = REPO_ROOT / "methods" / "hiv_contrast_audit.tsv"
+METHODS_DIR = REPO_ROOT / "methods"
+ALIASES_PATH = METHODS_DIR / "condition_aliases.tsv"
+AUDIT_PATH = METHODS_DIR / "hiv_contrast_audit.tsv"
 
 HIV_VS_CONTROL = "hiv_vs_control"
 WITHIN_HIV = "within_hiv"
@@ -108,6 +109,8 @@ def with_contrast_scope(
     frame: pd.DataFrame,
     aliases: dict[str, str] | None = None,
     audit: pd.DataFrame | None = None,
+    *,
+    methods_dir: Path = METHODS_DIR,
 ) -> pd.DataFrame:
     """A copy with the columns ``harmonized_condition`` and ``contrast_scope``.
 
@@ -116,17 +119,18 @@ def with_contrast_scope(
     cover, or whose recorded condition (or group names, when the frame has them) differs
     from what the audit read: the scope would describe another comparison.
     """
-    aliases = read_aliases() if aliases is None else aliases
-    audit = read_audit() if audit is None else audit
+    audit_path = methods_dir / AUDIT_PATH.name
+    aliases = read_aliases(methods_dir / ALIASES_PATH.name) if aliases is None else aliases
+    audit = read_audit(audit_path) if audit is None else audit
     result = frame.copy()
     aliased = frame["condition"].isin(aliases)
     rows = frame[aliased]
     missing = sorted(set(rows["experiment_id"]).difference(audit.index))
     if missing:
         msg = (
-            f"{AUDIT_PATH.name} does not cover {len(missing)} experiments: {missing[:5]}. Read "
+            f"{audit_path.name} does not cover {len(missing)} experiments: {missing[:5]}. Read "
             "what each compares and add its row, with the recorded names, a scope "
-            f"({', '.join(SCOPES)}) and the reason, to {AUDIT_PATH}; "
+            f"({', '.join(SCOPES)}) and the reason, to {audit_path}; "
             "methods/condition_harmonization.md gives the rules"
         )
         raise ValueError(msg)
@@ -136,8 +140,8 @@ def with_contrast_scope(
         if changed.any():
             ids = sorted(set(rows.loc[changed, "experiment_id"]))
             msg = (
-                f"{column} differs from {AUDIT_PATH.name} in {len(ids)} experiments: {ids[:5]}. "
-                f"Read them again and update their rows in {AUDIT_PATH}"
+                f"{column} differs from {audit_path.name} in {len(ids)} experiments: {ids[:5]}. "
+                f"Read them again and update their rows in {audit_path}"
             )
             raise ValueError(msg)
     result[HARMONIZED_CONDITION] = frame["condition"].replace(aliases)
@@ -175,7 +179,11 @@ def _direct_signature_rows(rows: pd.DataFrame, audit: pd.DataFrame) -> pd.Series
 
 
 def condition_strata(
-    frame: pd.DataFrame, *, all_contrasts: bool = False, unit: StratumUnit = "auto"
+    frame: pd.DataFrame,
+    *,
+    all_contrasts: bool = False,
+    unit: StratumUnit = "auto",
+    methods_dir: Path = METHODS_DIR,
 ) -> pd.DataFrame:
     """The rows that belong to a condition stratum, with ``condition`` harmonized.
 
@@ -189,8 +197,8 @@ def condition_strata(
     if unit not in ("auto", "paired", "experiment"):
         msg = f"Unknown unit for condition strata: {unit!r}"
         raise ValueError(msg)
-    audit = read_audit()
-    scoped = with_contrast_scope(frame, audit=audit)
+    audit = read_audit(methods_dir / AUDIT_PATH.name)
+    scoped = with_contrast_scope(frame, audit=audit, methods_dir=methods_dir)
     if not all_contrasts:
         keep = scoped[CONTRAST_SCOPE].isin(("", HIV_VS_CONTROL))
         mixed = scoped[CONTRAST_SCOPE] == MIXED_SUPPORT
@@ -212,9 +220,14 @@ def group_strata(
     *,
     hiv_vs_control_only: bool = GROUPS_HIV_VS_CONTROL_ONLY,
     unit: StratumUnit = "auto",
+    methods_dir: Path = METHODS_DIR,
 ) -> pd.DataFrame:
     """The rows that condition groups such as "Infectious disease" summarize."""
-    return condition_strata(frame, unit=unit) if hiv_vs_control_only else frame
+    return (
+        condition_strata(frame, unit=unit, methods_dir=methods_dir)
+        if hiv_vs_control_only
+        else frame
+    )
 
 
 def condition_taxon_profiles(
