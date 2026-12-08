@@ -757,8 +757,8 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
     ax.text(
         x_reg,
         y_hdr,
-        "Anatomical region (pairs · studies)",
-        fontsize=8.0,
+        "Anatomical region",
+        fontsize=8.2,
         fontweight="bold",
         fontfamily="DejaVu Sans",
         color=INK_DARK,
@@ -769,7 +769,7 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         x_sym,
         y_hdr,
         "Oxygen axis",
-        fontsize=8.0,
+        fontsize=8.2,
         fontweight="bold",
         fontfamily="DejaVu Sans",
         color=INK_DARK,
@@ -805,15 +805,15 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         ax.add_patch(patch)
 
     body_parts = [
-        ("ELLIPSE", cx - 23, 108, 46, 54),
-        ("ROUND", cx - 9, 158, 18, 20),
+        ("ELLIPSE", cx - 24, 108, 48, 56),
+        ("ROUND", cx - 9, 160, 18, 18),
         ("TERM", cx - 56, 174, 112, 28),
         ("ROUND", cx - 38, 178, 76, 98),
-        ("ROUND", cx - 35, 264, 70, 110),
+        ("ROUND", cx - 36, 264, 72, 114),
         ("TERM", cx - 58, 181, 18, 166),
         ("TERM", cx + 40, 181, 18, 166),
-        ("TERM", cx - 31, 360, 26, 158),
-        ("TERM", cx + 5, 360, 26, 158),
+        ("TERM", cx - 31, 366, 26, 152),
+        ("TERM", cx + 5, 366, 26, 152),
     ]
     for stype, x, y, w, h in body_parts:
         add_sil_part(stype, x, y, w, h, pad=1.5, color=SIL_EDGE, z=2)
@@ -845,26 +845,35 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         zorder=4,
     )
 
+    # Anatomically positioned anchors in exact REGION_ORDER (0..14):
+    # Head/face (0..4), chest/arm/abdomen (5..10), pelvis (11..13), systemic box (14).
     anchors = [
-        (cx + 21, 120),
-        (cx - 10, 124),
-        (cx - 1, 136),
-        (cx + 10, 149),
-        (cx - 17, 161),
-        (cx + 17, 218),
-        (cx - 19, 230),
-        (cx + 18, 262),
-        (cx + 49, 296),
-        (cx - 1, 306),
-        (cx + 1, 352),
-        (cx + 17, 384),
-        (cx - 16, 408),
-        (cx + 4, 438),
-        (43, 481),
+        (cx + 14, 134),  # Saliva (right parotid / cheek)
+        (cx - 11, 123),  # Ocular surface & conjunctiva (eye)
+        (cx - 3, 137),  # Upper airway, nasal & pharynx (nasal cavity)
+        (cx + 8, 151),  # Oral mucosa & tongue (oral cavity)
+        (cx - 11, 152),  # Dental plaque & gingiva (jaw / gingiva)
+        (cx + 15, 208),  # Lower airway, bronchus & lung (right lung)
+        (cx - 17, 224),  # Breast & human milk (left chest / breast)
+        (cx + 8, 250),  # Stomach & esophagus (epigastrium)
+        (cx + 49, 278),  # Skin (forearm)
+        (cx - 12, 286),  # Intestinal & colorectal mucosa (mid-abdomen)
+        (cx + 2, 318),  # Feces (stool) (lower abdomen / bowel)
+        (cx + 16, 348),  # Uterine cervix & uterus (right pelvis)
+        (cx - 15, 351),  # Urinary tract (left pelvis / bladder)
+        (cx + 0, 366),  # Vagina & reproductive tract (lower central pelvis)
+        (43, 481),  # Blood, neonatal & multi-site (systemic box)
     ]
     max_prof = max(s.profiles for s in summaries)
+    max_dis = max(s.diseases for s in summaries)
     x_elbow = 194.0
     x_row_left = 210.0
+
+    def bubble_radius(n_profiles: int) -> float:
+        return float(3.8 + 8.6 * ((n_profiles / max_prof) ** 0.45))
+
+    def border_width(n_diseases: int) -> float:
+        return float(0.65 + 3.85 * ((n_diseases / max_dis) ** 0.5))
 
     for idx, (res, (ax_x, ax_y), ry) in enumerate(
         zip(summaries, anchors, row_centers, strict=True)
@@ -886,56 +895,105 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
         ax.plot([212, 524], [y_top + row_h, y_top + row_h], color="#ECEEF2", lw=0.5, zorder=1)
 
         col = SYSTEM_COLORS[res.system]
-        rad = 4.4 + 8.8 * ((res.profiles / max_prof) ** 0.42)
+        rad = bubble_radius(res.profiles)
+        edge_lw = border_width(res.diseases)
         ax.plot([ax_x, x_elbow, x_row_left], [ax_y, ry, ry], color="#7A8699", lw=0.85, zorder=4)
         ax.add_patch(
             mpatches.Circle(
-                (ax_x, ax_y), radius=rad, facecolor=col, edgecolor="#FFFFFF", lw=1.0, zorder=6
+                (ax_x, ax_y),
+                radius=rad,
+                facecolor=col,
+                edgecolor="#1E242B",
+                lw=edge_lw,
+                zorder=6,
             )
         )
 
         ax.text(
             x_reg,
-            ry - 1.5,
+            ry + 3.0,
             res.region,
-            fontsize=8.1,
+            fontsize=8.3,
             fontweight="bold" if is_feces else "normal",
             fontfamily="DejaVu Sans",
             color=INK_DARK,
             va="baseline",
             ha="left",
         )
-        ax.text(
-            x_reg,
-            ry + 8.6,
-            f"{res.comparisons} pairs ({res.profiles} prof) · {res.studies} studies",
-            fontsize=6.6,
-            fontfamily="DejaVu Sans",
-            color=INK_LIGHT,
-            va="baseline",
-            ha="left",
-        )
         draw_oxygen_circle(ax, x_sym, ry, radius=6.4, kind=res.oxygen_symbol)
 
+    # Compact encoding key below the right-hand table (circle size = profiles; border = diseases)
     y_bot = y_start + len(summaries) * row_h
     ax.plot([212, 524], [y_bot + 4, y_bot + 4], color="#475569", lw=1.0)
+    y_key = y_bot + 19.0
     ax.text(
-        x_reg,
-        y_bot + 16,
-        "Total corpus: 935 pairs (1,870 profiles) · 548* studies · 211* diseases",
-        fontsize=7.3,
+        212,
+        y_key + 2.5,
+        "Size = # profiles:",
+        fontsize=6.5,
         fontweight="bold",
         fontfamily="DejaVu Sans",
         color=INK_DARK,
         va="baseline",
         ha="left",
     )
+    for px, n_p, lbl in [(284.0, 12, "12"), (308.0, 136, "136"), (338.0, 1190, "1,190")]:
+        r_ex = bubble_radius(n_p) * 0.62
+        ax.add_patch(
+            mpatches.Circle(
+                (px, y_key), radius=r_ex, facecolor="#CBD5E1", edgecolor="#1E242B", lw=0.9, zorder=5
+            )
+        )
+        ax.text(
+            px + r_ex + 2.8,
+            y_key + 2.3,
+            lbl,
+            fontsize=6.2,
+            fontfamily="DejaVu Sans",
+            color=INK_MID,
+            va="baseline",
+            ha="left",
+        )
+
+    ax.text(
+        378,
+        y_key + 2.5,
+        "Border = # diseases:",
+        fontsize=6.5,
+        fontweight="bold",
+        fontfamily="DejaVu Sans",
+        color=INK_DARK,
+        va="baseline",
+        ha="left",
+    )
+    for bx, n_d, lbl in [(458.0, 4, "4"), (478.0, 39, "39"), (502.0, 138, "138")]:
+        ax.add_patch(
+            mpatches.Circle(
+                (bx, y_key),
+                radius=4.2,
+                facecolor="#E2E8F0",
+                edgecolor="#1E242B",
+                lw=border_width(n_d) * 0.72,
+                zorder=5,
+            )
+        )
+        ax.text(
+            bx + 6.2,
+            y_key + 2.3,
+            lbl,
+            fontsize=6.2,
+            fontfamily="DejaVu Sans",
+            color=INK_MID,
+            va="baseline",
+            ha="left",
+        )
+
     ax.text(
         16,
-        543,
-        "*Unique corpus-wide totals. Bubble area scales with regional profile count; "
-        "colors denote body system (matching intro figure).",
-        fontsize=6.3,
+        546,
+        "Corpus: 935 paired comparisons (1,870 profiles) · 548* studies · 211* diseases "
+        "(*unique corpus-wide totals). Fill color = body system.",
+        fontsize=6.2,
         fontfamily="DejaVu Sans",
         color=INK_LIGHT,
         va="baseline",
@@ -943,11 +1001,11 @@ def render_main_oxygen_figure(summaries: list[RegionSummary], out_dir: Path) -> 
     )
     ax.text(
         16,
-        553,
+        555,
         "Oxygen symbol: ○ mean Δz_fac ≥ +0.10 & Δz_ana ≤ -0.10; "
         "● mean Δz_ana ≥ +0.10 & Δz_fac < 0; ◐ mixed/neutral. "
         "Full 3-arm trait calls in Table S-4.",
-        fontsize=6.3,
+        fontsize=6.2,
         fontfamily="DejaVu Sans",
         color=INK_LIGHT,
         va="baseline",
