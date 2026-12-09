@@ -21,8 +21,13 @@ for condition and body site. `load_profiles` keeps experiments carrying both an
 increased and a decreased profile and removes MediaDive growth-medium columns before
 any total is computed. Experiments with a zero retained-annotation total on a side are
 removed whole (`drop_zero_total_pairs`), as are experiments with no condition or body
-site. The two classes are METPO:1000698 (gram positive) and METPO:1000699 (gram
-negative), each a single-term group in `GRAM_GUILDS`.
+site. Condition aliases (`condition_aliases.tsv`) are harmonized, and HIV-labeled
+records are restricted to source-supported direct HIV-versus-control experiments with
+qualifying signatures in both directions (`hiv_contrast_audit.tsv`;
+[HIV contrast definitions](condition_harmonization.md)), while every other condition
+retains all its contrasts (#2605, #2675, #2743). The two classes are METPO:1000698
+(gram positive) and METPO:1000699 (gram negative), each a single-term group in
+`GRAM_GUILDS`.
 
 ## Quantity
 
@@ -64,31 +69,44 @@ outside the family.
 
 ## Figures
 
-A flow is drawn once, in the direction most of its studies take, with width equal to
-net studies (up minus down), so a six-to-five split is one study wide. Untested flows
-and even splits are not drawn. A flow passing its sign test is drawn dark and the rest
-faded. When no flow passes, the subtitle says so and states that the diagram shows
-where study counts lean, not tested shifts.
+A flow is drawn once, in the direction most of its studies take, with link width equal to
+the absolute study-count difference `|up - down|` (`up - down` on net-increased panels,
+`down - up` on net-decreased panels), so both a 6-up/5-down split and a 5-up/6-down split
+are one study wide (#2745). Untested flows and even splits are not drawn. A flow passing
+its sign test is drawn dark and the rest faded. Each panel's subtitle reports how many
+displayed flows in that direction pass BH alongside the pass count and tested size of the
+full gram-class sign-test family, so a panel with zero passing flows never claims that no
+flow passes in the opposite direction (#2745). When no displayed flow passes, every link
+in that panel is faded and the subtitle states that the panel shows study-count lean
+rather than tested shifts. Outputs are staged in a sibling folder and promoted atomically,
+removing any obsolete generator-owned figure files not emitted by the current run while
+recording the written figure list in both `gram_sankey_summary.json` and
+`corpus_identity.json` (#2744).
 
 ## Results on the committed corpus
 
-Run on 2026-11-19 against the committed `study_trait_profiles_wide.tsv.gz` (sha256
-`a9c7300a…c18655`, BugSigDB 2026-04-24_00:41_UTC) and a local `experiments.tsv`, with
-`min_studies` 3. These numbers describe that run; rerun the recipe for current values.
+Run against the committed `phenotype`-scope `study_trait_profiles_wide.tsv.gz`
+(decompressed sha256 `dd20b920…e0a661ba2`, BugSigDB 2026-04-24_00:41_UTC, KG-Microbe
+20260120) and `experiments.tsv` (sha256 `16271237…1328e06`), with `min_studies` 3.
+These numbers describe that run; rerun the recipe for current values.
 
-- 2,257 paired experiments; 43 removed for a zero total on a side; 923 studies give
-  1,193 study-within-site units over 675 condition and body-site pairs. 165 studies
-  appear in more than one pair.
-- The two classes shift in opposite directions in 934 units, the same direction in
-  246, and at least one is tied in 13.
-- 85 flows per gram class meet the support rule. **No flow passes its sign test.** The
-  smallest BH q is 0.32: taxa annotated as gram negative were reported increased in 22
-  colorectal cancer feces studies and decreased in 6 (nominal p 0.0037). One of 170
-  tested flows has a nominal p below 0.05.
-- 63 condition and body-site pairs meet the McNemar support rule. **None passes.** The
-  smallest BH q is 0.45 (colorectal cancer, feces: 4 studies gram positive up and
-  gram negative down, 17 the reverse; nominal p 0.0072).
+- 2,257 paired experiments across 932 studies; 43 removed for a zero total on a side
+  (leaving 2,214 experiments across 923 studies); 19 HIV experiments excluded outside
+  source-supported direct HIV-versus-control paired contrasts, leaving 2,195 paired
+  experiments across 916 studies. Those 916 studies give 1,186 study-within-site units
+  over 672 harmonized condition and body-site pairs. 165 studies appear in more than one
+  pair.
+- The two classes shift in opposite directions in 929 units, the same direction in
+  245, and at least one is tied in 12.
+- 85 flows per gram class meet the support rule (73 drawn for gram positive, 77 for
+  gram negative). **No flow passes its sign test.** The smallest BH q is 0.32: taxa
+  annotated as gram negative were reported increased in 22 colorectal cancer feces
+  studies and decreased in 6 (nominal p 0.0037). One of 170 tested flows has a nominal p
+  below 0.05.
+- 63 harmonized condition and body-site pairs meet the McNemar support rule. **None
+  passes.** The smallest BH q is 0.45 (colorectal cancer, feces: 4 studies gram positive
+  up and gram negative down, 17 the reverse; nominal p 0.0072).
 
 These results match the earlier, unmerged implementation (#148) in direction and
 size, though that version ran before the corpus was narrowed to 16S and shotgun
-experiments and its counts differ.
+experiments and before HIV condition harmonization (#2605, #2675), so its counts differ.

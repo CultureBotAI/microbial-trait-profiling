@@ -6,10 +6,12 @@ from pathlib import Path
 
 import pytest
 
+import mtp.gram_sankey as gram_sankey
 from mtp.gram_sankey import (
     EDGES_FILENAME,
     GRAM_NEGATIVE,
     GRAM_POSITIVE,
+    IDENTITY_FILENAME,
     MCNEMAR_FAMILY_ID,
     STATUS_BELOW_MIN,
     STATUS_BELOW_MIN_DISCORDANT,
@@ -18,6 +20,7 @@ from mtp.gram_sankey import (
     Complementarity,
     build_flows,
     build_parser,
+    build_sankey_figure,
     complementarity,
     drop_unplaced_experiments,
     figure_subtitle,
@@ -207,13 +210,187 @@ def test_complementarity_counts_opposite_gram_shifts() -> None:
     )
 
 
-def test_subtitle_says_when_no_flow_passes() -> None:
-    flows = build_flows(site_contrasts(_profiles()))
-    failing = [f for f in flows if f.gram_class == GRAM_POSITIVE and f.condition == "Asthma"]
-    text = figure_subtitle(failing, GRAM_POSITIVE, "inc", Complementarity(3, 2, 1, 0), "v")
-    assert "No flow passes its sign test" in text
-    assert sign_family_id(GRAM_POSITIVE) in text
+def test_subtitle_scopes_significance_and_width_to_displayed_direction() -> None:
+    """#2745: a zero-pass panel never claims the whole family failed, and names |up - down|."""
+    studies = [
+        *[("Colorectal cancer", "Feces", True)] * 9,
+        ("Colorectal cancer", "Feces", False),
+        ("Asthma", "Feces", True),
+        *[("Asthma", "Feces", False)] * 2,
+    ]
+    profiles = [
+        Profile(
+            study_id=f"bsdb:{index}",
+            experiment_id=f"bsdb:{index}-1",
+            inc_dec=inc_dec,
+            condition=condition,
+            body_site=body_site,
+            guild_counts={GRAM_POSITIVE: pos, GRAM_NEGATIVE: neg},
+            total=pos + neg + other,
+        )
+        for index, (condition, body_site, positive_up) in enumerate(studies)
+        for inc_dec, (pos, neg, other) in _sides(positive_up).items()
+    ]
+    contrasts = site_contrasts(profiles)
+    balance = complementarity(contrasts)
+    flows = build_flows(contrasts)
+
+    pos_inc = [f for f in flows if f.gram_class == GRAM_POSITIVE and f.direction == "inc"]
+    pos_dec = [f for f in flows if f.gram_class == GRAM_POSITIVE and f.direction == "dec"]
+    assert len(pos_inc) == 1
+    assert pos_inc[0].significant
+    assert len(pos_dec) == 1
+    assert not pos_dec[0].significant
+
+    dec_subtitle = figure_subtitle(pos_dec, GRAM_POSITIVE, "dec", balance, "v1", family_flows=flows)
+    assert "No flow passes its sign test" not in dec_subtitle
+    assert "No net-decreased flow passes BH q <= 0.05" in dec_subtitle
+    assert (
+        f"1 of 2 tested in {sign_family_id(GRAM_POSITIVE)} passes in the increased panel"
+        in dec_subtitle
+    )
+    assert "link width = |up - down| (down - up studies)" in dec_subtitle
+    assert "up minus down" not in dec_subtitle
+
+    inc_subtitle = figure_subtitle(pos_inc, GRAM_POSITIVE, "inc", balance, "v1", family_flows=flows)
+    assert (
+        f"1 of 1 net-increased flows shown; 1 of 2 tested in "
+        f"{sign_family_id(GRAM_POSITIVE)} overall" in inc_subtitle
+    )
+    assert "link width = |up - down| (up - down studies)" in inc_subtitle
+
+    dec_figure = build_sankey_figure(flows, GRAM_POSITIVE, "dec", vintage="v1", balance=balance)
+    assert dec_figure is not None
+    assert list(dec_figure.data[0].link.value) == [1]
+    assert "|up - down|=1" in dec_figure.data[0].link.label[0]
+    assert dec_subtitle in dec_figure.layout.title.text
+
+
+def test_subtitle_reports_zero_family_passes_when_neither_direction_passes() -> None:
+    """When 0 tested flows pass in either direction, both panel and family counts say 0."""
+    studies = [
+        *[("Colorectal cancer", "Feces", True)] * 2,
+        ("Colorectal cancer", "Feces", False),
+        ("Asthma", "Feces", True),
+        *[("Asthma", "Feces", False)] * 2,
+    ]
+    profiles = [
+        Profile(
+            study_id=f"bsdb:z{index}",
+            experiment_id=f"bsdb:z{index}-1",
+            inc_dec=inc_dec,
+            condition=condition,
+            body_site=body_site,
+            guild_counts={GRAM_POSITIVE: pos, GRAM_NEGATIVE: neg},
+            total=pos + neg + other,
+        )
+        for index, (condition, body_site, positive_up) in enumerate(studies)
+        for inc_dec, (pos, neg, other) in _sides(positive_up).items()
+    ]
+    flows = build_flows(site_contrasts(profiles))
+    failing = [f for f in flows if f.gram_class == GRAM_POSITIVE and f.direction == "inc"]
+    text = figure_subtitle(
+        failing, GRAM_POSITIVE, "inc", Complementarity(6, 6, 0, 0), "v", family_flows=flows
+    )
+    assert f"0 of 1 shown; 0 of 2 tested in {sign_family_id(GRAM_POSITIVE)}" in text
     assert "not abundance" in text
+
+
+def test_condition_harmonization_merges_aliases_and_excludes_ineligible_hiv_pairs() -> None:
+    """#2743: HIV aliases merge into HIV infection and disallowed HIV pairs exit before tests."""
+    specs = [
+        # Three direct HIV-vs-control studies under canonical + alias labels -> 1 tested flow
+        ("bsdb:26962942", "bsdb:26962942-1", "Human immunodeficiency virus", "Feces", True),
+        ("bsdb:24451087", "bsdb:24451087-1", "HIV infection", "Feces", True),
+        ("bsdb:27477587", "bsdb:27477587-1", "HIV infection", "Feces", True),
+        # Disallowed HIV pairs at Feces (within_hiv, multiclass_unverified, mixed_support)
+        ("bsdb:26258571", "bsdb:26258571-1", "HIV infection", "Feces", False),
+        ("bsdb:29411528", "bsdb:29411528-2", "HIV infection", "Feces", False),
+        ("bsdb:31078141", "bsdb:31078141-1", "HIV infection", "Feces", False),
+        # Three disallowed HIV studies at Saliva -> must NOT create a tested or unfiltered site
+        ("bsdb:28743816", "bsdb:28743816-1", "HIV infection", "Saliva", False),
+        ("bsdb:29874201", "bsdb:29874201-1", "HIV infection", "Saliva", False),
+        ("bsdb:32024712", "bsdb:32024712-1", "HIV infection", "Saliva", False),
+        # Non-HIV condition retains all contrasts and declared inc - dec orientation
+        ("bsdb:a1", "bsdb:a1-1", "Asthma", "Feces", True),
+        ("bsdb:a2", "bsdb:a2-1", "Asthma", "Feces", True),
+        ("bsdb:a3", "bsdb:a3-1", "Asthma", "Feces", False),
+    ]
+    profiles = [
+        Profile(
+            study_id=study_id,
+            experiment_id=experiment_id,
+            inc_dec=inc_dec,
+            condition=condition,
+            body_site=body_site,
+            guild_counts={GRAM_POSITIVE: pos, GRAM_NEGATIVE: neg},
+            total=pos + neg + other,
+        )
+        for study_id, experiment_id, condition, body_site, positive_up in specs
+        for inc_dec, (pos, neg, other) in _sides(positive_up).items()
+    ]
+    contrasts = site_contrasts(profiles)
+    assert sorted(contrasts) == [("Asthma", "Feces"), ("HIV infection", "Feces")]
+    assert sorted(contrasts[("HIV infection", "Feces")]) == [
+        "bsdb:24451087",
+        "bsdb:26962942",
+        "bsdb:27477587",
+    ]
+
+    flows = {(f.gram_class, f.condition, f.body_site): f for f in build_flows(contrasts)}
+    assert ("gram positive", "Human immunodeficiency virus", "Feces") not in flows
+    assert ("gram positive", "HIV infection", "Saliva") not in flows
+
+    hiv = flows[(GRAM_POSITIVE, "HIV infection", "Feces")]
+    assert hiv.status == STATUS_TESTED
+    assert (hiv.studies_up, hiv.studies_down, hiv.studies_tied) == (3, 0, 0)
+    assert (hiv.sign_family_size, hiv.sign_unfiltered_size) == (2, 2)
+    assert hiv.mcnemar.status == STATUS_TESTED
+    assert (
+        hiv.mcnemar.positive_up_negative_down,
+        hiv.mcnemar.negative_up_positive_down,
+    ) == (3, 0)
+    assert (hiv.mcnemar.family_size, hiv.mcnemar.unfiltered_size) == (2, 2)
+
+
+def test_site_contrasts_resolves_custom_methods_dir(tmp_path: Path) -> None:
+    """Custom methods_dir resolves condition_aliases.tsv and hiv_contrast_audit.tsv cleanly."""
+    methods_dir = tmp_path / "methods"
+    methods_dir.mkdir()
+    (methods_dir / "condition_aliases.tsv").write_text(
+        "condition\tharmonized_condition\n"
+        "HIV infection\tHIV infection\n"
+        "Human immunodeficiency virus\tHIV infection\n",
+        encoding="utf-8",
+    )
+    (methods_dir / "hiv_contrast_audit.tsv").write_text(
+        "study_id\texperiment_id\tcondition\tefo_id\tbody_site\tgroup_0_name\t"
+        "group_1_name\tdescription\tscope\tdirect_direction\tdirect_signature_id\treason\n"
+        "bsdb:1\tbsdb:1-1\tHuman immunodeficiency virus\tNCBITAXON:12721\tFeces\tctrl\thiv\t"
+        "d\thiv_vs_control\t\t\tdirect\n"
+        "bsdb:2\tbsdb:2-1\tHIV infection\tEFO:0000764\tFeces\thiv1\thiv2\t"
+        "d\twithin_hiv\t\t\twithin\n",
+        encoding="utf-8",
+    )
+    profiles = [
+        Profile(
+            study_id=study_id,
+            experiment_id=experiment_id,
+            inc_dec=inc_dec,
+            condition=condition,
+            body_site="Feces",
+            guild_counts={GRAM_POSITIVE: pos, GRAM_NEGATIVE: neg},
+            total=pos + neg + other,
+        )
+        for study_id, experiment_id, condition, positive_up in (
+            ("bsdb:1", "bsdb:1-1", "Human immunodeficiency virus", True),
+            ("bsdb:2", "bsdb:2-1", "HIV infection", False),
+        )
+        for inc_dec, (pos, neg, other) in _sides(positive_up).items()
+    ]
+    contrasts = site_contrasts(profiles, methods_dir=methods_dir)
+    assert list(contrasts) == [("HIV infection", "Feces")]
+    assert list(contrasts[("HIV infection", "Feces")]) == ["bsdb:1"]
 
 
 def test_main_writes_the_statistics_into_the_edge_table(tmp_path: Path) -> None:
@@ -267,3 +444,142 @@ def test_main_writes_the_statistics_into_the_edge_table(tmp_path: Path) -> None:
     summary = json.loads((output_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
     assert summary["sign_test"][GRAM_POSITIVE]["bh_q_passing"] == 1
     assert summary["complementarity"]["opposite"] == len(STUDIES)
+    assert summary["figures_enabled"] is False
+    assert summary["figures"] == []
+
+
+def _stub_sankey_export(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Write deterministic placeholder PNG bytes without requiring headless Chrome in CI."""
+
+    def fake_export(figure: object, output_path: Path) -> None:
+        assert figure is not None
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(f"png:{output_path.name}".encode())
+
+    monkeypatch.setattr(gram_sankey, "_export_sankey_image", fake_export)
+
+
+def test_high_threshold_rerun_removes_stale_figures_and_preserves_unrelated_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2744(a): an empty-flow rerun clears stale owned figures while keeping unrelated files."""
+    _stub_sankey_export(monkeypatch)
+    profile_path, experiments_path = _write_corpus(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    # Pre-seed stale owned .svg/.html files and unrelated files
+    (output_dir / "gram_positive_dec_sankey.svg").write_text("<svg/>", encoding="utf-8")
+    (output_dir / "gram_negative_inc_sankey.html").write_text("<html/>", encoding="utf-8")
+    (output_dir / "unrelated_note.txt").write_text("keep me", encoding="utf-8")
+    (output_dir / "other_figure.png").write_bytes(b"unrelated-png")
+
+    base_args = [
+        "--profile-input",
+        str(profile_path),
+        "--experiments-input",
+        str(experiments_path),
+        "--full-dump-input",
+        str(tmp_path / "absent.csv"),
+        "--output-dir",
+        str(output_dir),
+    ]
+    assert main(base_args) == 0
+
+    expected_first = ["gram_positive_inc_sankey.png", "gram_negative_dec_sankey.png"]
+    for name in expected_first:
+        assert (output_dir / name).is_file()
+    assert not (output_dir / "gram_positive_dec_sankey.svg").exists()
+    assert not (output_dir / "gram_negative_inc_sankey.html").exists()
+    assert (output_dir / "unrelated_note.txt").read_text(encoding="utf-8") == "keep me"
+    assert (output_dir / "other_figure.png").read_bytes() == b"unrelated-png"
+
+    first_summary = json.loads((output_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    first_identity = json.loads((output_dir / IDENTITY_FILENAME).read_text(encoding="utf-8"))
+    assert first_summary["figures"] == expected_first
+    assert first_identity["figures"] == expected_first
+    assert set(expected_first) <= set(first_identity["outputs"])
+
+    # Rerun with --min-studies above every group -> 0 tested flows, 0 figures emitted
+    assert main([*base_args, "--min-studies", "99"]) == 0
+
+    for name in expected_first:
+        assert not (output_dir / name).exists()
+    assert (output_dir / "unrelated_note.txt").read_text(encoding="utf-8") == "keep me"
+    assert (output_dir / "other_figure.png").read_bytes() == b"unrelated-png"
+
+    second_summary = json.loads((output_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    second_identity = json.loads((output_dir / IDENTITY_FILENAME).read_text(encoding="utf-8"))
+    assert second_summary["figures_enabled"] is True
+    assert second_summary["figures"] == []
+    assert second_identity["figures_enabled"] is True
+    assert second_identity["figures"] == []
+    assert set(second_identity["outputs"]) == {EDGES_FILENAME, SUMMARY_FILENAME}
+
+
+def test_no_figures_rerun_removes_stale_figures_and_updates_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2744(b): a --no-figures rerun into a populated directory removes earlier PNGs."""
+    _stub_sankey_export(monkeypatch)
+    profile_path, experiments_path = _write_corpus(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    (output_dir / "keep.txt").write_text("unrelated", encoding="utf-8")
+
+    base_args = [
+        "--profile-input",
+        str(profile_path),
+        "--experiments-input",
+        str(experiments_path),
+        "--full-dump-input",
+        str(tmp_path / "absent.csv"),
+        "--output-dir",
+        str(output_dir),
+    ]
+    assert main(base_args) == 0
+    assert (output_dir / "gram_positive_inc_sankey.png").is_file()
+    assert (output_dir / "gram_negative_dec_sankey.png").is_file()
+
+    assert main([*base_args, "--no-figures"]) == 0
+    assert not (output_dir / "gram_positive_inc_sankey.png").exists()
+    assert not (output_dir / "gram_negative_dec_sankey.png").exists()
+    assert (output_dir / "keep.txt").read_text(encoding="utf-8") == "unrelated"
+
+    summary = json.loads((output_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    identity = json.loads((output_dir / IDENTITY_FILENAME).read_text(encoding="utf-8"))
+    assert summary["figures_enabled"] is False
+    assert summary["figures"] == []
+    assert identity["figures_enabled"] is False
+    assert identity["figures"] == []
+    assert set(identity["outputs"]) == {EDGES_FILENAME, SUMMARY_FILENAME}
+
+
+def test_render_failure_preserves_earlier_outputs_and_cleans_staging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staging keeps a failed rerun from leaving stale PNGs beside rewritten tables."""
+    _stub_sankey_export(monkeypatch)
+    profile_path, experiments_path = _write_corpus(tmp_path)
+    output_dir = tmp_path / "out"
+    base_args = [
+        "--profile-input",
+        str(profile_path),
+        "--experiments-input",
+        str(experiments_path),
+        "--full-dump-input",
+        str(tmp_path / "absent.csv"),
+        "--output-dir",
+        str(output_dir),
+    ]
+    assert main(base_args) == 0
+    before = {p.name: p.read_bytes() for p in output_dir.iterdir()}
+
+    def broken_export(_figure: object, _output_path: Path) -> None:
+        raise RuntimeError("kaleido export failed")
+
+    monkeypatch.setattr(gram_sankey, "_export_sankey_image", broken_export)
+    with pytest.raises(RuntimeError, match="kaleido export failed"):
+        main([*base_args, "--min-studies", "1"])
+
+    assert {p.name: p.read_bytes() for p in output_dir.iterdir()} == before
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".out.")]

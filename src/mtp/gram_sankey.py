@@ -22,11 +22,15 @@ than asserted:
 
 A test needs at least ``min_studies`` informative studies: non-tied studies for
 a sign test, discordant studies for a McNemar. That support rule is fixed before
-any test and does not look at direction. Each family is the selected members,
-and the edge table records the unfiltered inventory beside it (methods/
+any test and does not look at direction. Condition aliases are harmonized and
+HIV-labeled records are restricted to source-supported direct HIV-versus-control
+paired contrasts before scoring (#2605, #2675, #2743), while every other
+condition retains all its contrasts. Each family is the selected members, and
+the edge table records the unfiltered inventory beside it (methods/
 multiple_testing_policy.md R6). A flow is drawn once, in the direction most of
-its studies take, with width equal to the net number of studies, and only flows
-passing their sign test are drawn at full strength.
+its studies take, with link width equal to the absolute study-count difference
+``|up - down|`` (``up - down`` on increased panels, ``down - up`` on decreased
+panels), and only flows passing their sign test are drawn at full strength.
 """
 
 from __future__ import annotations
@@ -34,17 +38,22 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shutil
+import tempfile
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
+import pandas as pd
 from scipy.stats import binomtest
 
+from mtp.condition_harmonization import HIV_SHORT_NOTE, METHODS_DIR, condition_strata
 from mtp.corpus_identity import corpus_identity, summary_lines, write_identity
 from mtp.enrichment_stats import benjamini_hochberg
 from mtp.guild_maps import contrast_sign, exact_mcnemar_p, require_plotly
-from mtp.paths import DERIVED_DATA_DIR
+from mtp.paths import DERIVED_DATA_DIR, file_sha256
 from mtp.table1_trait_maps import study_trait_contrasts, tally_direction_signs
 from mtp.trait_guilds import (
     DEFAULT_EXPERIMENTS_PATH,
@@ -60,9 +69,13 @@ from mtp.trait_guilds import (
     write_stats_report,
 )
 
+if TYPE_CHECKING:
+    from plotly.graph_objects import Figure
+
 GRAM_POSITIVE, GRAM_NEGATIVE = tuple(GRAM_GUILDS)
 GRAM_CLASSES = (GRAM_POSITIVE, GRAM_NEGATIVE)
 DIRECTION_LABELS = {"inc": "increased", "dec": "decreased"}
+OPPOSITE_DIRECTION = {"inc": "dec", "dec": "inc"}
 
 #: Tests need at least this many informative studies; the rest are not tested or drawn.
 DEFAULT_MIN_STUDIES = 3
@@ -74,6 +87,13 @@ MCNEMAR_FAMILY_ID = "gram_sankey_site_mcnemar"
 OUTPUT_DIR = DERIVED_DATA_DIR / "gram_sankey"
 EDGES_FILENAME = "gram_sankey_edges.tsv"
 SUMMARY_FILENAME = "gram_sankey_summary.json"
+IDENTITY_FILENAME = "corpus_identity.json"
+FIGURE_STEMS = frozenset(
+    f"{gram_class.replace(' ', '_')}_{direction}_sankey"
+    for gram_class in GRAM_CLASSES
+    for direction in DIRECTION_LABELS
+)
+FIGURE_SUFFIXES = frozenset({".png", ".svg", ".html"})
 
 STATUS_TESTED = "tested"
 STATUS_BELOW_MIN = "below_min_studies"
@@ -109,14 +129,42 @@ def drop_unplaced_experiments(profiles: Sequence[Profile]) -> SiteFilter:
     return SiteFilter(kept, len(unplaced))
 
 
-def site_contrasts(profiles: Sequence[Profile]) -> dict[Site, dict[str, dict[str, float]]]:
-    """Per condition and body site, each study's inc-minus-dec mean fraction per gram class.
+@dataclass(frozen=True)
+class ConditionFilter:
+    """Profiles kept for condition-by-body-site strata under harmonized names (#2605, #2675)."""
 
-    Within one flow a study contributes one contrast, so a sign test's n counts
-    distinct studies. Averaging goes through the guild figure's paired helper,
-    which raises when a study's increased and decreased profile counts differ.
-    Zero-total pairs must already be excluded (``drop_zero_total_pairs``).
+    profiles: list[Profile]
+    excluded_hiv_experiments: int
+
+
+def _filter_condition_profiles(
+    profiles: Sequence[Profile], *, methods_dir: Path = METHODS_DIR
+) -> ConditionFilter:
+    """Harmonize condition aliases and retain only eligible paired condition contrasts.
+
+    HIV-aliased labels merge into ``HIV infection`` and retain only source-supported
+    direct ``hiv_vs_control`` experiments with both signature directions; every other
+    condition retains all its contrasts (#2605, #2675, #2743).
     """
+    if not profiles:
+        return ConditionFilter([], 0)
+    labels = pd.DataFrame(
+        [(i, p.experiment_id, p.condition) for i, p in enumerate(profiles)],
+        columns=["position", "experiment_id", "condition"],
+    )
+    strata = condition_strata(labels, unit="paired", methods_dir=methods_dir)
+    kept = [
+        replace(profiles[int(i)], condition=str(name))
+        for i, name in zip(strata["position"], strata["condition"], strict=True)
+    ]
+    before = {(p.study_id, p.experiment_id) for p in profiles}
+    after = {(p.study_id, p.experiment_id) for p in kept}
+    return ConditionFilter(kept, len(before - after))
+
+
+def _contrasts_from_strata(
+    profiles: Sequence[Profile],
+) -> dict[Site, dict[str, dict[str, float]]]:
     by_site: defaultdict[Site, list[Profile]] = defaultdict(list)
     for profile in profiles:
         by_site[(profile.condition, profile.body_site)].append(profile)
@@ -124,6 +172,23 @@ def site_contrasts(profiles: Sequence[Profile]) -> dict[Site, dict[str, dict[str
         site: study_trait_contrasts(group, GRAM_CLASSES, exclude_zero_totals=False)
         for site, group in sorted(by_site.items())
     }
+
+
+def site_contrasts(
+    profiles: Sequence[Profile], *, methods_dir: Path = METHODS_DIR
+) -> dict[Site, dict[str, dict[str, float]]]:
+    """Per harmonized condition and body site, each study's inc-minus-dec mean fraction.
+
+    Condition aliases are harmonized and HIV-labeled comparisons are restricted to
+    source-supported direct paired contrasts before study averaging (#2605, #2675, #2743).
+    Within one flow a study contributes one contrast, so a sign test's n counts
+    distinct studies. Averaging goes through the guild figure's paired helper,
+    which raises when a study's increased and decreased profile counts differ.
+    Zero-total pairs must already be excluded (``drop_zero_total_pairs``).
+    """
+    return _contrasts_from_strata(
+        _filter_condition_profiles(profiles, methods_dir=methods_dir).profiles
+    )
 
 
 @dataclass(frozen=True)
@@ -461,42 +526,82 @@ def figure_subtitle(
     direction: str,
     balance: Complementarity,
     vintage: str | None,
+    *,
+    family_flows: Sequence[SankeyFlow] | None = None,
 ) -> str:
     """State what the widths mean, what passed, and why the classes mirror each other."""
+    if direction not in DIRECTION_LABELS:
+        raise ValueError(
+            f"Unknown direction {direction!r}; expected one of {tuple(DIRECTION_LABELS)}"
+        )
+    panel_label = DIRECTION_LABELS[direction]
+    other_label = DIRECTION_LABELS[OPPOSITE_DIRECTION[direction]]
+    width_formula = "up - down" if direction == "inc" else "down - up"
     passing = sum(f.significant for f in selected)
     family = sign_family_id(gram_class)
+    family_size = selected[0].sign_family_size if selected else 0
+    family_passing: int | None = None
+    if family_flows is not None:
+        tested = [
+            f for f in family_flows if f.gram_class == gram_class and f.status == STATUS_TESTED
+        ]
+        family_size = len(tested)
+        family_passing = sum(f.significant for f in tested)
+    elif selected and sum(f.status == STATUS_TESTED for f in selected) == family_size:
+        family_passing = passing
+
     if passing:
+        family_clause = (
+            f"; {family_passing} of {family_size} tested in {family} overall"
+            if family_passing is not None
+            else f" in {family} (m={family_size})"
+        )
         verdict = (
-            f"Dark: sign-test BH q <= {Q_THRESHOLD} in {family} "
-            f"({passing} of {len(selected)}); faded: not."
+            f"Dark: sign-test BH q <= {Q_THRESHOLD} "
+            f"({passing} of {len(selected)} net-{panel_label} flows shown{family_clause}); "
+            "faded: not."
+        )
+    elif family_passing:
+        verb = "passes" if family_passing == 1 else "pass"
+        verdict = (
+            f"No net-{panel_label} flow passes BH q <= {Q_THRESHOLD} "
+            f"(0 of {len(selected)} shown; {family_passing} of {family_size} tested in "
+            f"{family} {verb} in the {other_label} panel); every link here is faded."
+        )
+    elif family_passing == 0:
+        verdict = (
+            f"No net-{panel_label} flow passes BH q <= {Q_THRESHOLD} "
+            f"(0 of {len(selected)} shown; 0 of {family_size} tested in {family}); "
+            "all links faded (study-count lean, not tested shifts)."
         )
     else:
         verdict = (
-            f"No flow passes its sign test (BH q <= {Q_THRESHOLD} in {family}); every link "
-            "is faded. The diagram shows where study counts lean, not tested shifts."
+            f"No net-{panel_label} flow shown here passes BH q <= {Q_THRESHOLD} in {family} "
+            f"(0 of {len(selected)} shown, family m={family_size}); "
+            "all links faded (study-count lean, not tested shifts)."
         )
+    scored = balance.opposite + balance.same
     return (
-        f"Flows where more studies report {gram_class} annotations "
-        f"{DIRECTION_LABELS[direction]} than the other way; width = net studies "
-        "(up minus down) within one condition and body site."
+        f"Flows where more studies report {gram_class} annotations {panel_label} than "
+        f"{other_label}; link width = |up - down| ({width_formula} studies) within one "
+        "condition and body site."
         f"<br>{verdict}<br>The two gram classes are near-complementary shares: "
-        f"{balance.opposite} of {balance.opposite + balance.same} scored units shift them in "
+        f"{balance.opposite} of {scored} scored units shift them in "
         "opposite directions, so each gram-negative diagram largely mirrors a gram-positive one."
-        "<br>Trait-annotation shares of reported taxa, not abundance. Human 16S and shotgun "
-        f"experiments. BugSigDB {vintage or 'vintage unknown'}."
+        f"<br>Trait-annotation shares of reported taxa, not abundance. {HIV_SHORT_NOTE} "
+        f"Human 16S and shotgun experiments. BugSigDB {vintage or 'vintage unknown'}."
     )
 
 
-def write_sankey(
+def build_sankey_figure(
     flows: Sequence[SankeyFlow],
     gram_class: str,
     direction: str,
-    output_path: Path,
     *,
     vintage: str | None,
     balance: Complementarity,
-) -> Path | None:
-    """Render one gram class and net direction as a condition -> body site Sankey."""
+) -> Figure | None:
+    """Build one gram class and net direction as a condition -> body site Sankey figure."""
     selected = [f for f in flows if f.gram_class == gram_class and f.direction == direction]
     if not selected:
         return None
@@ -525,15 +630,17 @@ def write_sankey(
                     for f in selected
                 ],
                 "label": [
-                    f"{f.studies_up} up / {f.studies_down} down, sign-test BH q="
-                    f"{_number(f.sign_bh_q)}"
+                    f"{f.studies_up} up / {f.studies_down} down (|up - down|={abs(f.net)}), "
+                    f"sign-test BH q={_number(f.sign_bh_q)}"
                     for f in selected
                 ],
             },
         )
     )
     label = DIRECTION_LABELS[direction]
-    subtitle = figure_subtitle(selected, gram_class, direction, balance, vintage)
+    subtitle = figure_subtitle(
+        selected, gram_class, direction, balance, vintage, family_flows=flows
+    )
     figure.update_layout(
         title={
             "text": (
@@ -551,9 +658,78 @@ def write_sankey(
         margin={"t": 190, "l": 20, "r": 20, "b": 20},
         font={"size": 11},
     )
+    return figure
+
+
+def _export_sankey_image(figure: Figure, output_path: Path) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.write_image(str(output_path), scale=2)
+
+
+def write_sankey(
+    flows: Sequence[SankeyFlow],
+    gram_class: str,
+    direction: str,
+    output_path: Path,
+    *,
+    vintage: str | None,
+    balance: Complementarity,
+) -> Path | None:
+    """Render one gram class and net direction as a condition -> body site Sankey."""
+    figure = build_sankey_figure(
+        flows,
+        gram_class,
+        direction,
+        vintage=vintage,
+        balance=balance,
+    )
+    if figure is None:
+        return None
+    _export_sankey_image(figure, output_path)
     return output_path
+
+
+def _is_owned_figure(path: Path) -> bool:
+    """Whether ``path`` is a figure file owned by ``gram_sankey``."""
+    return path.suffix.lower() in FIGURE_SUFFIXES and (
+        path.stem in FIGURE_STEMS or path.stem.startswith("gram_sankey")
+    )
+
+
+def _is_owned_output(path: Path) -> bool:
+    """Whether ``path`` is any table, summary, provenance, or figure owned by ``gram_sankey``."""
+    return path.name in {
+        EDGES_FILENAME,
+        SUMMARY_FILENAME,
+        IDENTITY_FILENAME,
+    } or _is_owned_figure(path)
+
+
+def _replace_outputs(staging: Path, output_dir: Path, staged_order: Sequence[str]) -> list[Path]:
+    """Promote staged outputs into ``output_dir`` and remove obsolete generator-owned files.
+
+    Unrelated files and directories in ``output_dir`` are preserved (#2744).
+    ``corpus_identity.json`` is removed first and placed last so the directory never
+    holds provenance describing stale figure files.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / IDENTITY_FILENAME).unlink(missing_ok=True)
+    staged_names = set(staged_order)
+    written: list[Path] = []
+    for name in staged_order:
+        if name == IDENTITY_FILENAME:
+            continue
+        destination = output_dir / name
+        (staging / name).replace(destination)
+        written.append(destination)
+    for existing in sorted(output_dir.iterdir()):
+        if existing.is_file() and _is_owned_output(existing) and existing.name not in staged_names:
+            existing.unlink()
+    if IDENTITY_FILENAME in staged_names:
+        identity_dest = output_dir / IDENTITY_FILENAME
+        (staging / IDENTITY_FILENAME).replace(identity_dest)
+        written.append(identity_dest)
+    return written
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -594,45 +770,72 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(format_pair_exclusion(exclusion))
     placed = drop_unplaced_experiments(exclusion.profiles)
     print(f"Excluded {placed.missing_site_experiments} experiments with no condition or body site")
+    condition_filter = _filter_condition_profiles(placed.profiles)
+    print(
+        f"Excluded {condition_filter.excluded_hiv_experiments} HIV experiments outside "
+        "source-supported HIV-vs-control paired contrasts"
+    )
 
-    contrasts = site_contrasts(placed.profiles)
+    contrasts = _contrasts_from_strata(condition_filter.profiles)
     balance = complementarity(contrasts)
     flows = build_flows(contrasts, min_studies=args.min_studies)
     summary = summarize(flows, balance, min_studies=args.min_studies)
     summary["excluded_zero_total_experiment_pairs"] = exclusion.zero_total_experiments
     summary["excluded_unplaced_experiments"] = placed.missing_site_experiments
+    summary["excluded_ineligible_hiv_experiments"] = condition_filter.excluded_hiv_experiments
+    summary["figures_enabled"] = not args.no_figures
     summary["bugsigdb_vintage"] = vintage
 
     output_dir: Path = args.output_dir
-    written = [
-        write_edge_table(
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(prefix=f".{output_dir.name}.", suffix=".partial", dir=output_dir.parent)
+    )
+    try:
+        figure_paths: list[Path] = []
+        if not args.no_figures:
+            for gram_class in GRAM_CLASSES:
+                for direction in DIRECTION_LABELS:
+                    slug = f"{gram_class.replace(' ', '_')}_{direction}"
+                    path = write_sankey(
+                        flows,
+                        gram_class,
+                        direction,
+                        staging / f"{slug}_sankey.png",
+                        vintage=vintage,
+                        balance=balance,
+                    )
+                    if path is None:
+                        print(f"no tested net flows for {gram_class} {direction}")
+                    else:
+                        figure_paths.append(path)
+        figure_names = [path.name for path in figure_paths]
+        summary["figures"] = figure_names
+
+        edges_path = write_edge_table(
             flows,
-            output_dir / EDGES_FILENAME,
+            staging / EDGES_FILENAME,
             vintage=vintage,
             min_studies=args.min_studies,
             exclusion=exclusion,
         )
-    ]
-    summary_path = output_dir / SUMMARY_FILENAME
-    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    written.append(summary_path)
-    if not args.no_figures:
-        for gram_class in GRAM_CLASSES:
-            for direction in DIRECTION_LABELS:
-                slug = f"{gram_class.replace(' ', '_')}_{direction}"
-                path = write_sankey(
-                    flows,
-                    gram_class,
-                    direction,
-                    output_dir / f"{slug}_sankey.png",
-                    vintage=vintage,
-                    balance=balance,
-                )
-                if path is None:
-                    print(f"no tested net flows for {gram_class} {direction}")
-                else:
-                    written.append(path)
-    written.append(write_identity(identity, output_dir, code_commit=args.code_commit))
+        summary_path = staging / SUMMARY_FILENAME
+        summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        non_identity = [edges_path, summary_path, *figure_paths]
+
+        identity_path = write_identity(
+            identity, staging, filename=IDENTITY_FILENAME, code_commit=args.code_commit
+        )
+        identity_record = json.loads(identity_path.read_text(encoding="utf-8"))
+        identity_record["figures_enabled"] = not args.no_figures
+        identity_record["figures"] = figure_names
+        identity_record["outputs"] = {path.name: file_sha256(path) for path in non_identity}
+        identity_path.write_text(json.dumps(identity_record, indent=2) + "\n", encoding="utf-8")
+
+        staged_order = [path.name for path in [*non_identity, identity_path]]
+        written = _replace_outputs(staging, output_dir, staged_order)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
     print(json.dumps(summary, indent=2))
     for path in written:

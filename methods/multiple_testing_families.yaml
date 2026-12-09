@@ -5544,13 +5544,13 @@
         "supp-gram-sankey-flow-sign"
       ],
       "area": "Gram-stain directional Sankey",
-      "hypotheses": "One gram class in one condition and body site: the study-mean increased-minus-decreased gram-class fraction has equally likely positive and negative non-tied signs (exact two-sided binomial sign test).",
-      "family_definition": "One family per gram class (gram positive, gram negative): every condition -> body site flow of that class whose non-tied study count reaches min_studies.",
+      "hypotheses": "One gram class in one harmonized condition and body site: the study-mean increased-minus-decreased gram-class fraction has equally likely positive and negative non-tied signs (exact two-sided binomial sign test).",
+      "family_definition": "One family per gram class (gram positive, gram negative): every harmonized condition -> body site flow of that class whose non-tied study count reaches min_studies, after restricting HIV-labeled records to source-supported direct paired contrasts.",
       "size_source": {
         "kind": "selected_rows",
-        "selection_rule": "build_flows keeps a flow for testing when its up plus down study count is at least min_studies (default 3). The rule reads support only, before any test, and never the sign balance or a p-value.",
+        "selection_rule": "site_contrasts harmonizes condition aliases (methods/condition_aliases.tsv) and restricts HIV-labeled pairs to source-supported direct contrasts (methods/hiv_contrast_audit.tsv) before scoring; build_flows keeps a flow for testing when its up plus down study count is at least min_studies (default 3). The rule reads support only, before any test, and never the sign balance or a p-value.",
         "count_rule": "Count flows of the gram class whose status is tested in this execution; written on every row as sign_test_family_size.",
-        "unfiltered_count_rule": "Count every condition and body site in site_contrasts for this execution, before the support rule; written on every row as sign_test_unfiltered_flows."
+        "unfiltered_count_rule": "Count every harmonized condition and body site in site_contrasts for this execution, after HIV contrast eligibility and before the support rule; written on every row as sign_test_unfiltered_flows."
       },
       "primary_procedure": "BH",
       "comparison_procedure": [
@@ -5569,6 +5569,14 @@
         }
       ],
       "consumers": [
+        {
+          "path": "src/mtp/gram_sankey.py",
+          "function": "build_sankey_figure"
+        },
+        {
+          "path": "src/mtp/gram_sankey.py",
+          "function": "figure_subtitle"
+        },
         {
           "path": "src/mtp/gram_sankey.py",
           "function": "write_sankey"
@@ -5609,13 +5617,13 @@
         "supp-gram-sankey-site-mcnemar"
       ],
       "area": "Gram-stain directional Sankey",
-      "hypotheses": "One condition and body site: among studies whose gram-positive and gram-negative contrasts have opposite signs, each discordant direction is equally likely (exact McNemar, binomial on discordant studies).",
-      "family_definition": "Every condition and body site whose discordant study count reaches min_studies.",
+      "hypotheses": "One harmonized condition and body site: among studies whose gram-positive and gram-negative contrasts have opposite signs, each discordant direction is equally likely (exact McNemar, binomial on discordant studies).",
+      "family_definition": "Every harmonized condition and body site whose discordant study count reaches min_studies, after restricting HIV-labeled records to source-supported direct paired contrasts.",
       "size_source": {
         "kind": "selected_rows",
-        "selection_rule": "site_mcnemar_tests keeps a condition and body site for testing when its discordant study count is at least min_studies (default 3). The rule reads support only, before any test.",
+        "selection_rule": "site_contrasts harmonizes condition aliases (methods/condition_aliases.tsv) and restricts HIV-labeled pairs to source-supported direct contrasts (methods/hiv_contrast_audit.tsv) before scoring; site_mcnemar_tests keeps a condition and body site for testing when its discordant study count is at least min_studies (default 3). The rule reads support only, before any test.",
         "count_rule": "Count conditions and body sites whose mcnemar_status is tested in this execution; written on every row as mcnemar_family_size.",
-        "unfiltered_count_rule": "Count every condition and body site in site_contrasts for this execution, before the support rule; written on every row as mcnemar_unfiltered_sites."
+        "unfiltered_count_rule": "Count every harmonized condition and body site in site_contrasts for this execution, after HIV contrast eligibility and before the support rule; written on every row as mcnemar_unfiltered_sites."
       },
       "primary_procedure": "BH",
       "comparison_procedure": [
