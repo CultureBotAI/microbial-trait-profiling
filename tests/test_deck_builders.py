@@ -7,11 +7,13 @@ import itertools
 import json
 import re
 import shutil
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import pandas as pd
 import pytest
 
 from mtp.table1_directions import ALL_STUDIES, CODES, ORIENTED, populations
@@ -6789,6 +6791,21 @@ def _inherited_metrics() -> dict[str, Any]:
     return {
         "contrasts": contrasts,
         "contrasts_by_key": by_key,
+        "grouped_hiv": [
+            {
+                "view_key": "grouped_direction_contrast",
+                "condition": "Infectious disease",
+                "trait_label": trait,
+                "fisher_q_value_all_contrasts": "0.0345763",
+                "fisher_q_value_hiv_vs_control": q,
+                "selected_after_bh_all_contrasts": "True",
+                "selected_after_bh_hiv_vs_control": "False",
+            }
+            for trait, q in (
+                ("coccus shaped", "0.0698"),
+                ("cellulose catabolic process", "0.0644"),
+            )
+        ],
         "ind_total_tests": 3060,
         "grp_total_tests": 872,
         "ind_tested": 2792,
@@ -6876,9 +6893,12 @@ def _carried_over(figure: str, metrics: dict[str, Any]) -> tuple[dict[str, str],
     return row, deck.update_previous_slide_text(row, metrics)
 
 
-def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
+def test_carried_over_main_slides_read_their_numbers_from_the_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The slides kept the v1/v2 manifests' numbers: 2,335 pairs, a 747-test grouped family,
     13 and 56 conditions, a passing PD facultative call, five species, eleven taxa (#2544)."""
+    monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", False)
     metrics = _inherited_metrics()
     text = {figure: _carried_over(figure, metrics)[1] for figure in SEPTEMBER_TEXT}
     paired, inc_sankey, dec_sankey, eco, network, inc_view, dec_view, oral, species, contrib = (
@@ -6895,12 +6915,18 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
         "conditions; pairs from one study are not independent, which the study-level test "
         "addresses by averaging each study's pairs first.",
     )
-    for caveat in (inc_sankey[2], dec_sankey[2]):
-        assert caveat == (
-            "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 "
-            "links. Width is positive-z profile support; grouped BH family = 872 cells, 811 of "
-            "them tested and the rest held at p = 1."
-        )
+    links = (
+        "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 "
+        "links. Width is positive-z profile support; grouped BH family = 872 cells, 811 of "
+        "them tested and the rest held at p = 1."
+    )
+    assert dec_sankey[2] == links
+    assert inc_sankey[2] == (
+        f"{links} In the two-sided grouped screen, restricting HIV to supported direct "
+        "comparisons changes the number of significant associations from 2 to 0. For "
+        "infectious disease, BH q rises from 0.035 to 0.070 for coccus and from 0.035 to 0.064 "
+        "for cellulose."
+    )
     assert inc_sankey[1].endswith(
         "62% of increased and 39% of decreased fecal profiles (grouped-screen q = 0.0346)."
     )
@@ -6954,6 +6980,99 @@ def test_carried_over_main_slides_read_their_numbers_from_the_tables() -> None:
         "whose largest increased\N{EN DASH}decreased contributor-share difference across the "
         "traits is ≥ 5 percentage points (range 5.1\N{EN DASH}43.6).",
     )
+
+
+def test_grouped_hiv_text_follows_the_choice_of_experiments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If condition groups held HIV-vs-control experiments only, the slides would say what adding
+    the others changes (#2660)."""
+    monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", True)
+    assert deck.group_hiv_text(_inherited_metrics()) == (
+        "In the two-sided grouped screen, including every HIV comparison changes the number of "
+        "significant associations from 0 to 2. For infectious disease, BH q falls from "
+        "0.070 to 0.035 for coccus and from 0.064 to 0.035 for cellulose."
+    )
+
+
+def _draws_hiv(rows: pd.DataFrame) -> bool:
+    """Whether a table of drawn rows or nodes names HIV infection."""
+    labels = rows.drop(columns="raw_conditions", errors="ignore").astype(str)
+    return bool(labels.apply(lambda c: c.str.startswith("HIV infection")).any(axis=None))
+
+
+def _drawn_rows() -> Iterator[tuple[str, pd.DataFrame]]:
+    """Each figure whose drawn rows a committed table lists, by folder and name, and those rows."""
+    root = deck.REPO_ROOT / "trait-visualization"
+    endings = {
+        "_display_edges": "",
+        "_map_edges": "_map",
+        "_map_v2_edges": "_map_v2",
+        "_map_v3_individual_edges": "_map_v3_individual",
+        "_nodes": "",
+        "_heatmap_matrix": "_heatmap",
+        "_top40x100_matrix": "_top40x100",
+        "_scatter": "_scatter",
+        "_six_trait_rows": "_six_trait_heatmap",
+    }
+    for table in root.rglob("*.tsv"):
+        ending = next((e for e in endings if table.stem.endswith(e)), None)
+        if ending is None:
+            continue
+        figure = f"{table.stem.removesuffix(ending)}{endings[ending]}.png"
+        rows = pd.read_csv(table, sep="\t")
+        if "_map" in ending:
+            rows = rows[rows["displayed_in_map"]]
+        elif ending == "_six_trait_rows":
+            rows = rows[rows["in_main_figure"]]
+        if table.with_name(figure).exists() and len(rows):
+            yield f"{table.parent.name}/{figure}", rows
+
+    prefix = "six-shared-traits/six_shared_traits_"
+    suffix = "individual_conditions_condition_body_site_"
+    folder = root / "trait-profile-investigation/six-shared-traits"
+    cells = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_trait_pattern_matrix.tsv", sep="\t"
+    )
+    for direction in ("increased", "decreased"):
+        view = cells[cells["view_key"] == f"{direction}_individual_conditions"]
+        figure = f"{prefix}{direction}_{suffix}trait_pattern_heatmap.png"
+        yield figure, view[view["displayed_in_heatmap"]]
+    cells = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_direction_contrasts.tsv", sep="\t"
+    )
+    cells = cells[cells["view_key"] == "individual_conditions_direction_contrast"]
+    cells = cells[cells["heatmap_page"].notna()]
+    figure = f"{prefix}{suffix}signed_direction_contrast_"
+    yield f"{figure}heatmap.png", cells
+    yield f"{figure}clustered_heatmap.png", cells
+    for page, rows in cells.groupby("heatmap_page"):
+        yield f"{figure}heatmap_page_{page:02.0f}.png", rows
+
+
+def test_slides_note_hiv_where_their_figure_draws_it() -> None:
+    """HIV_FIGURES missed the oral heatmap and noted figures without an HIV row (#2658, #2667)."""
+    drawn = {figure: _draws_hiv(rows) for figure, rows in _drawn_rows()}
+    assert {figure for figure in deck.HIV_FIGURES if figure in drawn} == {
+        figure for figure, hiv in drawn.items() if hiv
+    }
+    # No committed table lists what these draw
+    assert deck.HIV_FIGURES - drawn.keys() == {
+        "PD-cellulose/pd_condition_taxon_trait_network.png",
+        "aerobe-enrichment-v2/condition_target_taxa_stacked_bar.png",
+        "aerobe-enrichment-v2/target_taxa_condition_breakdown_bar.png",
+        "anaerobe-depletion-v2/target_taxa_condition_breakdown_bar.png",
+        "guild_maps/guild_condition_body_site_heatmap.png",
+        "guild_sankeys/oxygen_guild_sankey_combined.png",
+        "profile-condition-bars/condition_depleted_profile_signal_diagram.png",
+        "six_trait_sankeys/six_trait_sankey_decreased.png",
+        "six_trait_sankeys/six_trait_sankey_increased.png",
+        "table1_map_slides/table1_map_condition_body_site_heatmap.png",
+        "table1_map_slides/table1_map_focus_feces.png",
+        "table1_map_slides/table1_map_focus_feces_other.png",
+        "tufte_plates/tufte_plate4_diverging_condition_trait_triangulation.png",
+        "tufte_plates/tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
+    }
 
 
 def test_no_carried_over_main_slide_keeps_inherited_numbers() -> None:
@@ -7599,11 +7718,11 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
         "study-level mean share of trait assertions",
         "not abundance or a patient trait",
         "cut at its 98% quantile (2 shares above it)",
-        "43 experiment pairs without retained annotations on a side are excluded",
-        # What the map draws, of everything the corpus holds (#2640)
-        "Drawn: 2 of 429 conditions and 1 of 147 body sites.",
+        "Excluded: 43 experiment pairs without retained annotations on a side",
+        # What the map draws, of everything its data hold (#2640, #2661)
+        "Drawn: 2 of 429 conditions and 1 of 147 body sites in the data.",
         "369 rarer conditions (40% of profiles) are on no map",
-        "Other pools 139 rarer sites (21%), so it is not one site",
+        "Other pools 139 rarer sites (21%)",
     ):
         assert statement in caveat
     assert "Gaps" not in caveat
@@ -7621,7 +7740,7 @@ def test_table1_map_slides_are_worded_from_their_tables() -> None:
     assert "Other pools" not in feces[2]
     assert "are on no map; 139 rarer sites (21%) are not drawn." in feces[2]
     # The maps that keep one row per condition separate the row clusters (#2641)
-    assert "Gaps separate clusters of rows." in feces[2]
+    assert "Gaps split row clusters." in feces[2]
 
 
 def test_table1_map_slides_name_traits_as_the_map_draws_them() -> None:

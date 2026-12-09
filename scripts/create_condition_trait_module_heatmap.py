@@ -23,6 +23,7 @@ from mtp.composition_denominators import (
     retained_trait_counts,
     trait_fractions,
 )
+from mtp.condition_harmonization import condition_strata
 from mtp.human_host_corpus import CORPUS_SEQUENCING_TYPES
 from mtp.trait_key_policy import display_trait_labels, read_recorded_member_ids
 
@@ -167,9 +168,6 @@ def load_aggregated_study_profiles(
     trait_columns = [
         column for column in profiles.columns if column not in PROFILE_METADATA_COLUMNS
     ]
-    values = retained_trait_counts(
-        profiles[trait_columns].apply(pd.to_numeric, errors="coerce").fillna(0)
-    )
     aggregations: dict[str, tuple[str, object]] = {
         "study_id": ("study_id", "first"),
         "profile_count": ("experiment_id", "size"),
@@ -180,6 +178,10 @@ def load_aggregated_study_profiles(
     else:
         label_columns = experiment_metadata.columns.tolist()
         profiles = profiles.join(experiment_metadata, on=["study_id", "experiment_id"], how="left")
+        if "condition" in (group_by or []):
+            profiles = condition_strata(profiles)
+            if profiles.empty:
+                raise ValueError("No profiles remained after selecting eligible condition strata.")
         for column in label_columns:
             profiles[column] = profiles[column].map(clean_value)
             aggregations[column] = (column, most_common_label)
@@ -187,6 +189,9 @@ def load_aggregated_study_profiles(
     # study_id stays a column; an index of the same name breaks reset_index() and
     # join(on="study_id").
     row_ids = row_ids.rename("row_id")
+    values = retained_trait_counts(
+        profiles[trait_columns].apply(pd.to_numeric, errors="coerce").fillna(0)
+    )
     study_matrix = values.groupby(row_ids, sort=False).sum()
 
     profile_metadata = profiles.groupby(row_ids, sort=False).agg(**aggregations)

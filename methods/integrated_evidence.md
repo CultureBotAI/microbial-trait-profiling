@@ -173,8 +173,8 @@ The cell rows are the oxygen guild figure's own inventory, one per cell of its
 condition-by-body-site grid: 52 condition rows (51 conditions and the pooled
 Other) by 20 body-site blocks (19 sites and the pooled Other), each block four
 guild-by-direction columns wide, of which
-**340 are drawn, 10 drawn as sampled-without-signal, 302 masked for too little
-support and 3,508 never sampled**. The figure's own builder,
+**340 are drawn, 10 drawn as sampled-without-signal, 306 masked for too little
+support and 3,504 never sampled**. The figure's own builder,
 `guild_maps.build_figure_matrix`, makes them at the figure's parameters and over
 its population. Since #783 that population is the tests' shared basis, so the 43
 zero-total pairs are left out of the cells as they are of the tests. With those
