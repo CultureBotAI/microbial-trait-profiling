@@ -872,11 +872,13 @@ PERCENT_TICKS = ".3~%"
 # Room for a panel figure's rotated column labels below it. The room above it is
 # sized from its subtitle, as the combined figure's is.
 PANEL_BOTTOM_MARGIN = 260
-# A panel's colour bars lie flat under the figure, three across and two deep, in
-# the band this reserves below the column labels. Stacking them vertically ties
-# the legend's height to the number of conditions - a four-row cut would either
-# pad itself out with empty rows or collapse its bars - and measuring them against
-# the figure rather than the plotting area breaks that tie.
+# A panel's colour bars lie flat under the figure, in the band this reserves below
+# the column labels. Stacking them vertically ties the legend's height to the number
+# of conditions - a four-row cut would either pad itself out with empty rows or
+# collapse its bars - so their paper-coordinate offset is converted from fixed pixel
+# distances rather than tied to a fixed fraction of the plotting area. Using paper
+# coordinates avoids Plotly's horizontal container-yref colorbar layout bug, which
+# adds the top margin twice and collapses short panels when the header grows (#2751).
 # Bars are laid out this far apart, and the band is sized from however many rows
 # of them a figure's width leaves room for.
 LEGEND_ROW_PITCH = 140
@@ -1763,14 +1765,17 @@ def build_body_site_panels(
     # row of bars lands under the first row's titles; one row cannot collide with
     # itself. The width floor is what a six-bar legend and the subtitle need.
     width = max(1600, 300 + 480 * len(sites))
+    plot_height = max(ROW_HEIGHT, ROW_HEIGHT * len(row_labels))
     legend_columns = count
     legend_depth = -(-count // legend_columns)
     legend_height = 50 + legend_depth * LEGEND_ROW_PITCH
     bottom = PANEL_BOTTOM_MARGIN + legend_height
-    height = top + bottom + ROW_HEIGHT * len(row_labels)
-    # Bar rows measured up from the foot of the figure, top row first.
+    height = top + bottom + plot_height
+    # Convert pixel offsets below the plotting area into paper coordinates so bar
+    # placement stays independent of row count without container-yref margin overflow (#2751).
     legend_rows = [
-        (legend_height - 80.0 - row * LEGEND_ROW_PITCH) / height for row in range(legend_depth)
+        -(PANEL_BOTTOM_MARGIN + 30.0 + row * LEGEND_ROW_PITCH) / plot_height
+        for row in range(legend_depth)
     ]
     shapes: list[dict[str, object]] = []
     # One colour bar per trait for the whole figure, carried by the last panel that
@@ -1828,13 +1833,13 @@ def build_body_site_panels(
                             "side": "bottom",
                         },
                         "orientation": "h",
-                        "x": 0.07 + column * (0.88 / legend_columns),
+                        "x": column / legend_columns,
                         "xanchor": "left",
-                        "xref": "container",
+                        "xref": "paper",
                         "y": legend_rows[legend_row],
-                        "yanchor": "bottom",
-                        "yref": "container",
-                        "len": 0.78 / legend_columns,
+                        "yanchor": "top",
+                        "yref": "paper",
+                        "len": 0.80 / legend_columns,
                         "lenmode": "fraction",
                         "thickness": 12,
                         "tickformat": PERCENT_TICKS,

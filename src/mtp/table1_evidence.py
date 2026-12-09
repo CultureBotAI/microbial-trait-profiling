@@ -14,14 +14,18 @@ table, caption and legend (#177):
   transformation and study collapse (:mod:`mtp.native_composition`).
   :data:`COMPOSITION_DEPARTURES` lists every way it differs from the arm, and the
   figure and the methods text render that constant.
-* **Condition-by-body-site composition contrast.** The same test inside one exact
-  condition of a tested body site, with the site's trait selection and z scale.
+* **Condition-by-body-site composition contrast.** The same test inside one
+  displayed condition cohort of a tested body site (with harmonized condition
+  aliases and paired HIV-versus-control contrast eligibility, #2605, #2675), with
+  the site's trait selection and z scale.
 
-Inference does not depend on the figure (#176). Every test runs on exact source
-labels over the corpus the maps load, and correction families are fixed before
-anything is drawn. The heatmap's top-N cuts, masking and pooled Other groups only
-decide where a result is shown afterwards. A study contributes one value to a
-composition test however many experiments or conditions it has.
+Inference does not depend on the figure (#176). Site-level tests run on exact source
+body-site labels over the corpus the maps load, cell-level evidence uses the same
+harmonized condition cohorts and paired HIV contrast policy as the plotted rows
+(#2738), and correction families are fixed before anything is drawn. The heatmap's
+top-N cuts, masking and pooled Other groups only decide where a result is shown
+afterwards. A study contributes one value to a composition test however many
+experiments or conditions it has.
 
 The six Table 1 traits were chosen using this same corpus, so none of these
 results confirms them independently.
@@ -40,7 +44,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import false_discovery_control, ttest_1samp
 
-from mtp.count_input import profile_count_reader
+from mtp.condition_harmonization import condition_strata
+from mtp.count_input import open_input_text, profile_count_reader
 from mtp.enrichment_results import load_results_tsv
 from mtp.guild_maps import OTHER_LABEL, EvidenceMarks, GuildMatrix, MarkStyle
 from mtp.native_composition import (
@@ -103,6 +108,16 @@ NOT_SELECTED = "trait_not_selected_in_site"
 SITE_BELOW_MIN_PAIRS = "site_below_min_pairs"
 CELL_BELOW_MIN_STUDIES = "condition_below_min_studies"
 
+#: Display audit states linking corpus-wide evidence rows to a drawn figure (#2742).
+SITE_DRAWN = "site_drawn"
+SITE_NOT_DRAWN = "site_not_drawn"
+TRAIT_NOT_DRAWN = "trait_not_drawn"
+CONDITION_NOT_DRAWN = "condition_not_drawn"
+CELL_DRAWN = "drawn"
+NO_SIGNAL = "no_signal"
+BELOW_MIN_STUDIES = "below_min_studies"
+NOT_SAMPLED = "not_sampled"
+
 ARM_SCRIPT = "scripts/create_trait_profile_infographic.py"
 
 #: Every way the composition marks differ from the composition arm as it stands on
@@ -126,9 +141,10 @@ COMPOSITION_DEPARTURES: tuple[tuple[str, str, str], ...] = (
     (
         "condition contrasts",
         "none; conditions are only summarised descriptively",
-        "the site test repeated inside each exact condition with at least "
-        f"{MIN_CELL_STUDIES} studies, on the site's selection and z scale, in one "
-        "Benjamini-Hochberg family over every such condition, site and trait",
+        "the site test repeated inside each harmonized condition cohort (with paired "
+        f"HIV-vs-control eligibility) having at least {MIN_CELL_STUDIES} studies, on the "
+        "site's selection and z scale, in one Benjamini-Hochberg family over every such "
+        "condition, site and trait",
     ),
     (
         "cutoff",
@@ -157,19 +173,23 @@ def _profile_id(key: ProfileKey) -> str:
     return "|".join(key)
 
 
-def read_count_matrix(profile_path: Path, keys: Iterable[ProfileKey]) -> pd.DataFrame:
-    """Retained (non-MediaDive) trait counts of ``keys``, validated by the shared reader.
-
-    A blank, fractional or negative count raises rather than becoming zero (#629).
-    """
+def _read_count_matrix_with_population(
+    profile_path: Path, keys: Iterable[ProfileKey]
+) -> tuple[pd.DataFrame, set[ProfileKey], set[ProfileKey]]:
+    """Read retained counts for ``keys`` plus all and paired profile keys in ``profile_path``."""
     wanted = set(keys)
     reader = profile_count_reader(profile_path)
     positions, columns, _ = retained_trait_columns(reader.header)
     offset = len(reader.leading_columns)
     index: list[str] = []
     rows: list[list[int]] = []
+    all_keys: set[ProfileKey] = set()
+    by_experiment: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
     for row in reader:
         key = (row.key[0], row.key[1], row.key[2])
+        all_keys.add(key)
+        if key[2] in DIRECTIONS:
+            by_experiment[(key[0], key[1])].add(key[2])
         if key not in wanted:
             continue
         index.append(_profile_id(key))
@@ -177,7 +197,21 @@ def read_count_matrix(profile_path: Path, keys: Iterable[ProfileKey]) -> pd.Data
     missing = len(wanted) - len(index)
     if missing:
         raise ValueError(f"{missing} corpus profiles are absent from {profile_path}")
-    return pd.DataFrame(np.asarray(rows, dtype=float), index=index, columns=columns)
+    paired_experiments = {
+        exp_key for exp_key, sides in by_experiment.items() if sides == set(DIRECTIONS)
+    }
+    paired_keys = {key for key in all_keys if (key[0], key[1]) in paired_experiments}
+    matrix = pd.DataFrame(np.asarray(rows, dtype=float), index=index, columns=columns)
+    return matrix, all_keys, paired_keys
+
+
+def read_count_matrix(profile_path: Path, keys: Iterable[ProfileKey]) -> pd.DataFrame:
+    """Retained (non-MediaDive) trait counts of ``keys``, validated by the shared reader.
+
+    A blank, fractional or negative count raises rather than becoming zero (#629).
+    """
+    matrix, _, _ = _read_count_matrix_with_population(profile_path, keys)
+    return matrix
 
 
 def resolve_trait_columns(
@@ -383,12 +417,13 @@ def composition_contrasts(
             if column not in selected
         )
         site_values = study_contrasts(pair_matrix, studies)
+        condition_rows = condition_strata(group, unit="paired")
         by_condition = [
             (
                 _template(site_name, "", names, TESTED, rows, condition=str(condition)),
                 study_contrasts(pair_matrix.loc[rows.index], studies),
             )
-            for condition, rows in group.groupby("condition", sort=True)
+            for condition, rows in condition_rows.groupby("condition", sort=True)
         ]
         site_base = _template(site_name, "", names, TESTED, group)
         for column in selected:
@@ -427,24 +462,79 @@ class EnrichmentCalls:
     tests_performed: int
     # (study, experiment, direction, trait name) -> the arm's is_significant.
     called: dict[tuple[str, str, str, str], bool]
+    tested_profiles: frozenset[ProfileKey] = frozenset()
 
 
 def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> EnrichmentCalls:
-    """Read the arm's unfiltered results and keep the six traits' calls.
+    """Read the arm's unfiltered global-FDR results and keep the six traits' calls.
 
     The file is validated by :func:`mtp.enrichment_results.load_results_tsv`, and
-    only an upper-tail, FDR-corrected run is accepted: support is a summary of
-    enrichment calls, not of nominal or depletion ones.
+    only an upper-tail, global Benjamini-Hochberg FDR-corrected run is accepted
+    (#2739): support is a summary of global enrichment calls, not of nominal,
+    depletion, or separately per-profile adjusted ones.
     """
     table = load_results_tsv(path, allow_unfiltered=True)
     if table.metadata.get("Tail") != "upper" or table.metadata.get("FDR") != "True":
         raise ValueError(f"{path} is not an upper-tail FDR-corrected enrichment run")
+    scope = table.metadata.get("FDR-Scope")
+    if scope != "global":
+        raise ValueError(
+            f"{path} is not a global-FDR enrichment run (FDR-Scope={scope!r}; expected 'global')"
+        )
+    if "correction_family" in table.frame.columns and not bool(
+        table.frame["correction_family"].eq("global").all()
+    ):
+        raise ValueError(f"{path} contains non-global correction_family rows")
     if "is_significant" not in table.frame.columns:
         raise ValueError(f"{path} has no is_significant column; pass the --all-results-output file")
     flags = table.frame["is_significant"]
     unknown = sorted(set(flags) - {"True", "False"})
     if unknown:
         raise ValueError(f"{path} has is_significant values {unknown}")
+    bad_directions = sorted(set(table.frame["inc_dec"]) - set(DIRECTIONS))
+    if bad_directions:
+        raise ValueError(f"{path} has invalid inc_dec values {bad_directions}")
+    if bool(table.frame.duplicated(["study_id", "experiment_id", "inc_dec", "trait"]).any()):
+        raise ValueError(f"{path} contains duplicate profile-trait rows")
+    if len(table.frame) > 0:
+        p_values = table.frame["p_value"].to_numpy(dtype=float)
+        q_values = table.frame["fdr_q"].to_numpy(dtype=float)
+        expected_q = np.asarray(false_discovery_control(p_values, method="bh"), dtype=float)
+        if not np.allclose(q_values, expected_q, rtol=1e-6, atol=1e-12):
+            raise ValueError(
+                f"{path} fdr_q values do not match global Benjamini-Hochberg adjustment "
+                f"across all {len(table.frame)} tests"
+            )
+        if "P-Threshold" in table.metadata and "Min-Fold" in table.metadata:
+            try:
+                p_threshold = float(table.metadata["P-Threshold"])
+                min_fold = float(table.metadata["Min-Fold"])
+            except ValueError as err:
+                raise ValueError(f"{path} has non-numeric threshold metadata") from err
+            folds = table.frame["fold"].to_numpy(dtype=float)
+            expected_sig = (q_values <= p_threshold) & (folds >= min_fold)
+            actual_sig = flags.eq("True").to_numpy(dtype=bool)
+            if not np.array_equal(actual_sig, expected_sig):
+                raise ValueError(f"{path} is_significant disagrees with global FDR q and Min-Fold")
+    tested_profiles = frozenset(
+        (str(study), str(experiment), str(direction))
+        for study, experiment, direction in table.frame[
+            ["study_id", "experiment_id", "inc_dec"]
+        ].itertuples(index=False, name=None)
+    )
+    n_traits_in_file = int(table.frame["trait"].nunique())
+    if n_traits_in_file and len(table.frame) != len(tested_profiles) * n_traits_in_file:
+        raise ValueError(f"{path} has an incomplete profile-by-trait grid")
+    if "Testable-Profiles" in table.metadata:
+        try:
+            declared_testable = int(table.metadata["Testable-Profiles"])
+        except ValueError as err:
+            raise ValueError(f"{path} has non-integer Testable-Profiles metadata") from err
+        if declared_testable != len(tested_profiles):
+            raise ValueError(
+                f"{path} declares {declared_testable} testable profiles "
+                f"but contains {len(tested_profiles)}"
+            )
     names = {column: name for name, column in table1_columns.items()}
     called: dict[tuple[str, str, str, str], bool] = {}
     frame = table.frame[table.frame["trait"].isin(names)]
@@ -458,6 +548,7 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
         metadata=table.metadata,
         tests_performed=table.tests_performed or len(table.frame),
         called=called,
+        tested_profiles=tested_profiles,
     )
 
 
@@ -497,20 +588,40 @@ class SupportRecord:
         return self.supporting_studies / self.eligible_studies if self.eligible_studies else None
 
 
+def _condition_profiles(profiles: Sequence[Profile]) -> list[Profile]:
+    """Condition-cell cohort under harmonized aliases and paired HIV eligibility (#2605, #2675)."""
+    if not profiles:
+        return []
+    labels = pd.DataFrame(
+        [
+            (index, profile.experiment_id, profile.condition)
+            for index, profile in enumerate(profiles)
+        ],
+        columns=["position", "experiment_id", "condition"],
+    )
+    strata = condition_strata(labels, unit="paired")
+    return [
+        replace(profiles[int(index)], condition=str(name))
+        for index, name in zip(strata["position"], strata["condition"], strict=True)
+    ]
+
+
 def aggregate_support(
     profiles: Sequence[Profile], calls: EnrichmentCalls, traits: Sequence[str]
 ) -> dict[CellKey, SupportRecord]:
-    """Summarise the arm's profile calls per exact (condition, body site, trait, direction).
+    """Summarise the arm's profile calls per displayed (condition, body site, trait, direction).
 
-    A profile is eligible for a trait when the arm tested it for that trait. A
-    corpus profile with no result row is counted as untested, never as a miss.
+    Condition cohorts use the same harmonized aliases and paired HIV contrast policy
+    as the plotted heatmap rows (#2738). A profile is eligible for a trait when the
+    arm tested it for that trait. A corpus profile with no result row is counted as
+    untested, never as a miss.
     """
     # cell -> study -> [tested profiles, called profiles]
     per_study: defaultdict[CellKey, defaultdict[str, list[int]]] = defaultdict(
         lambda: defaultdict(lambda: [0, 0])
     )
     untested: defaultdict[CellKey, int] = defaultdict(int)
-    for profile in profiles:
+    for profile in _condition_profiles(profiles):
         for trait in traits:
             cell = (profile.condition, profile.body_site, trait, profile.inc_dec)
             flag = calls.called.get(
@@ -586,12 +697,134 @@ class Table1Evidence:
         }
 
 
+def _sibling_artifact(directory: Path, stem_filename: str) -> Path | None:
+    """Locate an uncompressed or gzipped sibling table in ``directory``, if present."""
+    for candidate in (directory / stem_filename, directory / f"{stem_filename}.gz"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _read_ora_profile_eligibility(
+    ora_profiles_path: Path,
+) -> tuple[set[ProfileKey], set[ProfileKey]]:
+    """Return ``(paired_keys, testable_keys)`` from an ORA profile table (`taxa_count > 0`)."""
+    draws: dict[ProfileKey, int] = {}
+    directions: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
+    with open_input_text(ora_profiles_path) as handle:
+        reader = csv.reader(handle, delimiter="\t")
+        header = next(reader, [])
+        required = ("study_id", "experiment_id", "inc_dec", "taxa_count")
+        missing = [col for col in required if col not in header]
+        if missing:
+            raise ValueError(f"{ora_profiles_path} lacks required columns {missing}")
+        study_idx = header.index("study_id")
+        exp_idx = header.index("experiment_id")
+        dir_idx = header.index("inc_dec")
+        taxa_idx = header.index("taxa_count")
+        min_width = max(study_idx, exp_idx, dir_idx, taxa_idx) + 1
+        for line_no, row in enumerate(reader, start=2):
+            if not row:
+                continue
+            if len(row) < min_width:
+                raise ValueError(f"{ora_profiles_path}:{line_no} has too few columns")
+            key = (row[study_idx].strip(), row[exp_idx].strip(), row[dir_idx].strip())
+            if not key[0] or not key[1] or key[2] not in DIRECTIONS:
+                raise ValueError(f"{ora_profiles_path}:{line_no} has invalid profile key {key!r}")
+            if key in draws:
+                raise ValueError(f"{ora_profiles_path}:{line_no} duplicates profile {key!r}")
+            raw_taxa = row[taxa_idx].strip()
+            try:
+                taxa_float = float(raw_taxa)
+            except ValueError as err:
+                raise ValueError(
+                    f"{ora_profiles_path}:{line_no} has invalid taxa_count {raw_taxa!r}"
+                ) from err
+            if not taxa_float.is_integer() or int(taxa_float) < 0:
+                raise ValueError(
+                    f"{ora_profiles_path}:{line_no} has invalid taxa_count {raw_taxa!r}"
+                )
+            draws[key] = int(taxa_float)
+            directions[(key[0], key[1])].add(key[2])
+    paired = {exp for exp, sides in directions.items() if sides == set(DIRECTIONS)}
+    paired_keys = {key for key in draws if (key[0], key[1]) in paired}
+    testable_keys = {key for key in paired_keys if draws[key] > 0}
+    return paired_keys, testable_keys
+
+
+def _verify_enrichment_binding(
+    calls: EnrichmentCalls,
+    *,
+    plotted_keys: set[ProfileKey],
+    profile_path: Path,
+    counts: pd.DataFrame,
+    all_profile_keys: set[ProfileKey],
+    paired_profile_keys: set[ProfileKey],
+    ora_profiles_path: Path | None,
+    taxa_matrix_path: Path | None,
+) -> None:
+    """Bind ``calls`` to the corpus and plotted profiles (#2740)."""
+    if taxa_matrix_path is not None and taxa_matrix_path.is_file():
+        recorded_taxa_sha = calls.metadata.get("Taxa-Matrix-SHA256")
+        if recorded_taxa_sha is not None and recorded_taxa_sha != file_sha256(taxa_matrix_path):
+            raise ValueError(f"{calls.path} Taxa-Matrix-SHA256 does not match {taxa_matrix_path}")
+    unexpected = calls.tested_profiles - paired_profile_keys
+    if unexpected:
+        sample = sorted(unexpected)[:3]
+        raise ValueError(
+            f"{calls.path} contains {len(unexpected)} profile(s) absent from paired corpus "
+            f"{profile_path}: {sample}"
+        )
+    if "Total-Profiles-Input" in calls.metadata:
+        try:
+            total_input = int(calls.metadata["Total-Profiles-Input"])
+        except ValueError as err:
+            raise ValueError(f"{calls.path} has non-integer Total-Profiles-Input metadata") from err
+        if not (len(plotted_keys) <= total_input <= len(paired_profile_keys)):
+            raise ValueError(
+                f"{calls.path} declares Total-Profiles-Input={total_input}, incompatible with "
+                f"{len(plotted_keys)} plotted and {len(paired_profile_keys)} paired corpus profiles"
+            )
+    if plotted_keys and not (calls.tested_profiles & plotted_keys):
+        raise ValueError(
+            f"{calls.path} has no overlap with the {len(plotted_keys)} plotted profiles"
+        )
+    if ora_profiles_path is not None and ora_profiles_path.is_file():
+        recorded_ora_sha = calls.metadata.get("Profiles-SHA256")
+        if recorded_ora_sha is not None and recorded_ora_sha != file_sha256(ora_profiles_path):
+            raise ValueError(f"{calls.path} Profiles-SHA256 does not match {ora_profiles_path}")
+        ora_paired_keys, ora_testable_keys = _read_ora_profile_eligibility(ora_profiles_path)
+        if not (plotted_keys <= ora_paired_keys <= all_profile_keys):
+            raise ValueError(
+                f"{ora_profiles_path} profile population does not match {profile_path}"
+            )
+        if calls.tested_profiles != ora_testable_keys:
+            raise ValueError(
+                f"{calls.path} tested profiles ({len(calls.tested_profiles)}) do not match "
+                f"testable N>0 profiles in {ora_profiles_path} ({len(ora_testable_keys)})"
+            )
+    else:
+        row_totals = counts.sum(axis=1)
+        missing_positive = [
+            key
+            for key in sorted(plotted_keys - calls.tested_profiles)
+            if bool(row_totals[_profile_id(key)] > 0.0)
+        ]
+        if missing_positive:
+            raise ValueError(
+                f"{calls.path} omits {len(missing_positive)} plotted profile(s) with positive "
+                f"retained trait counts (e.g. {missing_positive[:3]})"
+            )
+
+
 def build_evidence(
     profiles: Sequence[Profile],
     profile_path: Path,
     traits: Mapping[str, Sequence[str]],
     *,
     enrichment_results: Path | None = None,
+    ora_profiles_path: Path | None = None,
+    taxa_matrix_path: Path | None = None,
     min_site_pairs: int = MIN_SITE_PAIRS,
 ) -> Table1Evidence:
     """Compute every evidence type over ``profiles`` with no reference to a figure.
@@ -600,7 +833,9 @@ def build_evidence(
     without zero-total pairs, as the maps draw it.
     """
     keys = [(p.study_id, p.experiment_id, p.inc_dec) for p in profiles]
-    counts = read_count_matrix(profile_path, keys)
+    counts, all_profile_keys, paired_profile_keys = _read_count_matrix_with_population(
+        profile_path, keys
+    )
     table1_columns = resolve_trait_columns(counts.columns, traits)
     absent = sorted(set(traits) - set(table1_columns))
     if absent:
@@ -610,8 +845,25 @@ def build_evidence(
         if enrichment_results is None
         else read_enrichment_calls(enrichment_results, table1_columns)
     )
-    if calls is not None and not calls.called:
-        raise ValueError(f"{enrichment_results} holds no result for the six traits")
+    if calls is not None:
+        if not calls.called:
+            raise ValueError(f"{enrichment_results} holds no result for the six traits")
+        resolved_ora = ora_profiles_path or _sibling_artifact(
+            profile_path.parent, "study_trait_profiles_ora_wide.tsv"
+        )
+        resolved_taxa = taxa_matrix_path or _sibling_artifact(
+            profile_path.parent, "taxa_trait_matrix.tsv"
+        )
+        _verify_enrichment_binding(
+            calls,
+            plotted_keys=set(keys),
+            profile_path=profile_path,
+            counts=counts,
+            all_profile_keys=all_profile_keys,
+            paired_profile_keys=paired_profile_keys,
+            ora_profiles_path=resolved_ora,
+            taxa_matrix_path=resolved_taxa,
+        )
     return Table1Evidence(
         traits=tuple(traits),
         composition=composition_contrasts(
@@ -636,9 +888,9 @@ def evidence_marks(evidence: Table1Evidence) -> EvidenceMarks:
     legend = {
         CELL_COMPOSITION: (
             "Dotted inner outline - condition-by-body-site composition contrast: the "
-            "increased-minus-decreased annotation-share contrast within that exact condition and "
-            f"body site, q <= {COMPOSITION_Q} in one family over every tested condition, site "
-            "and trait, drawn on the side it favours."
+            "increased-minus-decreased annotation-share contrast within that displayed "
+            f"condition cohort and exact body site, q <= {COMPOSITION_Q} in one family over "
+            "every tested condition, site and trait, drawn on the side it favours."
         ),
     }
     if evidence.enrichment is not None:
@@ -738,10 +990,12 @@ def write_evidence_tables(
     ``display_status`` and ``site_drawn`` describe the combined figure. They are
     written beside the evidence and never feed back into it.
     """
+    if (evidence.support is None) != (evidence.enrichment is None):
+        raise ValueError("Table1Evidence support and enrichment must both be present or both None")
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
+    support_path = output_dir / f"{prefix}_cell_support.tsv"
     if evidence.support is not None:
-        support_path = output_dir / f"{prefix}_cell_support.tsv"
         with support_path.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
             writer.writerow(SUPPORT_COLUMNS)
@@ -768,10 +1022,21 @@ def write_evidence_tables(
                     ]
                 )
         written.append(support_path)
+    else:
+        support_path.unlink(missing_ok=True)
 
     def row(result: CompositionResult) -> list[str]:
         if result.condition is None:
-            shown = "site_drawn" if site_drawn(result.body_site) else "site_not_drawn"
+            if result.body_site == OTHER_LABEL or not site_drawn(result.body_site):
+                shown = SITE_NOT_DRAWN
+            elif (
+                result.trait not in evidence.traits
+                or display_status((OTHER_LABEL, result.body_site, result.trait, "inc"))
+                == TRAIT_NOT_DRAWN
+            ):
+                shown = TRAIT_NOT_DRAWN
+            else:
+                shown = SITE_DRAWN
         else:
             side = "inc" if result.direction != "decreased" else "dec"
             shown = display_status((result.condition, result.body_site, result.trait, side))
@@ -836,7 +1101,10 @@ def write_evidence_tables(
                 "display_q": COMPOSITION_Q,
             },
             CELL_COMPOSITION: {
-                "test": "as site_composition, within one exact condition of a tested site",
+                "test": (
+                    "as site_composition, within one harmonized condition cohort "
+                    "(with paired HIV-vs-control eligibility) of a tested site"
+                ),
                 "family": "one Benjamini-Hochberg family over every tested condition-site-trait",
                 "min_studies": MIN_CELL_STUDIES,
                 "display_q": COMPOSITION_Q,
@@ -870,23 +1138,27 @@ def support_summary(records: Iterable[SupportRecord]) -> dict[str, int]:
 
 
 def cell_display_status(matrix: GuildMatrix, cell: CellKey) -> str:
-    """Where an evidence cell, in exact source labels, lands in a drawn matrix.
+    """Where an evidence cell lands in a drawn matrix (#2742).
 
     A pooled Other row or column is never a match, because it is not one label.
+    Non-displayed traits on a drawn body site report ``trait_not_drawn`` rather
+    than ``site_not_drawn``.
     """
     condition, site, trait, direction = cell
+    if site == OTHER_LABEL or site not in matrix.body_sites:
+        return SITE_NOT_DRAWN
     column = f"{site}|{trait}_{direction}"
-    if site == OTHER_LABEL or column not in matrix.columns:
-        return "site_not_drawn"
+    if column not in matrix.columns:
+        return TRAIT_NOT_DRAWN
     if condition == OTHER_LABEL or condition not in matrix.conditions:
-        return "condition_not_drawn"
+        return CONDITION_NOT_DRAWN
     row = matrix.conditions.index(condition)
     index = matrix.columns.index(column)
     if matrix.values[row][index] is not None:
-        return "drawn"
+        return CELL_DRAWN
     if matrix.sampled_no_signal[row][index]:
-        return "no_signal"
-    return "below_min_studies" if matrix.study_counts[row][index] else "not_sampled"
+        return NO_SIGNAL
+    return BELOW_MIN_STUDIES if matrix.study_counts[row][index] else NOT_SAMPLED
 
 
 def report_lines(evidence: Table1Evidence, matrix: GuildMatrix) -> list[str]:

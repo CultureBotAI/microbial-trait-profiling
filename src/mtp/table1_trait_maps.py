@@ -1035,11 +1035,19 @@ def main() -> int:
         "\nEnrichment results for profile support: "
         + (str(args.enrichment_results) if args.enrichment_results else "none; not drawn")
     )
+    ora_profiles_path: Path | None = None
+    taxa_matrix_path: Path | None = None
+    if bundle is not None:
+        taxa_matrix_path = bundle.path("taxa_matrix")
+        if any(a.product_id == "ora_profiles" for a in bundle.run.artifacts or ()):
+            ora_profiles_path = bundle.path("ora_profiles")
     evidence = build_evidence(
         profiles,
         args.profile_input,
         TABLE1_TRAITS,
         enrichment_results=args.enrichment_results,
+        ora_profiles_path=ora_profiles_path,
+        taxa_matrix_path=taxa_matrix_path,
     )
     marks = evidence_marks(evidence)
     print("\n".join(report_lines(evidence, matrix)))

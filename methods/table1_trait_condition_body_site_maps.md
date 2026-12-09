@@ -462,9 +462,12 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
 `just table1-trait-maps`; drawn by `src/mtp/guild_maps.py`.
 
 - **Aggregated profile-level support (solid outline).** The enrichment arm's own
-  per-profile calls are read from its unfiltered results
+  per-profile calls are read from its unfiltered global-FDR results
   (`scripts/trait_enrichment.py --all-results-output`, which `just analyze` writes to
-  `data/derived/trait_enrichment_all_results.tsv`), not recomputed. A study supports a
+  `data/derived/trait_enrichment_all_results.tsv`), not recomputed. The reader verifies
+  upper-tail global Benjamini-Hochberg adjustment (`FDR-Scope: global` and global BH
+  q-values across the full profile-by-trait table, #2739) and binds the result file to
+  the plotted corpus and ORA profile eligibility (`#2740`). A study supports a
   cell when at least one of its tested profiles there is called; the cell is outlined
   when a strict majority of at least two eligible studies support it. That is a
   descriptive rule. It has no cell-level p- or q-value, and
@@ -472,24 +475,34 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
   nothing about the calibration of this rule (#177). The same table reports the
   stricter alternative, where a study supports a cell only when most of its own tested
   profiles there are called, so a study with many experiments gets no more chances
-  than a study with one. A corpus profile with no result row is counted as untested,
-  never as a miss. Without the enrichment results the figures say that support is not
-  drawn.
+  than a study with one. A corpus profile with no result row (for example, zero
+  matched background taxa in ORA) is counted as untested, never as a miss. Without the
+  enrichment results the figures say that support is not drawn, and rerunning without
+  enrichment removes any earlier `table1_traits_cell_support.tsv` so disk outputs match
+  provenance (#2741).
 - **Body-site composition contrast (triangle above a trait's two columns).** The
   composition arm's study-level paired test, run per exact body-site label. A triangle
   points to the side with the higher share and is drawn once per trait. It is a
   statement about the whole site and tests no single condition in the column.
 - **Condition-by-body-site composition contrast (dotted inner outline).** The same
-  test inside one exact condition of a tested site, drawn on the side it favours.
+  test inside one harmonized condition cohort of a tested site (merging HIV condition
+  aliases and restricting HIV to paired HIV-versus-control contrasts, matching the
+  plotted condition rows; #2605, #2675, #2738), drawn on the side it favours.
 
-Inference never reads the figure (#176). Every test runs on exact source labels over
-the population the maps draw (human, paired, zero-total pairs excluded), and the
-correction families are fixed before anything is drawn. Top-N cuts, masking and the
-pooled Other row and column only decide where a result lands; `display_status` in each
-table records that. The pooled Other block is never marked, because it is not one
-label. A study enters a site's test once, as the mean of all its pairs in that site,
-however many conditions or experiments it has. The legend counts only the marks a
-figure draws and states the corpus-wide count beside it (#216).
+Inference never reads the figure (#176). Site-level tests run on exact source
+body-site labels over the population the maps draw (human, paired, zero-total pairs
+excluded), cell-level evidence uses the harmonized condition cohorts and paired HIV
+contrast policy of `mtp.condition_harmonization` (#2738), and the correction families
+are fixed before anything is drawn. Top-N cuts, masking and the pooled Other row and
+column only decide where a result lands; `display_status` in each table records that
+(`drawn`, `no_signal`, `below_min_studies`, `not_sampled`, `condition_not_drawn`,
+`trait_not_drawn` when the body site is drawn in the figure but the trait is outside
+the six displayed Table 1 columns, `site_not_drawn` when the body site itself is
+absent or pooled into Other, and `site_drawn` for displayed traits on drawn site-level
+rows; #2742). The pooled Other block is never marked, because it is not one label. A
+study enters a site's test once, as the mean of all its pairs in that site, however
+many conditions or experiments it has. The legend counts only the marks a figure draws
+and states the corpus-wide count beside it (#216).
 
 What the composition marks take from the arm unchanged:
 
@@ -506,7 +519,7 @@ renders (#215):
 | --- | --- | --- |
 | strata | body_site_group from the heatmap pair metadata: the top body sites plus a pooled Other, each kept at 50 or more pairs, plus Feces and Feces-excluded | exact source body-site labels with 50 or more eligible pairs; no pooled Other or Feces-excluded stratum, because those pools are defined by a display cut |
 | zero totals | zero-total profiles stay in, with every share 0, through selection, z-scoring and the test | a pair with a zero retained-annotation total on either side is left out first, as the maps leave it out, because its shares are undefined |
-| condition contrasts | none; conditions are only summarised descriptively | the site test repeated inside each exact condition with at least 2 studies, on the site's selection and z scale, in one Benjamini-Hochberg family over every such condition, site and trait |
+| condition contrasts | none; conditions are only summarised descriptively | the site test repeated inside each harmonized condition cohort (with paired HIV-vs-control eligibility) having at least 2 studies, on the site's selection and z scale, in one Benjamini-Hochberg family over every such condition, site and trait |
 | cutoff | q-values published without a cutoff | q <= 0.05, chosen here for display |
 
 The six traits were selected on this corpus, so no mark confirms them independently.

@@ -11,7 +11,10 @@ figure and in the methods text.
 from __future__ import annotations
 
 import csv
+import hashlib
+import json
 import re
+from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -19,8 +22,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import false_discovery_control
 
 from mtp import table1_trait_maps
+from mtp.condition_harmonization import HIV_VS_CONTROL, MIXED_SUPPORT, read_audit
 from mtp.guild_maps import (
     COLUMN_MARK_GLYPH,
     MARK_LINE_COLOR,
@@ -30,6 +35,8 @@ from mtp.guild_maps import (
     MarkStyle,
     build_body_site_panels,
     build_figure,
+    build_figure_matrix,
+    write_body_site_panels,
 )
 from mtp.paths import REPO_ROOT
 from mtp.table1_evidence import (
@@ -39,22 +46,27 @@ from mtp.table1_evidence import (
     MAJORITY_SUPPORT,
     NO_MAJORITY,
     SITE_COMPOSITION,
+    SITE_DRAWN,
+    SITE_NOT_DRAWN,
     SUPPORT,
     SUPPORT_COLUMNS,
     TESTED,
+    TRAIT_NOT_DRAWN,
     CompositionResult,
     EnrichmentCalls,
     Table1Evidence,
     _correct,
     aggregate_support,
+    build_evidence,
     cell_display_status,
     composition_contrasts,
     evidence_marks,
     pair_metadata,
     read_enrichment_calls,
+    write_evidence_tables,
 )
 from mtp.table1_trait_maps import TRAIT_ORDER, trait_colorscale
-from mtp.trait_guilds import Profile
+from mtp.trait_guilds import TABLE1_TRAITS, Profile
 
 if TYPE_CHECKING:
     from plotly.graph_objects import Figure
@@ -203,20 +215,27 @@ def _enrichment_file(path: Path, rows: list[tuple[str, str, str, str, bool]]) ->
         "eligibility_status",
     ]
     hits = sum(flag for *_, flag in rows)
+    tested_profiles = {(study, experiment, side) for study, experiment, side, _, _ in rows}
+    p_values = [1e-6 if flag else 0.5 for *_, flag in rows]
+    q_values = (
+        [float(q) for q in false_discovery_control(p_values, method="bh")] if p_values else []
+    )
     lines = [
         "# Tail: upper",
         "# FDR: True",
         "# FDR-Scope: global",
         "# P-Threshold: 0.001",
         "# Min-Fold: 1.5",
+        f"# Testable-Profiles: {len(tested_profiles)}",
         f"# Total-Tests-Performed: {len(rows)}",
         f"# Significant-Hits: {hits}",
         f"# Result-Status: {'discoveries' if hits else 'zero_discoveries'}",
         "\t".join(header),
     ]
-    for study, experiment, side, column, flag in rows:
-        q = "0.0001" if flag else "0.5"
-        stats = [q, q, "2.0", "3", "1.5", "10", "100", "20"]
+    for (study, experiment, side, column, flag), p_val, q_val in zip(
+        rows, p_values, q_values, strict=True
+    ):
+        stats = [str(p_val), str(q_val), "2.0", "3", "1.5", str(len(tested_profiles)), "100", "20"]
         extra = [str(flag), "global", "testable"]
         lines.append("\t".join([study, experiment, side, column, *stats, *extra]))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -612,3 +631,516 @@ def test_evidence_does_not_depend_on_the_display_cut(
     assert wide_marks[0].cells == narrow_marks[0].cells
     assert wide_marks[0].corpus_totals == narrow_marks[0].corpus_totals
     assert wide_marks[0].columns == narrow_marks[0].columns
+
+
+def test_single_condition_single_site_panel_renders_via_kaleido(tmp_path: Path) -> None:
+    """#2751: a 1-condition x 1-site focus panel with evidence legend renders without Error 525."""
+    columns = [f"{OTHER_LABEL}|{trait}_{side}" for trait in TRAIT_ORDER for side in ("inc", "dec")]
+    cut = GuildMatrix(
+        conditions=["Human papilloma virus infection"],
+        body_sites=[OTHER_LABEL],
+        columns=columns,
+        values=[[0.02 + 0.003 * index for index in range(len(columns))]],
+        study_counts=[[4] * len(columns)],
+        row_clusters=[1],
+        pooled=[],
+        dropped_empty_conditions=[],
+        dropped_body_sites=[],
+        sampled_no_signal=[[False] * len(columns)],
+        mark_no_signal=False,
+    )
+    calls = _calls(tmp_path, [("s1", "e1", "inc", FAC, True), ("s2", "e1", "inc", FAC, True)])
+    evidence = Table1Evidence(
+        traits=TRAIT_ORDER,
+        composition=[],
+        support=aggregate_support(
+            _profiles([("s1", "e1", "Asthma", "Feces"), ("s2", "e1", "Asthma", "Feces")]),
+            calls,
+            list(TRAIT_ORDER),
+        ),
+        enrichment=calls,
+    )
+    output_png = tmp_path / "focus_cervical_single.png"
+    note = (
+        "Sampled in this export but outside the top-60 condition cut, so not drawn: "
+        "Cervical glandular intraepithelial neoplasia.<br>"
+        "15 experiment pairs with a zero retained-annotation total on a side are excluded."
+    )
+    written = write_body_site_panels(
+        cut,
+        output_png,
+        "2026-04-24_00:41_UTC",
+        sites=[OTHER_LABEL],
+        guild_order=TRAIT_ORDER,
+        colorscales=SCALES,
+        title=(
+            "Matched-corpus Table 1-trait analog: cervical neoplasia and papilloma virus infection"
+        ),
+        group_noun="trait",
+        value_phrase="trait fraction",
+        range_quantile=0.98,
+        mark_no_signal=False,
+        note=note,
+        evidence=evidence_marks(evidence),
+    )
+    assert written == output_png
+    raw = output_png.read_bytes()
+    assert raw.startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(raw) > 10_000
+
+
+def test_condition_evidence_harmonizes_aliases_and_excludes_non_direct_hiv_pairs(
+    tmp_path: Path,
+) -> None:
+    """#2738: condition cells merge HIV aliases and exclude non-direct HIV pairs; site keeps all."""
+    audit = read_audit().reset_index()
+    hiv_alias = audit[
+        (audit["scope"] == HIV_VS_CONTROL) & (audit["condition"] == "Human immunodeficiency virus")
+    ].iloc[0]
+    hiv_canonical = audit[
+        (audit["scope"] == HIV_VS_CONTROL)
+        & (audit["condition"] == "HIV infection")
+        & (audit["study_id"] != hiv_alias["study_id"])
+    ].iloc[0]
+    hiv_within = audit[
+        (audit["scope"] == "within_hiv")
+        & (audit["condition"] == "HIV-1 infection")
+        & (~audit["study_id"].isin({hiv_alias["study_id"], hiv_canonical["study_id"]}))
+    ].iloc[0]
+    hiv_mixed = audit[audit["scope"] == MIXED_SUPPORT].iloc[0]
+
+    pairs: list[Pair] = [
+        (
+            str(hiv_alias["study_id"]),
+            str(hiv_alias["experiment_id"]),
+            str(hiv_alias["condition"]),
+            "Feces",
+        ),
+        (
+            str(hiv_canonical["study_id"]),
+            str(hiv_canonical["experiment_id"]),
+            str(hiv_canonical["condition"]),
+            "Feces",
+        ),
+        (
+            str(hiv_within["study_id"]),
+            str(hiv_within["experiment_id"]),
+            str(hiv_within["condition"]),
+            "Feces",
+        ),
+        (
+            str(hiv_mixed["study_id"]),
+            str(hiv_mixed["experiment_id"]),
+            str(hiv_mixed["condition"]),
+            "Feces",
+        ),
+        ("s_ctrl_1", "s_ctrl_1-1", "Asthma", "Feces"),
+        ("s_ctrl_2", "s_ctrl_2-1", "Asthma", "Feces"),
+        ("s_ctrl_3", "s_ctrl_3-1", "Asthma", "Feces"),
+        ("s_ctrl_4", "s_ctrl_4-1", "Asthma", "Feces"),
+        ("s_ctrl_5", "s_ctrl_5-1", "Colitis", "Feces"),
+        ("s_ctrl_6", "s_ctrl_6-1", "Colitis", "Feces"),
+    ]
+    profiles = [
+        Profile(
+            study_id=study,
+            experiment_id=experiment,
+            inc_dec=side,
+            condition=condition,
+            body_site=site,
+            guild_counts=dict.fromkeys(TRAIT_ORDER, 2),
+            total=12,
+        )
+        for study, experiment, condition, site in pairs
+        for side in ("inc", "dec")
+    ]
+    matrix = build_figure_matrix(profiles, min_studies=2, include_other_conditions=False)
+    assert sorted(matrix.conditions) == ["Asthma", "Colitis", "HIV infection"]
+
+    counts = _counts(
+        pairs,
+        seed=11,
+        shift={
+            str(hiv_alias["study_id"]): 25,
+            str(hiv_canonical["study_id"]): 25,
+        },
+    )
+    # Give the excluded within-HIV pair a strong dec count so including it would flip the cell.
+    counts.loc[f"{hiv_within['study_id']}|{hiv_within['experiment_id']}|dec", FAC] = 200.0
+    comp = composition_contrasts(pair_metadata(profiles), counts, TABLE1_COLUMNS, min_site_pairs=5)
+    site_row = _site_rows(comp)["facultatively_aerobic"]
+    # Whole-site analysis retains all 10 pairs across all 10 studies.
+    assert site_row.paired_experiments == 10
+    assert site_row.studies == 10
+
+    cell_rows = {
+        r.condition: r
+        for r in comp
+        if r.evidence_type == CELL_COMPOSITION and r.trait == "facultatively_aerobic"
+    }
+    assert set(cell_rows) == {"Asthma", "Colitis", "HIV infection"}
+    hiv_cell = cell_rows["HIV infection"]
+    assert hiv_cell.studies == 2
+    assert hiv_cell.paired_experiments == 2
+    assert hiv_cell.mean_contrast_z is not None
+    assert hiv_cell.mean_contrast_z > 0
+
+    calls = _calls(
+        tmp_path,
+        [
+            (str(hiv_alias["study_id"]), str(hiv_alias["experiment_id"]), "inc", FAC, True),
+            (str(hiv_canonical["study_id"]), str(hiv_canonical["experiment_id"]), "inc", FAC, True),
+            (str(hiv_within["study_id"]), str(hiv_within["experiment_id"]), "inc", FAC, False),
+            (str(hiv_mixed["study_id"]), str(hiv_mixed["experiment_id"]), "inc", FAC, False),
+        ],
+    )
+    support = aggregate_support(profiles, calls, ["facultatively_aerobic"])
+    assert {cell[0] for cell in support} == {"Asthma", "Colitis", "HIV infection"}
+    hiv_support = support[("HIV infection", "Feces", "facultatively_aerobic", "inc")]
+    assert hiv_support.eligible_studies == 2
+    assert hiv_support.supporting_studies == 2
+    assert hiv_support.tested_profiles == 2
+    assert hiv_support.status == MAJORITY_SUPPORT
+
+
+def test_per_profile_fdr_enrichment_file_is_rejected(tmp_path: Path) -> None:
+    """#2739: per-profile BH adjustment is rejected both by scope header and by q-values."""
+    # Profile p1 has 2 traits: p=[0.0004, 0.8] -> per-profile BH q=[0.0008, 0.8].
+    # Profile p2..p5 each have 2 traits at p=0.8 -> across all 10 tests, global BH for
+    # 0.0004 is 0.0004 * 10 / 1 = 0.004 > 0.001 (not globally significant!).
+    traits = [FAC, TABLE1_COLUMNS["coccus_shaped"]]
+    raw_rows: list[tuple[str, str, str, str, float, float, bool]] = [
+        ("s1", "e1", "inc", traits[0], 0.0004, 0.0008, True),
+        ("s1", "e1", "inc", traits[1], 0.8, 0.8, False),
+    ]
+    for idx in range(2, 6):
+        for col in traits:
+            raw_rows.append((f"s{idx}", "e1", "inc", col, 0.8, 0.8, False))
+
+    header = [
+        "study_id",
+        "experiment_id",
+        "inc_dec",
+        "trait",
+        "p_value",
+        "fdr_q",
+        "fold",
+        "count",
+        "expected",
+        "testable_profiles",
+        "background_m",
+        "background_k",
+        "is_significant",
+        "correction_family",
+        "eligibility_status",
+    ]
+    for scope_label, expected_match in (
+        ("profile", "global-FDR"),
+        ("global", "global Benjamini-Hochberg"),
+    ):
+        lines = [
+            "# Tail: upper",
+            "# FDR: True",
+            f"# FDR-Scope: {scope_label}",
+            "# P-Threshold: 0.001",
+            "# Min-Fold: 1.5",
+            "# Testable-Profiles: 5",
+            f"# Total-Tests-Performed: {len(raw_rows)}",
+            "# Significant-Hits: 1",
+            "# Result-Status: discoveries",
+            "\t".join(header),
+        ]
+        for study, experiment, side, col, p_val, q_val, sig in raw_rows:
+            lines.append(
+                "\t".join(
+                    [
+                        study,
+                        experiment,
+                        side,
+                        col,
+                        str(p_val),
+                        str(q_val),
+                        "2.5",
+                        "5",
+                        "2.0",
+                        "5",
+                        "100",
+                        "20",
+                        str(sig),
+                        scope_label,
+                        "testable",
+                    ]
+                )
+            )
+        candidate = tmp_path / f"per_profile_{scope_label}.tsv"
+        candidate.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with pytest.raises(ValueError, match=expected_match):
+            read_enrichment_calls(candidate, TABLE1_COLUMNS)
+
+
+def _write_ora_profiles(
+    path: Path,
+    pairs: list[Pair],
+    *,
+    zero_taxa_keys: Collection[tuple[str, str, str]] = (),
+) -> Path:
+    header = ["study_id", "experiment_id", "inc_dec", "taxa_count", *COLUMNS]
+    lines = ["\t".join(header)]
+    for study, experiment, _, _ in pairs:
+        for side in ("inc", "dec"):
+            is_zero = (study, experiment, side) in zero_taxa_keys
+            taxa_count = 0 if is_zero else 10
+            vals = [0 if is_zero else 1 for _ in COLUMNS]
+            lines.append("\t".join([study, experiment, side, str(taxa_count), *map(str, vals)]))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _write_matched_enrichment(
+    path: Path,
+    tested_keys: list[tuple[str, str, str]],
+    *,
+    total_profiles_input: int,
+    ora_profiles_path: Path | None = None,
+) -> Path:
+    rows = [
+        (study, experiment, side, col, side == "inc" and col == FAC)
+        for study, experiment, side in tested_keys
+        for col in TABLE1_COLUMNS.values()
+    ]
+    _enrichment_file(path, rows)
+    extra_meta = [f"# Total-Profiles-Input: {total_profiles_input}"]
+    if ora_profiles_path is not None:
+        digest = hashlib.sha256(ora_profiles_path.read_bytes()).hexdigest()
+        extra_meta.insert(0, f"# Profiles-SHA256: {digest}")
+    content = path.read_text(encoding="utf-8")
+    path.write_text("\n".join(extra_meta) + "\n" + content, encoding="utf-8")
+    return path
+
+
+def test_enrichment_binding_rejects_unrelated_ids_and_accepts_matched_zero_taxa_profile(
+    tmp_path: Path,
+) -> None:
+    """#2740: unrelated or partial ORA files raise; a matched N=0 ORA profile is untested."""
+    pairs: list[Pair] = [
+        *(("bsdb:a" + str(i), f"bsdb:a{i}-1", "Asthma", "Feces") for i in range(1, 6)),
+        *(("bsdb:c" + str(i), f"bsdb:c{i}-1", "Colitis", "Feces") for i in range(1, 6)),
+    ]
+    profiles_tsv = tmp_path / "study_trait_profiles_wide.tsv"
+    counts_frame = _counts(pairs, seed=3)
+    counts_by_id = {
+        str(row_id): [int(x) for x in values]
+        for row_id, values in zip(counts_frame.index, counts_frame.to_numpy(dtype=int), strict=True)
+    }
+    header = ["study_id", "experiment_id", "inc_dec", *COLUMNS]
+    lines = ["\t".join(header)]
+    for study, experiment, _, _ in pairs:
+        for side in ("inc", "dec"):
+            vals = counts_by_id[f"{study}|{experiment}|{side}"]
+            lines.append("\t".join([study, experiment, side, *map(str, vals)]))
+    profiles_tsv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    profiles = _profiles(pairs)
+    n_total = 2 * len(pairs)
+
+    # 1. Completely unrelated (study_id, experiment_id) keys must fail.
+    unrelated_path = _write_matched_enrichment(
+        tmp_path / "unrelated.tsv",
+        [("other:9", "other:9-1", "inc"), ("other:9", "other:9-1", "dec")],
+        total_profiles_input=n_total,
+    )
+    with pytest.raises(ValueError, match="absent from paired corpus"):
+        build_evidence(
+            profiles,
+            profiles_tsv,
+            TABLE1_TRAITS,
+            enrichment_results=unrelated_path,
+            min_site_pairs=5,
+        )
+
+    # 2. Partial ORA file omitting positive-count plotted profiles without N=0 evidence must fail.
+    partial_path = _write_matched_enrichment(
+        tmp_path / "partial.tsv",
+        [("bsdb:a1", "bsdb:a1-1", "inc"), ("bsdb:a1", "bsdb:a1-1", "dec")],
+        total_profiles_input=n_total,
+    )
+    with pytest.raises(ValueError, match="positive retained trait counts"):
+        build_evidence(
+            profiles,
+            profiles_tsv,
+            TABLE1_TRAITS,
+            enrichment_results=partial_path,
+            min_site_pairs=5,
+        )
+
+    # 3. Matched ORA run where ("bsdb:c5", "bsdb:c5-1", "dec") legitimately has taxa_count=0
+    # in sibling study_trait_profiles_ora_wide.tsv must succeed and record untested_profiles=1.
+    untested_key = ("bsdb:c5", "bsdb:c5-1", "dec")
+    ora_tsv = _write_ora_profiles(
+        tmp_path / "study_trait_profiles_ora_wide.tsv",
+        pairs,
+        zero_taxa_keys={untested_key},
+    )
+    all_keys = [(s, e, side) for s, e, _, _ in pairs for side in ("inc", "dec")]
+    tested_keys = [k for k in all_keys if k != untested_key]
+    matched_path = _write_matched_enrichment(
+        tmp_path / "matched.tsv",
+        tested_keys,
+        total_profiles_input=len(all_keys),
+        ora_profiles_path=ora_tsv,
+    )
+    evidence = build_evidence(
+        profiles,
+        profiles_tsv,
+        TABLE1_TRAITS,
+        enrichment_results=matched_path,
+        min_site_pairs=5,
+    )
+    assert evidence.support is not None
+    colitis_dec = evidence.support[("Colitis", "Feces", "facultatively_aerobic", "dec")]
+    assert colitis_dec.untested_profiles == 1
+    assert colitis_dec.tested_profiles == 4
+    asthma_inc = evidence.support[("Asthma", "Feces", "facultatively_aerobic", "inc")]
+    assert asthma_inc.eligible_studies == 5
+    assert asthma_inc.supporting_studies == 5
+    assert asthma_inc.status == MAJORITY_SUPPORT
+
+
+def test_rerun_without_enrichment_removes_stale_cell_support_tsv(
+    corpus: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2741: rerunning into the same output directory without ORA removes stale cell_support."""
+    profiles_tsv, experiments_tsv = corpus
+    with profiles_tsv.open(encoding="utf-8", newline="") as handle:
+        reader = csv.reader(handle, delimiter="\t")
+        next(reader)
+        tested_keys = [(row[0], row[1], row[2]) for row in reader if row]
+    enrichment_path = _write_matched_enrichment(
+        tmp_path / "enrichment_all.tsv",
+        tested_keys,
+        total_profiles_input=len(tested_keys),
+    )
+
+    monkeypatch.setattr(table1_trait_maps, "write_figure", lambda *_a, **_k: tmp_path / "f.png")
+    monkeypatch.setattr(
+        table1_trait_maps, "write_body_site_panels", lambda *_a, **_k: tmp_path / "p.png"
+    )
+    monkeypatch.setattr(
+        table1_trait_maps, "write_shift_figure", lambda *_a, **_k: tmp_path / "s.png"
+    )
+    monkeypatch.setattr(table1_trait_maps, "read_bugsigdb_vintage", lambda _path: "fixture")
+
+    shared_out = tmp_path / "shared_output"
+    base_argv = [
+        "table1-trait-maps",
+        "--profile-input",
+        str(profiles_tsv),
+        "--experiments-input",
+        str(experiments_tsv),
+        "--output-dir",
+        str(shared_out),
+        "--min-studies",
+        "1",
+        "--min-site-conditions",
+        "1",
+    ]
+
+    monkeypatch.setattr("sys.argv", [*base_argv, "--enrichment-results", str(enrichment_path)])
+    assert table1_trait_maps.main() == 0
+    support_tsv = shared_out / "table1_traits_cell_support.tsv"
+    prov_json = shared_out / "table1_traits_evidence_provenance.json"
+    assert support_tsv.is_file()
+    prov_with = json.loads(prov_json.read_text(encoding="utf-8"))
+    assert prov_with["evidence_types"][SUPPORT] is not None
+
+    # Rerun into the exact same directory without enrichment support.
+    monkeypatch.setattr("sys.argv", base_argv)
+    assert table1_trait_maps.main() == 0
+    assert not support_tsv.exists()
+    prov_without = json.loads(prov_json.read_text(encoding="utf-8"))
+    assert prov_without["evidence_types"][SUPPORT] is None
+
+
+def test_cell_display_status_distinguishes_hidden_traits_from_undrawn_sites(
+    tmp_path: Path,
+) -> None:
+    """#2742: non-displayed traits on a drawn site report trait_not_drawn, not site_not_drawn."""
+    matrix = _matrix()  # draws Feces (6 Table 1 traits) and Other; does not draw Saliva
+    assert (
+        cell_display_status(matrix, ("Colorectal cancer", "Feces", "METPO:9000000", "inc"))
+        == TRAIT_NOT_DRAWN
+    )
+    assert (
+        cell_display_status(matrix, ("Colorectal cancer", "Saliva", "facultatively_aerobic", "inc"))
+        == SITE_NOT_DRAWN
+    )
+    assert (
+        cell_display_status(matrix, ("Colorectal cancer", "Saliva", "METPO:9000000", "inc"))
+        == SITE_NOT_DRAWN
+    )
+    assert (
+        cell_display_status(matrix, ("Colorectal cancer", OTHER_LABEL, "coccus_shaped", "inc"))
+        == SITE_NOT_DRAWN
+    )
+
+    hidden_site = CompositionResult(
+        SITE_COMPOSITION, "Feces", None, "METPO:9000000", "METPO:9000000", TESTED, 5, 5, 2
+    )
+    shown_site = CompositionResult(
+        SITE_COMPOSITION,
+        "Feces",
+        None,
+        "coccus_shaped",
+        TABLE1_COLUMNS["coccus_shaped"],
+        TESTED,
+        5,
+        5,
+        2,
+    )
+    undrawn_site = CompositionResult(
+        SITE_COMPOSITION,
+        "Saliva",
+        None,
+        "coccus_shaped",
+        TABLE1_COLUMNS["coccus_shaped"],
+        TESTED,
+        5,
+        5,
+        2,
+    )
+    hidden_cell = CompositionResult(
+        CELL_COMPOSITION,
+        "Feces",
+        "Colorectal cancer",
+        "METPO:9000000",
+        "METPO:9000000",
+        TESTED,
+        5,
+        5,
+        1,
+        mean_contrast_z=0.2,
+    )
+    evidence = Table1Evidence(
+        traits=TRAIT_ORDER,
+        composition=[hidden_site, shown_site, undrawn_site, hidden_cell],
+        support=None,
+        enrichment=None,
+    )
+    write_evidence_tables(
+        evidence,
+        tmp_path,
+        "table1_traits",
+        display_status=lambda cell: cell_display_status(matrix, cell),
+        site_drawn=lambda site: site in matrix.body_sites,
+        provenance={"code_commit": "test"},
+    )
+    with (tmp_path / "table1_traits_composition_screen.tsv").open(
+        encoding="utf-8", newline=""
+    ) as handle:
+        screen_rows = list(csv.DictReader(handle, delimiter="\t"))
+    by_key = {
+        (r["evidence_type"], r["body_site"], r["trait"]): r["display_status"] for r in screen_rows
+    }
+    assert by_key[(SITE_COMPOSITION, "Feces", "coccus_shaped")] == SITE_DRAWN
+    assert by_key[(SITE_COMPOSITION, "Feces", "METPO:9000000")] == TRAIT_NOT_DRAWN
+    assert by_key[(SITE_COMPOSITION, "Saliva", "coccus_shaped")] == SITE_NOT_DRAWN
+    assert by_key[(CELL_COMPOSITION, "Feces", "METPO:9000000")] == TRAIT_NOT_DRAWN

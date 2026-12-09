@@ -482,6 +482,10 @@
         {
           "path": "src/mtp/anatomical_15site_cooccurrence.py",
           "function": "compute_15site_summaries"
+        },
+        {
+          "path": "src/mtp/table1_evidence.py",
+          "function": "read_enrichment_calls"
         }
       ],
       "policy_rule": [
@@ -5614,11 +5618,11 @@
     {
       "family_id": "mt-table1-evidence-cell-composition",
       "area": "Table 1 map evidence marks",
-      "hypotheses": "One selected trait in one exact condition of a tested body site: the study-mean standardized increased-minus-decreased contrast is zero.",
-      "family_definition": "One family over every condition with at least MIN_CELL_STUDIES studies in every tested site, crossed with that site's selected traits; untestable members held at p=1.",
+      "hypotheses": "One selected trait in one harmonized condition cohort of a tested body site: the study-mean standardized increased-minus-decreased contrast is zero.",
+      "family_definition": "One family over every harmonized condition cohort (with paired HIV-vs-control eligibility) having at least MIN_CELL_STUDIES studies in every tested site, crossed with that site's selected traits; untestable members held at p=1.",
       "size_source": {
         "kind": "executed_inventory",
-        "selection_rule": "Within each tested site, group its pairs by exact condition, reuse the site's trait selection and z scale, and keep conditions with at least MIN_CELL_STUDIES unique studies.",
+        "selection_rule": "Within each tested site, harmonize condition aliases and apply paired HIV-vs-control contrast eligibility (condition_strata(..., unit='paired')), reuse the site's trait selection and z scale, and keep conditions with at least MIN_CELL_STUDIES unique studies.",
         "count_rule": "Count condition_site_composition rows with family all_condition_site_cells; family_size repeats it on each row."
       },
       "primary_procedure": "BH",
@@ -5834,6 +5838,14 @@
     {
       "path": "src/mtp/multiplicity/ora.py",
       "function": "native_bh_rows",
+      "procedures": [
+        "BH"
+      ],
+      "reason": "Recompute-and-compare verification of a registered correction, not a new reported correction family."
+    },
+    {
+      "path": "src/mtp/table1_evidence.py",
+      "function": "read_enrichment_calls",
       "procedures": [
         "BH"
       ],
@@ -6289,6 +6301,13 @@
       "path": "src/mtp/table1_evidence.py",
       "function": "composition_contrasts",
       "counts": {}
+    },
+    {
+      "path": "src/mtp/table1_evidence.py",
+      "function": "read_enrichment_calls",
+      "counts": {
+        "BH": 1
+      }
     },
     {
       "path": "src/mtp/table1_trait_maps.py",
