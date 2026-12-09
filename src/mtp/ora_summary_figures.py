@@ -56,6 +56,7 @@ from typing import Any
 
 import pandas as pd
 
+from mtp.condition_harmonization import condition_strata
 from mtp.guild_sankeys import (
     COLUMN_METADATA_NAME,
     EXPERIMENTS_NAME,
@@ -302,7 +303,9 @@ def summarize(ora: OraInput, header: Mapping[str, str], labels: Mapping[str, str
     frequency = trait_frequency(ora, labels)
     active_traits = frequency[frequency["enriched_lists"] > 0]
     top_traits = top_with_ties(active_traits, "enriched_lists", TOP_TRAITS)
-    conditions_all, conditions_qualifying = group_depth(lists, "condition", MIN_CONDITION_LISTS)
+    conditions_all, conditions_qualifying = group_depth(
+        condition_strata(lists), "condition", MIN_CONDITION_LISTS
+    )
     sites_all, sites_qualifying = group_depth(lists, "body_site", MIN_BODY_SITE_LISTS)
     conditions = top_with_ties(conditions_all, "mean_per_list", TOP_GROUPS)
     body_sites = top_with_ties(sites_all, "mean_per_list", TOP_GROUPS)
@@ -595,7 +598,7 @@ def tables(summary: Summary) -> dict[str, pd.DataFrame]:
                 summary.conditions,
                 summary.body_sites,
                 summary.frequency,
-                summary.lists,
+                summary.lists.drop(columns="experiment_id"),
                 summary.frequency_bins,
                 summary.depth_bins,
             ),
