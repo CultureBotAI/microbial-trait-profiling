@@ -8,15 +8,14 @@ Colorectal cancer	dec	decreased profiles	93	60	33	0.6451612903225806	49	39	2
 Diet	inc	increased profiles	54	45	9	0.8333333333333334	18	16	2
 COVID-19	dec	decreased profiles	62	42	20	0.6774193548387096	30	21	2
 Chronic constipation	inc	increased profiles	48	40	8	0.8333333333333334	15	14	2
-HIV infection	dec	decreased profiles	47	39	8	0.8297872340425532	28	23	2
 Irritable bowel syndrome	dec	decreased profiles	48	38	10	0.7916666666666666	16	15	2
 Diet	dec	decreased profiles	40	36	4	0.9	16	16	2
+HIV infection	dec	decreased profiles	39	35	4	0.8974358974358975	26	22	2
 Antimicrobial agent	dec	decreased profiles	50	34	16	0.68	18	16	2
 COVID-19	inc	increased profiles	61	32	29	0.5245901639344263	29	17	2
 Irritable bowel syndrome	inc	increased profiles	50	32	18	0.64	15	11	2
 Antimicrobial agent	inc	increased profiles	43	31	12	0.7209302325581395	18	15	2
 Chronic constipation	dec	decreased profiles	41	30	11	0.7317073170731707	15	10	2
-HIV infection	inc	increased profiles	47	27	20	0.574468085106383	29	21	2
 Human papilloma virus infection	inc	increased profiles	45	26	19	0.5777777777777777	22	15	2
 Cervical glandular intraepithelial neoplasia	inc	increased profiles	30	25	5	0.8333333333333334	12	11	2
 Age	inc	increased profiles	37	24	13	0.6486486486486487	16	12	2
@@ -27,6 +26,7 @@ Metabolic toxicity	inc	increased profiles	26	23	3	0.8846153846153846	1	1	2
 Gestational diabetes	inc	increased profiles	35	22	13	0.6285714285714286	12	9	2
 Endometriosis	inc	increased profiles	28	21	7	0.75	12	9	2
 Crohn's disease	dec	decreased profiles	24	21	3	0.875	12	12	2
+HIV infection	inc	increased profiles	34	20	14	0.5882352941176471	25	18	2
 Polycystic ovary syndrome	dec	decreased profiles	25	20	5	0.8	12	10	2
 Human papilloma virus infection	dec	decreased profiles	36	18	18	0.5	19	11	2
 Gastric cancer	inc	increased profiles	34	18	16	0.5294117647058824	13	11	2
@@ -51,7 +51,6 @@ Chronic kidney disease	dec	decreased profiles	15	14	1	0.9333333333333333	10	9	2
 Stroke	inc	increased profiles	28	13	15	0.4642857142857143	5	4	2
 Age	dec	decreased profiles	23	13	10	0.5652173913043478	11	8	2
 Psoriasis	dec	decreased profiles	18	13	5	0.7222222222222222	10	9	2
-Human immunodeficiency virus	dec	decreased profiles	13	13	0	1.0	4	4	2
 Dry eye syndrome	inc	increased profiles	29	12	17	0.41379310344827586	11	8	2
 Ovarian cancer	inc	increased profiles	26	12	14	0.46153846153846156	3	2	2
 Cervical glandular intraepithelial neoplasia	dec	decreased profiles	20	12	8	0.6	8	6	2
@@ -143,7 +142,6 @@ Lewy body dementia	inc	increased profiles	6	6	0	1.0	1	1	2
 Hypertension	dec	decreased profiles	15	5	10	0.3333333333333333	3	2	2
 Glaucoma	inc	increased profiles	13	5	8	0.38461538461538464	5	3	2
 Cervical cancer	inc	increased profiles	11	5	6	0.45454545454545453	7	5	2
-Human immunodeficiency virus	inc	increased profiles	11	5	6	0.45454545454545453	3	3	2
 Response to allogeneic hematopoietic stem cell transplant	dec	decreased profiles	11	5	6	0.45454545454545453	5	3	2
 Squamous cell carcinoma	dec	decreased profiles	11	5	6	0.45454545454545453	5	3	2
 Eczema	inc	increased profiles	10	5	5	0.5	4	3	2
@@ -360,7 +358,6 @@ Gestational age	inc	increased profiles	2	2	0	1.0	1	1	1
 Gingivitis	inc	increased profiles	2	2	0	1.0	2	2	1
 Graves ophthalmopathy	inc	increased profiles	2	2	0	1.0	1	1	2
 HIV infection,Oral candidiasis	inc	increased profiles	2	2	0	1.0	2	2	2
-HIV-1 infection	dec	decreased profiles	2	2	0	1.0	1	1	2
 Hepatitis virus-related hepatocellular carcinoma	dec	decreased profiles	2	2	0	1.0	1	1	2
 Hepatitis virus-related hepatocellular carcinoma	inc	increased profiles	2	2	0	1.0	1	1	2
 High altitude adaptation	dec	decreased profiles	2	2	0	1.0	1	1	2
@@ -590,7 +587,6 @@ HIV infection,Human papilloma virus infection	dec	decreased profiles	1	1	0	1.0	1
 HIV infection,Human papilloma virus infection	inc	increased profiles	1	1	0	1.0	1	1	2
 HIV infection,Methamphetamine dependence	inc	increased profiles	1	1	0	1.0	1	1	2
 HIV infection,Oral candidiasis	dec	decreased profiles	1	1	0	1.0	1	1	2
-HIV-1 infection	inc	increased profiles	1	1	0	1.0	1	1	1
 HOMA-IR	dec	decreased profiles	1	1	0	1.0	1	1	2
 Halitosis	inc	increased profiles	1	1	0	1.0	1	1	2
 Hashimoto's thyroiditis	dec	decreased profiles	1	1	0	1.0	1	1	1

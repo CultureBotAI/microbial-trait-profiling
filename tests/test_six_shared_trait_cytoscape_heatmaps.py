@@ -1002,12 +1002,13 @@ def test_oral_and_full_contrast_nominal_p_versus_bh_border_regression() -> None:
     individual = contrasts[contrasts["view_key"] == "individual_conditions_direction_contrast"]
     # Values from the table regenerated in #2397 (d38e4bad); the previous pins were 3064 rows,
     # 29 nominal, 614 displayed, oral 2/80, export 518 rows, CRC q 0.577677224736 (#2433).
-    assert len(individual) == 3060
-    assert individual["passes_support"].sum() == 645
+    # HIV infection became one HIV-vs-control stratum: 3060 rows, 645, 616 before (#2605).
+    assert len(individual) == 3046
+    assert individual["passes_support"].sum() == 643
     assert individual["nominal_p_value_selected"].sum() == 32
     assert individual["significant_in_heatmap"].sum() == 32
     assert individual["selected_after_bh"].sum() == 1
-    assert individual["displayed_in_heatmap"].sum() == 616
+    assert individual["displayed_in_heatmap"].sum() == 615
     assert (individual["nominal_p_value_selected"] == individual["significant_in_heatmap"]).all()
 
     # Oral cavity / dental subset within individual view
@@ -1050,7 +1051,7 @@ def test_oral_and_full_contrast_nominal_p_versus_bh_border_regression() -> None:
     assert math.isclose(cell["increased_minus_decreased_positive_fraction"], 5 / 7, rel_tol=1e-9)
     assert math.isclose(cell["fisher_p_value"], 0.00339366515837, rel_tol=1e-6)
     assert cell["fisher_p_value"] < heatmaps.P_VALUE_CUTOFF
-    assert math.isclose(cell["fisher_q_value"], 0.554868661887, rel_tol=1e-6)
+    assert math.isclose(cell["fisher_q_value"], 0.552330047094, rel_tol=1e-6)
     assert cell["fisher_q_value"] > heatmaps.Q_VALUE_CUTOFF
     assert bool(cell["passes_support"]) is True
     assert bool(cell["nominal_p_value_selected"]) is True

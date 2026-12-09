@@ -6,6 +6,9 @@ extend-ignore-re = ['\bPNGs\b', '\bnonsignificant\b', '\bcose\b', '\bBA\b', '\b[
 
 [default.extend-identifiers]
 PNGs = "PNGs"
+# "newly diagnosed" in a BugSigDB group name that methods/hiv_contrast_audit.tsv quotes verbatim;
+# typos rewrites it to "AND_HIV" (#2605).
+ND_HIV = "ND_HIV"
 
 [default.extend-words]
 nonsignificant = "nonsignificant"

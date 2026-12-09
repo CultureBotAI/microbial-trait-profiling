@@ -16,6 +16,8 @@ They do not rerun the hypergeometric ORA. Instead, they use the selected profile
 - Focus-condition sort: depletion-bias
 - Minimum focus-direction profiles: 3
 
+The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675).
+
 ## Outputs
 
 - `condition_depleted_profile_signal_diagram.png`: two-panel diagram combining the between-direction trait-signal difference and coverage.
@@ -42,8 +44,8 @@ They do not rerun the hypergeometric ORA. Instead, they use the selected profile
 | Chronic obstructive pulmonary disease | 46.00 | 48.00 | 94.00 | 13 | 4 |
 | Glaucoma | 44.30 | 47.00 | 91.30 | 23 | 5 |
 | Response to vaccine | 43.20 | 46.67 | 89.87 | 11 | 2 |
-| Human immunodeficiency virus | 46.62 | 39.36 | 85.98 | 24 | 4 |
 | Alzheimer's disease | 43.29 | 41.86 | 85.14 | 14 | 5 |
+| Attention deficit-hyperactivity disorder | 43.80 | 37.17 | 80.97 | 22 | 3 |
 
 ## Top Depleted-Profile Conditions
 
@@ -57,7 +59,7 @@ They do not rerun the hypergeometric ORA. Instead, they use the selected profile
 
 ## Uncapped Follow-Up Figures
 
-The scatterplot and condition x trait heatmap include all 47 focus-eligible condition rows after the shared filters, minimum focus-direction profile filter, and positive direction-delta filter. The heatmap includes all 60 selected trait columns from the input matrix.
+The scatterplot and condition x trait heatmap include all 46 focus-eligible condition rows after the shared filters, minimum focus-direction profile filter, and positive direction-delta filter. The heatmap includes all 60 selected trait columns from the input matrix.
 
 The scatterplot is intended to separate large but sparsely supported direction deltas from conditions with broader profile/study support. `coverage_weighted_signal` in the scatter TSV is a descriptive product of the direction delta, square-root positive-signal profile count, and square-root study count; it is not used as a filter.
 

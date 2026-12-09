@@ -27,6 +27,12 @@ from create_condition_body_site_guild_maps import (
     v3_body_site_display_label,
     v3_fully_grouped_condition_display_label,
 )
+from mtp.condition_harmonization import (
+    GROUP_HIV_RULE,
+    HIV_STRATUM_NOTE,
+    condition_strata,
+    group_strata,
+)
 from mtp.profile_metadata import with_profile_id_column
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1363,7 +1369,7 @@ def plot_direction_map_v3(
 
 
 def write_readme(
-    summary: pd.DataFrame,
+    metadata: pd.DataFrame,
     summary_v3_individual: pd.DataFrame,
     summary_v3_grouped: pd.DataFrame,
     edge_tables: dict[str, pd.DataFrame],
@@ -1372,10 +1378,8 @@ def write_readme(
 ) -> None:
     """Write a short methods README for the all-data direction maps."""
     metadata_path = METADATA_PATH.relative_to(REPO_ROOT).as_posix()
-    metadata_profile_count = int(summary["profile_count"].sum())
-    study_count = len(
-        {study_id for value in summary["study_ids"] for study_id in split_joined_values(value)}
-    )
+    metadata_profile_count = len(metadata)
+    study_count = metadata["study_id"].nunique()
     lines = [
         "# All BugSigDB Condition/Body-Site Direction Maps",
         "",
@@ -1388,6 +1392,8 @@ def write_readme(
         "",
         f"Profiles summarized: {metadata_profile_count:,}",
         f"Studies summarized: {study_count:,}",
+        "",
+        f"{HIV_STRATUM_NOTE} Grouped conditions {GROUP_HIV_RULE}.",
         "",
         "## Files",
         "",
@@ -1534,13 +1540,14 @@ def main() -> None:
     """Write all-data direction maps and companion TSVs."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     metadata = load_profile_metadata()
-    summary = summarize_condition_body_sites(metadata)
+    strata = condition_strata(metadata)
+    summary = summarize_condition_body_sites(strata)
     source_v3_individual, _, _ = add_v3_display_rollups(
-        metadata,
+        strata,
         display_mode=V3_INDIVIDUAL_MODE,
     )
     source_v3_grouped, condition_rollups_v3_grouped, body_site_rollups_v3_grouped = (
-        add_v3_display_rollups(metadata, display_mode=V3_GROUPED_MODE)
+        add_v3_display_rollups(group_strata(metadata), display_mode=V3_GROUPED_MODE)
     )
     summary_v3_individual = summarize_v3_condition_body_sites(source_v3_individual)
     summary_v3_grouped = summarize_v3_condition_body_sites(source_v3_grouped)
@@ -1713,7 +1720,7 @@ def main() -> None:
         index=False,
     )
     write_readme(
-        summary,
+        metadata,
         summary_v3_individual,
         summary_v3_grouped,
         edge_tables,

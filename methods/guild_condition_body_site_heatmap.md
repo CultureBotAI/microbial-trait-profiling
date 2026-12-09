@@ -138,10 +138,13 @@ of contributing studies rather than experiments.
 
 Conditions and body sites were reduced to the most frequent 60 and 20 labels
 respectively, with the remainder pooled into an Other bucket. That bucket is
-large and its size is reported on every run rather than left implicit: the corpus
-holds 429 distinct condition labels and 147 distinct body-site labels, so keeping
-the top 60 conditions still pools 369 labels and 40.5 per cent of profiles, and
-keeping the top 20 body sites pools 127 labels and 13.4 per cent. The condition
+large and its size is reported on every run rather than left implicit: the map data
+hold 427 distinct conditions and 146 distinct body-site labels, so keeping
+the top 60 conditions still pools 367 labels and 40.4 per cent of profiles, and
+keeping the top 20 body sites pools 126 labels and 13.5 per cent. The HIV infection
+row uses experiments with direct HIV-versus-control signatures in both directions.
+Under the recorded labels the map data hold 429 conditions and 147 body-site labels.
+[HIV contrast definitions](condition_harmonization.md). The condition
 tail is long and shallow, with several hundred labels attached to two profiles
 each, so no practical cut makes Other small; the figure should be read with that
 in mind. Note also that BugSigDB records study variables such as Diet, Age, and
@@ -208,8 +211,8 @@ studies than the threshold, and blank when the site was never sampled for that
 condition at all. On the run described here the grid is 52 condition rows (51
 conditions and the pooled Other) by 80 columns, which are 20 body-site blocks: 19
 sites and the pooled Other. Tongue is inside the top-20 cut, but nothing in its
-block is drawn, so the block is left out. Of 4,160 cells, 340 carry a value, 302
-fall below the study threshold, 10 are sampled with no guild signal, and 3,508
+block is drawn, so the block is left out. Of 4,160 cells, 340 carry a value, 306
+fall below the study threshold, 10 are sampled with no guild signal, and 3,504
 were never sampled.
 
 ## Statistics
