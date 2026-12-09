@@ -188,7 +188,7 @@ COMPACT_DISPLAY_LABELS: dict[str, str] = {
 }
 
 FIGURE_TRAIT_LABELS: dict[str, str] = {
-    "METPO:1000608": "Facultative (aer./ana.)",
+    "METPO:1000608": "Facultative (aer./anaer.)",
     "METPO:1000602": "Aerobic",
     "METPO:1000603": "Anaerobic",
     "METPO:1000607": "Obligately anaerobic",
@@ -1052,11 +1052,12 @@ def inspect_synthesis_figure_legibility(fig: Any) -> FigureLegibilityReport:
     crossing_count = 0
     px_pad = max(0.5, 0.006 * dpi)
     for _, _, (tx0, ty0, tx1, ty1) in texts:
-        ix0, iy0, ix1, iy1 = tx0 + px_pad, ty0 + px_pad, tx1 - px_pad, ty1 - px_pad
-        if ix1 <= ix0 or iy1 <= iy0:
+        inner_x0, inner_y0 = tx0 + px_pad, ty0 + px_pad
+        inner_x1, inner_y1 = tx1 - px_pad, ty1 - px_pad
+        if inner_x1 <= inner_x0 or inner_y1 <= inner_y0:
             continue
         for seg_a, seg_b in segments_px:
-            if _segment_intersects_bbox(seg_a, seg_b, ix0, iy0, ix1, iy1):
+            if _segment_intersects_bbox(seg_a, seg_b, inner_x0, inner_y0, inner_x1, inner_y1):
                 crossing_count += 1
 
     font_sizes = [fs for _, fs, _ in texts]
@@ -1428,12 +1429,12 @@ def _build_synthesis_figure(
         col_num_x = 0.16
         col_reg_x = 0.27
         col_oxy_cx = 2.29
-        col_trt_x = 2.80
-        bar_zero_x = 5.37
-        bar_scale = 0.19
-        col_dz_rx = 5.95
-        col_armc_cx = 6.38
-        col_ora_cx = 6.92
+        col_trt_x = 2.82
+        bar_zero_x = 5.49
+        bar_scale = 0.17
+        col_dz_rx = 6.00
+        col_armc_cx = 6.44
+        col_ora_cx = 6.95
 
         ax.text(
             table_left,
