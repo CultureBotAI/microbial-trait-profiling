@@ -452,8 +452,9 @@ arm's `arm_run.json`: Ilyas's `enrichment` and `depletion`, Noel's
 `directional_screen`, `empirical_calibration`, `contrast_orientation` and
 `native_taxon_influence`, and Jed's `composition_sensitivity`.
 `--require-complete-sources` rejects a native table or status input that is missing
-or unreadable, or a status that records other input bytes. No arm records a #184
-coverage sidecar for the table's retained vocabulary yet, so it is left out and
+or unreadable, or a status that is unbound (mismatched, incomplete or undeclared input
+hashes, missing producer identity, or an incompatible coverage sidecar). No arm records
+a #184 coverage sidecar for the table's retained vocabulary yet, so it is left out and
 recorded as not supplied.
 
 The `ComparisonRun` calibration verdicts and its eligibility ledger are built before
