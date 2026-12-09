@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import sys
 from dataclasses import fields, replace
@@ -2218,6 +2219,7 @@ def _coverage_record(key: tuple[str, str, str], kind: str, filter_id: str) -> Pr
         "complete": (3, 0, 3),
         "unmatched": (2, 1, 2),
         "unannotated": (3, 0, 0),
+        "no_reported": (0, 0, 0),
     }[kind]
     return ProfileCoverage(
         *key,
@@ -2247,8 +2249,12 @@ def _corpus_coverage(
     *,
     filter_id: str = RETAINED_FILTER_ID,
     drop: tuple[str, str, str] | None = None,
+    kinds: dict[tuple[str, str, str], str] | None = None,
 ) -> Path:
-    """A sidecar for every matrix row: the zero-total study unannotated, bsdb:1 short."""
+    """A sidecar for every matrix row: the zero-total study unannotated, bsdb:1 short.
+
+    ``kinds`` overrides the record kind of the profiles it names.
+    """
     with profile_path.open(encoding="utf-8") as handle:
         keys = [
             (row["study_id"], row["experiment_id"], row["inc_dec"])
@@ -2266,7 +2272,7 @@ def _corpus_coverage(
             if key == ("bsdb:1", "bsdb:1-1", "inc")
             else "complete"
         )
-        coverage[key] = _coverage_record(key, kind, filter_id)
+        coverage[key] = _coverage_record(key, (kinds or {}).get(key, kind), filter_id)
     path = tmp_path / "core_consumption.coverage.tsv"
     write_profile_coverage(path, coverage)
     return path
@@ -2317,8 +2323,26 @@ def test_coverage_sidecar_reaches_every_row_and_keeps_zero_exclusion_apart(
     # 16 paired human studies are analysed; the mouse study and the unpaired side
     # are not. Three profiles are incomplete: one unmatched taxon in bsdb:1 inc, and
     # both sides of the zero-total study, whose taxa match but carry no annotation.
-    expected = "source coverage described, 3 of 32 analysed profiles incomplete, no verdict #184"
-    assert {row["coverage_status"] for row in rows} == {expected}
+    # The procedures computed here read the 30 profiles left after the zero-total
+    # pair exclusion; the imported native rows keep their sources' populations.
+    before = "3 of 32 source profiles incomplete before the zero-total pair exclusion"
+    compared = (
+        "source coverage described, 1 of 30 compared profiles incomplete after the "
+        f"zero-total pair exclusion ({before}), no verdict #184"
+    )
+    source_only = f"source coverage described, {before}, no verdict #184"
+    by_method: dict[str, set[str]] = {}
+    for row in rows:
+        by_method.setdefault(row["method"], set()).add(row["coverage_status"])
+    for method in (
+        "directional_consistency_fraction_sign_test",
+        "directional_consistency_log_ratio_sign_test",
+        "oxygen_guild_mcnemar",
+        "oxygen_guild_cell_support",
+    ):
+        assert by_method.pop(method) == {compared}
+    assert by_method
+    assert set().union(*by_method.values()) == {source_only}
 
     with (output / "integrated_evidence_assessments.tsv").open(encoding="utf-8") as handle:
         detail = {
@@ -2331,6 +2355,8 @@ def test_coverage_sidecar_reaches_every_row_and_keeps_zero_exclusion_apart(
     assert detail[(analysed, "partial_lookup_coverage", "profiles")] == "1"
     assert detail[(analysed, "matched_without_annotations", "profiles")] == "2"
     assert detail[(analysed, "taxa", "lookup_unmatched_taxa")] == "1"
+    assert detail[("compared_profiles", "complete_annotation_coverage", "profiles")] == "29"
+    assert detail[("compared_profiles", "partial_lookup_coverage", "profiles")] == "1"
     excluded = "zero_total_excluded_profiles"
     assert detail[(excluded, "matched_without_annotations", "profiles")] == "2"
     assert detail[(excluded, "complete_annotation_coverage", "profiles")] == "0"
@@ -2374,6 +2400,205 @@ def test_coverage_sidecar_for_another_vocabulary_or_cohort_is_unbound(tmp_path: 
     )
     assert short.default == "unreadable #184: coverage sidecar lacks 1 of 32 analysed profiles"
     assert short.source["binding"] == "mismatch_or_missing_identity"
+
+
+def test_coverage_denominator_separates_source_and_compared_profiles(tmp_path: Path) -> None:
+    """#2747: an excluded pair can hold one complete and one incomplete profile.
+
+    The procedures on the shared comparison basis read the profiles left after the
+    zero-total pair exclusion, so their row states that numerator and denominator.
+    Every other row reads the source coverage, named as before the exclusion.
+    """
+    excluded_inc = ("s1", "s1-1", "inc")
+    excluded_dec = ("s1", "s1-1", "dec")
+    kept_inc = ("s2", "s2-1", "inc")
+    kept_dec = ("s2", "s2-1", "dec")
+    sidecar = tmp_path / "pair.coverage.tsv"
+    write_profile_coverage(
+        sidecar,
+        {
+            excluded_inc: _coverage_record(excluded_inc, "complete", RETAINED_FILTER_ID),
+            excluded_dec: _coverage_record(excluded_dec, "unannotated", RETAINED_FILTER_ID),
+            kept_inc: _coverage_record(kept_inc, "unmatched", RETAINED_FILTER_ID),
+            kept_dec: _coverage_record(kept_dec, "complete", RETAINED_FILTER_ID),
+        },
+    )
+    binding = CoverageBinding(
+        analysed_totals={excluded_inc: 5, excluded_dec: 0, kept_inc: 4, kept_dec: 6},
+        compared_profiles=frozenset({kept_inc, kept_dec}),
+        feature_filter_id=RETAINED_FILTER_ID,
+        compared_procedures=frozenset({"fraction_sign_test", "guild_mcnemar"}),
+    )
+    status = read_status(sidecar, "coverage_status", "#184", coverage=binding)
+
+    before = "2 of 4 source profiles incomplete before the zero-total pair exclusion"
+    assert status.for_procedure("fraction_sign_test") == (
+        "source coverage described, 1 of 2 compared profiles incomplete after the "
+        f"zero-total pair exclusion ({before}), no verdict #184"
+    )
+    assert status.for_procedure("guild_mcnemar") == status.for_procedure("fraction_sign_test")
+    assert status.for_procedure("enrichment_arm_profile_hypergeometric") == (
+        f"source coverage described, {before}, no verdict #184"
+    )
+    detail = {(kind, scope, variable): value for kind, scope, variable, value in status.detail}
+    excluded = "zero_total_excluded_profiles"
+    assert detail[(excluded, "complete_annotation_coverage", "profiles")] == "1"
+    assert detail[(excluded, "matched_without_annotations", "profiles")] == "1"
+    assert detail[("compared_profiles", "complete_annotation_coverage", "profiles")] == "1"
+    assert detail[("compared_profiles", "partial_lookup_coverage", "profiles")] == "1"
+
+
+@pytest.mark.parametrize(
+    ("profile", "kind"),
+    [
+        # A profile with retained annotations whose row reports no taxa at all.
+        (("bsdb:1", "bsdb:1-1", "dec"), "no_reported"),
+        # A zero-total profile whose row reports annotated taxa.
+        (("bsdb:16", "bsdb:16-1", "inc"), "complete"),
+    ],
+)
+def test_coverage_sidecar_contradicting_profile_totals_is_unbound(
+    tmp_path: Path, profile: tuple[str, str, str], kind: str
+) -> None:
+    """#2746: matching keys and vocabulary do not bind rows that disagree with the counts."""
+    profile_path, experiments_path = _corpus(tmp_path)
+    binding = _corpus_binding(profile_path, experiments_path)
+    assert profile in binding.analysed_totals
+    status = read_status(
+        _corpus_coverage(tmp_path, profile_path, kinds={profile: kind}),
+        "coverage_status",
+        "#184",
+        coverage=binding,
+    )
+    assert status.default == (
+        "unreadable #184: coverage sidecar contradicts the retained-annotation totals "
+        "of 1 of 32 analysed profiles"
+    )
+    assert status.source["binding"] == "mismatch_or_missing_identity"
+
+
+def test_coverage_row_with_more_annotated_taxa_than_annotations_is_unbound(
+    tmp_path: Path,
+) -> None:
+    """#2746: each annotated taxon adds at least one retained annotation to the total."""
+    key = ("s1", "s1-1", "inc")
+    sidecar = tmp_path / "one.coverage.tsv"
+    write_profile_coverage(sidecar, {key: _coverage_record(key, "complete", RETAINED_FILTER_ID)})
+    binding = CoverageBinding(
+        analysed_totals={key: 2},
+        compared_profiles=frozenset({key}),
+        feature_filter_id=RETAINED_FILTER_ID,
+    )
+    status = read_status(sidecar, "coverage_status", "#184", coverage=binding)
+    assert status.source["binding"] == "mismatch_or_missing_identity"
+    assert "contradicts the retained-annotation totals of 1 of 1" in status.default
+    accepted = read_status(
+        sidecar, "coverage_status", "#184", coverage=replace(binding, analysed_totals={key: 3})
+    )
+    assert accepted.source["binding"] == "matched"
+
+
+def _truncated_gzip_sidecar(tmp_path: Path, profile_path: Path) -> Path:
+    """A valid compressed sidecar with its six last trailer bytes removed."""
+    plain = _corpus_coverage(tmp_path, profile_path)
+    path = tmp_path / "core_consumption.coverage.tsv.gz"
+    path.write_bytes(gzip.compress(plain.read_bytes())[:-6])
+    return path
+
+
+def test_truncated_compressed_coverage_sidecar_is_unreadable_when_permissive(
+    tmp_path: Path,
+) -> None:
+    """#2748: the reader's EOFError becomes the documented unreadable status."""
+    profile_path, experiments_path = _corpus(tmp_path)
+    sidecar = _truncated_gzip_sidecar(tmp_path, profile_path)
+    output = tmp_path / "out"
+    assert (
+        main(
+            [
+                "--profile-input",
+                str(profile_path),
+                "--experiments-input",
+                str(experiments_path),
+                "--full-dump-input",
+                str(tmp_path / "no_such_full_dump.csv"),
+                "--calibration-status",
+                str(tmp_path / "no_such_calibration_status.json"),
+                "--sensitivity-status",
+                str(tmp_path / "no_such_sensitivity_status.json"),
+                "--orientation-provenance",
+                str(tmp_path / "no_such_orientation_provenance.json"),
+                "--coverage-status",
+                str(sidecar),
+                "--output-dir",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    with (output / "integrated_evidence.tsv").open(encoding="utf-8") as handle:
+        statuses = {row["coverage_status"] for row in csv.DictReader(handle, delimiter="\t")}
+    assert statuses == {
+        "unreadable #184: Compressed file ended before the end-of-stream marker was reached"
+    }
+
+
+def test_truncated_compressed_coverage_sidecar_is_rejected_when_strict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2748: under --require-complete-sources the unreadable sidecar is an error."""
+    module = sys.modules[read_status.__module__]
+    profile_path, experiments_path = _corpus(tmp_path)
+    sidecar = _truncated_gzip_sidecar(tmp_path, profile_path)
+    status_path = tmp_path / "status.json"
+    status_path.write_text("{}", encoding="utf-8")
+    for name in ("native_composition_records", "ora_profile_records"):
+        monkeypatch.setattr(module, name, lambda *_a, **_kw: [])
+    monkeypatch.setattr(module, "attach_full_screen", lambda records, *_a, **_kw: records)
+    read_statuses = module._read_assessment_statuses
+
+    def coverage_only(*args: object, **kwargs: object) -> dict[str, AssessmentStatus]:
+        statuses: dict[str, AssessmentStatus] = read_statuses(*args, **kwargs)
+        return {
+            key: status
+            if key == "coverage_status"
+            else AssessmentStatus("", {}, "", source={"binding": "matched"})
+            for key, status in statuses.items()
+        }
+
+    monkeypatch.setattr(module, "_read_assessment_statuses", coverage_only)
+    arguments = [
+        "--profile-input",
+        str(profile_path),
+        "--experiments-input",
+        str(experiments_path),
+        "--full-dump-input",
+        str(tmp_path / "no_such_full_dump.csv"),
+        "--coverage-status",
+        str(sidecar),
+        "--output-dir",
+        str(tmp_path / "output"),
+        "--require-complete-sources",
+    ]
+    for flag in (
+        "--arm1-pooled-stats",
+        "--arm2-enrichment-results",
+        "--arm2-depletion-results",
+        "--full-screen",
+        "--full-screen-provenance",
+        "--calibration-status",
+        "--sensitivity-status",
+        "--orientation-provenance",
+        "--influence-status",
+    ):
+        arguments.extend([flag, str(status_path)])
+    with pytest.raises(
+        ValueError,
+        match=r"unreadable or unbound statuses: coverage_status \(unreadable #184: "
+        r"Compressed file ended",
+    ):
+        main(arguments)
+    assert not (tmp_path / "output/integrated_evidence_provenance.json").exists()
 
 
 def test_malformed_coverage_sidecar_is_unreadable_without_a_machine_path(

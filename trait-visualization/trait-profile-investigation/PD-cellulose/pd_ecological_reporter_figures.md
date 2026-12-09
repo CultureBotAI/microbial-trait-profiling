@@ -140,7 +140,7 @@ increased-minus-decreased trait contrast, its y-axis is `-log10(global q)`, and 
 number of paired studies. No condition-trait result passes `q <= 0.05`; one of six tied minimum-q results is
 Parkinson's disease to moderately halophilic (`mean contrast = +0.515`, `q = 0.0790`, `n = 45`).
 
-The exploratory tier contains one taxon result—Parkinson's disease to *Roseburia* (`q = 0.116`)—
+The exploratory tier contains one taxon result—Parkinson's disease to *Roseburia* (`q = 0.114`)—
 and six trait results: Parkinson's disease to moderately halophilic (`q = 0.0790`), Parkinson's
 disease to arsenate reduction, COVID-19 to cellulose catabolic process and facultatively aerobic,
 and colorectal cancer to cellulose catabolic process and moderately halophilic (all six

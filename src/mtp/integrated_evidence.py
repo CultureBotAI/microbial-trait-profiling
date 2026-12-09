@@ -1701,24 +1701,44 @@ _CoverageKey = tuple[str, str, str]
 class CoverageBinding:
     """The profiles and feature vocabulary a #184 coverage sidecar must describe."""
 
-    #: Every profile the table analyses, before the zero-total pair exclusion.
-    analysed_profiles: frozenset[_CoverageKey]
+    #: Every profile the table analyses, before the zero-total pair exclusion, with
+    #: its retained-annotation total.
+    analysed_totals: Mapping[_CoverageKey, int]
     #: The analysed profiles left after that exclusion.
     compared_profiles: frozenset[_CoverageKey]
     #: ``feature_filter_id`` of the retained columns that form every profile total.
     feature_filter_id: str
+    #: Procedures computed on ``compared_profiles``; every other row's population is
+    #: its source's, so it is described by the profiles before the exclusion.
+    compared_procedures: frozenset[str] = frozenset()
 
 
 def coverage_binding(
-    profile_input: Path, analysed: Iterable[Profile], compared: Iterable[Profile]
+    profile_input: Path,
+    analysed: Iterable[Profile],
+    compared: Iterable[Profile],
+    *,
+    compared_procedures: Iterable[str] = (),
 ) -> CoverageBinding:
     """Bind coverage to this table's profiles and retained-annotation vocabulary."""
     _, columns, _ = retained_trait_columns(profile_count_reader(profile_input).header)
     return CoverageBinding(
-        analysed_profiles=frozenset((p.study_id, p.experiment_id, p.inc_dec) for p in analysed),
+        analysed_totals={(p.study_id, p.experiment_id, p.inc_dec): p.total for p in analysed},
         compared_profiles=frozenset((p.study_id, p.experiment_id, p.inc_dec) for p in compared),
         feature_filter_id=feature_filter_id(columns),
+        compared_procedures=frozenset(compared_procedures),
     )
+
+
+def _coverage_contradicts_total(record: ProfileCoverage, total: int) -> bool:
+    """Whether a sidecar row cannot describe a profile with this retained total.
+
+    Each annotated taxon adds at least one retained annotation to its profile, and
+    an unannotated or unmatched taxon adds none, so a positive total needs an
+    annotated taxon and can never be smaller than the number of them.
+    """
+    annotated = record.matched_taxa_with_annotations
+    return (total > 0) != (annotated > 0) or total < annotated
 
 
 def _is_coverage_sidecar(path: Path) -> bool:
@@ -1740,7 +1760,7 @@ def _coverage_sidecar_status(
     """
     try:
         coverage = read_profile_coverage(path)
-    except ValueError as error:
+    except (ValueError, EOFError) as error:
         return _unreadable(issue, str(error).replace(str(path), path.name))
     filter_ids = sorted({record.trait_filter_id for record in coverage.values()})
     source: dict[str, object] = {
@@ -1751,13 +1771,14 @@ def _coverage_sidecar_status(
         "expected_feature_filter_id": binding.feature_filter_id if binding else None,
         "binding": "not_checked" if binding is None else "matched",
         "validation_scope": (
-            "Profile keys and the retained feature vocabulary checked against this "
-            "table's inputs; the sidecar records no input hashes of its own"
+            "Profile keys, the retained feature vocabulary, and each profile's annotated "
+            "taxa against its retained-annotation total checked against this table's "
+            "inputs; the sidecar records no input hashes of its own"
             if binding is not None
             else "No profiles or vocabulary supplied; corpus compatibility not checked"
         ),
     }
-    analysed = binding.analysed_profiles if binding is not None else frozenset(coverage)
+    analysed = frozenset(binding.analysed_totals if binding is not None else coverage)
     if binding is not None:
         missing = analysed.difference(coverage)
         why = ""
@@ -1765,19 +1786,27 @@ def _coverage_sidecar_status(
             why = "coverage sidecar describes another retained feature vocabulary"
         elif missing:
             why = f"coverage sidecar lacks {len(missing)} of {len(analysed)} analysed profiles"
+        elif contradicted := sum(
+            _coverage_contradicts_total(coverage[key], total)
+            for key, total in binding.analysed_totals.items()
+        ):
+            why = (
+                f"coverage sidecar contradicts the retained-annotation totals of "
+                f"{contradicted} of {len(analysed)} analysed profiles"
+            )
         if why:
             source["binding"] = "mismatch_or_missing_identity"
             return replace(_unreadable(issue, why), source=source)
     if not analysed:
         return AssessmentStatus(issue, {}, f"pending {issue}", source=source)
+    compared = binding.compared_profiles if binding is not None else analysed
     rows = [coverage[key] for key in sorted(analysed)]
-    excluded = [
-        coverage[key]
-        for key in sorted(analysed.difference(binding.compared_profiles if binding else analysed))
-    ]
+    kept = [coverage[key] for key in sorted(compared)]
+    excluded = [coverage[key] for key in sorted(analysed.difference(compared))]
     detail: list[tuple[str, str, str, str]] = []
     for scope_kind, records in (
         ("analysed_profiles", rows),
+        ("compared_profiles", kept),
         ("zero_total_excluded_profiles", excluded),
     ):
         detail += _coverage_counts(scope_kind, records)
@@ -1787,13 +1816,21 @@ def _coverage_sidecar_status(
         ("note", "lineage_resolution", "lineage", "unresolved"),
     ]
     incomplete = sum(not record.is_complete for record in rows)
-    # Coverage describes the profiles every procedure here reads, so it reaches
-    # every row through the default, like orientation.
+    before = (
+        f"{incomplete} of {len(rows)} source profiles incomplete before the zero-total "
+        "pair exclusion"
+    )
+    # A procedure computed on the shared comparison basis reads the profiles that
+    # basis kept; every other row reads the source coverage before the exclusion.
+    on_compared = (
+        f"source coverage described, {sum(not record.is_complete for record in kept)} of "
+        f"{len(kept)} compared profiles incomplete after the zero-total pair exclusion "
+        f"({before}), no verdict {issue}"
+    )
     return AssessmentStatus(
         issue,
-        {},
-        f"source coverage described, {incomplete} of {len(rows)} analysed profiles "
-        f"incomplete, no verdict {issue}",
+        dict.fromkeys(sorted(binding.compared_procedures), on_compared) if binding else {},
+        f"source coverage described, {before}, no verdict {issue}",
         tuple(detail),
         source=source,
     )
@@ -3287,7 +3324,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         experiments_input=args.experiments_input,
         full_dump_input=args.full_dump_input,
         supplied=assessment_supplied,
-        coverage=coverage_binding(args.profile_input, historical_profiles, profiles),
+        coverage=coverage_binding(
+            args.profile_input,
+            historical_profiles,
+            profiles,
+            compared_procedures=(assessed_procedure(method) for method in shared_basis_methods),
+        ),
     )
     if args.require_complete_sources:
         # A status that cannot be read, or that belongs to other input bytes, is no more

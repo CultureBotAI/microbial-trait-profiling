@@ -173,8 +173,8 @@ The cell rows are the oxygen guild figure's own inventory, one per cell of its
 condition-by-body-site grid: 52 condition rows (51 conditions and the pooled
 Other) by 20 body-site blocks (19 sites and the pooled Other), each block four
 guild-by-direction columns wide, of which
-**340 are drawn, 10 drawn as sampled-without-signal, 302 masked for too little
-support and 3,508 never sampled**. The figure's own builder,
+**340 are drawn, 10 drawn as sampled-without-signal, 306 masked for too little
+support and 3,504 never sampled**. The figure's own builder,
 `guild_maps.build_figure_matrix`, makes them at the figure's parameters and over
 its population. Since #783 that population is the tests' shared basis, so the 43
 zero-total pairs are left out of the cells as they are of the tests. With those
@@ -389,29 +389,75 @@ sha256 equals the `study_trait_profiles_wide.tsv` digest in
 `methods/table1-native-results/run_manifest.json` (`da0189d4…`) (#2610). Under `--require-complete-sources`, which the cross-arm
 comparison stage passes, a native table or a calibration, sensitivity, orientation or
 influence status that is not supplied or does not exist is an error rather than a
-pending row (#814). So is a supplied status that reads as unreadable or whose binding is
-`mismatch_or_missing_identity` or `missing_producer_identity` (#844). A status that
-declares no input hashes is still accepted, pending #816. The comparison stage does
-not pass a #184 coverage sidecar yet, so it may be left out and then reads as not
-supplied; a coverage path that is supplied must exist.
+pending row (#814). So is a supplied status that reads as unreadable, or whose binding
+is one of `UNBOUND_STATUSES`: `mismatch_or_missing_identity`,
+`missing_producer_identity` (#844), `incomplete_inputs` or `inputs_not_declared`
+(#816). Every status is read against this table's own input hashes, and what binds it
+depends on the assessment:
+
+- **Calibration (#182) and orientation (#188).** The status must carry
+  `profile_sha256`, `experiments_sha256` and `full_dump_sha256` (calibration under
+  `inputs`, orientation at the top level), each a 64-character hex digest equal to
+  this table's input. A full dump that is absent has no digest, so neither binds
+  without it. A missing or different digest is `mismatch_or_missing_identity`. The
+  producer must also name itself: a nonempty version (`version` or
+  `classifier_version`), `code_commit` and `analysis_source_sha256`, plus
+  `protocol_sha256` for calibration, or the binding is `missing_producer_identity`.
+- **Sensitivity (#183), and a coverage status given as JSON (#184).** The status must
+  declare its input hashes, nested under `inputs` or at the top level. Sensitivity is
+  checked for `profile_sha256` and `experiments_sha256`; a JSON coverage status is
+  checked for those and `full_dump_sha256`. A status that declares no hashes is
+  `inputs_not_declared`, one that declares some but lacks an expected name is
+  `incomplete_inputs`, and an empty or different value is
+  `mismatch_or_missing_identity`. All three are rejected. Sensitivity's taxa and
+  analysis identity are not checked.
+- **Influence (#190).** The evidence must list `input_sha256` digests equal to this
+  table's `study_trait_profiles_wide.tsv` (or the verified projection's source) and
+  `experiments.tsv`. Evidence for other input bytes reads as unreadable.
+- **Coverage sidecar (#184).** A `.tsv` or `.tsv.gz` sidecar records no input hashes.
+  It is bound by its profile keys, vocabulary and counts, as described below.
+
+The comparison stage does not pass a #184 coverage sidecar yet, so it may be left out
+and then reads as not supplied; a coverage path that is supplied must exist.
 
 A `--coverage-status` path ending in `.tsv` or `.tsv.gz` is read as a profile coverage
 sidecar with the strict `count-input-v1` reader, such as the `.coverage.tsv` a core
 consumer writes for the retained non-MediaDive vocabulary. It is bound to this table
-in two ways: its `trait_filter_id` must equal the fingerprint of the retained columns
-that form every profile total here, and it must have a row for every analysed
-profile (human, paired, before the zero-total exclusion). The core run's own
+in three ways. Its `trait_filter_id` must equal the fingerprint of the retained
+columns that form every profile total here. It must have a row for every analysed
+profile (human, paired, before the zero-total exclusion). And each row must agree
+with that profile's retained-annotation total. Each annotated taxon adds at least one
+retained annotation and other taxa add none, so a profile with a positive total
+needs at least one `matched_taxa_with_annotations` and no more of them than its
+total, and a zero-total profile needs none. A row that reports no taxa for a profile
+with 1,968 retained annotations therefore fails the check (#2746). The core run's own
 `count_coverage` product counts MediaDive annotations too, so it is rejected as
-another vocabulary. A bound sidecar reaches every row as `source coverage described,
-K of N analysed profiles incomplete, no verdict #184`, where incomplete is anything
-other than `complete_annotation_coverage`. The side-car keeps the per-status profile
-counts and the taxon totals for the analysed profiles, and the same counts for the
-profiles the zero-total pair exclusion removed. Those three things stay separate:
-source coverage says how many reported taxa found a matrix row and a retained
-annotation, `pair_exclusion` records the analytical zero rule, and `display_status`
-records figure masking. A sidecar that fails the reader, or either binding check, is
-unreadable with the reason, and `--require-complete-sources` rejects it. A path with
-any other suffix is still read as a JSON status.
+another vocabulary.
+
+A bound sidecar states the denominator that applies to each row, where incomplete is
+anything other than `complete_annotation_coverage` (#2747):
+
+- The procedures computed here on the shared comparison basis (the fraction-sign and
+  log-ratio sign tests, the guild McNemar and the guild cell rows) read `source
+  coverage described, K of M compared profiles incomplete after the zero-total pair
+  exclusion (K' of N source profiles incomplete before the zero-total pair
+  exclusion), no verdict #184`.
+- Every other row keeps its source's population and reads `source coverage
+  described, K' of N source profiles incomplete before the zero-total pair
+  exclusion, no verdict #184`.
+
+The exclusion removes whole pairs, and a pair can hold one complete and one
+incomplete profile. So the exclusion removes N − M profiles, of which only K' − K were
+incomplete. The side-car
+keeps the per-status profile counts and the taxon totals for the analysed profiles,
+the compared profiles, and the profiles the zero-total pair exclusion removed. Those
+three things stay separate: source coverage says how many reported taxa found a
+matrix row and a retained annotation, `pair_exclusion` records the analytical zero
+rule, and `display_status` records figure masking. A sidecar that fails the reader,
+including a truncated `.tsv.gz` (#2748), or any binding check, is unreadable with the
+reason. A permissive run writes that status on every row, and
+`--require-complete-sources` rejects it. A path with any other suffix is still read
+as a JSON status.
 The provenance record carries the code revision, input
 hashes, the corpus cascade, the assessment statuses and the per-method summary.
 

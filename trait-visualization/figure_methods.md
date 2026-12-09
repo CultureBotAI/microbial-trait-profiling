@@ -207,8 +207,8 @@ enrichment or depletion in cases versus controls (#134). Pass `--direction inc` 
 `--direction dec` to `scripts/create_condition_trait_module_heatmap.py` for
 direction-stratified module heatmaps. The current matrix contains 80
 condition/body-site modules and 60 selected traits; the selected modules contain
-2,524 study/experiment/direction profiles from 555 distinct studies of the
-human-host corpus. Their per-module study counts sum to 619 because 52 studies
+2,496 study/experiment/direction profiles from 552 distinct studies of the
+human-host corpus. Their per-module study counts sum to 617 because 53 studies
 have experiments in more than one selected module.
 
 The companion diagram `condition_trait_module_guild_definition_table.png` is a
@@ -619,9 +619,9 @@ depth, not a count of profiles.
 
 Interpretation: this figure asks which conditions have broad above-average
 selected-trait signal inside their profiles. In the current corpus the deepest
-are chronic obstructive pulmonary disease, glaucoma, response to vaccine, human
-immunodeficiency virus, Alzheimer's disease, attention deficit-hyperactivity
-disorder, autism, endometrial cancer, vitiligo and breastfeeding duration. Because the
+are chronic obstructive pulmonary disease, glaucoma, response to vaccine,
+Alzheimer's disease, attention deficit-hyperactivity disorder, autism, endometrial
+cancer, vitiligo, breastfeeding duration and epilepsy. Because the
 plotted total adds decreased and increased means, it
 is best used as a signal-depth companion rather than as a claim that one
 direction dominates.
@@ -1152,8 +1152,9 @@ multiple occurrences if several focal taxa are observed in that profile.
 The largest condition labels after the broad-label filter are colorectal cancer
 (42 increased focal taxon-profile occurrences), aging (14), type II diabetes
 mellitus (10), COVID-19 (10), periodontitis (10), obesity (8), gastric cancer
-(8), mucositis (8), HIV infection (7), Parkinson's disease (7), and rheumatoid
-arthritis (6, tied with response to diet). Another 54 increased occurrences (49 profiles) come from
+(8), mucositis (8), Parkinson's disease (7), rheumatoid arthritis (6), and
+response to diet (6). The strict HIV-versus-control signatures contribute five
+increased occurrences. Another 54 increased occurrences (49 profiles) come from
 experiments whose host is not recorded as Homo sapiens, mostly mouse and rat. The
 human-host profile metadata has no condition for them, so the chart leaves them
 out and states their count in its footer; earlier versions showed them as an
@@ -1370,8 +1371,8 @@ with zero positive selected traits remain in the main trait-enrichment
 summaries but are dropped from these enrichment-filtered count views.
 
 The condition histogram removes broad condition labels using
-`is_excluded_condition_label` (retaining 1,631 decreased and 1,645 increased
-enriched profiles across 347 and 342 conditions, while 752 decreased and 982
+`is_excluded_condition_label` (retaining 1,612 decreased and 1,632 increased
+enriched profiles across 345 and 340 conditions, while 748 decreased and 970
 increased condition-filtered profiles have zero positive selected traits), then
 bins conditions by retained profile count within each BugSigDB direction. The
 trait histogram instead counts across all human-host retained enriched profiles
@@ -1467,7 +1468,7 @@ This unified table has one row per `guild`, `profile_direction`, and
 - `direction_contrast`: `mean_guild_z - comparator_mean_guild_z`.
 - `parent_focus`: `True` for aerobe/increased and anaerobe/decreased cells.
 
-The table currently contains 820 rows: 205 condition-label rows for each of the
+The table currently contains 816 rows: 204 condition-label rows for each of the
 four guild-by-direction cells. These are `BugSigDB condition-label rows`, not
 experiment count, study count, or profile count.
 
@@ -1876,11 +1877,11 @@ finite Fisher test, and an absolute increased-minus-decreased positive-z
 fraction greater than 0.01. Displayed-cell counts therefore include the effect
 cutoff as well as support. Of 14 saved oral-disease rows, five enter the main
 figure; nine lack a finite nonzero effect. The 19 other rows have displayed
-cells. The full individual-condition view has 616 displayed cells.
+cells. The full individual-condition view has 615 displayed cells.
 
 #### Correction Family and Significance Terminology
 
-Oral filtering retains the source 3,060-cell individual-view BH family. It does
+Oral filtering retains the source 3,046-cell individual-view BH family. It does
 not recompute FDR or relax significance criteria on the oral subset:
 
 - **BH-adjusted q ≤ 0.05**: Significance borders strictly mark BH-adjusted
@@ -1891,10 +1892,10 @@ not recompute FDR or relax significance criteria on the oral subset:
   `nominal Fisher p < 0.01` (`nominal_p_value_selected`), distinguishing exploratory
   raw-p screening from multiplicity-corrected discoveries. Exactly **3** oral cells
   pass nominal screening: `Colorectal cancer | Oral cavity / dental` × `coccus shaped`
-  (effect +0.714, p = 0.003394, q = 0.554869),
+  (effect +0.714, p = 0.003394, q = 0.552330),
   `Parkinson's disease | Oral cavity / dental` × `moderately halophilic` (effect +1.0,
-  p = 0.007937, q = 0.806324), and `Squamous cell carcinoma | Oral cavity / dental`
-  × `coccus shaped` (effect -0.625, p = 0.006536, q = 0.800000). Their nominal flags
+  p = 0.007937, q = 0.779028), and `Squamous cell carcinoma | Oral cavity / dental`
+  × `coccus shaped` (effect -0.625, p = 0.006536, q = 0.765711). Their nominal flags
   are true, but they correctly lack dark BH borders because q > 0.05.
 - **Distinction from Approach 2 display filtering**: In Approach 2 trait-pattern
   heatmaps, nominal Fisher `p < 0.01`, `n >= 3`, and `s >= 2` act as exploratory
