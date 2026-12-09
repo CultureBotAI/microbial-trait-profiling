@@ -63,6 +63,29 @@ TWO_CONDITION_PROFILES = [
 ]
 
 
+def test_hiv_condition_modules_filter_before_summing_profile_directions(tmp_path: Path) -> None:
+    study = "bsdb:31078141"
+    experiment = f"{study}-1"
+    profiles = tmp_path / "profiles.tsv"
+    profiles.write_text(
+        f"{PROFILE_HEADER}\n{study}\t{experiment}\tdec\t0\t9\n{study}\t{experiment}\tinc\t3\t0\n"
+    )
+    labels = pd.DataFrame(
+        [(study, experiment, "HIV infection", "Feces")],
+        columns=["study_id", "experiment_id", "condition", "body_site"],
+    ).set_index(["study_id", "experiment_id"])
+
+    strict, annotation = heatmap.load_aggregated_study_profiles(
+        profiles, experiment_metadata=labels, group_by=["condition"]
+    )
+    assert strict.loc[f"{study} | HIV infection"].tolist() == [3, 0]
+    assert annotation.loc[f"{study} | HIV infection", "decreased_profile_count"] == 0
+    pooled, _ = heatmap.load_aggregated_study_profiles(
+        profiles, experiment_metadata=labels, group_by=["body_site"]
+    )
+    assert pooled.loc[f"{study} | Feces"].tolist() == [3, 9]
+
+
 def two_condition_experiments() -> pd.DataFrame:
     """Study 1 has two Crohn's disease experiments and one ulcerative colitis experiment."""
     return pd.DataFrame(

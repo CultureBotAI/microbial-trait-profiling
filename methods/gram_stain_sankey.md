@@ -24,6 +24,17 @@ removed whole (`drop_zero_total_pairs`), as are experiments with no condition or
 site. The two classes are METPO:1000698 (gram positive) and METPO:1000699 (gram
 negative), each a single-term group in `GRAM_GUILDS`.
 
+Conditions are then grouped as in the other condition-keyed analyses
+([`condition_harmonization.md`](condition_harmonization.md), #2605, #2675), through the
+guild figure's `profile_strata`, before any contrast, sign or family size is formed.
+Labels listed in `condition_aliases.tsv` take their harmonized name, so HIV experiments
+recorded as "Human immunodeficiency virus" join the "HIV infection" flows. HIV keeps
+only the experiments `hiv_contrast_audit.tsv` scores as source-supported HIV versus
+control; comparisons within HIV, and partly supported experiments, are removed whole,
+so every remaining contrast keeps its curated increased-minus-decreased orientation.
+Every other condition keeps all its contrasts. `gram_sankey_summary.json` records the
+removed experiments as `excluded_out_of_scope_experiments`.
+
 ## Quantity
 
 Gram positive and gram negative are near exhaustive and near equal across KG-Microbe,
@@ -65,16 +76,28 @@ outside the family.
 ## Figures
 
 A flow is drawn once, in the direction most of its studies take, with width equal to
-net studies (up minus down), so a six-to-five split is one study wide. Untested flows
-and even splits are not drawn. A flow passing its sign test is drawn dark and the rest
-faded. When no flow passes, the subtitle says so and states that the diagram shows
-where study counts lean, not tested shifts.
+the studies taking that direction minus those taking the other: studies up minus
+studies down in an increased panel, studies down minus studies up in a decreased one.
+A six-to-five split is one study wide either way, and each subtitle names its panel's
+mapping. Untested flows and even splits are not drawn. A flow passing its sign test is
+drawn dark and the rest faded.
+
+A gram class's sign-test family spans both of its panels, so each subtitle scopes its
+verdict to the flows it draws and reports separately how many flows of the same family
+pass in the opposite panel. When no flow in a panel passes, the subtitle says so and
+states that the panel shows where study counts lean, not tested shifts.
+
+Each run first deletes the four Sankey PNGs from its output directory, then redraws
+only the panels that have flows (none under `--no-figures`). A figure in the directory
+therefore always comes from the same run as the edge table and summary beside it.
 
 ## Results on the committed corpus
 
 Run on 2026-11-19 against the committed `study_trait_profiles_wide.tsv.gz` (sha256
 `a9c7300a…c18655`, BugSigDB 2026-04-24_00:41_UTC) and a local `experiments.tsv`, with
 `min_studies` 3. These numbers describe that run; rerun the recipe for current values.
+That run predates the condition grouping described under Input corpus (#2743), so its
+HIV flows, flow counts and family sizes can differ from a current run.
 
 - 2,257 paired experiments; 43 removed for a zero total on a side; 923 studies give
   1,193 study-within-site units over 675 condition and body-site pairs. 165 studies

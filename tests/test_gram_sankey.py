@@ -2,6 +2,7 @@
 
 import csv
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -20,10 +21,12 @@ from mtp.gram_sankey import (
     build_parser,
     complementarity,
     drop_unplaced_experiments,
+    figure_filename,
     figure_subtitle,
     main,
     sign_family_id,
     site_contrasts,
+    write_sankey,
 )
 from mtp.guild_maps import exact_mcnemar_p
 from mtp.trait_guilds import DEFAULT_PROFILE_PATH, GRAM_GUILDS, Profile
@@ -54,9 +57,9 @@ def _sides(positive_up: bool) -> dict[str, list[int]]:
     return {"inc": up, "dec": down} if positive_up else {"inc": down, "dec": up}
 
 
-def _profiles() -> list[Profile]:
+def _profiles(studies: Sequence[tuple[str, str, bool]] = STUDIES) -> list[Profile]:
     profiles = []
-    for index, (condition, body_site, positive_up) in enumerate(STUDIES):
+    for index, (condition, body_site, positive_up) in enumerate(studies):
         for inc_dec, (pos, neg, other) in _sides(positive_up).items():
             profiles.append(
                 Profile(
@@ -72,15 +75,38 @@ def _profiles() -> list[Profile]:
     return profiles
 
 
-def _write_corpus(tmp_path: Path) -> tuple[Path, Path]:
+#: One experiment per entry: (study, experiment, condition, body site, gram positive shifts up).
+Experiment = tuple[str, str, str, str, bool]
+
+#: Experiments from methods/hiv_contrast_audit.tsv. Three direct HIV-versus-control contrasts
+#: under the canonical label, one under an alias, and one comparison within HIV.
+HIV_EXPERIMENTS: tuple[Experiment, ...] = (
+    ("bsdb:24399150", "bsdb:24399150-1", "HIV infection", "Feces", True),
+    ("bsdb:24451087", "bsdb:24451087-1", "HIV infection", "Feces", True),
+    ("bsdb:25058515", "bsdb:25058515-1", "HIV infection", "Feces", True),
+    ("bsdb:39854172", "bsdb:39854172-1", "Human immunodeficiency virus", "Feces", True),
+    ("bsdb:26962942", "bsdb:26962942-3", "Human immunodeficiency virus", "Feces", False),
+)
+
+
+def _numbered(studies: Sequence[tuple[str, str, bool]] = STUDIES) -> list[Experiment]:
+    return [
+        (f"bsdb:{index}", f"bsdb:{index}-1", condition, body_site, positive_up)
+        for index, (condition, body_site, positive_up) in enumerate(studies)
+    ]
+
+
+def _write_corpus(
+    tmp_path: Path, experiments: Sequence[Experiment] | None = None
+) -> tuple[Path, Path]:
     profile_path = tmp_path / "profiles.tsv"
     experiments_path = tmp_path / "experiments.tsv"
     profile_lines = ["\t".join(["study_id", "experiment_id", "inc_dec", *GRAM_TERMS])]
     experiment_lines = [
         "\t".join(["study_id", "experiment_id", "condition", "body_site", "host_species"])
     ]
-    for index, (condition, body_site, positive_up) in enumerate(STUDIES):
-        study, experiment = f"bsdb:{index}", f"bsdb:{index}-1"
+    rows = _numbered() if experiments is None else experiments
+    for study, experiment, condition, body_site, positive_up in rows:
         for inc_dec, counts in _sides(positive_up).items():
             profile_lines.append("\t".join([study, experiment, inc_dec, *map(str, counts)]))
         experiment_lines.append(
@@ -207,34 +233,137 @@ def test_complementarity_counts_opposite_gram_shifts() -> None:
     )
 
 
-def test_subtitle_says_when_no_flow_passes() -> None:
-    flows = build_flows(site_contrasts(_profiles()))
-    failing = [f for f in flows if f.gram_class == GRAM_POSITIVE and f.condition == "Asthma"]
-    text = figure_subtitle(failing, GRAM_POSITIVE, "inc", Complementarity(3, 2, 1, 0), "v")
-    assert "No flow passes its sign test" in text
-    assert sign_family_id(GRAM_POSITIVE) in text
-    assert "not abundance" in text
+#: Gram positive passes in one direction only: 10 of 10 colorectal cancer studies up
+#: (BH q 2 * 2/1024 over two flows), and 1 up against 2 down in IBD (q 1).
+ONE_SIDED_STUDIES = (
+    *[("Colorectal cancer", "Feces", True)] * 10,
+    *[("IBD", "Feces", False)] * 2,
+    ("IBD", "Feces", True),
+)
+
+
+def test_subtitle_scopes_the_verdict_to_the_displayed_panel() -> None:
+    flows = build_flows(site_contrasts(_profiles(ONE_SIDED_STUDIES)))
+    balance = complementarity(site_contrasts(_profiles(ONE_SIDED_STUDIES)))
+    increased = figure_subtitle(flows, GRAM_POSITIVE, "inc", balance, "v")
+    decreased = figure_subtitle(flows, GRAM_POSITIVE, "dec", balance, "v")
+
+    assert "(1 of 1 flows in this panel)" in increased
+    assert "Passing flows of the family in the net decreased panel: 0." in increased
+    assert "No flow in this panel passes its sign test" in decreased
+    assert sign_family_id(GRAM_POSITIVE) in decreased
+    assert "Passing flows of the family in the net increased panel: 1." in decreased
+    assert "not abundance" in decreased
+
+
+def test_width_is_labelled_as_the_count_the_panel_draws(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import plotly.graph_objects as go
+
+    drawn: dict[str, tuple[go.Figure, int]] = {}
+
+    def capture(figure: go.Figure, path: str, scale: int) -> None:
+        drawn[path] = (figure, scale)
+
+    monkeypatch.setattr(go.Figure, "write_image", capture)
+    flows = build_flows(site_contrasts(_profiles(ONE_SIDED_STUDIES)))
+    output = write_sankey(
+        flows,
+        GRAM_POSITIVE,
+        "dec",
+        tmp_path / "panel.png",
+        vintage="v",
+        balance=Complementarity(3, 3, 0, 0),
+    )
+
+    figure, _ = drawn[str(output)]
+    assert list(figure.data[0].link.value) == [2 - 1]
+    title = figure.layout.title.text
+    assert "width = studies down minus studies up" in title
+    assert "studies up minus" not in title
+
+
+def _run(tmp_path: Path, output_dir: Path, *extra: str) -> int:
+    profile_path, experiments_path = tmp_path / "profiles.tsv", tmp_path / "experiments.tsv"
+    return main(
+        [
+            "--profile-input",
+            str(profile_path),
+            "--experiments-input",
+            str(experiments_path),
+            "--full-dump-input",
+            str(tmp_path / "absent.csv"),
+            "--output-dir",
+            str(output_dir),
+            *extra,
+        ]
+    )
+
+
+def _edge_rows(output_dir: Path) -> list[dict[str, str]]:
+    with (output_dir / EDGES_FILENAME).open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def test_hiv_flows_use_the_harmonized_condition_and_supported_contrasts(tmp_path: Path) -> None:
+    _write_corpus(tmp_path, [*_numbered(), *HIV_EXPERIMENTS])
+    output_dir = tmp_path / "out"
+    assert _run(tmp_path, output_dir, "--no-figures") == 0
+    rows = _edge_rows(output_dir)
+
+    conditions = {r["condition"] for r in rows}
+    assert conditions == {"Colorectal cancer", "Asthma", "Autism", "HIV infection"}
+    hiv = next(
+        r for r in rows if r["gram_class"] == GRAM_POSITIVE and r["condition"] == "HIV infection"
+    )
+    assert (hiv["studies_up"], hiv["studies_down"], hiv["studies_tied"]) == ("4", "0", "0")
+    assert hiv["drawn_direction"] == "increased"
+    assert float(hiv["sign_test_p_nominal"]) == pytest.approx(2 / 16)
+    assert (hiv["sign_test_family_size"], hiv["sign_test_unfiltered_flows"]) == ("3", "4")
+    colorectal = next(
+        r
+        for r in rows
+        if r["gram_class"] == GRAM_POSITIVE and r["condition"] == "Colorectal cancer"
+    )
+    assert (colorectal["studies_up"], colorectal["studies_down"]) == ("9", "1")
+    summary = json.loads((output_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    assert summary["excluded_out_of_scope_experiments"] == 1
+
+
+def test_an_empty_rerun_removes_the_figures_of_a_populated_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import plotly.graph_objects as go
+
+    def stub(figure: go.Figure, path: str, scale: int) -> None:
+        Path(path).write_text(f"{figure.layout.title.text} @{scale}", encoding="utf-8")
+
+    monkeypatch.setattr(go.Figure, "write_image", stub)
+    _write_corpus(tmp_path, _numbered(ONE_SIDED_STUDIES))
+    output_dir = tmp_path / "out"
+    figures = {
+        figure_filename(gram_class, direction)
+        for gram_class in (GRAM_POSITIVE, GRAM_NEGATIVE)
+        for direction in ("inc", "dec")
+    }
+
+    assert _run(tmp_path, output_dir) == 0
+    assert figures == {p.name for p in output_dir.glob("*_sankey.png")}
+
+    assert _run(tmp_path, output_dir, "--min-studies", "100") == 0
+    assert not list(output_dir.glob("*_sankey.png"))
+    assert all(r["status"] == STATUS_BELOW_MIN for r in _edge_rows(output_dir))
+
+    assert _run(tmp_path, output_dir) == 0
+    assert _run(tmp_path, output_dir, "--no-figures") == 0
+    assert not list(output_dir.glob("*_sankey.png"))
 
 
 def test_main_writes_the_statistics_into_the_edge_table(tmp_path: Path) -> None:
-    profile_path, experiments_path = _write_corpus(tmp_path)
+    _write_corpus(tmp_path)
     output_dir = tmp_path / "out"
-    assert (
-        main(
-            [
-                "--profile-input",
-                str(profile_path),
-                "--experiments-input",
-                str(experiments_path),
-                "--full-dump-input",
-                str(tmp_path / "absent.csv"),
-                "--output-dir",
-                str(output_dir),
-                "--no-figures",
-            ]
-        )
-        == 0
-    )
+    assert _run(tmp_path, output_dir, "--no-figures") == 0
     with (output_dir / EDGES_FILENAME).open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
     assert len(rows) == 6

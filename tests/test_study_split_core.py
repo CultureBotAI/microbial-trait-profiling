@@ -351,7 +351,7 @@ def test_real_arm_comparison_and_split_source_verification(
         writer = csv.DictWriter(handle, fieldnames=list(template))
         writer.writeheader()
         for study in range(1, 19):
-            condition = ("Parkinson's disease", "HIV infection", "colorectal cancer")[study % 3]
+            condition = ("Parkinson's disease", "Influenza", "colorectal cancer")[study % 3]
             for signature, direction in ((1, "increased"), (2, "decreased")):
                 # Keep the decreasing signal below the native 95% support ceiling.
                 candidates = other if direction == "increased" or study == 1 else cellulose

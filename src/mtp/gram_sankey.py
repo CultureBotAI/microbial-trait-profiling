@@ -20,13 +20,19 @@ than asserted:
   whose two gram contrasts disagree, the paired test the guild figure uses for
   aerobes against anaerobes.
 
+Conditions are grouped as every condition-keyed analysis groups them (#2605,
+#2675): aliased labels take their harmonized name, and HIV keeps only its
+source-supported HIV-versus-control experiments, before any sign or family is
+formed. Every other condition keeps all its contrasts.
+
 A test needs at least ``min_studies`` informative studies: non-tied studies for
 a sign test, discordant studies for a McNemar. That support rule is fixed before
 any test and does not look at direction. Each family is the selected members,
 and the edge table records the unfiltered inventory beside it (methods/
 multiple_testing_policy.md R6). A flow is drawn once, in the direction most of
-its studies take, with width equal to the net number of studies, and only flows
-passing their sign test are drawn at full strength.
+its studies take, with width equal to the studies taking that direction minus
+those taking the other, and only flows passing their sign test are drawn at full
+strength.
 """
 
 from __future__ import annotations
@@ -41,9 +47,10 @@ from pathlib import Path
 
 from scipy.stats import binomtest
 
+from mtp.condition_harmonization import HIV_SHORT_NOTE
 from mtp.corpus_identity import corpus_identity, summary_lines, write_identity
 from mtp.enrichment_stats import benjamini_hochberg
-from mtp.guild_maps import contrast_sign, exact_mcnemar_p, require_plotly
+from mtp.guild_maps import contrast_sign, exact_mcnemar_p, profile_strata, require_plotly
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.table1_trait_maps import study_trait_contrasts, tally_direction_signs
 from mtp.trait_guilds import (
@@ -63,6 +70,8 @@ from mtp.trait_guilds import (
 GRAM_POSITIVE, GRAM_NEGATIVE = tuple(GRAM_GUILDS)
 GRAM_CLASSES = (GRAM_POSITIVE, GRAM_NEGATIVE)
 DIRECTION_LABELS = {"inc": "increased", "dec": "decreased"}
+#: Each panel's width: studies taking its direction minus studies taking the other.
+WIDTH_LABELS = {"inc": "studies up minus studies down", "dec": "studies down minus studies up"}
 
 #: Tests need at least this many informative studies; the rest are not tested or drawn.
 DEFAULT_MIN_STUDIES = 3
@@ -86,6 +95,11 @@ Site = tuple[str, str]
 def sign_family_id(gram_class: str) -> str:
     """Name the sign-test family of one gram class."""
     return f"{SIGN_FAMILY_PREFIX}:{gram_class.replace(' ', '_')}"
+
+
+def figure_filename(gram_class: str, direction: str) -> str:
+    """Name the Sankey PNG of one gram class and drawn direction."""
+    return f"{gram_class.replace(' ', '_')}_{direction}_sankey.png"
 
 
 @dataclass(frozen=True)
@@ -456,34 +470,43 @@ def summarize(
 
 
 def figure_subtitle(
-    selected: Sequence[SankeyFlow],
+    flows: Sequence[SankeyFlow],
     gram_class: str,
     direction: str,
     balance: Complementarity,
     vintage: str | None,
 ) -> str:
-    """State what the widths mean, what passed, and why the classes mirror each other."""
+    """State what the widths mean, what passed in this panel, and why the classes mirror.
+
+    The sign-test family spans both directions of a gram class, so the verdict counts
+    the flows drawn in this panel and names the family's other passes separately.
+    """
+    members = [f for f in flows if f.gram_class == gram_class]
+    selected = [f for f in members if f.direction == direction]
     passing = sum(f.significant for f in selected)
+    elsewhere = sum(f.significant for f in members if f.direction != direction)
     family = sign_family_id(gram_class)
     if passing:
         verdict = (
             f"Dark: sign-test BH q <= {Q_THRESHOLD} in {family} "
-            f"({passing} of {len(selected)}); faded: not."
+            f"({passing} of {len(selected)} flows in this panel); faded: not."
         )
     else:
         verdict = (
-            f"No flow passes its sign test (BH q <= {Q_THRESHOLD} in {family}); every link "
-            "is faded. The diagram shows where study counts lean, not tested shifts."
+            f"No flow in this panel passes its sign test (BH q <= {Q_THRESHOLD} in {family}); "
+            "every link is faded. This panel shows where study counts lean, not tested shifts."
         )
+    other = DIRECTION_LABELS["dec" if direction == "inc" else "inc"]
+    verdict += f" Passing flows of the family in the net {other} panel: {elsewhere}."
     return (
         f"Flows where more studies report {gram_class} annotations "
-        f"{DIRECTION_LABELS[direction]} than the other way; width = net studies "
-        "(up minus down) within one condition and body site."
+        f"{DIRECTION_LABELS[direction]} than the other way; width = {WIDTH_LABELS[direction]} "
+        "within one condition and body site."
         f"<br>{verdict}<br>The two gram classes are near-complementary shares: "
         f"{balance.opposite} of {balance.opposite + balance.same} scored units shift them in "
         "opposite directions, so each gram-negative diagram largely mirrors a gram-positive one."
         "<br>Trait-annotation shares of reported taxa, not abundance. Human 16S and shotgun "
-        f"experiments. BugSigDB {vintage or 'vintage unknown'}."
+        f"experiments. {HIV_SHORT_NOTE} BugSigDB {vintage or 'vintage unknown'}."
     )
 
 
@@ -533,7 +556,7 @@ def write_sankey(
         )
     )
     label = DIRECTION_LABELS[direction]
-    subtitle = figure_subtitle(selected, gram_class, direction, balance, vintage)
+    subtitle = figure_subtitle(flows, gram_class, direction, balance, vintage)
     figure.update_layout(
         title={
             "text": (
@@ -582,6 +605,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _experiment_count(profiles: Sequence[Profile]) -> int:
+    return len({(p.study_id, p.experiment_id) for p in profiles})
+
+
+def retire_figures(output_dir: Path) -> list[Path]:
+    """Delete every Sankey PNG an earlier run may have left, before any output is written.
+
+    A run redraws only the panels it has flows for, and none under ``--no-figures``;
+    an older figure beside the new edge table would describe another run.
+    """
+    retired = []
+    for gram_class in GRAM_CLASSES:
+        for direction in DIRECTION_LABELS:
+            path = output_dir / figure_filename(gram_class, direction)
+            if path.is_file():
+                path.unlink()
+                retired.append(path)
+    return retired
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     profiles, stats = load_profiles(args.profile_input, args.experiments_input, GRAM_GUILDS)
@@ -595,15 +638,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     placed = drop_unplaced_experiments(exclusion.profiles)
     print(f"Excluded {placed.missing_site_experiments} experiments with no condition or body site")
 
-    contrasts = site_contrasts(placed.profiles)
+    stratified = profile_strata(placed.profiles)
+    out_of_scope = _experiment_count(placed.profiles) - _experiment_count(stratified)
+    print(f"Excluded {out_of_scope} experiments outside their condition's contrast scope")
+
+    contrasts = site_contrasts(stratified)
     balance = complementarity(contrasts)
     flows = build_flows(contrasts, min_studies=args.min_studies)
     summary = summarize(flows, balance, min_studies=args.min_studies)
     summary["excluded_zero_total_experiment_pairs"] = exclusion.zero_total_experiments
     summary["excluded_unplaced_experiments"] = placed.missing_site_experiments
+    summary["excluded_out_of_scope_experiments"] = out_of_scope
     summary["bugsigdb_vintage"] = vintage
 
     output_dir: Path = args.output_dir
+    for retired in retire_figures(output_dir):
+        print(f"removed earlier figure {retired}")
     written = [
         write_edge_table(
             flows,
@@ -619,12 +669,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.no_figures:
         for gram_class in GRAM_CLASSES:
             for direction in DIRECTION_LABELS:
-                slug = f"{gram_class.replace(' ', '_')}_{direction}"
                 path = write_sankey(
                     flows,
                     gram_class,
                     direction,
-                    output_dir / f"{slug}_sankey.png",
+                    output_dir / figure_filename(gram_class, direction),
                     vintage=vintage,
                     balance=balance,
                 )
