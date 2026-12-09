@@ -1,6 +1,7 @@
 {
-  "code_commit": "cdbf8de666ecf217eb65a285533e769bcc2364a9",
+  "code_commit": "73a8a64f1a1e080b630a3ca3f10b512d20024bd2",
   "contrast_population": "disease_vs_healthy_tier1_2_subject_controls",
+  "core_run_id": "run-9acecb01285b4e518467ce2f8e5a2e18",
   "corpus_totals": {
     "candidate_traits": 14,
     "diseases": 211,
@@ -10,9 +11,19 @@
     "studies": 548
   },
   "direction_basis": "disease_vs_comparison",
+  "exclude_within_patient": false,
   "extra_candidate_traits": [
     "METPO:1000602"
   ],
+  "figure_legibility": {
+    "height_in": 9.6,
+    "max_font_pt": 9.4,
+    "min_font_pt": 6.1,
+    "min_stroke_pt": 0.55,
+    "text_line_crossing_count": 0,
+    "text_overlap_count": 0,
+    "width_in": 7.2
+  },
   "inputs": {
     "body_site_rollups": {
       "path": "trait-visualization/trait-profile-investigation/all-bugsigdb-condition-body-site-maps/all_bugsigdb_decreased_profile_condition_body_site_map_v3_grouped_body_site_rollups.tsv",
@@ -21,6 +32,10 @@
     "column_metadata": {
       "path": "taxa_trait_matrix_columns.tsv",
       "sha256": "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae"
+    },
+    "core_manifest": {
+      "path": "run.json",
+      "sha256": "be5c2acc4c95354ffa05ddc7583043180843d514a67d47fb9f85c94ba683829b"
     },
     "experiments": {
       "path": "experiments.tsv",
@@ -50,16 +65,30 @@
     "q_threshold": 0.001
   },
   "outputs": {
-    "README.md": "64a30818e6fa11c0acfd4e286a995d3098649061751543619ff4714cdcba3fce",
-    "anatomy_15site_all_traits_detail.tsv": "39b501d288fbd079d3ffc5756dc85b35ee10aa0ffdbbdcb249c77db5e7b9af0f",
-    "anatomy_15site_three_arm_summary.tsv": "34a6b052236134dcea7c7fb55f4e39a2b70ed0211ae8c89f0fdc6bb486a7c8aa",
-    "anatomy_15site_three_arm_synthesis.pdf": "1c89880a614dbdb7e7409cefd2b2bd3cdbc887649b5ce1d87343cc1f5a059989",
-    "anatomy_15site_three_arm_synthesis.png": "742355b0d79bfbd1c5faa0bf2cc09af4399093f7be6e9dac95e9ed8cbd19bbc9",
-    "anatomy_15site_three_arm_synthesis.svg": "6bd22267c432dc7b8169b741dee8be69022f69ca9c81b0527a557bc6b803893a",
-    "anatomy_top7_strong_dz_by_trait.tsv": "7cf11793366d6f83226fe377eb41b5a8efe6f077b8c02d38fb32b8903e5c2f46"
+    "README.md": "a4609b6f1a0969e090588cca53970745b3611d9fd48842a39fe331a782efe026",
+    "anatomy_15site_all_traits_detail.tsv": "72e8d761ca6d32c82ecc8c2fab536982d1548c7b8fc27275988799e8f85fe0c6",
+    "anatomy_15site_three_arm_summary.tsv": "a79e461635f7c92ac771924ac751fed54c9fe7b7b2026016e01eaf6233deca74",
+    "anatomy_15site_three_arm_synthesis.pdf": "16158495ad5efc8976f5f37d0ee6b88099eb55e0c55d5101d6fa3fae79f85b85",
+    "anatomy_15site_three_arm_synthesis.png": "859912a5a779d064263abfe849be3d467003024feced712fa10ceaee3d7a53a5",
+    "anatomy_15site_three_arm_synthesis.svg": "9430f459890a1974c4336576b2bc1e6d6961cb23283b224d0d6909c3e188778a",
+    "anatomy_top7_strong_dz_by_trait.tsv": "b93bf50cd31026d4d2e52ffed790f44d96d45438e4c413fbda8ef4b10b957c1a"
   },
-  "schema_version": "anatomical-15site-three-arm-v1",
+  "schema_version": "anatomical-15site-three-arm-v2",
   "strain_rollup": "phenotype",
+  "top7_selection": {
+    "min_studies": 12,
+    "ranking_statistic": "max_abs_study_dz",
+    "selected_regions": [
+      "Ocular surface & conjunctiva",
+      "Dental plaque & gingiva",
+      "Vagina & reproductive tract",
+      "Uterine cervix & uterus",
+      "Oral mucosa & tongue",
+      "Feces (stool)",
+      "Upper airway, nasal & pharynx"
+    ],
+    "top_k": 7
+  },
   "trait_key_policy": "facultative_union_v1",
   "trait_list": {
     "trait_count": 13,
@@ -80,5 +109,6 @@
     ],
     "trait_list_file": "density_headline_table1_phenotype.txt",
     "trait_list_sha256": "011a637cebc6fd933b1757ccc96f457c194bf2975efa75d6cf75aea543b5b357"
-  }
+  },
+  "verification_mode": "verified_core_manifest"
 }
