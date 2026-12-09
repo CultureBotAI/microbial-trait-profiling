@@ -41,6 +41,10 @@ from create_condition_body_site_guild_maps import (
 )
 from create_six_shared_trait_cytoscape_heatmaps import (
     CONTRAST_MODES,
+    GRAPH_MANIFEST_FILENAME,
+    prepare_contrast_cells,
+    prepare_pattern_cells,
+    read_trait_order,
     trait_list_edges_filename,
     trait_list_stool_edges_filename,
     write_six_shared_trait_cytoscape_heatmaps,
@@ -52,6 +56,13 @@ from mtp.composition_denominators import (
     load_retained_profiles,
     trait_fractions,
     validate_cached_totals,
+)
+from mtp.condition_harmonization import (
+    GROUP_HIV_RULE,
+    GROUPS_HIV_VS_CONTROL_ONLY,
+    HIV_STRATUM_NOTE,
+    condition_strata,
+    group_strata,
 )
 from mtp.profile_metadata import with_profile_id_column
 from mtp.stool_group_contrasts import exact_stool_profiles
@@ -101,6 +112,7 @@ PROFILE_METADATA_PATH = VIS_DIR / "study_trait_profile_study_metadata.tsv"
 TRAIT_STATS_PATH = INVESTIGATION_DIR / "trait_profile_paired_contrast_trait_stats.tsv"
 
 PROFILE_METADATA_COLUMNS = ["study_id", "experiment_id", "inc_dec"]
+GROUP_SENSITIVITY_FILENAME = "six_shared_trait_grouped_hiv_sensitivity.tsv"
 DIRECTION_LABELS = {"inc": "increased", "dec": "decreased"}
 COMPARATOR_DIRECTIONS = {"inc": "dec", "dec": "inc"}
 
@@ -549,8 +561,12 @@ def build_trait_direction_tables(
     metadata: pd.DataFrame,
     zscores: pd.DataFrame,
     traits: tuple[SharedTrait, ...] = SHARED_TRAITS,
+    *,
+    hiv_vs_control_only: bool = GROUPS_HIV_VS_CONTROL_ONLY,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Build all trait-direction edge, display, and rollup tables."""
+    """Build all trait-direction edge, display, and rollup tables for condition groups."""
+    metadata = group_strata(metadata, hiv_vs_control_only=hiv_vs_control_only)
+    zscores = zscores.loc[metadata.index]
     all_edges: list[pd.DataFrame] = []
     all_display_edges: list[pd.DataFrame] = []
     all_condition_rollups: list[pd.DataFrame] = []
@@ -609,6 +625,8 @@ def build_individual_condition_direction_tables(
     traits: tuple[SharedTrait, ...] = SHARED_TRAITS,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Build six-trait tables with individual conditions and grouped body sites."""
+    metadata = condition_strata(metadata)
+    zscores = zscores.loc[metadata.index]
     all_edges: list[pd.DataFrame] = []
     all_display_edges: list[pd.DataFrame] = []
     all_condition_rollups: list[pd.DataFrame] = []
@@ -3004,6 +3022,47 @@ def write_individual_outputs(
     return pd.DataFrame.from_records(output_records)
 
 
+def group_hiv_sensitivity(
+    metadata: pd.DataFrame,
+    zscores: pd.DataFrame,
+    trait_order: pd.DataFrame,
+    views: pd.DataFrame,
+) -> pd.DataFrame:
+    """Grouped-condition results with every HIV contrast and with HIV-vs-control ones only.
+
+    One row per cell that passes BH under either choice, in the two-sided screen and in each
+    one-sided view (#2605).
+    """
+    key = ["view_key", "condition", "body_site_group", "trait_id", "trait_label"]
+    mode = next(mode for mode in CONTRAST_MODES if mode.key == "grouped")
+    view_keys = (mode.increased_view_key, mode.decreased_view_key)
+    choices = []
+    for name, hiv_vs_control_only in (("all_contrasts", False), ("hiv_vs_control", True)):
+        edges, display_edges, _, _ = build_trait_direction_tables(
+            metadata, zscores, hiv_vs_control_only=hiv_vs_control_only
+        )
+        sides = [edges[edges["focus_direction"] == side] for side in ("increased", "decreased")]
+        tables = [prepare_contrast_cells(sides[0], sides[1], mode, trait_order)]
+        for _, view in views[views["view_key"].isin(view_keys)].iterrows():
+            shown = display_edges[display_edges["focus_direction"] == view["focus_direction"]]
+            tables.append(prepare_pattern_cells(shown, view, trait_order))
+        cells = pd.concat(tables, ignore_index=True).set_index(key)
+        columns = cells[["fisher_p_value", "fisher_q_value", "selected_after_bh"]]
+        choices.append(columns.add_suffix(f"_{name}"))
+    both = choices[0].join(choices[1], how="outer")
+    selected = both.filter(like="selected_after_bh").eq(True).any(axis=1)
+    cells = both[selected].reset_index()
+    # Count experiments with at least one profile excluded from the direct comparison.
+    config = single_trait_map_config(SHARED_TRAITS[0], "inc")
+    scored = score_profiles(metadata, zscores, SHARED_TRAITS[0])
+    profiles, _, _ = add_v3_display_rollups(scored, config, display_mode=V3_GROUPED_MODE)
+    other = profiles[~profiles.index.isin(condition_strata(metadata).index)]
+    counts = other.groupby(["condition", "body_site_group"])["experiment_id"].nunique()
+    site = pd.MultiIndex.from_frame(cells[["condition", "body_site_group"]])
+    cells["other_hiv_experiments"] = counts.reindex(site).fillna(0).astype(int).to_numpy()
+    return cells
+
+
 def write_readme(summary: pd.DataFrame, output_manifest: pd.DataFrame) -> None:
     """Write a concise methods note and file index for the generated outputs."""
     lines = [
@@ -3046,6 +3105,11 @@ def write_readme(summary: pd.DataFrame, output_manifest: pd.DataFrame) -> None:
         "group are summed into a single colored link, then bundled into one "
         "body-site trunk per trait color.",
         "- `single_trait_direction`: individual one-trait, one-direction Sankeys.",
+        "",
+        f"Individual conditions: {HIV_STRATUM_NOTE} "
+        f"Grouped conditions {GROUP_HIV_RULE}, and the infectious-disease coccus and "
+        "cellulose findings depend on that rule: "
+        f"`{GROUP_SENSITIVITY_FILENAME}` gives the grouped results both ways.",
         "",
         "The combined maps retain the individual trait-direction edge records. "
         "Every colored curve in the combined maps is a trait-specific "
@@ -3294,6 +3358,12 @@ def main() -> None:
         OUTPUT_DIR,
         REPO_ROOT,
     )
+    group_hiv_sensitivity(
+        metadata,
+        zscores,
+        read_trait_order(OUTPUT_DIR),
+        read_tsv(OUTPUT_DIR / GRAPH_MANIFEST_FILENAME),
+    ).to_csv(OUTPUT_DIR / GROUP_SENSITIVITY_FILENAME, sep="\t", index=False, float_format="%.6g")
 
     print(f"Wrote output directory: {OUTPUT_DIR}")
     print(f"Wrote PNGs: {len(output_manifest)}")

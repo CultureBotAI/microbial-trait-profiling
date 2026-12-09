@@ -144,14 +144,16 @@ into an Other row**. Such a row mixes hundreds of unrelated conditions, so no ce
 in it reads as one condition, and at twelve columns per body site it is expensive
 to draw something that cannot be interpreted. Excluding them keeps every drawn row
 a single label at the cost of showing only part of the corpus, and the cost is
-reported on every run: the condition axis keeps the top 60 labels and drops 369
-labels carrying 40.4 per cent of profiles. Passing `--include-other-conditions`
+reported on every run: the condition axis keeps the top 60 labels and drops 367
+labels carrying 40.4 per cent of profiles. The HIV infection row uses experiments
+with direct HIV-versus-control signatures in both directions. [HIV contrast definitions](condition_harmonization.md).
+Passing `--include-other-conditions`
 restores the pooled row. Note that BugSigDB records study variables such as Diet,
 Age, and Extraction protocol in the same Condition field as diseases, so the
 condition axis is not purely a disease axis.
 
 The body-site axis is treated differently and **does keep its Other block**, which
-pools 139 labels carrying 21.1 per cent of profiles. A pooled body site still
+pools 138 labels carrying 21.2 per cent of profiles. A pooled body site still
 reads as a coherent quantity, everywhere the corpus sampled outside the eight
 commonest sites, in a way a pooled condition does not, and keeping it means the
 figure accounts for the whole corpus along that axis. `--drop-other-body-sites`
@@ -257,8 +259,8 @@ corpus where gingivitis carries at least three studies in one body site.
 **Flagged for the rerun (#908).** This account, like the other map counts in
 this note, was measured on the committed corpus before the final rerun. On the
 final rerun periodontitis is still drawn, in Subgingival dental plaque beside
-rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); its
-rank and profile counts there were not re-derived. The
+rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); of the
+427 conditions in the map data, periodontitis ranks 58th on 20 profiles and gingivitis 204th on 4 (#2605). The
 rerun must re-derive it from its own outputs rather than carry it over: it builds
 its matrix under #828's strain rollup default, and periodontitis sits close
 enough to the width cut that another matrix can move it back out, taking the

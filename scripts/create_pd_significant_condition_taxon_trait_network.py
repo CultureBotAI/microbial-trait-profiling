@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
 from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_key_policy import FACULTATIVE_RAW_LABEL, FACULTATIVE_UNION_LABEL
 
@@ -1979,6 +1980,7 @@ def write_methods_summary(
         "",
         "## Statistical universe",
         "",
+        f"- {HIV_STRATUM_NOTE}",
         (
             f"- Human fecal conditions with at least `{MIN_PAIRED_STUDIES}` studies "
             "containing both increased and decreased signatures: "
@@ -2076,12 +2078,13 @@ def main() -> None:
     """Run the complete FDR-tiered analysis and write audited outputs."""
     traits = load_traits()
     metadata = load_metadata()
-    feces_metadata, eligibility = build_condition_eligibility(metadata)
+    strata = condition_strata(metadata, unit="paired")
+    feces_metadata, eligibility = build_condition_eligibility(strata)
     annotated_taxa = load_annotated_taxa(traits)
     taxon_tests = build_condition_taxon_tests(feces_metadata, eligibility, annotated_taxa)
     zscores = build_zscore_matrix(metadata, traits)
     trait_tests, study_contrasts = build_condition_trait_tests(
-        metadata,
+        strata,
         zscores,
         traits,
         eligibility,

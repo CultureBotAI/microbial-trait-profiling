@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from mtp.cellulose_decr.analysis import CONDITIONS
+from mtp.condition_harmonization import HIV_SHORT_NOTE, condition_strata
 from mtp.density_adjustment import (
     NOMINAL_P_UNDERFLOW_BOUND,
     SIGNIFICANT_POST_ADJUSTMENT_STATUSES,
@@ -62,7 +64,7 @@ EXPLORATORY_LEADS = [
         "expected_direction": "Decreased",
     },
     {
-        "condition": "HIV infection",
+        "condition": CONDITIONS["HIV"],
         "trait": "Cellulose catabolism",
         "trait_id": "METPO:2000103|GO:0030245",
         "expected_direction": "Decreased",
@@ -160,14 +162,26 @@ def load_profile_data(
     experiments_path: Path,
     use_cols: list[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load profiles and experiment metadata, ensuring compatible columns."""
-    exp_df = pd.read_csv(experiments_path, sep="\t")
+    """Load profiles and eligible experiments for the paired contrasts in Figures 1 and 3."""
+    exp_df = condition_strata(pd.read_csv(experiments_path, sep="\t"), unit="paired")
     if use_cols:
-        cols_to_load = list({"study_id", "experiment_id", "inc_dec", *use_cols})
-        profiles_df = pd.read_csv(profiles_path, sep="\t", usecols=cols_to_load)
+        cols_to_load = {"experiment_id", "inc_dec", *use_cols}
+        if "study_id" in pd.read_csv(profiles_path, sep="\t", nrows=0):
+            cols_to_load.add("study_id")
+        profiles_df = pd.read_csv(profiles_path, sep="\t", usecols=list(cols_to_load))
     else:
         profiles_df = pd.read_csv(profiles_path, sep="\t")
-    return profiles_df, exp_df
+    # Check the rows actually measured in this input before ranking condition/site labels.
+    # An observed zero still supplies a direction. Two experiments in one study cannot pair.
+    # Compact tables omit study_id. Their BugSigDB experiment IDs already include the study.
+    keys = ["experiment_id"]
+    if "study_id" in profiles_df and "study_id" in exp_df:
+        keys = ["study_id", "experiment_id"]
+    observed = profiles_df.loc[profiles_df["inc_dec"].isin(["inc", "dec"])]
+    direction_counts = observed.groupby(keys)["inc_dec"].nunique()
+    paired = direction_counts.index[direction_counts.eq(2)]
+    eligible = exp_df["condition"].ne(CONDITIONS["HIV"]) | exp_df.set_index(keys).index.isin(paired)
+    return profiles_df, exp_df.loc[eligible]
 
 
 def generate_figure1_condition_anatomy_ora_heatmap(
@@ -329,7 +343,7 @@ def generate_figure1_condition_anatomy_ora_heatmap(
     subtitle = (
         f"Paired study-level directional contrasts across {n_cond_sites} clinical conditions and "
         "anatomical body sites for Table 1 canonical traits.<br>"
-        "Net contrast Delta = (N_inc - N_dec) / N_studies.<br>"
+        f"Net contrast Delta = (N_inc - N_dec) / N_studies. {HIV_SHORT_NOTE}<br>"
         "Cell asterisks denote uncorrected "
         "two-sided binomial sign test nominal p (* nominal p < 0.05, ** nominal p < 0.01, "
         f"*** nominal p < 0.001;<br>{n_tests} nominal tests across {n_cond_sites} x {n_traits} "
@@ -1019,7 +1033,7 @@ def generate_figure3_lead_findings_ora_evidence(
         f"Multi-scale consistency check of {n_leads} exploratory leads (Slide 1) across the "
         "continuous profile shift arm and discrete sign test arm on shared BugSigDB fecal "
         f"studies<br>({n_tests} nominal tests: {n_wilcoxon_tests} Wilcoxon + {n_binom_tests} "
-        "binomial, uncorrected).<br>"
+        f"binomial, uncorrected). {HIV_SHORT_NOTE}<br>"
         "Forest points show proportion of non-tied studies shifting in target direction "
         "with exact 95% Clopper-Pearson binomial intervals.<br>"
         "Evaluates internal consistency on shared data; does not claim independent "

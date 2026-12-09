@@ -12,6 +12,8 @@ import pandas as pd
 import seaborn as sns
 from matplotlib.patches import Patch
 
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
+
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.container import BarContainer
@@ -1177,6 +1179,8 @@ def write_readme(
         f"- Focus-condition sort: {sort_by}",
         f"- Minimum focus-direction profiles: {min_decreased_profiles}",
         "",
+        HIV_STRATUM_NOTE,
+        "",
         "## Outputs",
         "",
     ]
@@ -1403,7 +1407,7 @@ def main() -> None:
 
     matrix = load_profile_matrix(args.matrix)
     scored = load_profile_scores(args.matrix, args.metadata)
-    scored = filter_scored_profiles(scored, args.body_site)
+    scored = condition_strata(filter_scored_profiles(scored, args.body_site))
     summary = summarize_conditions(
         scored,
         min_profiles=args.min_profiles,

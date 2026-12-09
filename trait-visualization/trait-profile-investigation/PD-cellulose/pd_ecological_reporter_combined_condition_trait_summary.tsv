@@ -1095,14 +1095,14 @@ HER2 Positive Breast Carcinoma	Other	facultative (aerobe or anaerobe)	-1.2855738
 HER2 Positive Breast Carcinoma	Other	moderately halophilic	0	0	NA	NA	False	1	0	0	1	0	1	1	mean z increased - mean z decreased
 HER2 Positive Breast Carcinoma	Other	sphere shaped	1.954098	1.954098	NA	NA	False	1	1	0	0	1	1	1	mean z increased - mean z decreased
 HER2 Positive Breast Carcinoma	Other	three-trait increased-side composite	-0.42852462	-0.42852462	NA	NA	False	1	0	1	0	1	1	1	mean increased-minus-decreased z for three increased-side traits
-HIV infection	HIV infection	arsenate reduction	0.51573028	0.20164807	-0.4838776	1.5153382	False	18	10	3	5	0.55555556	31	31	mean z increased - mean z decreased
-HIV infection	HIV infection	cellulose catabolic process	-0.36912252	-0.55343649	-0.9433396	0.20509455	False	18	5	11	2	0.61111111	31	31	mean z increased - mean z decreased
-HIV infection	HIV infection	coccus shaped	0.17598712	0.17238268	-0.45656885	0.80854308	False	18	9	7	2	0.5	31	31	mean z increased - mean z decreased
-HIV infection	HIV infection	ecological-reporter composite	0.63772022	0.85054147	-0.33221559	1.607656	False	18	14	4	0	0.77777778	31	31	three-trait composite minus cellulose increased-minus-decreased z
-HIV infection	HIV infection	facultative (aerobe or anaerobe)	0.061568201	0.11874328	-0.51489479	0.63803119	False	18	12	6	0	0.66666667	31	31	mean z increased - mean z decreased
-HIV infection	HIV infection	moderately halophilic	0.2284946	0	-0.18241204	0.63940125	False	18	8	6	4	0.44444444	31	31	mean z increased - mean z decreased
-HIV infection	HIV infection	sphere shaped	0.31370124	0	-0.354021	0.98142347	False	18	8	8	2	0.44444444	31	31	mean z increased - mean z decreased
-HIV infection	HIV infection	three-trait increased-side composite	0.26859769	0.49340417	-0.26231916	0.79951454	False	18	11	7	0	0.61111111	31	31	mean increased-minus-decreased z for three increased-side traits
+HIV infection	HIV infection	arsenate reduction	0.66618004	0.51892705	-0.32326754	1.6556276	False	15	8	3	4	0.53333333	16	17	mean z increased - mean z decreased
+HIV infection	HIV infection	cellulose catabolic process	-0.50990922	-0.90657529	-1.0741476	0.054329149	False	15	4	10	1	0.66666667	16	17	mean z increased - mean z decreased
+HIV infection	HIV infection	coccus shaped	-0.08005423	0.2107023	-0.70799096	0.5478825	False	15	8	6	1	0.53333333	16	17	mean z increased - mean z decreased
+HIV infection	HIV infection	ecological-reporter composite	0.7350061	0.80804075	-0.15858061	1.6285928	False	15	10	5	0	0.66666667	16	17	three-trait composite minus cellulose increased-minus-decreased z
+HIV infection	HIV infection	facultative (aerobe or anaerobe)	-0.15086402	0.09033173	-0.73858939	0.43686135	False	15	9	6	0	0.6	16	17	mean z increased - mean z decreased
+HIV infection	HIV infection	moderately halophilic	0.15997461	0	-0.25021667	0.57016589	False	15	6	6	3	0.4	16	17	mean z increased - mean z decreased
+HIV infection	HIV infection	sphere shaped	0.12602653	-0.28975442	-0.48470752	0.73676058	False	15	6	8	1	0.53333333	16	17	mean z increased - mean z decreased
+HIV infection	HIV infection	three-trait increased-side composite	0.22509688	0.078806111	-0.29312997	0.74332372	False	15	8	7	0	0.53333333	16	17	mean increased-minus-decreased z for three increased-side traits
 HIV infection,Antimicrobial agent	Other	arsenate reduction	5.9747356	5.9747356	NA	NA	False	1	1	0	0	1	1	1	mean z increased - mean z decreased
 HIV infection,Antimicrobial agent	Other	cellulose catabolic process	0	0	NA	NA	False	1	0	0	1	0	1	1	mean z increased - mean z decreased
 HIV infection,Antimicrobial agent	Other	coccus shaped	-2.9534736	-2.9534736	NA	NA	False	1	0	1	0	1	1	1	mean z increased - mean z decreased
@@ -1119,14 +1119,6 @@ HIV mother to child transmission	Other	facultative (aerobe or anaerobe)	-0.34577
 HIV mother to child transmission	Other	moderately halophilic	-0.3034257	-0.3034257	NA	NA	False	1	0	1	0	1	6	7	mean z increased - mean z decreased
 HIV mother to child transmission	Other	sphere shaped	0.23158661	0.23158661	NA	NA	False	1	1	0	0	1	6	7	mean z increased - mean z decreased
 HIV mother to child transmission	Other	three-trait increased-side composite	-0.025584539	-0.025584539	NA	NA	False	1	0	1	0	1	6	7	mean increased-minus-decreased z for three increased-side traits
-HIV-1 infection	Other	arsenate reduction	2.0145631	2.0145631	NA	NA	False	1	1	0	0	1	1	2	mean z increased - mean z decreased
-HIV-1 infection	Other	cellulose catabolic process	-0.58608492	-0.58608492	NA	NA	False	1	0	1	0	1	1	2	mean z increased - mean z decreased
-HIV-1 infection	Other	coccus shaped	1.882201	1.882201	NA	NA	False	1	1	0	0	1	1	2	mean z increased - mean z decreased
-HIV-1 infection	Other	ecological-reporter composite	2.0352968	2.0352968	NA	NA	False	1	1	0	0	1	1	2	three-trait composite minus cellulose increased-minus-decreased z
-HIV-1 infection	Other	facultative (aerobe or anaerobe)	2.0643148	2.0643148	NA	NA	False	1	1	0	0	1	1	2	mean z increased - mean z decreased
-HIV-1 infection	Other	moderately halophilic	0.2687577	0.2687577	NA	NA	False	1	1	0	0	1	1	2	mean z increased - mean z decreased
-HIV-1 infection	Other	sphere shaped	-0.23708513	-0.23708513	NA	NA	False	1	0	1	0	1	1	2	mean z increased - mean z decreased
-HIV-1 infection	Other	three-trait increased-side composite	1.4492119	1.4492119	NA	NA	False	1	1	0	0	1	1	2	mean increased-minus-decreased z for three increased-side traits
 Hashimoto's thyroiditis	Other	arsenate reduction	0.68430692	0.68430692	NA	NA	False	1	1	0	0	1	1	1	mean z increased - mean z decreased
 Hashimoto's thyroiditis	Other	cellulose catabolic process	0.53149884	0.53149884	NA	NA	False	1	1	0	0	1	1	1	mean z increased - mean z decreased
 Hashimoto's thyroiditis	Other	coccus shaped	2.1754508	2.1754508	NA	NA	False	1	1	0	0	1	1	1	mean z increased - mean z decreased
@@ -1247,14 +1239,6 @@ Hormone replacement therapy	Other	facultative (aerobe or anaerobe)	0.70490613	0.
 Hormone replacement therapy	Other	moderately halophilic	3.9993838	3.9993838	NA	NA	False	1	1	0	0	1	1	1	mean z increased - mean z decreased
 Hormone replacement therapy	Other	sphere shaped	0	0	NA	NA	False	1	0	0	1	0	1	1	mean z increased - mean z decreased
 Hormone replacement therapy	Other	three-trait increased-side composite	1.5680966	1.5680966	NA	NA	False	1	1	0	0	1	1	1	mean increased-minus-decreased z for three increased-side traits
-Human immunodeficiency virus	Other	arsenate reduction	-0.49975539	-0.49975539	-6.8497496	5.8502389	False	2	0	1	1	0.5	3	3	mean z increased - mean z decreased
-Human immunodeficiency virus	Other	cellulose catabolic process	1.0026519	1.0026519	-1.3242962	3.3295999	False	2	2	0	0	1	3	3	mean z increased - mean z decreased
-Human immunodeficiency virus	Other	coccus shaped	0.18759537	0.18759537	-10.020618	10.395809	False	2	1	1	0	0.5	3	3	mean z increased - mean z decreased
-Human immunodeficiency virus	Other	ecological-reporter composite	-1.5377807	-1.5377807	-11.665512	8.5899506	False	2	0	2	0	1	3	3	three-trait composite minus cellulose increased-minus-decreased z
-Human immunodeficiency virus	Other	facultative (aerobe or anaerobe)	-0.66749102	-0.66749102	-12.152748	10.817766	False	2	1	1	0	0.5	3	3	mean z increased - mean z decreased
-Human immunodeficiency virus	Other	moderately halophilic	-0.43814015	-0.43814015	-6.0052386	5.1289583	False	2	0	1	1	0.5	3	3	mean z increased - mean z decreased
-Human immunodeficiency virus	Other	sphere shaped	0.50904135	0.50904135	-9.9903848	11.008468	False	2	1	1	0	0.5	3	3	mean z increased - mean z decreased
-Human immunodeficiency virus	Other	three-trait increased-side composite	-0.53512885	-0.53512885	-8.3359122	7.2656545	False	2	1	1	0	0.5	3	3	mean increased-minus-decreased z for three increased-side traits
 Hyperglycemia	Other	arsenate reduction	2.7519614	2.7519614	NA	NA	False	1	1	0	0	1	3	1	mean z increased - mean z decreased
 Hyperglycemia	Other	cellulose catabolic process	1.3463596	1.3463596	NA	NA	False	1	1	0	0	1	3	1	mean z increased - mean z decreased
 Hyperglycemia	Other	coccus shaped	-1.5982015	-1.5982015	NA	NA	False	1	0	1	0	1	3	1	mean z increased - mean z decreased
