@@ -53,6 +53,10 @@ unchanged and does not remove data-driven selection bias.
 direction points, the disease-versus-healthy population with its review, and the
 six Table 1 directions and 15 ratios on that population beside the historical corpus.
 
+[`condition_harmonization.md`](condition_harmonization.md) documents which BugSigDB labels
+name HIV infection, what each of their experiments compares, and which of them count in
+the HIV condition stratum.
+
 [`table1_paired_log_ratios.md`](table1_paired_log_ratios.md) documents
 `just table1-compositional-stats`: paired log-ratio direction tests for all 15
 Table 1-trait pairs as a matched-corpus analog, with explicit references, zero exclusions, study-level

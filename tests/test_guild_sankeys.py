@@ -125,6 +125,22 @@ def test_only_significant_calls_count_as_enriched() -> None:
     assert gs.enriched_profiles(data, anaerobe) == {"s1|e1|dec", "s3|e3|dec"}
 
 
+def test_hiv_pairs_hold_hiv_vs_control_profiles_of_both_labels() -> None:
+    """A CD4 comparison is tested and stays in the pooled profiles, but is in no pair (#2605)."""
+    virus = "Human immunodeficiency virus"
+    aerobic = {"METPO:1000602"}
+    profiles = [
+        ("bsdb:26962942", "bsdb:26962942-1", "inc", virus, "Feces", aerobic),
+        ("bsdb:26962942", "bsdb:26962942-3", "inc", virus, "Feces", aerobic),
+        ("bsdb:24451087", "bsdb:24451087-1", "inc", "HIV infection", "Feces", aerobic),
+        ("bsdb:27477587", "bsdb:27477587-1", "inc", "HIV infection", "Feces", aerobic),
+    ]
+    data = gs.ora_from_frames(*frames(profiles))
+    assert len(data.profiles) == 4
+    table = gs.panel_table(data, groups()[0], "inc")
+    assert table[["condition", "tested_profiles"]].to_numpy().tolist() == [["HIV infection", 3]]
+
+
 def test_panel_counts_one_direction_and_applies_support() -> None:
     aerobe, facultative, _ = groups()
     table = gs.panel_table(ora(), aerobe, "inc")

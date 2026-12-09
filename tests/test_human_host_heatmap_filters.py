@@ -131,6 +131,67 @@ def write_subset_run(tmp_path: Path) -> tuple[Path, Path]:
     return dump, taxa
 
 
+@pytest.fixture
+def mixed_hiv_files(tmp_path: Path) -> tuple[Path, Path]:
+    dump = write_full_dump(
+        tmp_path / "full_dump.csv",
+        [
+            dump_row(f"bsdb:31078141/1/{i}", side, "HIV infection", "Homo sapiens", "16S")
+            for i, side in [(1, "decreased"), (2, "increased")]
+        ],
+    )
+    taxa = write_taxa_table(
+        tmp_path / "taxa.tsv",
+        [
+            ("31078141", "1", "1", "decreased", "189330", "Dorea", "genus"),
+            ("31078141", "1", "2", "increased", "29465", "Veillonella", "genus"),
+        ],
+    )
+    return dump, taxa
+
+
+@pytest.mark.parametrize("direction_column", ["direction", "inc_dec", "direction_label"])
+def test_condition_genus_prevalence_uses_the_supported_hiv_signature(
+    mixed_hiv_files: tuple[Path, Path], direction_column: str
+) -> None:
+    module = load_script_module("create_condition_taxon_heatmap.py")
+    dump, taxa = mixed_hiv_files
+    if direction_column != "direction":
+        rows = pd.read_csv(taxa, sep="\t").drop(columns="signature_id")
+        rows = rows.rename(columns={"direction": direction_column})
+        if direction_column == "inc_dec":
+            rows[direction_column] = rows[direction_column].map(
+                {"decreased": "dec", "increased": "inc"}
+            )
+        rows.to_csv(taxa, sep="\t", index=False)
+    matrix, studies = module.build_condition_genus_matrix(taxa, dump, 10, 10)
+
+    assert studies.to_dict() == {"HIV infection": 1}
+    assert matrix.loc["HIV infection"].to_dict() == {"Veillonella": 1.0}
+
+
+@pytest.mark.parametrize(
+    ("direction_column", "keep_direction", "error"),
+    [
+        ("inc_dec", True, "Conflicting signature directions"),
+        ("direction_label", True, "Conflicting signature directions"),
+        ("direction_label", False, "Recorded direction differs from the audited direct signature"),
+    ],
+)
+def test_condition_genus_prevalence_rejects_conflicting_signature_directions(
+    mixed_hiv_files: tuple[Path, Path], direction_column: str, keep_direction: bool, error: str
+) -> None:
+    module = load_script_module("create_condition_taxon_heatmap.py")
+    dump, taxa = mixed_hiv_files
+    rows = pd.read_csv(taxa, sep="\t")
+    rows[direction_column] = "decreased"
+    if not keep_direction:
+        rows = rows.drop(columns="direction")
+    rows.to_csv(taxa, sep="\t", index=False)
+    with pytest.raises(ValueError, match=error):
+        module.build_condition_genus_matrix(taxa, dump, 10, 10)
+
+
 def write_tied_run(tmp_path: Path) -> tuple[Path, Path]:
     """Write a run whose condition and genus cuts both fall inside a tie.
 

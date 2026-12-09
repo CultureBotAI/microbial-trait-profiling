@@ -1,0 +1,26 @@
+cluster_id	cluster_name	diagonal_start_idx	diagonal_end_idx	cluster_size	directional_trait	trait_id	direction_sign
+C1	C1: ↓ Coccus / ↑ Acetogenesis (+1)	0	2	3	↓ Coccus shaped	METPO:1000668	-1
+C1	C1: ↓ Coccus / ↑ Acetogenesis (+1)	0	2	3	↑ Acetogenesis	METPO:1000845	1
+C1	C1: ↓ Coccus / ↑ Acetogenesis (+1)	0	2	3	↑ Cellulose catabolism	METPO:2000103|GO:0030245	1
+C2	C2: ↑ Aerobic / ↓ Arsenate (+1)	3	5	3	↑ Aerobic	METPO:1000602	1
+C2	C2: ↑ Aerobic / ↓ Arsenate (+1)	3	5	3	↓ Arsenate reduction	METPO:2000103|pathways:arsenate_reduction	-1
+C2	C2: ↑ Aerobic / ↓ Arsenate (+1)	3	5	3	↓ Obligately anaerobic	METPO:1000607	-1
+C3	C3: ↑ Thiosulfate / ↓ Sphere	6	7	2	↑ Thiosulfate oxid.	METPO:2000103|pathways:thiosulfate_oxidation	1
+C3	C3: ↑ Thiosulfate / ↓ Sphere	6	7	2	↓ Sphere shaped	METPO:1000683	-1
+C4	C4: ↑ Lignin / ↑ Anaerobic (+1)	8	10	3	↑ Lignin catabolism	METPO:2000103|GO:0046274	1
+C4	C4: ↑ Lignin / ↑ Anaerobic (+1)	8	10	3	↑ Anaerobic	METPO:1000603	1
+C4	C4: ↑ Lignin / ↑ Anaerobic (+1)	8	10	3	↓ Facultative (aer./anaer.)	METPO:1000608	-1
+C5	C5: ↑ Sphere / ↓ Acetogenesis (+2)	11	14	4	↑ Sphere shaped	METPO:1000683	1
+C5	C5: ↑ Sphere / ↓ Acetogenesis (+2)	11	14	4	↓ Acetogenesis	METPO:1000845	-1
+C5	C5: ↑ Sphere / ↓ Acetogenesis (+2)	11	14	4	↑ Obligately anaerobic	METPO:1000607	1
+C5	C5: ↑ Sphere / ↓ Acetogenesis (+2)	11	14	4	↓ High temp. optimum	METPO:1000447	-1
+C6	C6: ↑ Arsenate / ↓ Xylan	15	16	2	↑ Arsenate reduction	METPO:2000103|pathways:arsenate_reduction	1
+C6	C6: ↑ Arsenate / ↓ Xylan	15	16	2	↓ Xylan catabolism	METPO:2000103|GO:0045493	-1
+C7	C7: ↓ Thiosulfate / ↑ Facultative (+1)	17	19	3	↓ Thiosulfate oxid.	METPO:2000103|pathways:thiosulfate_oxidation	-1
+C7	C7: ↓ Thiosulfate / ↑ Facultative (+1)	17	19	3	↑ Facultative (aer./anaer.)	METPO:1000608	1
+C7	C7: ↓ Thiosulfate / ↑ Facultative (+1)	17	19	3	↓ Lignin catabolism	METPO:2000103|GO:0046274	-1
+C8	C8: ↑ High temp. / ↓ Cellulose	20	21	2	↑ High temp. optimum	METPO:1000447	1
+C8	C8: ↑ High temp. / ↓ Cellulose	20	21	2	↓ Cellulose catabolism	METPO:2000103|GO:0030245	-1
+C9	C9: ↓ Halophilic / ↑ Coccus (+1)	22	24	3	↓ Mod. halophilic	METPO:1000623	-1
+C9	C9: ↓ Halophilic / ↑ Coccus (+1)	22	24	3	↑ Coccus shaped	METPO:1000668	1
+C9	C9: ↓ Halophilic / ↑ Coccus (+1)	22	24	3	↓ Aerobic	METPO:1000602	-1

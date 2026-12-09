@@ -50,7 +50,7 @@ from mtp.guild_maps import (
     write_figure,
     write_matrix_outputs,
 )
-from mtp.paths import DERIVED_DATA_DIR
+from mtp.paths import DERIVED_DATA_DIR, file_sha256
 from mtp.table1_evidence import (
     build_evidence,
     cell_display_status,
@@ -83,6 +83,8 @@ if TYPE_CHECKING:
 TRAIT_ORDER: tuple[str, ...] = tuple(TABLE1_TRAITS)
 #: Where ``just analyze`` writes the enrichment arm's unfiltered results.
 DEFAULT_ENRICHMENT_RESULTS = DERIVED_DATA_DIR / "trait_enrichment_all_results.tsv"
+#: The profile table ``just analyze`` runs the enrichment arm on.
+DEFAULT_ENRICHMENT_PROFILES = DERIVED_DATA_DIR / "study_trait_profiles_ora_wide.tsv"
 OUTPUT_PREFIX = "table1_traits"
 CONFIDENCE_LEVEL = 0.95
 ANALYSIS_LABEL = "Matched-corpus Table 1-trait analog"
@@ -915,6 +917,15 @@ def build_parser() -> argparse.ArgumentParser:
             "without it the figures draw composition evidence only and say so."
         ),
     )
+    parser.add_argument(
+        "--enrichment-profiles",
+        type=Path,
+        help=(
+            "The profile table the enrichment run read. Its SHA-256 must match the run's "
+            f"recorded input. Defaults to {DEFAULT_ENRICHMENT_PROFILES.name} beside the profile "
+            "table when the results are found there; required then."
+        ),
+    )
     parser.add_argument("--code-commit", help="Source revision, supplied by the Justfile recipe")
     return parser
 
@@ -1031,6 +1042,16 @@ def main() -> int:
     if args.enrichment_results is None:
         sibling = args.profile_input.with_name(DEFAULT_ENRICHMENT_RESULTS.name)
         args.enrichment_results = sibling if sibling.exists() else None
+        if args.enrichment_results is not None and args.enrichment_profiles is None:
+            # A file found by name alone is used only once its input is confirmed (#2740).
+            args.enrichment_profiles = args.profile_input.with_name(
+                DEFAULT_ENRICHMENT_PROFILES.name
+            )
+            if not args.enrichment_profiles.exists():
+                raise ValueError(
+                    f"found {sibling} but not {args.enrichment_profiles}, the profile table it "
+                    "must have been run on; pass --enrichment-results and --enrichment-profiles"
+                )
     print(
         "\nEnrichment results for profile support: "
         + (str(args.enrichment_results) if args.enrichment_results else "none; not drawn")
@@ -1040,6 +1061,9 @@ def main() -> int:
         args.profile_input,
         TABLE1_TRAITS,
         enrichment_results=args.enrichment_results,
+        enrichment_profiles_sha256=(
+            None if args.enrichment_profiles is None else file_sha256(args.enrichment_profiles)
+        ),
     )
     marks = evidence_marks(evidence)
     print("\n".join(report_lines(evidence, matrix)))

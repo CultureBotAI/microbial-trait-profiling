@@ -14,14 +14,17 @@ table, caption and legend (#177):
   transformation and study collapse (:mod:`mtp.native_composition`).
   :data:`COMPOSITION_DEPARTURES` lists every way it differs from the arm, and the
   figure and the methods text render that constant.
-* **Condition-by-body-site composition contrast.** The same test inside one exact
-  condition of a tested body site, with the site's trait selection and z scale.
+* **Condition-by-body-site composition contrast.** The same test inside one plotted
+  condition row of a tested body site, with the site's trait selection and z scale.
+  Condition rows, and the support summarised over them, use the maps' harmonized
+  names and paired HIV-versus-control eligibility (#2605, #2738).
 
 Inference does not depend on the figure (#176). Every test runs on exact source
-labels over the corpus the maps load, and correction families are fixed before
-anything is drawn. The heatmap's top-N cuts, masking and pooled Other groups only
-decide where a result is shown afterwards. A study contributes one value to a
-composition test however many experiments or conditions it has.
+labels, or on the condition rows the maps plot, over the corpus the maps load, and
+correction families are fixed before anything is drawn. The heatmap's top-N cuts,
+masking and pooled Other groups only decide where a result is shown afterwards. A
+study contributes one value to a composition test however many experiments or
+conditions it has.
 
 The six Table 1 traits were chosen using this same corpus, so none of these
 results confirms them independently.
@@ -42,7 +45,13 @@ from scipy.stats import false_discovery_control, ttest_1samp
 
 from mtp.count_input import profile_count_reader
 from mtp.enrichment_results import load_results_tsv
-from mtp.guild_maps import OTHER_LABEL, EvidenceMarks, GuildMatrix, MarkStyle
+from mtp.guild_maps import (
+    OTHER_LABEL,
+    EvidenceMarks,
+    GuildMatrix,
+    MarkStyle,
+    condition_row_profiles,
+)
 from mtp.native_composition import (
     build_pair_matrix_from_profiles,
     build_zscore_matrix,
@@ -126,7 +135,8 @@ COMPOSITION_DEPARTURES: tuple[tuple[str, str, str], ...] = (
     (
         "condition contrasts",
         "none; conditions are only summarised descriptively",
-        "the site test repeated inside each exact condition with at least "
+        "the site test repeated inside each plotted condition row (harmonized names, with "
+        "HIV infection limited to its HIV-versus-control pairs) with at least "
         f"{MIN_CELL_STUDIES} studies, on the site's selection and z scale, in one "
         "Benjamini-Hochberg family over every such condition, site and trait",
     ),
@@ -353,6 +363,7 @@ def composition_contrasts(
     counts: pd.DataFrame,
     table1_columns: Mapping[str, str],
     *,
+    condition_pairs: pd.DataFrame | None = None,
     min_site_pairs: int = MIN_SITE_PAIRS,
 ) -> list[CompositionResult]:
     """Run the composition arm's study-level test per exact site and per exact cell.
@@ -360,9 +371,17 @@ def composition_contrasts(
     ``pairs`` is the analysed corpus in pair-metadata form and ``counts`` its
     retained trait counts. Nothing here reads a figure, a top-N cut or a pooled
     label: strata are the exact ``body_site`` values of ``pairs``.
+
+    ``condition_pairs`` are the pairs that enter a condition, under the names and
+    paired eligibility of the plotted condition rows (#2605, #2738). They default to
+    ``pairs``. A site test always pools every pair of ``pairs`` at that site.
     """
     names = {column: name for name, column in table1_columns.items()}
     labels = _trait_labels(list(counts.columns))
+    condition_pairs = pairs if condition_pairs is None else condition_pairs
+    unknown = condition_pairs.index.difference(pairs.index)
+    if len(unknown):
+        raise ValueError(f"condition pairs outside the analysed corpus: {list(unknown[:5])}")
     results: list[CompositionResult] = []
     for site, group in pairs.groupby("body_site", sort=True):
         site_name = str(site)
@@ -388,7 +407,9 @@ def composition_contrasts(
                 _template(site_name, "", names, TESTED, rows, condition=str(condition)),
                 study_contrasts(pair_matrix.loc[rows.index], studies),
             )
-            for condition, rows in group.groupby("condition", sort=True)
+            for condition, rows in condition_pairs[condition_pairs["body_site"] == site].groupby(
+                "condition", sort=True
+            )
         ]
         site_base = _template(site_name, "", names, TESTED, group)
         for column in selected:
@@ -427,18 +448,46 @@ class EnrichmentCalls:
     tests_performed: int
     # (study, experiment, direction, trait name) -> the arm's is_significant.
     called: dict[tuple[str, str, str, str], bool]
+    # Every (study, experiment, direction) with a result row for any trait.
+    profiles: frozenset[ProfileKey]
 
 
-def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> EnrichmentCalls:
+#: The adjustment the support legend states: one family over every profile-trait test.
+ENRICHMENT_FDR_SCOPE = "global"
+#: The results header that names the enrichment arm's input profile table by its SHA-256.
+PROFILES_SHA256 = "Profiles-SHA256"
+
+
+def read_enrichment_calls(
+    path: Path,
+    table1_columns: Mapping[str, str],
+    *,
+    expected_profiles_sha256: str | None = None,
+) -> EnrichmentCalls:
     """Read the arm's unfiltered results and keep the six traits' calls.
 
     The file is validated by :func:`mtp.enrichment_results.load_results_tsv`, and
-    only an upper-tail, FDR-corrected run is accepted: support is a summary of
-    enrichment calls, not of nominal or depletion ones.
+    only an upper-tail run with one FDR family over every profile-trait test is
+    accepted: support is a summary of enrichment calls, not of nominal, per-profile
+    or depletion ones (#2739). With ``expected_profiles_sha256`` the run must also
+    name that profile table as its input (#2740).
     """
     table = load_results_tsv(path, allow_unfiltered=True)
     if table.metadata.get("Tail") != "upper" or table.metadata.get("FDR") != "True":
         raise ValueError(f"{path} is not an upper-tail FDR-corrected enrichment run")
+    scope = table.metadata.get("FDR-Scope")
+    if scope != ENRICHMENT_FDR_SCOPE:
+        raise ValueError(
+            f"{path} is FDR-adjusted with scope {scope!r}, not {ENRICHMENT_FDR_SCOPE!r} over "
+            "every profile-trait test; rerun scripts/trait_enrichment.py with --fdr-scope global"
+        )
+    if expected_profiles_sha256 is not None:
+        recorded = table.metadata.get(PROFILES_SHA256)
+        if recorded != expected_profiles_sha256:
+            raise ValueError(
+                f"{path} records {PROFILES_SHA256} {recorded!r}, not the profile table "
+                f"{expected_profiles_sha256!r} it was paired with; it comes from another run"
+            )
     if "is_significant" not in table.frame.columns:
         raise ValueError(f"{path} has no is_significant column; pass the --all-results-output file")
     flags = table.frame["is_significant"]
@@ -452,12 +501,14 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
         ["study_id", "experiment_id", "inc_dec", "trait", "is_significant"]
     ].itertuples(index=False, name=None):
         called[(study, experiment, direction, names[trait])] = flag == "True"
+    keys = table.frame[["study_id", "experiment_id", "inc_dec"]].itertuples(index=False, name=None)
     return EnrichmentCalls(
         path=path,
         sha256=file_sha256(path),
         metadata=table.metadata,
         tests_performed=table.tests_performed or len(table.frame),
         called=called,
+        profiles=frozenset((study, experiment, side) for study, experiment, side in keys),
     )
 
 
@@ -475,6 +526,7 @@ class SupportRecord:
     tested_profiles: int
     called_profiles: int
     untested_profiles: int
+    profiles_absent_from_run: int
     studies_with_repeated_profiles: int
     max_profiles_per_study: int
 
@@ -503,13 +555,15 @@ def aggregate_support(
     """Summarise the arm's profile calls per exact (condition, body site, trait, direction).
 
     A profile is eligible for a trait when the arm tested it for that trait. A
-    corpus profile with no result row is counted as untested, never as a miss.
+    profile the run tested for other traits but not this one is untested; one with
+    no result row at all was not in the run. Neither is counted as a miss.
     """
     # cell -> study -> [tested profiles, called profiles]
     per_study: defaultdict[CellKey, defaultdict[str, list[int]]] = defaultdict(
         lambda: defaultdict(lambda: [0, 0])
     )
     untested: defaultdict[CellKey, int] = defaultdict(int)
+    absent: defaultdict[CellKey, int] = defaultdict(int)
     for profile in profiles:
         for trait in traits:
             cell = (profile.condition, profile.body_site, trait, profile.inc_dec)
@@ -517,13 +571,14 @@ def aggregate_support(
                 (profile.study_id, profile.experiment_id, profile.inc_dec, trait)
             )
             if flag is None:
-                untested[cell] += 1
+                in_run = (profile.study_id, profile.experiment_id, profile.inc_dec)
+                (untested if in_run in calls.profiles else absent)[cell] += 1
                 continue
             tally = per_study[cell][profile.study_id]
             tally[0] += 1
             tally[1] += flag
     records: dict[CellKey, SupportRecord] = {}
-    for cell in sorted(set(per_study) | set(untested)):
+    for cell in sorted(set(per_study) | set(untested) | set(absent)):
         tallies = list(per_study[cell].values()) if cell in per_study else []
         records[cell] = SupportRecord(
             condition=cell[0],
@@ -536,6 +591,7 @@ def aggregate_support(
             tested_profiles=sum(n for n, _ in tallies),
             called_profiles=sum(hits for _, hits in tallies),
             untested_profiles=untested.get(cell, 0),
+            profiles_absent_from_run=absent.get(cell, 0),
             studies_with_repeated_profiles=sum(1 for n, _ in tallies if n > 1),
             max_profiles_per_study=max((n for n, _ in tallies), default=0),
         )
@@ -550,6 +606,8 @@ class Table1Evidence:
     composition: list[CompositionResult]
     support: dict[CellKey, SupportRecord] | None
     enrichment: EnrichmentCalls | None
+    #: (profiles in the plotted condition rows, those the enrichment run has a result for).
+    support_coverage: tuple[int, int] | None = None
 
     def table1_composition(self) -> list[CompositionResult]:
         return [r for r in self.composition if r.trait in self.traits]
@@ -592,12 +650,19 @@ def build_evidence(
     traits: Mapping[str, Sequence[str]],
     *,
     enrichment_results: Path | None = None,
+    enrichment_profiles_sha256: str | None = None,
     min_site_pairs: int = MIN_SITE_PAIRS,
 ) -> Table1Evidence:
     """Compute every evidence type over ``profiles`` with no reference to a figure.
 
     ``profiles`` must already be the analysed population: human, paired, and
-    without zero-total pairs, as the maps draw it.
+    without zero-total pairs, as the maps draw it. A site test pools all of them.
+    Condition-level results take the plotted condition rows instead: harmonized
+    names, and only the paired contrasts a condition admits (#2605, #2738).
+
+    An enrichment run that has no result for any profile of those rows describes
+    another corpus and is refused (#2740), as is one whose recorded input is not
+    ``enrichment_profiles_sha256`` when that is given.
     """
     keys = [(p.study_id, p.experiment_id, p.inc_dec) for p in profiles]
     counts = read_count_matrix(profile_path, keys)
@@ -605,20 +670,39 @@ def build_evidence(
     absent = sorted(set(traits) - set(table1_columns))
     if absent:
         raise ValueError(f"traits with no retained column: {', '.join(absent)}")
+    rows = condition_row_profiles(profiles)
     calls = (
         None
         if enrichment_results is None
-        else read_enrichment_calls(enrichment_results, table1_columns)
+        else read_enrichment_calls(
+            enrichment_results,
+            table1_columns,
+            expected_profiles_sha256=enrichment_profiles_sha256,
+        )
     )
-    if calls is not None and not calls.called:
-        raise ValueError(f"{enrichment_results} holds no result for the six traits")
+    coverage: tuple[int, int] | None = None
+    if calls is not None:
+        if not calls.called:
+            raise ValueError(f"{enrichment_results} holds no result for the six traits")
+        row_keys = {(p.study_id, p.experiment_id, p.inc_dec) for p in rows}
+        coverage = (len(row_keys), len(row_keys & calls.profiles))
+        if not coverage[1]:
+            raise ValueError(
+                f"{enrichment_results} has no result for any of the {coverage[0]} profiles in "
+                "the plotted condition rows; it was run on another profile table"
+            )
     return Table1Evidence(
         traits=tuple(traits),
         composition=composition_contrasts(
-            pair_metadata(profiles), counts, table1_columns, min_site_pairs=min_site_pairs
+            pair_metadata(profiles),
+            counts,
+            table1_columns,
+            condition_pairs=pair_metadata(rows),
+            min_site_pairs=min_site_pairs,
         ),
-        support=None if calls is None else aggregate_support(profiles, calls, list(traits)),
+        support=None if calls is None else aggregate_support(rows, calls, list(traits)),
         enrichment=calls,
+        support_coverage=coverage,
     )
 
 
@@ -697,6 +781,7 @@ SUPPORT_COLUMNS = (
     "tested_profiles",
     "called_profiles",
     "untested_profiles",
+    "profiles_absent_from_run",
     "studies_with_repeated_profiles",
     "max_profiles_per_study",
     "display_status",
@@ -736,12 +821,16 @@ def write_evidence_tables(
     """Write support, the six traits' contrasts, the full screen and provenance.
 
     ``display_status`` and ``site_drawn`` describe the combined figure. They are
-    written beside the evidence and never feed back into it.
+    written beside the evidence and never feed back into it. Without support, a
+    support table left by an earlier run is removed, so every file in
+    ``output_dir`` agrees that this run computed none (#2741).
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-    if evidence.support is not None:
-        support_path = output_dir / f"{prefix}_cell_support.tsv"
+    support_path = output_dir / f"{prefix}_cell_support.tsv"
+    if evidence.support is None:
+        support_path.unlink(missing_ok=True)
+    else:
         with support_path.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
             writer.writerow(SUPPORT_COLUMNS)
@@ -762,6 +851,7 @@ def write_evidence_tables(
                         record.tested_profiles,
                         record.called_profiles,
                         record.untested_profiles,
+                        record.profiles_absent_from_run,
                         record.studies_with_repeated_profiles,
                         record.max_profiles_per_study,
                         display_status(cell),
@@ -771,7 +861,12 @@ def write_evidence_tables(
 
     def row(result: CompositionResult) -> list[str]:
         if result.condition is None:
-            shown = "site_drawn" if site_drawn(result.body_site) else "site_not_drawn"
+            if not site_drawn(result.body_site):
+                shown = "site_not_drawn"
+            elif result.trait not in evidence.traits:
+                shown = "trait_not_drawn"
+            else:
+                shown = "site_drawn"
         else:
             side = "inc" if result.direction != "decreased" else "dec"
             shown = display_status((result.condition, result.body_site, result.trait, side))
@@ -820,6 +915,13 @@ def write_evidence_tables(
             "results_sha256": evidence.enrichment.sha256,
             "results_metadata": evidence.enrichment.metadata,
             "tests_performed": evidence.enrichment.tests_performed,
+            "fdr_scope": ENRICHMENT_FDR_SCOPE,
+            "condition_row_profiles": None
+            if evidence.support_coverage is None
+            else evidence.support_coverage[0],
+            "condition_row_profiles_in_run": None
+            if evidence.support_coverage is None
+            else evidence.support_coverage[1],
             "rule": SUPPORT_RULE,
             "alternative_rule": ALTERNATIVE_SUPPORT_RULE,
             "cell_p_or_q": None,
@@ -872,12 +974,15 @@ def support_summary(records: Iterable[SupportRecord]) -> dict[str, int]:
 def cell_display_status(matrix: GuildMatrix, cell: CellKey) -> str:
     """Where an evidence cell, in exact source labels, lands in a drawn matrix.
 
-    A pooled Other row or column is never a match, because it is not one label.
+    A pooled Other row or column is never a match, because it is not one label. A
+    drawn site whose columns leave out the trait is ``trait_not_drawn`` (#2742).
     """
     condition, site, trait, direction = cell
     column = f"{site}|{trait}_{direction}"
-    if site == OTHER_LABEL or column not in matrix.columns:
+    if site == OTHER_LABEL or site not in matrix.body_sites:
         return "site_not_drawn"
+    if column not in matrix.columns:
+        return "trait_not_drawn"
     if condition == OTHER_LABEL or condition not in matrix.conditions:
         return "condition_not_drawn"
     row = matrix.conditions.index(condition)
@@ -902,6 +1007,11 @@ def report_lines(evidence: Table1Evidence, matrix: GuildMatrix) -> list[str]:
             f"Aggregated profile support over {len(evidence.support)} exact cells, from "
             f"{evidence.enrichment.tests_performed} profile-trait tests: {summary}"
         )
+        if evidence.support_coverage is not None:
+            eligible, in_run = evidence.support_coverage
+            lines.append(
+                f"  condition-row profiles with an enrichment result: {in_run} of {eligible}"
+            )
         supported = {cell for cell, kinds in marks.items() if SUPPORT in kinds}
         lines.append(
             f"  cells meeting the support rule: {len(supported)}; drawn in the combined "

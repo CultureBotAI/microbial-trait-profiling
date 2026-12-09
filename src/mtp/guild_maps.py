@@ -24,10 +24,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pandas as pd
 from scipy.cluster.hierarchy import fcluster, leaves_list, linkage
 from scipy.spatial.distance import pdist
 from scipy.stats import binomtest, spearmanr
 
+from mtp.condition_harmonization import condition_strata
 from mtp.corpus_identity import corpus_identity, summary_lines, write_identity
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.trait_guilds import (
@@ -380,6 +382,24 @@ def build_matrix(
     )
 
 
+def condition_row_profiles(profiles: Sequence[Profile]) -> list[Profile]:
+    """The profiles that belong to a condition row, under harmonized names (#2605).
+
+    The pooled tests beside the matrix read every profile. The Table 1 evidence marks
+    group their condition-level results by these rows too, so a mark describes the
+    participants its cell plots (#2738).
+    """
+    labels = pd.DataFrame(
+        [(i, p.experiment_id, p.condition) for i, p in enumerate(profiles)],
+        columns=["position", "experiment_id", "condition"],
+    )
+    strata = condition_strata(labels, unit="paired")
+    return [
+        replace(profiles[int(i)], condition=str(name))
+        for i, name in zip(strata["position"], strata["condition"], strict=True)
+    ]
+
+
 def build_figure_matrix(
     profiles: Sequence[Profile],
     *,
@@ -408,7 +428,7 @@ def build_figure_matrix(
     population (#811).
     """
     return build_matrix(
-        drop_zero_total_pairs(profiles).profiles,
+        condition_row_profiles(drop_zero_total_pairs(profiles).profiles),
         max_conditions=max_conditions,
         max_body_sites=max_body_sites,
         min_studies=min_studies,
@@ -1152,7 +1172,7 @@ def _coverage_note(matrix: GuildMatrix) -> list[str]:
         return f"{verb} ({pool.pooled_share:.0f}% of profiles)"
 
     lines = [
-        f"Rows and columns are a cut of the corpus: {condition_part} and {site_part}.",
+        f"Rows and columns are a cut of the map data: {condition_part} and {site_part}.",
         f"The remaining {condition.pooled_labels} conditions are {fate(condition)} and the "
         f"remaining {site.pooled_labels} body sites are {fate(site)}.",
     ]
@@ -1861,9 +1881,12 @@ def build_body_site_panels(
         # The margins are text - the subtitle and site titles above, rotated column
         # labels below - so the plotting area has to be sized on top of them, not
         # carved out of a fixed total. A four-row cut would otherwise render as a
-        # sliver with the colour bars stacked on each other.
+        # sliver with the colour bars stacked on each other. The margins are sized here,
+        # so the colour bars' bottom titles must not push them: with a long subtitle over
+        # a one-row panel plotly's margin push never settles and the export fails with
+        # "Something went wrong with axis scaling" (#2751).
         height=height,
-        margin={"l": 300, "b": bottom, "t": top},
+        margin={"l": 300, "b": bottom, "t": top, "autoexpand": False},
         plot_bgcolor="white",
     )
     figure.update_xaxes(tickangle=-60)

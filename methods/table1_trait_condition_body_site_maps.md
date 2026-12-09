@@ -144,14 +144,16 @@ into an Other row**. Such a row mixes hundreds of unrelated conditions, so no ce
 in it reads as one condition, and at twelve columns per body site it is expensive
 to draw something that cannot be interpreted. Excluding them keeps every drawn row
 a single label at the cost of showing only part of the corpus, and the cost is
-reported on every run: the condition axis keeps the top 60 labels and drops 369
-labels carrying 40.4 per cent of profiles. Passing `--include-other-conditions`
+reported on every run: the condition axis keeps the top 60 labels and drops 367
+labels carrying 40.4 per cent of profiles. The HIV infection row uses experiments
+with direct HIV-versus-control signatures in both directions. [HIV contrast definitions](condition_harmonization.md).
+Passing `--include-other-conditions`
 restores the pooled row. Note that BugSigDB records study variables such as Diet,
 Age, and Extraction protocol in the same Condition field as diseases, so the
 condition axis is not purely a disease axis.
 
 The body-site axis is treated differently and **does keep its Other block**, which
-pools 139 labels carrying 21.1 per cent of profiles. A pooled body site still
+pools 138 labels carrying 21.2 per cent of profiles. A pooled body site still
 reads as a coherent quantity, everywhere the corpus sampled outside the eight
 commonest sites, in a way a pooled condition does not, and keeping it means the
 figure accounts for the whole corpus along that axis. `--drop-other-body-sites`
@@ -257,8 +259,8 @@ corpus where gingivitis carries at least three studies in one body site.
 **Flagged for the rerun (#908).** This account, like the other map counts in
 this note, was measured on the committed corpus before the final rerun. On the
 final rerun periodontitis is still drawn, in Subgingival dental plaque beside
-rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); its
-rank and profile counts there were not re-derived. The
+rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); of the
+427 conditions in the map data, periodontitis ranks 58th on 20 profiles and gingivitis 204th on 4 (#2605). The
 rerun must re-derive it from its own outputs rather than carry it over: it builds
 its matrix under #828's strain rollup default, and periodontitis sits close
 enough to the width cut that another matrix can move it back out, taking the
@@ -462,7 +464,13 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
 - **Aggregated profile-level support (solid outline).** The enrichment arm's own
   per-profile calls are read from its unfiltered results
   (`scripts/trait_enrichment.py --all-results-output`, which `just analyze` writes to
-  `data/derived/trait_enrichment_all_results.tsv`), not recomputed. A study supports a
+  `data/derived/trait_enrichment_all_results.tsv`), not recomputed. Only an upper-tail
+  run adjusted in one FDR family over every profile-trait test (`FDR-Scope: global`) is
+  accepted (#2739). A run with no result for any profile in the plotted condition rows
+  is refused as belonging to another corpus. A results file found beside the profile
+  table is used only when its recorded `Profiles-SHA256` matches
+  `study_trait_profiles_ora_wide.tsv` beside it; otherwise pass
+  `--enrichment-results` and `--enrichment-profiles` (#2740). A study supports a
   cell when at least one of its tested profiles there is called; the cell is outlined
   when a strict majority of at least two eligible studies support it. That is a
   descriptive rule. It has no cell-level p- or q-value, and
@@ -470,21 +478,27 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
   nothing about the calibration of this rule (#177). The same table reports the
   stricter alternative, where a study supports a cell only when most of its own tested
   profiles there are called, so a study with many experiments gets no more chances
-  than a study with one. A corpus profile with no result row is counted as untested,
-  never as a miss. Without the enrichment results the figures say that support is not
-  drawn.
+  than a study with one. A profile the run tested for other traits but not this one is
+  counted as untested, and a profile with no result row at all as absent from the run;
+  neither is a miss. Without the enrichment results the figures say that support is not
+  drawn, and a support table left by an earlier run in the output directory is removed
+  (#2741).
 - **Body-site composition contrast (triangle above a trait's two columns).** The
   composition arm's study-level paired test, run per exact body-site label. A triangle
   points to the side with the higher share and is drawn once per trait. It is a
   statement about the whole site and tests no single condition in the column.
 - **Condition-by-body-site composition contrast (dotted inner outline).** The same
-  test inside one exact condition of a tested site, drawn on the side it favours.
+  test inside one plotted condition row of a tested site, drawn on the side it favours.
+  Condition rows and the support summarised over them use the maps' harmonized names
+  and paired HIV-versus-control eligibility; a site test pools every pair at the site
+  (#2605, #2738).
 
 Inference never reads the figure (#176). Every test runs on exact source labels over
 the population the maps draw (human, paired, zero-total pairs excluded), and the
 correction families are fixed before anything is drawn. Top-N cuts, masking and the
 pooled Other row and column only decide where a result lands; `display_status` in each
-table records that. The pooled Other block is never marked, because it is not one
+table records that, separating a body site the figure leaves out (`site_not_drawn`) from
+a trait it leaves out on a drawn site (`trait_not_drawn`, #2742). The pooled Other block is never marked, because it is not one
 label. A study enters a site's test once, as the mean of all its pairs in that site,
 however many conditions or experiments it has. The legend counts only the marks a
 figure draws and states the corpus-wide count beside it (#216).
@@ -504,7 +518,7 @@ renders (#215):
 | --- | --- | --- |
 | strata | body_site_group from the heatmap pair metadata: the top body sites plus a pooled Other, each kept at 50 or more pairs, plus Feces and Feces-excluded | exact source body-site labels with 50 or more eligible pairs; no pooled Other or Feces-excluded stratum, because those pools are defined by a display cut |
 | zero totals | zero-total profiles stay in, with every share 0, through selection, z-scoring and the test | a pair with a zero retained-annotation total on either side is left out first, as the maps leave it out, because its shares are undefined |
-| condition contrasts | none; conditions are only summarised descriptively | the site test repeated inside each exact condition with at least 2 studies, on the site's selection and z scale, in one Benjamini-Hochberg family over every such condition, site and trait |
+| condition contrasts | none; conditions are only summarised descriptively | the site test repeated inside each plotted condition row (harmonized names, with HIV infection limited to its HIV-versus-control pairs) with at least 2 studies, on the site's selection and z scale, in one Benjamini-Hochberg family over every such condition, site and trait |
 | cutoff | q-values published without a cutoff | q <= 0.05, chosen here for display |
 
 The six traits were selected on this corpus, so no mark confirms them independently.
