@@ -496,6 +496,38 @@ def compute_tier12_ora_upper_global(
     return pd.concat([keys, pd.DataFrame(sig_mask, columns=cols)], axis=1)
 
 
+def arm_c_experiment_fraction_differences(
+    wide_t12: pd.DataFrame,
+    trait_cols: Sequence[str],
+    *,
+    counts: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """Compute Arm C raw-fraction differences on pairs with positive totals on both sides."""
+    trait_list = list(trait_cols)
+    count_mat = counts if counts is not None else composition_counts(wide_t12, trait_list)
+    row_sums = count_mat.sum(axis=1, keepdims=True)
+    fracs = np.divide(
+        count_mat,
+        row_sums,
+        out=np.full_like(count_mat, np.nan),
+        where=row_sums > 0,
+    )
+    f_df = pd.DataFrame(fracs, columns=trait_list)
+    f_df["study_id"] = wide_t12["study_id"].to_numpy()
+    f_df["experiment_id"] = wide_t12["experiment_id"].to_numpy()
+    f_df["inc_dec"] = wide_t12["inc_dec"].to_numpy()
+    f_df["positive_total"] = row_sums[:, 0] > 0
+
+    inc_rows = f_df[f_df["inc_dec"] == "inc"].set_index(["study_id", "experiment_id"])
+    dec_rows = f_df[f_df["inc_dec"] == "dec"].set_index(["study_id", "experiment_id"])
+    if not inc_rows.index.equals(dec_rows.index):
+        dec_rows = dec_rows.reindex(inc_rows.index)
+    both_positive = inc_rows["positive_total"] & dec_rows["positive_total"]
+    eligible_inc = inc_rows.loc[both_positive, trait_list]
+    eligible_dec = dec_rows.loc[both_positive, trait_list]
+    return (eligible_inc - eligible_dec).reset_index()
+
+
 def compute_15site_summaries(
     repo_root: Path,
     *,
@@ -578,25 +610,18 @@ def compute_15site_summaries(
     z_df["experiment_id"] = wide_t12["experiment_id"].to_numpy()
     z_df["inc_dec"] = wide_t12["inc_dec"].to_numpy()
 
-    f_df = pd.DataFrame(fracs, columns=trait_cols)
-    f_df["study_id"] = wide_t12["study_id"].to_numpy()
-    f_df["experiment_id"] = wide_t12["experiment_id"].to_numpy()
-    f_df["inc_dec"] = wide_t12["inc_dec"].to_numpy()
-
     inc_z = z_df[z_df["inc_dec"] == "inc"].set_index(["study_id", "experiment_id"])[trait_cols]
     dec_z = z_df[z_df["inc_dec"] == "dec"].set_index(["study_id", "experiment_id"])[trait_cols]
     dz_df = (inc_z - dec_z).reset_index()
-
-    inc_f = f_df[f_df["inc_dec"] == "inc"].set_index(["study_id", "experiment_id"])[trait_cols]
-    dec_f = f_df[f_df["inc_dec"] == "dec"].set_index(["study_id", "experiment_id"])[trait_cols]
-    df_df = (inc_f - dec_f).reset_index()
+    df_df = arm_c_experiment_fraction_differences(wide_t12, trait_cols, counts=counts)
 
     dz_m = t12.merge(dz_df, on=["study_id", "experiment_id"], validate="one_to_one")
-    df_m = t12.merge(df_df, on=["study_id", "experiment_id"], validate="one_to_one")
-    sign_mult = np.where(dz_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
+    df_m = t12.merge(df_df, on=["study_id", "experiment_id"], how="inner", validate="one_to_one")
+    dz_sign_mult = np.where(dz_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
+    df_sign_mult = np.where(df_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
     for col in trait_cols:
-        dz_m[col] = dz_m[col] * sign_mult
-        df_m[col] = df_m[col] * sign_mult
+        dz_m[col] = dz_m[col] * dz_sign_mult
+        df_m[col] = df_m[col] * df_sign_mult
 
     default_ora_tsv = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv"
     default_ora_gz = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv.gz"

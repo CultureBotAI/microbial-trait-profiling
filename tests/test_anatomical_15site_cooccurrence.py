@@ -16,6 +16,7 @@ from mtp.anatomical_15site_cooccurrence import (
     SHARED_14_TRAITS,
     RegionSummary,
     TraitCall,
+    arm_c_experiment_fraction_differences,
     assign_anatomical_regions,
     build_cooccurrence_matrix,
     classify_oxygen_axis,
@@ -360,3 +361,28 @@ def test_study_vote_tie_is_neutral(dz: int, ora_inc: int, ora_dec: int, label: s
     call = TraitCall("t", "Trait", dz, 50.0, 3, 6, ora_inc, ora_dec, False)
     assert call.arm_c_tied
     assert call.concordance_label == label
+
+
+def test_arm_c_excludes_pair_when_one_side_has_zero_retained_total() -> None:
+    wide_t12 = pd.DataFrame(
+        [
+            # S1 E1: both sides positive (inc=3/4=0.75, dec=1/4=0.25 -> diff=+0.50)
+            {"study_id": "S1", "experiment_id": "E1", "inc_dec": "inc", "t1": 3, "t2": 1},
+            {"study_id": "S1", "experiment_id": "E1", "inc_dec": "dec", "t1": 1, "t2": 3},
+            # S1 E2: dec side has zero retained annotations -> whole pair excluded from S1 mean
+            {"study_id": "S1", "experiment_id": "E2", "inc_dec": "inc", "t1": 0, "t2": 4},
+            {"study_id": "S1", "experiment_id": "E2", "inc_dec": "dec", "t1": 0, "t2": 0},
+            # S2 E1: inc side has zero retained annotations -> S2 has no eligible Arm C pair
+            {"study_id": "S2", "experiment_id": "E1", "inc_dec": "inc", "t1": 0, "t2": 0},
+            {"study_id": "S2", "experiment_id": "E1", "inc_dec": "dec", "t1": 4, "t2": 0},
+        ]
+    )
+    diffs = arm_c_experiment_fraction_differences(wide_t12, ["t1", "t2"])
+    assert diffs[["study_id", "experiment_id"]].to_dict(orient="records") == [
+        {"study_id": "S1", "experiment_id": "E1"}
+    ]
+    assert diffs.loc[0, "t1"] == pytest.approx(0.5)
+    assert diffs.loc[0, "t2"] == pytest.approx(-0.5)
+    study_means = diffs.groupby("study_id")[["t1", "t2"]].mean()
+    assert list(study_means.index) == ["S1"]
+    assert study_means.loc["S1", "t1"] == pytest.approx(0.5)
