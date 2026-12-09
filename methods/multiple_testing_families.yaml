@@ -518,13 +518,6 @@
           "procedures": [
             "BH"
           ]
-        },
-        {
-          "path": "src/mtp/anatomical_15site_synthesis.py",
-          "function": "compute_ora_upper_global",
-          "procedures": [
-            "BH"
-          ]
         }
       ]
     },
@@ -5785,13 +5778,6 @@
     {
       "path": "src/mtp/anatomical_15site_cooccurrence.py",
       "function": "compute_tier12_ora_upper_global",
-      "counts": {
-        "BH": 1
-      }
-    },
-    {
-      "path": "src/mtp/anatomical_15site_synthesis.py",
-      "function": "compute_ora_upper_global",
       "counts": {
         "BH": 1
       }
