@@ -1,5 +1,5 @@
 {
-  "code_commit": "73a8a64f1a1e080b630a3ca3f10b512d20024bd2",
+  "code_commit": "4c823f1676871d143afa82d585d2852dcf217448",
   "contrast_population": "disease_vs_healthy_tier1_2_subject_controls",
   "core_run_id": "run-9acecb01285b4e518467ce2f8e5a2e18",
   "corpus_totals": {
@@ -68,9 +68,9 @@
     "README.md": "a4609b6f1a0969e090588cca53970745b3611d9fd48842a39fe331a782efe026",
     "anatomy_15site_all_traits_detail.tsv": "72e8d761ca6d32c82ecc8c2fab536982d1548c7b8fc27275988799e8f85fe0c6",
     "anatomy_15site_three_arm_summary.tsv": "a79e461635f7c92ac771924ac751fed54c9fe7b7b2026016e01eaf6233deca74",
-    "anatomy_15site_three_arm_synthesis.pdf": "16158495ad5efc8976f5f37d0ee6b88099eb55e0c55d5101d6fa3fae79f85b85",
-    "anatomy_15site_three_arm_synthesis.png": "859912a5a779d064263abfe849be3d467003024feced712fa10ceaee3d7a53a5",
-    "anatomy_15site_three_arm_synthesis.svg": "9430f459890a1974c4336576b2bc1e6d6961cb23283b224d0d6909c3e188778a",
+    "anatomy_15site_three_arm_synthesis.pdf": "0c85a3126e4c650fbfe8e840d24b9a1da6863ca881946cb8791cb249ef5b981b",
+    "anatomy_15site_three_arm_synthesis.png": "1b79f3293b9c86077033274172818f459b8e92849b62848867175aae7e2bbc21",
+    "anatomy_15site_three_arm_synthesis.svg": "4145c62138ab2b546cb2f5622a2aa0c666e3e89d572333f4f0334085f15c9188",
     "anatomy_top7_strong_dz_by_trait.tsv": "b93bf50cd31026d4d2e52ffed790f44d96d45438e4c413fbda8ef4b10b957c1a"
   },
   "schema_version": "anatomical-15site-three-arm-v2",
