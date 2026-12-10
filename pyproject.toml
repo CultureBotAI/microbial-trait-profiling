@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=84.2.0", "wheel"]
+requires = ["setuptools>=84.2.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -70,14 +70,14 @@ viz = [
 ]
 mongo = [
   "linkml-store[llm,mongodb]>=0.3.2",
-  "pymongo>=4.17.0",
+  "pymongo>=4.20.0",
   "python-dotenv>=1.2.2",
 ]
 
 [dependency-groups]
 dev = [
   # tests/test_sync_agent_docs.py checks the link rewriter against CommonMark (#1434).
-  "markdown-it-py>=4.0.0",
+  "markdown-it-py>=4.3.0",
   "mypy>=2.4.1",
   "pandas-stubs>=3.0.5.260914",
   "pre-commit>=4.6.2",
