@@ -602,11 +602,12 @@ def test_stool_group_selection_is_additive_and_uses_exact_site_after_corpus_zsco
         }
         for table in (selected, all_stool):
             for row in table.itertuples(index=False):
+                assert isinstance(row.condition, str)
                 expected = expected_groups[row.condition]
                 assert row.study_count == expected["stool_study_count"]
                 assert row.increased_profile_count == expected["increased_profile_count"]
                 assert row.decreased_profile_count == expected["decreased_profile_count"]
-                increased, decreased = expected_positive[(str(row.condition), str(row.trait_id))]
+                increased, decreased = expected_positive[(row.condition, str(row.trait_id))]
                 assert row.increased_positive_profile_count == increased
                 assert row.decreased_positive_profile_count == decreased
                 assert row.increased_positive_fraction == pytest.approx(

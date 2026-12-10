@@ -87,8 +87,11 @@ def test_native_import_preserves_observed_values_and_full_catalog_order(
             ("q_by_nominal", "by_q_nominal"),
             ("q_bh_nominal", "bh_q_nominal"),
         ):
-            value = result.loc[trait, f"noel_{target}"]
-            assert value == float(row[source]) if row[source] else pd.isna(value)
+            values = result[f"noel_{target}"]
+            if row[source]:
+                assert values.loc[trait] == float(row[source])
+            else:
+                assert values.isna().loc[trait]
     for trait, row in native.items():
         assert result.loc[trait, "native_selected_status"] == row["study_test_status"]
         assert result.loc[trait, "native_selected_family_size"] == len(native)
