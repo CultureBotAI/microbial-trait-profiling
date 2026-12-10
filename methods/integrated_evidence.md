@@ -293,8 +293,10 @@ one before that stated the assessments' branch findings as established (#294).
     subset, so none of them is a disease-versus-control result. The verified-subset
     comparison is `disease_control_comparison.tsv` in
     `data/derived/contrast_orientation/`, which is not imported here.
-- **Coverage (#184).** Nothing produces this assessment yet, so all 40 rows read
-  `pending #184`. No row should be read as accounting for annotation coverage.
+- **Coverage (#184).** The committed run was given no coverage sidecar, so all 40
+  rows read `pending #184`. No row should be read as accounting for annotation
+  coverage. `--coverage-status` now reads the profile coverage sidecar
+  (`count-input-v1`) when one is supplied; see Reproducing.
 - **Influence (#190).** All 40 rows read `native influence results reported; no
   procedure-level verdict supplied #190`. The evidence is the native influence
   run's review copy in `methods/table1-native-results/` (protocol `190-native-v2`,
@@ -358,9 +360,10 @@ It reads
 `data/derived/calibration/calibration_status.json`,
 `data/derived/table1_composition_sensitivity/sensitivity_status.json` and
 `data/derived/contrast_orientation/contrast_orientation_provenance.json` when they
-exist, and `--coverage-status` and `--influence-status` take the #184 and #190
-outputs once those exist. The recipe passes the native influence evidence by default
-(#2607), so the committed files are written by
+exist; `--coverage-status` takes a #184 profile coverage sidecar or JSON status when
+supplied, and `--influence-status` takes the #190 influence manifest or assessment.
+The recipe passes the native influence evidence by default (#2607), so the committed
+files are written by
 
 ```bash
 just integrated-evidence-influence-input PATH   # once, see below
@@ -387,11 +390,53 @@ sha256 equals the `study_trait_profiles_wide.tsv` digest in
 `methods/table1-native-results/run_manifest.json` (`da0189d4…`) (#2610). Under `--require-complete-sources`, which the cross-arm
 comparison stage passes, a native table or a calibration, sensitivity, orientation or
 influence status that is not supplied or does not exist is an error rather than a
-pending row (#814). So is a supplied status that reads as unreadable or whose binding is
-`mismatch_or_missing_identity` or `missing_producer_identity` (#844). A status that
-declares no input hashes is still accepted, pending #816. Nothing produces the #184
-coverage status yet, so it may be left out and then reads as not supplied; a coverage
-path that is supplied must exist.
+pending row (#814), as is any `source_not_supplied` placeholder row (#776). So is a
+supplied status that reads as `unreadable` or whose binding is in `UNBOUND_STATUSES`
+(`mismatch_or_missing_identity`, `missing_producer_identity`, `incomplete_inputs` or
+`inputs_not_declared`) (#844, #816): calibration and orientation must match
+`profile_sha256`, `experiments_sha256` and `full_dump_sha256` and carry valid producer
+identity (plus `protocol_sha256` for calibration); sensitivity and JSON coverage must
+declare complete, matching expected input hashes (`profile_sha256` and
+`experiments_sha256`, plus `full_dump_sha256` for JSON coverage); and influence must
+match `study_trait_profiles_wide.tsv` (directly or through `--influence-profile-source`)
+and `experiments.tsv` with intact manifest artifacts. The comparison stage does not
+pass a #184 coverage sidecar yet, so `--coverage-status` may be left out and then reads
+as `not_supplied`; any coverage path that is supplied must exist, parse cleanly and
+bind (`matched`).
+
+A `--coverage-status` path ending in `.tsv` or `.tsv.gz` is read as a profile coverage
+sidecar with the strict `count-input-v1` reader, such as the `.coverage.tsv` a core
+consumer writes for the retained non-MediaDive vocabulary. It is bound to this table
+in three ways: its `trait_filter_id` must equal the fingerprint of the retained columns
+that form every profile total here, it must have a row for every paired human source
+profile (before the zero-total pair exclusion), and each profile's retained annotation
+total must be compatible with its sidecar taxon counts (#2746): zero retained
+annotations if and only if `matched_taxa_with_annotations == 0`, at least
+`matched_taxa_with_annotations` retained annotations whenever positive, and positive
+`lookup_matched_taxa` whenever an ORA export tests that profile. The core run's own
+`count_coverage` product counts MediaDive annotations too, so it is rejected as
+another vocabulary. Rather than labeling the pre-exclusion source count as every row's
+analysed population (#2747), a bound sidecar reports each row's own profile denominator
+alongside the pre-exclusion paired source cohort (`K_src of N_src paired source
+profiles incomplete before zero-total exclusion`), where incomplete is anything other
+than `complete_annotation_coverage`: zero-total-excluded paired profiles for the
+fraction sign test and guild McNemar, zero-total-excluded figure-grid profiles for the
+guild cell inventory, per-pair positive-count `pair-eligible profiles` (`2 *
+experiments_eligible`) on each log-ratio row alongside the zero-total-excluded
+candidate cohort, paired profiles with zero-total pairs retained (or excluded when
+declared) for native composition, ORA-testable paired profiles (`N > 0`) for the
+enrichment summary and aggregated profile support, and `method source not supplied` on
+placeholder rows. `integrated_evidence_assessments.tsv` keeps the per-status profile
+counts and taxon totals separately for `paired_source_profiles`,
+`shared_basis_profiles`, `zero_total_excluded_profiles` and (when ORA is supplied)
+`ora_testable_profiles`, plus per-pair eligible and incomplete profile counts for the
+15 log-ratios. Those three things stay separate: source coverage says how many
+reported taxa found a matrix row and a retained annotation, `pair_exclusion` records
+the analytical zero rule, and `display_status` records figure masking. A sidecar that
+fails the reader - including a truncated or corrupt `.tsv.gz` stream (#2748) - or any
+binding check reads as `unreadable` with a sanitized reason, and
+`--require-complete-sources` rejects it. A path with any other suffix is still read as
+a JSON status.
 The provenance record carries the code revision, input
 hashes, the corpus cascade, the assessment statuses and the per-method summary.
 
