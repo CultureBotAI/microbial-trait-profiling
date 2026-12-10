@@ -6,6 +6,9 @@ extend-ignore-re = ['\bPNGs\b', '\bnonsignificant\b', '\bcose\b', '\bBA\b', '\b[
 
 [default.extend-identifiers]
 PNGs = "PNGs"
+# "newly diagnosed" in a BugSigDB group name that methods/hiv_contrast_audit.tsv quotes verbatim;
+# typos rewrites it to "AND_HIV" (#2605).
+ND_HIV = "ND_HIV"
 
 [default.extend-words]
 nonsignificant = "nonsignificant"
@@ -24,6 +27,9 @@ infantis = "infantis"
 # False-positive rate, printed on NCASM plate VIII and in its speaker note, which
 # src/mtp/ncasm_tufte_plates/ reproduces as drawn (#2264).
 fpr = "fpr"
+# Neovascular age-related macular degeneration. A BugSigDB experiment description says "nAMD",
+# and the enrichment-infographic-followup READMEs copy it verbatim; .codespellrc lists it too (#2460).
+namd = "namd"
 
 [files]
 extend-exclude = ["uv.lock", ".venv"]

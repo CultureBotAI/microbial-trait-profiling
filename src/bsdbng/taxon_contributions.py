@@ -4,6 +4,7 @@ import sys
 from typing import Any
 
 from mtp.taxon_contributions import (
+    MIN_LARGE_DIRECTION_SHARE_DIFFERENCE,
     PROFILE_FIELDS,
     Ledger,
     Record,
@@ -17,6 +18,7 @@ from mtp.taxon_contributions import (
 )
 
 __all__ = [
+    "MIN_LARGE_DIRECTION_SHARE_DIFFERENCE",
     "PROFILE_FIELDS",
     "Ledger",
     "Record",

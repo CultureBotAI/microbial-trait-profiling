@@ -131,6 +131,67 @@ def write_subset_run(tmp_path: Path) -> tuple[Path, Path]:
     return dump, taxa
 
 
+@pytest.fixture
+def mixed_hiv_files(tmp_path: Path) -> tuple[Path, Path]:
+    dump = write_full_dump(
+        tmp_path / "full_dump.csv",
+        [
+            dump_row(f"bsdb:31078141/1/{i}", side, "HIV infection", "Homo sapiens", "16S")
+            for i, side in [(1, "decreased"), (2, "increased")]
+        ],
+    )
+    taxa = write_taxa_table(
+        tmp_path / "taxa.tsv",
+        [
+            ("31078141", "1", "1", "decreased", "189330", "Dorea", "genus"),
+            ("31078141", "1", "2", "increased", "29465", "Veillonella", "genus"),
+        ],
+    )
+    return dump, taxa
+
+
+@pytest.mark.parametrize("direction_column", ["direction", "inc_dec", "direction_label"])
+def test_condition_genus_prevalence_uses_the_supported_hiv_signature(
+    mixed_hiv_files: tuple[Path, Path], direction_column: str
+) -> None:
+    module = load_script_module("create_condition_taxon_heatmap.py")
+    dump, taxa = mixed_hiv_files
+    if direction_column != "direction":
+        rows = pd.read_csv(taxa, sep="\t").drop(columns="signature_id")
+        rows = rows.rename(columns={"direction": direction_column})
+        if direction_column == "inc_dec":
+            rows[direction_column] = rows[direction_column].map(
+                {"decreased": "dec", "increased": "inc"}
+            )
+        rows.to_csv(taxa, sep="\t", index=False)
+    matrix, studies = module.build_condition_genus_matrix(taxa, dump, 10, 10)
+
+    assert studies.to_dict() == {"HIV infection": 1}
+    assert matrix.loc["HIV infection"].to_dict() == {"Veillonella": 1.0}
+
+
+@pytest.mark.parametrize(
+    ("direction_column", "keep_direction", "error"),
+    [
+        ("inc_dec", True, "Conflicting signature directions"),
+        ("direction_label", True, "Conflicting signature directions"),
+        ("direction_label", False, "Recorded direction differs from the audited direct signature"),
+    ],
+)
+def test_condition_genus_prevalence_rejects_conflicting_signature_directions(
+    mixed_hiv_files: tuple[Path, Path], direction_column: str, keep_direction: bool, error: str
+) -> None:
+    module = load_script_module("create_condition_taxon_heatmap.py")
+    dump, taxa = mixed_hiv_files
+    rows = pd.read_csv(taxa, sep="\t")
+    rows[direction_column] = "decreased"
+    if not keep_direction:
+        rows = rows.drop(columns="direction")
+    rows.to_csv(taxa, sep="\t", index=False)
+    with pytest.raises(ValueError, match=error):
+        module.build_condition_genus_matrix(taxa, dump, 10, 10)
+
+
 def write_tied_run(tmp_path: Path) -> tuple[Path, Path]:
     """Write a run whose condition and genus cuts both fall inside a tie.
 
@@ -372,6 +433,51 @@ def test_taxa_guild_main_names_the_direction_basis_it_is_given(
     finally:
         module.plt.close(figure)
     assert (tmp_path / "matrix.tsv").exists()
+
+
+def test_taxa_guild_main_draws_display_labels_and_records_raw_labels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The heatmap draws the merged facultative name; written tables keep the KG name (#2576)."""
+    module = load_script_module("create_taxa_guild_heatmap.py")
+    arguments = write_guild_run(tmp_path)
+    for name in ("taxa_trait_matrix.tsv", "study_trait_profiles_wide.tsv"):
+        path = tmp_path / name
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("trait:a", "METPO:1000608"), encoding="utf-8"
+        )
+    pd.DataFrame(
+        {
+            "column_id": ["METPO:1000608", "trait:b", "trait:c"],
+            "column_label": ["facultatively aerobic METPO:1000608", "trait:b", "trait:c"],
+            "object_name": ["facultatively aerobic", "Trait B", "Trait C"],
+            "object_category": ["biolink:PhenotypicQuality", "biolink:Shape", "biolink:Shape"],
+            "trait_member_ids_json": [
+                '["METPO:1000605","METPO:1000608","METPO:1000612"]',
+                '["trait:b"]',
+                '["trait:c"]',
+            ],
+        }
+    ).to_csv(tmp_path / "taxa_trait_matrix_columns.tsv", sep="\t", index=False)
+    monkeypatch.setattr(sys, "argv", [*arguments, "--direction-basis", "group_1_vs_group_0"])
+
+    with (
+        patch.object(module.plt.Figure, "savefig", autospec=True) as savefig,
+        patch.object(module.plt, "close"),
+    ):
+        module.main()
+    figure = savefig.call_args.args[0]
+    try:
+        figure.canvas.draw()
+        ticks = {label.get_text() for axis in figure.axes for label in axis.get_xticklabels()}
+    finally:
+        module.plt.close(figure)
+    assert "facultative (aerobe or anaerobe)\nMETPO:1000608" in ticks
+    assert not any("facultatively aerobic" in tick for tick in ticks)
+    recorded = (tmp_path / "matrix.tsv").read_text(encoding="utf-8")
+    recorded += (tmp_path / "trait_metadata.tsv").read_text(encoding="utf-8")
+    assert "facultatively aerobic" in recorded
+    assert "facultative (aerobe or anaerobe)" not in recorded
 
 
 def test_taxa_guild_main_requires_the_direction_basis(

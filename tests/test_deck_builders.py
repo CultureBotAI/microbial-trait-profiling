@@ -5,14 +5,16 @@ import hashlib
 import importlib.util
 import itertools
 import json
+import re
 import shutil
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import pandas as pd
 import pytest
-from git.exc import GitError
 
 from mtp.table1_directions import ALL_STUDIES, CODES, ORIENTED, populations
 from mtp.table1_directions import CELLULOSE as CELLULOSE_TRAIT
@@ -696,6 +698,10 @@ def test_plate_four_callout_names_definition_dependence_and_fits(tmp_path: Path)
     )
 
 
+# The one trait label the plates look up by id: METPO:1000608 unmerged (#2439)
+RAW_FACULTATIVE_LABEL = {"METPO:1000608": "facultatively aerobic"}
+
+
 def test_plate_four_callout_without_definition_dependence(tmp_path: Path) -> None:
     callout = plates.cellulose_decr_notes(_cellulose_repo(tmp_path, ""))["plate4_callout"]
     assert "deep-dive" not in callout
@@ -719,6 +725,48 @@ def test_plate_labels_name_carbon_sources(tmp_path: Path) -> None:
     }
 
 
+def _facultative_columns(tmp_path: Path, members: str) -> Path:
+    columns = tmp_path / plates.TRAIT_COLUMNS
+    columns.parent.mkdir(parents=True, exist_ok=True)
+    columns.write_text(
+        "column_id\tobject_name\tpredicate_name\ttrait_member_ids_json\n"
+        f"METPO:1000608\tfacultatively aerobic\t\t{members}\n"
+        'METPO:1000606\tobligately aerobic\t\t["METPO:1000606"]\n'
+    )
+    return tmp_path
+
+
+def test_plate_labels_name_the_merged_facultative_column(tmp_path: Path) -> None:
+    """Plates name METPO:1000608 by its merged meaning, as Plates 1 and 4 do (#2439)."""
+    merged = _facultative_columns(
+        tmp_path / "merged", '["METPO:1000605","METPO:1000608","METPO:1000612"]'
+    )
+    raw = _facultative_columns(tmp_path / "raw", '["METPO:1000608"]')
+    merged_labels = plates.trait_labels(merged)
+    raw_labels = plates.trait_labels(raw)
+    assert merged_labels["METPO:1000608"] == "facultative (aerobe or anaerobe)"
+    assert merged_labels["METPO:1000606"] == "obligately aerobic"
+    assert raw_labels["METPO:1000608"] == "facultatively aerobic"
+    assert plates.facultative_is_merged(merged_labels)
+    assert not plates.facultative_is_merged(raw_labels)
+
+    assert plates.methods_table1_text(merged_labels) == (
+        "• 5 Increased (↑): Facultative (aerobe or anaerobe),\n"
+        "  Moderately halophilic, Arsenate reduction, Coccus,\n"
+        "  Sphere shaped\n"
+        "• 1 Decreased (↓): Cellulose catabolic process\n"
+        "  (plus Ecological Composite = meanInc(5) \N{MINUS SIGN} Cellulose)"
+    )
+    assert plates.methods_table1_text(raw_labels).startswith(
+        "• 5 Increased (↑): Facultatively aerobic, Moderately\n"
+    )
+    # Plate 2 relabels its fixed row text with the column label at draw time
+    assert (
+        plates.canonical_display("[O₂]  Facultatively aerobic ★", merged_labels["METPO:1000608"])
+        == "[O₂]  Facultative (aerobe or anaerobe) ★"
+    )
+
+
 def test_plate_two_rows_must_be_in_the_pooled_table() -> None:
     plates.check_plate_two_rows(["a", "b"], {"a": {}, "b": {}})
     with pytest.raises(ValueError, match=r"missing from the pooled table: \['b'\]"):
@@ -728,7 +776,8 @@ def test_plate_two_rows_must_be_in_the_pooled_table() -> None:
 def test_plates_record_their_drawing_commit_and_inputs(tmp_path: Path) -> None:
     inputs = {"b.png": {"t/y.tsv": "2", "t/x.tsv": "1"}, "a.png": {}}
     outputs = {"b.png": "4", "a.png": "3"}
-    path = plates.write_plates_provenance(tmp_path, inputs, COMMIT, outputs, {"n": 17})
+    legacy = {"old": {"value": 1, "source": "source not found"}}
+    path = plates.write_plates_provenance(tmp_path, inputs, COMMIT, outputs, {"n": 17}, legacy)
     assert json.loads(path.read_text()) == {
         "script": "scripts/generate_tufte_plates.py",
         "code_commit": COMMIT,
@@ -737,7 +786,31 @@ def test_plates_record_their_drawing_commit_and_inputs(tmp_path: Path) -> None:
         "inputs": {"a.png": {}, "b.png": {"t/x.tsv": "1", "t/y.tsv": "2"}},
         "outputs": {"a.png": "3", "b.png": "4"},
         "counts": {"n": 17},
+        "legacy_figures": legacy,
     }
+
+
+def test_methods_plate_two_legacy_counts_name_their_sources() -> None:
+    """63,292 and 100,999 are typed into Methods Plate II with no input of the run (#1036):
+    the plate labels them legacy and the provenance says where each comes from."""
+    figures = plates.LEGACY_ORA_FIGURES
+    # 63,292 is marked as having no source; 100,999 is what its source calls it, the
+    # depletion calls of a 317-trait run, not "false" depletions (#2562)
+    assert {key: f["drawn_as"] for key, f in figures.items()} == {
+        "legacy_rollup_enrichments": "63,292 Enrich. (no recorded source)",
+        "legacy_rollup_depletion_calls": "100,999 Depl. calls (317 traits)",
+    }
+    # No committed file holds 63,292; it is not replaced by a guess
+    assert figures["legacy_rollup_enrichments"]["source"] == "source not found"
+    assert figures["legacy_rollup_enrichments"]["scope"] == "unknown"
+    depletions = figures["legacy_rollup_depletion_calls"]
+    assert depletions["source"].startswith("c75744aa:data/derived/depletion_summary_top10.txt")
+    assert depletions["source_label"] == "Total Depleted Traits across all profiles"
+    assert depletions["scope"].startswith("317 traits")
+    assert all(f["plate"] == "methods_plate2_three_arm_architecture.png" for f in figures.values())
+    # The header claims no date the record cannot support
+    assert plates.LEGACY_ORA_HEADER == "Legacy Rollup (not rerun):"
+    assert all("False" not in f["drawn_as"] for f in figures.values())
 
 
 def test_plates_and_deck_cite_one_rerun() -> None:
@@ -818,7 +891,107 @@ def test_revision_problems_name_what_differs(tmp_path: Path) -> None:
     assert deck.revision_problem(trees, COMMIT, "t/figure.png", tmp_path / "gone") == "missing"
 
 
+DRAWN = "d" * 40
+
+
+def _plate_code(tmp_path: Path) -> Path:
+    """A checkout whose plate script imports src/mtp/a.py, which imports src/mtp/b.py, with
+    the listing of DRAWN holding the same files, so the plates were drawn by this code."""
+    root = tmp_path / "code"
+    files = {
+        deck.PLATE_SCRIPT: "import json\nfrom mtp.a import x\n",
+        "src/mtp/__init__.py": "",
+        "src/mtp/a.py": "from mtp.b import y\n\nx = y\n",
+        "src/mtp/b.py": "y = 1\n",
+        "src/mtp/unused.py": "z = 2\n",
+        "pyproject.toml": "[project]\n",
+        "uv.lock": "version = 1\n",
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    _trees(tmp_path, {rel: deck.git_blob_id(root / rel) for rel in files}, DRAWN)
+    return root
+
+
+def test_plate_code_is_the_script_and_the_mtp_modules_it_imports(tmp_path: Path) -> None:
+    root = _plate_code(tmp_path)
+    assert deck.plate_code_files(root) == [
+        "pyproject.toml",
+        deck.PLATE_SCRIPT,
+        "src/mtp/__init__.py",
+        "src/mtp/a.py",
+        "src/mtp/b.py",
+        "uv.lock",
+    ]
+    # The real script imports src/mtp modules, which count as plate code too (#2595).
+    real = deck.plate_code_files()
+    assert deck.PLATE_SCRIPT in real
+    assert "src/mtp/quoted_results.py" in real
+    assert {"pyproject.toml", "uv.lock", "src/mtp/__init__.py"} <= set(real)
+
+
+def test_plate_code_follows_every_import_form(tmp_path: Path) -> None:
+    """`from mtp import mod`, relative imports and the package __init__ files that importing
+    a submodule runs are plate code too (#2602)."""
+    files = {
+        deck.PLATE_SCRIPT: "from mtp import a\nfrom mtp.pkg.sub import z, helper_name\n",
+        "src/mtp/__init__.py": "",
+        "src/mtp/a.py": "",
+        "src/mtp/pkg/__init__.py": "from .init_dep import w\n",
+        "src/mtp/pkg/init_dep.py": "w = 0\n",
+        "src/mtp/pkg/sub.py": "from . import helper\nfrom ..b import y\nz = 1\n",
+        "src/mtp/pkg/helper.py": "",
+        "src/mtp/b.py": "y = 1\n",
+        "src/mtp/unused.py": "",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    assert deck.plate_code_files(tmp_path) == sorted(
+        {*deck.PLATE_ENVIRONMENT, *files} - {"src/mtp/unused.py"}
+    )
+
+
+def test_plates_drawn_before_their_code_changed_must_be_redrawn(tmp_path: Path) -> None:
+    """Plates whose recorded code_commit predates a change to the plate script or a module
+    it imports fail, naming the file and the recipe that redraws them (#2595)."""
+    root = _plate_code(tmp_path)
+    trees = deck.load_git_trees(tmp_path / "trees")
+    record = {"code_commit": DRAWN}
+    assert deck.plate_code_problem(record, trees, root) is None
+    (root / "src/mtp/b.py").write_text("y = 2\n")
+    assert deck.plate_code_problem(record, trees, root) == (
+        f"plates drawn at {DRAWN[:12]}, before the last change to src/mtp/b.py; "
+        "run `just figure-review-plates`"
+    )
+    (root / "src/mtp/b.py").write_text("y = 1\n")
+    (root / "src/mtp/unused.py").write_text("z = 3\n")
+    assert deck.plate_code_problem(record, trees, root) is None
+    # A dependency upgrade redraws the plates too (#2604).
+    (root / "uv.lock").write_text("version = 2\n")
+    assert "before the last change to uv.lock;" in str(deck.plate_code_problem(record, trees, root))
+    (root / "uv.lock").write_text("version = 1\n")
+    # A module the plate code imports now but did not when the plates were drawn.
+    (root / "src/mtp/c.py").write_text("w = 0\n")
+    (root / "src/mtp/b.py").write_text("from mtp.c import w\n\ny = 1\n")
+    assert "src/mtp/b.py, src/mtp/c.py;" in str(deck.plate_code_problem(record, trees, root))
+    assert deck.plate_code_problem({"code_commit": f"{DRAWN}+dirty"}, trees, root) == (
+        f"plates drawn by code at {DRAWN}+dirty, not a clean commit; "
+        "run `just figure-review-plates`"
+    )
+    assert deck.plate_code_problem({}, trees, root) == (
+        "plates drawn by code at an unrecorded commit, not a clean commit; "
+        "run `just figure-review-plates`"
+    )
+    assert deck.plate_code_problem({"code_commit": "e" * 40}, trees, root) == (
+        f"no listing of {'e' * 12}, the commit that drew the plates; "
+        "run `just figure-review-plates`"
+    )
+
+
 def test_plate_problems_need_the_rerun_and_unchanged_inputs(tmp_path: Path) -> None:
+    code = _plate_code(tmp_path)
     table = tmp_path / "trait-visualization" / "t.tsv"
     table.parent.mkdir()
     table.write_text("a\n1\n")
@@ -840,20 +1013,29 @@ def test_plate_problems_need_the_rerun_and_unchanged_inputs(tmp_path: Path) -> N
     }
     record = {
         "rerun_commit": deck.COMMIT,
+        "code_commit": DRAWN,
         "plates": ["p.png"],
         "inputs": {"p.png": inputs},
         "outputs": outputs,
     }
     trees = _trees(tmp_path, {"trait-visualization/t.tsv": deck.git_blob_id(table)}, deck.COMMIT)
-    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir) == {}
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {}
     # A gitignored input is checked against the recorded hash only.
     ignored.write_text("changed\n")
-    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir) == {
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {
         "p.png": ["data/derived/d.tsv: changed since the plate was drawn"]
     }
     other = {**record, "rerun_commit": COMMIT}
-    assert deck.plate_problems(tmp_path, other, trees, None, plates_dir) == {
+    assert deck.plate_problems(tmp_path, other, trees, None, plates_dir, code) == {
         "p.png": [f"plates drawn for rerun {COMMIT[:12]}, not {deck.SHORT_COMMIT}"]
+    }
+    # Plates drawn before their code changed fail before their inputs are checked (#2595).
+    (code / deck.PLATE_SCRIPT).write_text("import json\nfrom mtp.a import x  # new\n")
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {
+        "p.png": [
+            f"plates drawn at {DRAWN[:12]}, before the last change to {deck.PLATE_SCRIPT}; "
+            "run `just figure-review-plates`"
+        ]
     }
 
 
@@ -864,13 +1046,15 @@ def test_plates_must_record_their_inputs_and_be_the_plates_drawn(tmp_path: Path)
     plates_dir.mkdir()
     for name in ("p.png", "p.svg"):
         (plates_dir / name).write_text(name)
-    old = {"rerun_commit": deck.COMMIT, "plates": ["p.png"]}
-    assert deck.plate_problems(tmp_path, old, {}, None, plates_dir) == {
+    code = _plate_code(tmp_path)
+    trees = deck.load_git_trees(tmp_path / "trees")
+    old = {"rerun_commit": deck.COMMIT, "code_commit": DRAWN, "plates": ["p.png"]}
+    assert deck.plate_problems(tmp_path, old, trees, None, plates_dir, code) == {
         "p.png": ["no inputs recorded", "PNG: no hash recorded", "SVG: no hash recorded"]
     }
     drawn = {"p.png": "0" * 64, "p.svg": hashlib.sha256(b"p.svg").hexdigest()}
     record = {**old, "inputs": {"p.png": {}}, "outputs": drawn}
-    assert deck.plate_problems(tmp_path, record, {}, None, plates_dir) == {
+    assert deck.plate_problems(tmp_path, record, trees, None, plates_dir, code) == {
         "p.png": ["PNG: not the plate that was drawn"]
     }
 
@@ -882,19 +1066,6 @@ def test_gitignored_outputs_are_not_checked_against_a_revision() -> None:
     assert not deck.committed("data/analysis/cellulose_decr/figures/figure_captions.json")
     # A file the revision does commit under data/derived is checked (#637).
     assert deck.committed("data/derived/x.tsv", {"data/derived/x.tsv": "0" * 40})
-
-
-def test_results_must_cite_figures_in_the_deck() -> None:
-    """A dropped figure's results were re-attached to the next figure's slide (#638)."""
-    doc = {
-        "figures": [
-            {"figure_id": "fig_slide_004", "figure_file_path": "a.png"},
-            {"figure_id": "fig_slide_005", "figure_file_path": "b.png"},
-        ],
-        "statistical_results": [{"figure_ids": ["fig_slide_004"]}, {"figure_ids": []}],
-    }
-    assert deck.stale_figure_ids(doc, {"a.png", "b.png"}) == []
-    assert deck.stale_figure_ids(doc, {"b.png"}) == ["fig_slide_004"]
 
 
 def test_unverified_slides_say_so() -> None:
@@ -1039,9 +1210,11 @@ def _plate_one_tables(halophily_selected: bool) -> tuple[Any, ...]:
         "decreased_profile_count": "50",
         "body_site_group": "Feces",
     }
+    ids = {label: tid for tid, label, *_ in plates.TABLE1_TRAITS}
     contrasts = [
         {
             **cell,
+            "trait_id": ids["cellulose catabolic process"],
             "trait_label": "cellulose catabolic process",
             "condition": condition,
             "fisher_q_value": "0.008",
@@ -1051,6 +1224,7 @@ def _plate_one_tables(halophily_selected: bool) -> tuple[Any, ...]:
     ] + [
         {
             **cell,
+            "trait_id": ids["moderately halophilic"],
             "trait_label": "moderately halophilic",
             "condition": "Parkinson's disease",
             "fisher_q_value": "0.026",
@@ -1058,6 +1232,7 @@ def _plate_one_tables(halophily_selected: bool) -> tuple[Any, ...]:
         },
         {
             **cell,
+            "trait_id": ids["coccus shaped"],
             "trait_label": "coccus shaped",
             "condition": "Aging",
             "passes_support": "False",
@@ -1065,15 +1240,30 @@ def _plate_one_tables(halophily_selected: bool) -> tuple[Any, ...]:
             "selected_after_bh": "False",
         },
     ]
+    # Every Table 1 trait in the contrast table, which the plate requires (#2436)
+    contrasts += [
+        {
+            **cell,
+            "trait_id": tid,
+            "trait_label": label,
+            "condition": "Aging",
+            "passes_support": "False",
+            "fisher_q_value": "0.5",
+            "selected_after_bh": "False",
+        }
+        for tid, label, *_ in plates.TABLE1_TRAITS
+        if tid not in {row["trait_id"] for row in contrasts}
+    ]
     wilcoxon = [
         {
+            "trait_id": tid,
             "trait": label,
             "condition": "Parkinson's disease",
             "q_value": q,
             "paired_study_count": n,
             "selected_after_bh": "False",
         }
-        for (_, label, *_), q, n in zip(
+        for (tid, label, *_), q, n in zip(
             plates.TABLE1_TRAITS,
             ["0.6", "0.5", "0.4", "0.3", "0.2", "0.0561"],
             ["3", "45", "9", "9", "9", "45"],
@@ -1087,16 +1277,85 @@ def test_plate_one_counts_survivors_from_its_tables() -> None:
     """Plate I claimed survivors its own tables do not have (#636)."""
     summary = plates.plate1_summary(*_plate_one_tables(halophily_selected=True))
     assert summary["survivors"] == [6, 6, 6, 6, 2, 0]
-    assert summary["m"] == [6, 6, 6, 6, 4, 6]
+    # 4 cells, and an unsupported one for each of the other 3 Table 1 traits
+    assert summary["m"] == [6, 6, 6, 6, 7, 6]
     assert summary["wilcoxon_studies"] == (3, 45)
     # An unsupported cell's q is not plotted as the trait's best Scale 5 result.
-    assert summary["points"]["coccus shaped"][4] == 1.0
+    assert summary["points"]["METPO:1000668"][4] == 1.0
     assert plates.plate1_subtitle(summary) == (
         "All 6 pass Scales 1\N{EN DASH}4; 2 pass Scale 5 (cellulose: HIV, PD; halophily: PD); "
         "none passes Scale 6 (lowest q = 0.056, halophily in PD)"
     )
     unselected = plates.plate1_summary(*_plate_one_tables(halophily_selected=False))
     assert unselected["survivors"][4] == 1
+
+
+def test_plate_one_names_a_shared_lowest_wilcoxon_q() -> None:
+    """BH gave six cells q = 0.079 and the plate named the first in table order (#2550)."""
+    pooled, feces, sign, contrasts, wilcoxon = _plate_one_tables(halophily_selected=True)
+    halophily = next(r for r in wilcoxon if r["trait"] == "moderately halophilic")
+    tied = [
+        {**halophily, "trait_id": r["trait_id"], "trait": r["trait"], "condition": "COVID-19"}
+        for r in wilcoxon
+        if r["trait"] == "cellulose catabolic process"
+    ]
+    rows = [
+        {**r, "q_value": "0.079", "p_value": p}
+        for r, p in ((tied[0], "0.000977"), (halophily, "0.000207"))
+    ] + [r for r in wilcoxon if r is not halophily]
+    summary = plates.plate1_summary(pooled, feces, sign, contrasts, rows)
+    assert summary["lowest_wilcoxon"] == (0.079, "halophily in PD", 2)
+    assert plates.plate1_subtitle(summary).endswith(
+        "none passes Scale 6 (lowest q = 0.079, shared by 2 tests; lowest p: halophily in PD)"
+    )
+    # A lone lowest q reads as before
+    lone = plates.plate1_summary(pooled, feces, sign, contrasts, wilcoxon)
+    assert lone["lowest_wilcoxon"][2] == 1
+    assert plates.plate1_subtitle(lone).endswith("(lowest q = 0.056, halophily in PD)")
+    lead, shared = plates.lowest_q_row([{"q_value": "0.1", "p_value": "NA"}, {"q_value": "NA"}])
+    assert (lead["q_value"], shared) == ("0.1", 1)
+    with pytest.raises(ValueError, match="no tested row"):
+        plates.lowest_q_row([{"q_value": "NA"}])
+
+
+def test_deck_names_a_shared_lowest_pd_network_q() -> None:
+    """The PD network lead breaks a q tie on nominal p and says the q is shared (#2550)."""
+    covid = {"condition": "COVID-19", "trait": "cellulose catabolic process", "p_value": "9.77e-4"}
+    halophily = {
+        "condition": "Parkinson's disease",
+        "trait": "moderately halophilic",
+        "mean_contrast": "0.403",
+        "paired_study_count": "15",
+        "positive_study_count": "13",
+        "negative_study_count": "2",
+        "p_value": "2.07e-4",
+    }
+    rows = [
+        {**covid, "q_value": "0.079024321"},
+        {**halophily, "q_value": "0.079024321"},
+        {"condition": "HIV infection", "trait": "x", "p_value": "1e-5", "q_value": "0.2"},
+    ]
+    lead, shared = deck.lowest_q_lead(rows)
+    assert lead is rows[1]
+    assert shared == 2
+    metrics = {
+        "pd_net_total": 396,
+        "pd_net_untested": 0,
+        "pd_halo_wilcoxon": rows[1],
+        "pd_net_lead": lead,
+        "pd_net_lead_shared": shared,
+    }
+    assert deck.pd_net_lead_tie(metrics, rows[1]) == (
+        " on nominal p",
+        ", lowest q shared by 2 tests",
+    )
+    assert deck.pd_net_lead_tie(metrics, rows[0]) == ("", "")
+    cover = deck.cover_wilcoxon_text(metrics)
+    assert "PD moderately halophilic leads on nominal p (" in cover
+    assert cover.endswith("BH q = 0.0790, lowest q shared by 2 tests).")
+    alone = {**metrics, "pd_net_lead_shared": 1}
+    assert deck.pd_net_lead_tie(alone, rows[1]) == ("", "")
+    assert "halophilic leads (" in deck.cover_wilcoxon_text(alone)
 
 
 def test_plate_one_slide_text_reads_the_tables() -> None:
@@ -1217,42 +1476,50 @@ def test_slides_are_checked_link_by_link(tmp_path: Path) -> None:
     assert checked["methods_url"] == ""
 
 
-def test_a_slide_not_rerun_is_checked_by_its_figure(tmp_path: Path) -> None:
-    """Its figure must be the pull request's committed file; the methods it quotes are
-    only linked there, since this checkout holds main's version (#614)."""
-    figure = tmp_path / "methods" / "figures" / "table1_traits_focus_oral.png"
+# Main links no unmerged code since PR #315's last scripts were ported (#2599, #2634); these
+# stand in for one, so the mechanism stays tested
+UNMERGED_EXAMPLE_CODE = "scripts/unmerged_example.py"
+UNMERGED_EXAMPLE = ("closed PR #999", "9" * 40)
+
+
+@pytest.fixture
+def unmerged_example(monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
+    monkeypatch.setitem(deck.UNMERGED_CODE, UNMERGED_EXAMPLE_CODE, UNMERGED_EXAMPLE)
+    return UNMERGED_EXAMPLE
+
+
+def test_no_pr315_code_is_linked_or_fetched() -> None:
+    """PR #315's scripts were ported, so no slide links them and the deck recipe does not
+    fetch PR #315's head for them (#2634)."""
+    assert deck.UNMERGED_CODE == {}
+    assert not [ref for ref in deck.cited_refs() if ref.startswith("d500113")]
+
+
+def test_a_slide_not_rerun_is_checked_by_its_figure(
+    tmp_path: Path, unmerged_example: tuple[str, str]
+) -> None:
+    """A figure that unmerged code drew and that is linked must be the pull request's
+    committed file (#614)."""
+    rel = "trait-visualization/pr_figure.png"
+    figure = tmp_path / rel
     figure.parent.mkdir(parents=True)
-    figure.write_text("pr173")
-    notes = tmp_path / deck.PR173_METHODS
-    notes.write_text("main's version")
-    ref = deck.UNMERGED_TABLE1_MAPS[1]
-    trees = _trees(
-        tmp_path,
-        {
-            "methods/figures/table1_traits_focus_oral.png": deck.git_blob_id(figure),
-            deck.PR173_METHODS: "0" * 40,
-            "src/bsdbng/table1_trait_maps.py": "1" * 40,
-        },
-        ref,
-    )
+    figure.write_text("pull request")
+    code = UNMERGED_EXAMPLE_CODE
+    ref = unmerged_example[1]
+    trees = _trees(tmp_path, {rel: deck.git_blob_id(figure), code: "1" * 40}, ref)
     entry: dict[str, Any] = {
-        "figure_file_path": "methods/figures/table1_traits_focus_oral.png",
-        "code_path": "src/bsdbng/table1_trait_maps.py",
+        "figure_file_path": rel,
+        "code_path": code,
         "methods_path": "",
-        "evidence_path": "methods/figures/table1_traits_focus_oral.png",
+        "evidence_path": "",
     }
     deck.mark_unmerged(entry)
-    # The numbers its text quotes are in PR #173's methods, which it links (#704)
-    assert entry["methods_path"] == entry["evidence_path"] == deck.PR173_METHODS
+    assert entry["link_ref"] == entry["code_ref"] == ref
     unverified, _ = deck.check_slides(tmp_path, [entry], trees, [])
     assert unverified == {}
-    figure.write_text("main's map")
+    figure.write_text("main's figure")
     unverified, _ = deck.check_slides(tmp_path, [entry], trees, [])
-    assert unverified == {
-        "methods/figures/table1_traits_focus_oral.png": [
-            ("methods/figures/table1_traits_focus_oral.png", f"differs from {ref[:12]}")
-        ]
-    }
+    assert unverified == {rel: [(rel, f"differs from {ref[:12]}")]}
 
 
 def test_files_that_differ_stop_the_build_unless_it_is_a_review() -> None:
@@ -1262,16 +1529,6 @@ def test_files_that_differ_stop_the_build_unless_it_is_a_review() -> None:
     assert deck.refuse_or_review(["x.png: differs"], allow_unverified=True) == [
         "1 files differ from the revision their slides cite"
     ]
-
-
-def test_stale_results_are_named(tmp_path: Path) -> None:
-    doc = {
-        "figures": [{"figure_id": "fig_slide_004", "figure_file_path": "a.png"}],
-        "statistical_results": [{"result_id": "res_1", "figure_ids": ["fig_slide_004"]}],
-    }
-    deck.check_results_cite_the_deck(doc, {"a.png"}, tmp_path / "p.yaml")
-    with pytest.raises(ValueError, match=r"res_1.*fig_slide_004.*p\.yaml"):
-        deck.check_results_cite_the_deck(doc, set(), tmp_path / "p.yaml")
 
 
 def test_a_missing_curated_figure_stops_the_build(tmp_path: Path) -> None:
@@ -1340,6 +1597,46 @@ def test_slide_three_quotes_the_counts_methods_plate_two_draws() -> None:
     assert plates.three_arm_counts(selected) == (2, 1)
 
 
+def test_plate_five_caveat_and_reason_follow_the_crc_strata_the_table_holds() -> None:
+    """Neither claims a CRC split or polarity inversion the table does not hold (#2463)."""
+
+    def crc(site: str, score: str) -> dict[str, str]:
+        return {
+            "condition": "Colorectal cancer",
+            "body_site_display": site,
+            "aerobe_up_anaerobe_down_score": score,
+            "rank_score": "0",
+        }
+
+    feces_only = [*_oxygen_rows(), crc("Feces", "0.63")]
+    caveat = deck.plate_five_caveat({"oxygen_switch": feces_only})
+    assert "splits" not in caveat
+    assert "does not score as both Lower GI tract and Intestinal / GI mucosa" in caveat
+    assert "polarity inversion" not in deck.plate_five_selection_reason(feces_only)
+
+    split = [
+        *feces_only,
+        crc("Lower GI tract", "-0.94"),
+        crc("Intestinal / GI mucosa", "-1.03"),
+    ]
+    caveat = deck.plate_five_caveat({"oxygen_switch": split})
+    assert caveat.startswith(
+        "Colorectal cancer splits by sampling compartment in O₂ switch score "
+        "(Feces +0.63 vs Lower GI tract -0.94). "
+    )
+    assert "the oxygen-switch table splits into Lower GI tract and Intestinal / GI mucosa" in (
+        caveat
+    )
+    assert "polarity inversion" in deck.plate_five_selection_reason(split)
+
+    # Both strata present but with the same sign: no split and no inversion (#2467)
+    same_sign = [*feces_only, crc("Lower GI tract", "0.40"), crc("Intestinal / GI mucosa", "0.2")]
+    caveat = deck.plate_five_caveat({"oxygen_switch": same_sign})
+    assert not caveat.startswith("Colorectal cancer splits")
+    assert deck.crc_oxygen_text(same_sign) == ""
+    assert "polarity inversion" not in deck.plate_five_selection_reason(same_sign)
+
+
 def test_slide_eight_says_whether_the_mucosa_stratum_is_shown() -> None:
     rows = _oxygen_rows()
     assert deck.crc_mucosa_shown({"oxygen_switch": rows}) == (
@@ -1356,9 +1653,259 @@ def test_slide_eight_says_whether_the_mucosa_stratum_is_shown() -> None:
     assert deck.crc_mucosa_shown({"oxygen_switch": rows}) == "the second is among the strata shown"
 
 
+def test_plate_one_callouts_fit_the_plate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The merged facultative callout ran off the right edge (#2445, #2549)."""
+    pooled, feces, sign, contrasts, wilcoxon = _plate_one_tables(halophily_selected=True)
+    wilcoxon = _label_facultative(wilcoxon, "trait", MERGED_FACULTATIVE)
+    contrasts = _label_facultative(contrasts, "trait_label", MERGED_FACULTATIVE)
+    tables = {
+        "trait_profile_paired_contrast_trait_stats_pooled.tsv": [
+            {"trait": tid, **row} for tid, row in pooled.items()
+        ],
+        "trait_profile_paired_contrast_trait_stats_feces.tsv": [
+            {"trait": tid, **row} for tid, row in feces.items()
+        ],
+        "table1_traits_direction_shift.tsv": [
+            {"trait": label, **row} for label, row in sign.items()
+        ],
+        "six_shared_trait_condition_body_site_direction_contrasts.tsv": contrasts,
+        "pd_condition_taxon_trait_network_condition_trait_tests.tsv": [
+            {**r, "q_value": "0.079"} for r in wilcoxon
+        ],
+    }
+    monkeypatch.setattr(plates, "read_tsv", lambda path, **_kw: tables[path.name])
+    closed: list[Any] = []
+    real_close = plates.plt.close
+    monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
+    monkeypatch.setattr(
+        plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
+    )
+    plates.build_plate1(tmp_path, tmp_path)
+    fig = closed.pop()
+    try:
+        ax_slope = fig.axes[1]
+        callouts = [t for t in ax_slope.texts if "q=" in t.get_text()]
+        assert len(callouts) == 6
+        facultative = next(t for t in callouts if t.get_text().startswith("Facultative"))
+        assert facultative.get_text() == "Facultative (aerobe or\nanaerobe) · q=0.079"
+        assert all("(q=" not in t.get_text() for t in callouts)
+        for check_dpi in (100, 220):
+            fig.set_dpi(check_dpi)
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            # The text alone: an annotation's extent also covers its leader line
+            boxes = [plates.plt.Text.get_window_extent(t, renderer) for t in callouts]
+            for box in boxes:
+                assert fig.bbox.x0 <= box.x0
+                assert box.x1 <= fig.bbox.x1
+            for first, second in itertools.combinations(boxes, 2):
+                assert not first.overlaps(second)
+    finally:
+        real_close(fig)
+
+
 def test_plate_one_subtitle_grammar_for_one_survivor() -> None:
     summary = plates.plate1_summary(*_plate_one_tables(halophily_selected=False))
     assert "1 passes Scale 5 (cellulose: HIV, PD)" in plates.plate1_subtitle(summary)
+
+
+# ------------------------------------------- Table 1 traits found by trait id (#2436)
+
+FACULTATIVE = "METPO:1000608"
+RAW_FACULTATIVE = "facultatively aerobic"
+MERGED_FACULTATIVE = "facultative (aerobe or anaerobe)"
+
+
+def _label_facultative(rows: list[dict[str, str]], column: str, label: str) -> list[dict[str, str]]:
+    return [{**r, column: label} if r.get("trait_id") == FACULTATIVE else r for r in rows]
+
+
+def test_table1_labels_read_either_policy_label() -> None:
+    rows = [{"trait_id": tid, "trait": label} for tid, label, *_ in plates.TABLE1_TRAITS]
+    assert plates.table1_labels(rows, "trait", "t")[FACULTATIVE] == RAW_FACULTATIVE
+    merged = _label_facultative(rows, "trait", MERGED_FACULTATIVE)
+    assert plates.table1_labels(merged, "trait", "t")[FACULTATIVE] == MERGED_FACULTATIVE
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # METPO:1000608 is missing
+        [
+            {"trait_id": tid, "trait": label}
+            for tid, label, *_ in plates.TABLE1_TRAITS
+            if tid != FACULTATIVE
+        ],
+        # a label no trait-key policy gives it
+        [
+            {"trait_id": tid, "trait": "facultatively anaerobic" if tid == FACULTATIVE else label}
+            for tid, label, *_ in plates.TABLE1_TRAITS
+        ],
+        # two labels for one id
+        [{"trait_id": tid, "trait": label} for tid, label, *_ in plates.TABLE1_TRAITS]
+        + [{"trait_id": FACULTATIVE, "trait": MERGED_FACULTATIVE}],
+        # another trait is missing
+        [
+            {"trait_id": tid, "trait": label}
+            for tid, label, *_ in plates.TABLE1_TRAITS
+            if tid != "METPO:1000683"
+        ],
+        # no label column (#2447)
+        [{"trait_id": tid} for tid, *_ in plates.TABLE1_TRAITS],
+    ],
+)
+def test_table1_labels_stop_on_a_missing_or_unknown_trait(rows: list[dict[str, str]]) -> None:
+    with pytest.raises(ValueError, match="t labels Table 1 trait METPO:10006"):
+        plates.table1_labels(rows, "trait", "t")
+
+
+@pytest.mark.parametrize("table", ["contrasts", "wilcoxon"])
+def test_plate_one_stops_on_tables_of_two_policies(table: str) -> None:
+    """A table missing a trait, or merged when the other is not, stops Plate 1 (#2436)."""
+    pooled, feces, sign, contrasts, wilcoxon = _plate_one_tables(halophily_selected=True)
+    column = "trait_label" if table == "contrasts" else "trait"
+    merged = {
+        "contrasts": contrasts,
+        "wilcoxon": wilcoxon,
+        table: _label_facultative(
+            contrasts if table == "contrasts" else wilcoxon, column, MERGED_FACULTATIVE
+        ),
+    }
+    with pytest.raises(ValueError, match="label Table 1 traits differently"):
+        plates.plate1_summary(pooled, feces, sign, merged["contrasts"], merged["wilcoxon"])
+    source = "The contrast table" if table == "contrasts" else "The fecal Wilcoxon table"
+    missing = {
+        "contrasts": contrasts,
+        "wilcoxon": wilcoxon,
+        table: [r for r in merged[table] if r["trait_id"] != FACULTATIVE],
+    }
+    with pytest.raises(ValueError, match=f"{source} labels Table 1 trait"):
+        plates.plate1_summary(pooled, feces, sign, missing["contrasts"], missing["wilcoxon"])
+
+
+def test_plate_one_reads_the_merged_facultative_trait_by_id() -> None:
+    """Under facultative_union_v1 the raw label found none of its rows (#2436)."""
+    pooled, feces, sign, contrasts, wilcoxon = _plate_one_tables(halophily_selected=True)
+    contrasts = [
+        *contrasts,
+        {
+            **contrasts[0],
+            "trait_id": FACULTATIVE,
+            "trait_label": RAW_FACULTATIVE,
+            "condition": "Colorectal cancer",
+            "fisher_q_value": "0.004",
+        },
+    ]
+    raw = plates.plate1_summary(pooled, feces, sign, contrasts, wilcoxon)
+    merged = plates.plate1_summary(
+        pooled,
+        feces,
+        sign,
+        _label_facultative(contrasts, "trait_label", MERGED_FACULTATIVE),
+        _label_facultative(wilcoxon, "trait", MERGED_FACULTATIVE),
+    )
+    assert merged["points"] == raw["points"]
+    assert merged["survivors"] == raw["survivors"] == [6, 6, 6, 6, 3, 0]
+    # Its Wilcoxon q and supported Fisher q, not the 1.0 a missed lookup gave
+    assert merged["points"][FACULTATIVE][4:] == [0.004, 0.6]
+    assert merged["labels"][FACULTATIVE] == MERGED_FACULTATIVE
+    assert "facultative aerobe: CRC" in plates.plate1_subtitle(raw)
+    assert f"{MERGED_FACULTATIVE}: CRC" in plates.plate1_subtitle(merged)
+
+
+def _plate_four(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    label: str,
+    *,
+    drop_reporter: bool = False,
+    contrast_label: str | None = None,
+) -> Any:
+    """Draw Plate 4 from the committed tables with METPO:1000608 labelled ``label``."""
+    closed: list[Any] = []
+    monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
+    monkeypatch.setattr(
+        plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
+    )
+    run = tmp_path / ("raw" if label == RAW_FACULTATIVE else "merged")
+    monkeypatch.setattr(plates, "REPO_ROOT", _cellulose_repo(run / "cell_root", "HIV x"))
+    (run / "plates").mkdir()
+    base_read_tsv = plates.read_tsv
+    facultative = {RAW_FACULTATIVE, MERGED_FACULTATIVE}
+
+    def relabelled(path: Path, *, adjusted_ora: bool = False) -> list[dict[str, str]]:
+        rows: list[dict[str, str]] = base_read_tsv(path, adjusted_ora=adjusted_ora)
+        if path.name == "pd_ecological_reporter_combined_condition_trait_summary.tsv":
+            # This table records labels only
+            return [
+                {**r, "trait": label} if r["trait"] in facultative else r
+                for r in rows
+                if not (drop_reporter and r["trait"] in facultative)
+            ]
+        if path.name == "six_shared_trait_condition_body_site_direction_contrasts.tsv":
+            return _label_facultative(rows, "trait_label", contrast_label or label)
+        if path.name == "pd_condition_taxon_trait_network_condition_trait_tests.tsv":
+            return _label_facultative(rows, "trait", label)
+        return rows
+
+    monkeypatch.setattr(plates, "read_tsv", relabelled)
+    try:
+        plates.build_plate4(REPO, run / "plates")
+    finally:
+        monkeypatch.setattr(plates, "read_tsv", base_read_tsv)
+    return closed.pop()
+
+
+def _figure_text(fig: Any) -> tuple[list[str], list[str]]:
+    titles = [ax.get_title(loc) for ax in fig.axes for loc in ("center", "left", "right")]
+    cells = [t.get_text() for ax in fig.axes for t in ax.texts]
+    return [*titles, *(t.get_text() for t in fig.texts)], cells
+
+
+def _tick_labels(fig: Any) -> list[str]:
+    return [t.get_text() for ax in fig.axes for t in (*ax.get_xticklabels(), *ax.get_yticklabels())]
+
+
+def test_plate_four_draws_the_merged_facultative_trait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plate 4 drew the merged trait's column empty and dropped its lead row (#2436)."""
+    raw = _plate_four(tmp_path, monkeypatch, RAW_FACULTATIVE)
+    merged = _plate_four(tmp_path, monkeypatch, MERGED_FACULTATIVE)
+    try:
+        # The same cells, counts and lead rows under either label
+        assert _figure_text(merged) == _figure_text(raw)
+        raw_ticks, merged_ticks = _tick_labels(raw), _tick_labels(merged)
+        assert "Facultatively\naerobic" in raw_ticks
+        assert "Facultative\n(aerobe or\nanaerobe)" in merged_ticks
+        assert any(t.startswith("PD · Facultatively aerobic") for t in raw_ticks)
+        # The merged label wraps, so Panel B's labels stay clear of Panel A (#2549)
+        assert "PD · Facultative (aerobe or\nanaerobe) ↑" in merged_ticks
+        assert len(merged_ticks) == len(raw_ticks)
+        for fig in (raw, merged):
+            for check_dpi in (100, 220):
+                fig.set_dpi(check_dpi)
+                fig.canvas.draw()
+                heatmap = fig.axes[0].get_window_extent()
+                for label in fig.axes[1].get_yticklabels():
+                    assert label.get_window_extent().x0 > heatmap.x1
+    finally:
+        plates.plt.close(raw)
+        plates.plt.close(merged)
+
+
+def test_plate_four_stops_without_the_reporter_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(ValueError, match="ecological-reporter table has no rows"):
+        _plate_four(tmp_path, monkeypatch, MERGED_FACULTATIVE, drop_reporter=True)
+
+
+def test_plate_four_stops_on_tables_of_two_policies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(ValueError, match="label Table 1 traits differently"):
+        _plate_four(tmp_path, monkeypatch, MERGED_FACULTATIVE, contrast_label=RAW_FACULTATIVE)
 
 
 # ------------------------------------------------------------------------ Table 1 text (#579)
@@ -1521,6 +2068,11 @@ def test_direction_shift_slide_quotes_its_map_and_the_oriented_subset() -> None:
     shift = {
         trait: {
             "trait": trait,
+            "trait_label": (
+                "facultative (aerobe or anaerobe) (METPO:1000608)"
+                if trait == "facultatively_aerobic"
+                else f"{trait.replace('_', ' ')} (X:1)"
+            ),
             "studies_up": "532" if trait == "facultatively_aerobic" else "333",
             "studies_down": "383" if trait == "facultatively_aerobic" else "441",
             "studies_scored": "915" if trait == "facultatively_aerobic" else "774",
@@ -1537,7 +2089,10 @@ def test_direction_shift_slide_quotes_its_map_and_the_oriented_subset() -> None:
     }
     title, takeaway, caveat = deck.direction_shift_text(metrics)
     assert title.startswith("6 of the 6 Table 1 traits shift in one direction")
-    assert "532/915 scored studies (58.1%, BH q = 5.7e-06)" in takeaway
+    assert takeaway.startswith(
+        "The facultative (aerobe or anaerobe) share is larger in the increased signature in "
+        "532/915 scored studies (58.1%, BH q = 5.7e-06)"
+    )
     assert "decreased signature in 441/774 (43.0%↑ / 57.0%↓" in takeaway
     oriented = (
         "572 disease-vs-healthy oriented studies with a nonzero annotation total, not drawn "
@@ -1636,48 +2191,68 @@ def test_plate_three_labels_follow_the_table() -> None:
 # ----------------------------------------------------------------------- links (#614, #661)
 
 
-def test_only_the_direction_shift_map_moves_to_main() -> None:
-    """Its text is rebuilt from main's table; main draws the other maps without PR #173's
-    outlines and triangles, which their text describes (#614)."""
-    assert list(deck.MOVED_FIGURES) == ["methods/figures/table1_traits_direction_shift.png"]
-    row = {"figure_file_path": "methods/figures/table1_traits_direction_shift.png"}
-    deck.moved_figure(row)
-    assert row["figure_file_path"] == "data/derived/table1_traits/table1_traits_direction_shift.png"
-    assert row["evidence_path"].endswith("table1_traits_direction_shift.tsv")
-    for linked in (row["code_path"], row["methods_path"]):
-        assert (REPO / linked).exists(), linked
+def test_the_table1_maps_move_to_mains() -> None:
+    """Every September Table 1 map slide shows the map `just table1-trait-maps` draws on
+    main, with the table its text is rebuilt from (#614, #2596)."""
+    names = (
+        "direction_shift",
+        "condition_body_site_heatmap",
+        "focus_feces",
+        "focus_feces_other",
+        "focus_cervical",
+        "focus_oral",
+    )
+    # The maps in the version drawn for the slide's shape (#2637)
+    expected = {
+        f"methods/figures/table1_traits_{name}.png": (
+            "data/derived/table1_traits/table1_traits_direction_shift.png"
+            if name == "direction_shift"
+            else f"data/derived/table1_map_slides/table1_map_{name}.png"
+        )
+        for name in names
+    }
+    assert expected == deck.MOVED_FIGURES
+    for september, shown in deck.MOVED_FIGURES.items():
+        row = {"figure_file_path": september}
+        deck.moved_figure(row)
+        assert row["figure_file_path"] == shown
+        assert row["code_path"] == (
+            "scripts/create_table1_trait_maps.py"
+            if "direction_shift" in shown
+            else "src/mtp/table1_map_slides.py"
+        )
+        evidence = (
+            "table1_traits_direction_shift.tsv"
+            if "direction_shift" in shown
+            else "table1_traits_condition_body_site_matrix.tsv"
+        )
+        assert row["evidence_path"] == f"data/derived/table1_traits/{evidence}"
+        for linked in (row["code_path"], row["methods_path"]):
+            assert (REPO / linked).exists(), linked
+        # The September record follows the slide to main's map
+        assert deck.RENAMED_FIGURES[september] == shown
+        if shown in deck.TABLE1_MAP_FIGURES:
+            assert row["tag"].startswith("Noel · Table 1 trait map · ")
+            assert "enrichment" not in row["tag"]
 
 
-def test_pr173_maps_are_shown_and_checked_at_its_head() -> None:
+def test_the_table1_maps_are_rerun_on_main() -> None:
+    """No slide shows or links PR #173's maps any more (#2596)."""
     entry: dict[str, Any] = {
-        "figure_file_path": "methods/figures/table1_traits_focus_oral.png",
-        "code_path": "src/bsdbng/table1_trait_maps.py",
-        "methods_path": "methods/table1_trait_condition_body_site_maps.md",
-        "evidence_path": "methods/table1_trait_condition_body_site_maps.md",
+        "figure_file_path": "data/derived/table1_map_slides/table1_map_focus_oral.png",
+        "code_path": "src/mtp/table1_map_slides.py",
     }
     deck.mark_unmerged(entry)
-    name, ref = deck.UNMERGED_TABLE1_MAPS
-    assert entry["link_ref"] == entry["code_ref"] == ref
-    links = deck.slide_links(entry, entry["figure_file_path"])
-    for key in ("figure_url", "methods_url", "evidence_url", "code_url"):
-        assert f"/blob/{ref}/" in links[key], key
-    row = {"commit": links["commit"], **entry}
-    assert deck.revision_stamp(row) == f"Not rerun on main · code in {name} at {ref[:12]}"
-    assert ref in deck.cited_refs()
-    assert deck.drawing_command(entry["code_path"], {}, entry["figure_file_path"]) == (
-        f"# not rerun on main: drawn by src/bsdbng/table1_trait_maps.py as {name} has it, at {ref}"
-    )
-    # Main's own map from the shim of the same name is rerun
-    main_map: dict[str, Any] = {
-        "figure_file_path": "data/derived/table1_traits/table1_traits_focus_oral.png",
-        "code_path": "src/bsdbng/table1_trait_maps.py",
+    assert "not_rerun" not in entry
+    # PR #173's head is no longer a revision the slides cite
+    assert not [ref for ref in deck.cited_refs() if ref.startswith("bf235552")]
+    assert set(deck.TABLE1_MAP_FIGURES.values()) == {
+        "condition_body_site_heatmap",
+        "focus_feces",
+        "focus_feces_other",
+        "focus_cervical",
+        "focus_oral",
     }
-    deck.mark_unmerged(main_map)
-    assert "not_rerun" not in main_map
-    # The feces-vs-other slide shows PR #173's map too, and its record follows it
-    assert deck.RENAMED_FIGURES[
-        "data/derived/table1_traits/table1_traits_focus_feces_other.png"
-    ] == (deck.PR173_FECES_OTHER)
 
 
 def test_relinked_code_and_evidence_are_on_main() -> None:
@@ -1691,21 +2266,23 @@ def test_relinked_code_and_evidence_are_on_main() -> None:
             assert (REPO / figure.replace(".png", "_matrix.tsv")).exists(), figure
 
 
-def test_unmerged_code_is_linked_at_its_pull_request() -> None:
+def test_unmerged_code_is_linked_at_its_pull_request(unmerged_example: tuple[str, str]) -> None:
     entry: dict[str, Any] = {
-        "figure_file_path": "data/derived/x/gram_positive_inc_sankey.png",
-        "code_path": "src/bsdbng/gram_sankey.py",
+        "figure_file_path": "data/derived/unmerged_example.png",
+        "code_path": UNMERGED_EXAMPLE_CODE,
     }
     deck.mark_unmerged(entry)
-    name, ref = deck.UNMERGED_GRAM_SANKEY
+    name, ref = unmerged_example
     assert entry["code_ref"] == ref
     assert entry["not_rerun"] == f"{name} at {ref[:12]}"
+    # A gitignored figure is not linked at the pull request, only its code
+    assert "link_ref" not in entry
     assert deck.slide_links(entry, entry["figure_file_path"])["code_url"].endswith(
-        f"/blob/{ref}/src/bsdbng/gram_sankey.py"
+        f"/blob/{ref}/{UNMERGED_EXAMPLE_CODE}"
     )
     row = {"figure_file_path": entry["figure_file_path"], "commit": deck.COMMIT, **entry}
     assert deck.revision_stamp(row) == f"Not rerun on main · code in {name} at {ref[:12]}"
-    assert {ref, deck.UNMERGED_ORA_FIGURES[1]} <= set(deck.cited_refs())
+    assert ref in deck.cited_refs()
     merged: dict[str, Any] = {"code_path": deck.ORAL_HEATMAP_CODE}
     deck.mark_unmerged(merged)
     assert "code_ref" not in merged
@@ -1715,10 +2292,6 @@ def test_unmerged_code_is_not_on_main() -> None:
     """Code merged into main is linked and rerun there, not at a pull request."""
     for code in deck.UNMERGED_CODE:
         assert not (REPO / code).exists(), code
-    with deck.Repo(str(REPO), search_parent_directories=False, expand_vars=False) as repository:
-        tree = repository.head.commit.tree
-        for figure in deck.PR173_MAPS:
-            assert figure not in tree, figure
 
 
 def test_a_slide_shows_the_figure_it_records(tmp_path: Path) -> None:
@@ -1765,7 +2338,7 @@ def test_recipes_are_found_by_the_code_they_run() -> None:
     ]
 
 
-def test_command_series_drop_what_no_longer_exists() -> None:
+def test_command_series_drop_what_no_longer_exists(unmerged_example: tuple[str, str]) -> None:
     recipes = _recipes()
     by_code = deck.recipes_by_code(recipes)
     series = [
@@ -1778,10 +2351,10 @@ def test_command_series_drop_what_no_longer_exists() -> None:
     assert deck.figure_commands(
         series, "scripts/create_taxa_guild_heatmap.py", recipes, by_code
     ) == [*deck.UPSTREAM_COMMANDS, "just trait-heatmaps"]
-    name, ref = deck.UNMERGED_ORA_FIGURES
-    assert deck.figure_commands(
-        series, "scripts/plot_enrichment_histograms.py", recipes, by_code
-    ) == [f"# not rerun on main: scripts/plot_enrichment_histograms.py is only in {name}, at {ref}"]
+    name, ref = unmerged_example
+    assert deck.figure_commands(series, UNMERGED_EXAMPLE_CODE, recipes, by_code) == [
+        f"# not rerun on main: {UNMERGED_EXAMPLE_CODE} is only in {name}, at {ref}"
+    ]
 
 
 def test_command_series_do_not_repeat_the_drawing_step() -> None:
@@ -1795,6 +2368,7 @@ def test_command_series_do_not_repeat_the_drawing_step() -> None:
     ]
 
 
+@pytest.mark.usefixtures("unmerged_example")
 def test_figure_records_name_their_code_and_existing_steps() -> None:
     recipes = _recipes()
     by_code = deck.recipes_by_code(recipes)
@@ -1809,7 +2383,7 @@ def test_figure_records_name_their_code_and_existing_steps() -> None:
     assert rec["generator_script_path"] == row["code_path"]
     assert rec["just_recipe"] == "just trait-heatmaps"
     assert rec["pipeline_step_ids"] == ["step_01_download"]
-    unmerged = {**row, "code_path": "src/bsdbng/gram_sankey.py"}
+    unmerged = {**row, "code_path": UNMERGED_EXAMPLE_CODE}
     rec = {"pipeline_step_ids": ["step_01_download"]}
     deck.drawn_provenance(rec, unmerged, recipes, by_code)
     assert rec["just_recipe"].startswith("# not rerun on main")
@@ -2005,17 +2579,45 @@ def test_plates_refuse_mixed_contrast_classifiers(tmp_path: Path) -> None:
 
 
 def test_appendix_refuses_a_figure_it_cannot_credit(tmp_path: Path) -> None:
-    """Any data/derived PNG used to be credited to PR #315's histogram script (#686)."""
-    histogram = tmp_path / "data/derived/trait_enrichment_x_histogram.png"
-    histogram.parent.mkdir(parents=True)
-    histogram.write_bytes(b"histogram")
-    (slide,) = deck.get_remaining_appendix_slides(set(), tmp_path, {})
-    assert slide["code_path"] == "scripts/plot_enrichment_histograms.py"
-    assert "September rerun by PR #315" in slide["takeaway"]
+    """Any data/derived PNG used to be credited to PR #315's histogram script (#686); no
+    PNG is credited to that script now (#2634)."""
+    (tmp_path / "data/derived").mkdir(parents=True)
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
     unknown = tmp_path / "data/derived/new_figure.png"
     unknown.write_bytes(b"new")
     with pytest.raises(ValueError, match=r"no generator is known for data/derived/new_figure\.png"):
         deck.get_remaining_appendix_slides(set(), tmp_path, {})
+
+
+@pytest.mark.parametrize(
+    ("folder", "suffix"),
+    [
+        ("taxa-coverage", ""),
+        ("taxa-coverage-tier1-2-subject-controls", " (tier 1-2 subject controls)"),
+    ],
+)
+def test_appendix_credits_both_coverage_folders_to_the_coverage_script(
+    folder: str, suffix: str, tmp_path: Path
+) -> None:
+    """The taxa-coverage-548 histograms fell through to the guild-assignment slide (#2419)."""
+    figure = (
+        tmp_path
+        / "trait-visualization/trait-profile-investigation"
+        / folder
+        / "taxa_profile_distribution_by_rank.png"
+    )
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(folder.encode())
+    (slide,) = deck.get_remaining_appendix_slides(set(), tmp_path, {})
+    assert slide["code_path"] == "scripts/create_taxa_coverage_histogram.py"
+    assert (
+        slide["title"]
+        == f"Taxa trait coverage diagnostic{suffix}: taxa profile distribution by rank"
+    )
+    assert (
+        slide["evidence_path"]
+        == f"trait-visualization/trait-profile-investigation/{folder}/README.md"
+    )
 
 
 def test_the_svg_a_slide_shows_is_checked_like_its_png(tmp_path: Path) -> None:
@@ -2039,31 +2641,6 @@ def test_the_svg_a_slide_shows_is_checked_like_its_png(tmp_path: Path) -> None:
             ("trait-visualization/map.svg", f"differs from {deck.SHORT_COMMIT}")
         ]
     }
-
-
-def test_results_citing_a_copy_follow_the_figure_shown(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The appendix drops byte-identical copies, which left their results citing nothing
-    (#586, #638)."""
-    monkeypatch.setattr(deck, "DUPLICATE_OF", {"copy.png": "shown.png", "lone.png": "kept.png"})
-    prov: dict[str, Any] = {
-        "figures": [
-            {
-                "figure_id": "fig_1",
-                "figure_file_path": "shown.png",
-                "statistical_result_ids": ["q"],
-            },
-            {"figure_id": "fig_2", "figure_file_path": "copy.png", "statistical_result_ids": ["r"]},
-            {"figure_id": "fig_3", "figure_file_path": "lone.png"},
-        ],
-        "statistical_results": [{"result_id": "r", "figure_ids": ["fig_2", "fig_1", "fig_3"]}],
-    }
-    deck.merge_copies(prov)
-    assert [f["figure_id"] for f in prov["figures"]] == ["fig_1", "fig_3"]
-    assert prov["figures"][1]["figure_file_path"] == "kept.png"
-    assert prov["statistical_results"][0]["figure_ids"] == ["fig_1", "fig_3"]
-    assert deck.stale_figure_ids(prov, {"shown.png", "kept.png"}) == []
-    # The shown record lists the copy's results as well as its own (#704)
-    assert prov["figures"][0]["statistical_result_ids"] == ["q", "r"]
 
 
 def test_carried_over_recipes_survive_their_september_notes() -> None:
@@ -2097,47 +2674,102 @@ def test_record_gates_are_review_reasons_of_their_own() -> None:
     assert deck.record_problems(counts, "v4", "v4") == []
     del counts["forest_traits"]
     found = deck.record_problems(counts, "v3", "v4")
-    assert found == [
-        'the plates record no forest_traits count, so its slides would print "?" (#682)',
-        "the cellulose_decr tables use v3 and the Table 1 text v4 (#679)",
+    missing = (
+        'the plates record no forest_traits count, so its slides would print "?" (#682); '
+        "redraw them with `just figure-review-plates`"
+    )
+    assert found == [missing, "the cellulose_decr tables use v3 and the Table 1 text v4 (#679)"]
+    # Plate II must draw as many study-BH rows as the pooled table has survivors (#2548)
+    assert deck.record_problems(counts, "v4", "v4", study_bh_traits=1) == [missing]
+    assert deck.record_problems(counts, "v4", "v4", study_bh_traits=28)[1:] == [
+        "Plate II draws 1 study-BH rows and the pooled table has 28 study-BH traits (#2548)"
     ]
 
 
-def test_pr173_maps_are_read_from_its_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """No checkout has them on main, and the main checkout's untracked methods/figures/
-    holds main's own maps at the same paths (#704)."""
-    read: list[tuple[str, str]] = []
+def test_plates_drawn_before_the_plate_two_fixes_say_to_redraw_them() -> None:
+    """Plates drawn at 3815ec0e lack Plate II's counts and carry Plates II's and VII's old
+    names; the build says which recipe redraws them (#2563)."""
+    counts = {key: 1 for key in deck.PLATE_COUNT_KEYS if not key.startswith("plate2_")}
+    old = [
+        "tufte_plate1_scale_attenuation_slopegraph.png",
+        "tufte_plate2_317_trait_guild_dichotomy.png",
+        "tufte_plate7_three_arm_317_trait_concordance.png",
+    ]
+    found = deck.record_problems(counts, "v4", "v4", plate_files=old)
+    assert found == [
+        'the plates record no plate2_bh_rows count, so its slides would print "?" (#682); '
+        "redraw them with `just figure-review-plates`",
+        'the plates record no plate2_comparators count, so its slides would print "?" (#682); '
+        "redraw them with `just figure-review-plates`",
+        "the plates carry the retired file names tufte_plate2_317_trait_guild_dichotomy.png, "
+        "tufte_plate7_three_arm_317_trait_concordance.png, which the slides no longer show "
+        "(#2459); redraw them with `just figure-review-plates`",
+    ]
+    # Plates drawn by the current generator raise neither
+    current = [old[0], plates.PLATE2_FILE, plates.PLATE7_FILE]
+    full = dict.fromkeys(deck.PLATE_COUNT_KEYS, 1)
+    assert deck.record_problems(full, "v4", "v4", plate_files=current) == []
 
-    def blob(ref: str, rel: str) -> bytes:
-        read.append((ref, rel))
-        return f"{ref}:{rel}".encode()
 
-    monkeypatch.setattr(deck, "committed_blob", blob)
-    monkeypatch.setattr(deck, "COMMITTED_FIGURES", {})
-    deck.extract_committed_figures(tmp_path)
-    ref = deck.UNMERGED_TABLE1_MAPS[1]
-    assert sorted(read) == sorted((ref, rel) for rel in deck.PR173_MAPS)
-    assert deck.figure_root(tmp_path / "input", deck.PR173_FECES_OTHER) == tmp_path
-    figure = tmp_path / deck.PR173_FECES_OTHER
-    assert figure.read_bytes() == f"{ref}:{deck.PR173_FECES_OTHER}".encode()
+def test_plate_two_selection_reason_states_the_drawn_rows() -> None:
+    """The manifest said Plate II shows all 28 study-significant traits; it showed 23 (#2548)."""
+    pooled = [
+        {"trait": f"t{i}", "study_q_value": q, "study_mean_increased_minus_decreased": "0.1"}
+        for i, q in enumerate(["0.01", "0.04", "0.2"])
+    ]
+    metrics: dict[str, Any] = {
+        "paired_contrasts": {"pooled": pooled},
+        "plate_counts": {"plate2_comparators": 4},
+    }
+    assert deck.plate_two_selection_reason(metrics) == (
+        "Tufte small-multiples forest plot of all 2 pooled study-BH traits (study q ≤ 0.05) "
+        "plus 4 comparators not significant in the pooled study test (study q > 0.05), drawn "
+        "in a separate block, across 4 anatomical strata."
+    )
+    metrics["plate_counts"] = {}
+    assert "plus ? not significant in the pooled" in deck.plate_two_selection_reason(metrics)
 
-    def missing(_ref: str, rel: str) -> bytes:
-        raise KeyError(rel)
 
-    monkeypatch.setattr(deck, "committed_blob", missing)
-    with pytest.raises(SystemExit, match=f"git fetch origin {ref}"):
-        deck.extract_committed_figures(tmp_path)
+def test_cover_date_is_the_rerun_records_date(tmp_path: Path) -> None:
+    """The cover dates the run by the last commit that changed its record, not by the later
+    commit the deck cites for code and tables (#2458, #2603)."""
+    from git import Actor, Repo
+
+    record = "docs/record.md"
+    who = Actor("Test", "")
+    with Repo.init(tmp_path) as repository:
+        (tmp_path / "docs").mkdir()
+        (tmp_path / record).write_text("run\n")
+        repository.index.add([record])
+        recorded = repository.index.commit(
+            "record", author=who, committer=who, commit_date="Fri, 27 Nov 2026 21:39:17 -0800"
+        ).hexsha
+        (tmp_path / "code.py").write_text("x = 1\n")
+        repository.index.add(["code.py"])
+        cited = repository.index.commit(
+            "later fix", author=who, committer=who, commit_date="Wed, 02 Dec 2026 15:51:07 -0800"
+        ).hexsha
+    assert deck.rerun_record_date(cited, record, tmp_path) == "27 November 2026"
+    assert deck.rerun_record_date(recorded, record, tmp_path) == "27 November 2026"
+    assert deck.cover_date_text(cited, record, tmp_path) == "final rerun recorded 27 November 2026"
+    # No record at the cited commit, or no such commit here: the cover names the record.
+    assert deck.rerun_record_date(cited, "docs/none.md", tmp_path) is None
+    absent = "0" * 40
+    assert deck.rerun_record_date(absent, record, tmp_path) is None
+    assert deck.cover_date_text(absent, record, tmp_path) == "final rerun, record.md"
 
 
-def test_committed_blobs_are_read_from_git() -> None:
-    """PR #148's head is fetched by the deck recipe; its README is a small committed file."""
-    ref = deck.UNMERGED_GRAM_SANKEY[1]
-    try:
-        data = deck.committed_blob(ref, "README.md")
-    except GitError as error:
-        # A git archive export, or a clone that lacks the commit (#716)
-        pytest.skip(f"no {ref[:12]} to read here ({error!r})")
-    assert data.startswith(b"#")
+def test_the_deck_cites_the_final_rerun_record() -> None:
+    """RERUN_RECORD is committed at COMMIT, so the cover can date the run by it (#2603)."""
+    from git import Repo
+    from git.exc import GitError
+
+    with Repo(str(deck.REPO_ROOT), search_parent_directories=False) as repository:
+        try:
+            repository.commit(deck.COMMIT).tree[deck.RERUN_RECORD]
+        except (GitError, ValueError) as error:
+            pytest.skip(f"no {deck.SHORT_COMMIT} to read here ({error!r})")
+    assert deck.cover_date_text(deck.COMMIT) == "final rerun recorded 27 November 2026"
 
 
 def test_scripts_no_drawing_recipe_runs_are_kept() -> None:
@@ -2221,6 +2853,70 @@ def test_plate_seven_uses_study_mean_for_arm_one_direction() -> None:
     assert trait["a1_diff"] == pytest.approx(-0.12)
     assert trait["paired_dir"] == "dec"
     assert trait["all3_concordant"] is True
+
+
+def test_plate_seven_draws_the_screen_exact_interval() -> None:
+    """Panel B drew a Wald interval clamped to [31, 73]% beside the screen's exact one
+    (#2551)."""
+    arm1 = {"t1": {"trait_label": "Trait one", "study_q_value": "0.01"}}
+    arm3 = {
+        "t1": {
+            "bh_q_nominal": "0.01",
+            "by_q_nominal": "0.02",
+            "studies_up": "40",
+            "studies_down": "60",
+            "share_up": "0.4",
+            "ci_low": "0.303295",
+            "ci_high": "0.502791",
+        }
+    }
+    (trait,) = plates.three_arm_traits(arm1, {}, arm3, set())
+    assert (trait["ci_low"], trait["ci_high"]) == (0.303295, 0.502791)
+    low, high, cut_low, cut_high = plates.plate7_interval(trait)
+    assert (low, high) == pytest.approx((30.3295, 50.2791))
+    assert (cut_low, cut_high) == (False, False)
+    # An interval that leaves the axis is marked, not shortened silently
+    wide = {**trait, "ci_low": 0.2, "ci_high": 0.9}
+    assert plates.plate7_interval(wide) == (*plates.PLATE7_CI_AXIS, True, True)
+    # An interval wholly past one end stops the plate rather than drawing reversed (#2564)
+    for past in ({"ci_low": 0.75, "ci_high": 0.8}, {"ci_low": 0.1, "ci_high": 0.2}):
+        with pytest.raises(ValueError, match="lies outside Panel B's axis"):
+            plates.plate7_interval({**trait, **past})
+    del arm3["t1"]["ci_low"]
+    (missing,) = plates.three_arm_traits(arm1, {}, arm3, set())
+    with pytest.raises(ValueError, match="no ci_low/ci_high for t1"):
+        plates.plate7_interval(missing)
+
+
+def test_plate_seven_names_the_merged_facultative_trait() -> None:
+    """The Arm 1 table keeps the raw label; the plate shows the merged one (#2439)."""
+    tid = "METPO:1000608"
+    arm1 = {
+        tid: {
+            "trait_label": "facultatively aerobic METPO:1000608",
+            "study_q_value": "0.01",
+            "study_mean_increased_minus_decreased": "0.2",
+        }
+    }
+    arm2 = {tid: {"inc_hits": "9", "dec_hits": "2", "hit_rows": "11"}}
+    arm3 = {
+        tid: {
+            "bh_q_nominal": "0.01",
+            "by_q_nominal": "0.02",
+            "studies_up": "30",
+            "studies_down": "10",
+            "share_up": "0.75",
+        }
+    }
+    merged = {tid: "facultative (aerobe or anaerobe)"}
+    raw = {tid: "facultatively aerobic"}
+    names = {
+        key: plates.three_arm_traits(arm1, arm2, arm3, {tid}, labels=labels)[0]
+        for key, labels in (("merged", merged), ("raw", raw), ("none", None))
+    }
+    assert names["merged"]["label"] == "facultative (aerobe or anaerobe)"
+    assert names["raw"]["label"] == "facultatively aerobic"
+    assert names["none"]["label"] == "facultatively aerobic"
 
 
 # --------------------------------------------------------------- Plate 6 & deck coverage (#864)
@@ -2561,6 +3257,10 @@ def _mock_rerun_repo_for_deck(
             return comparison_rows
         if name == "table1_traits_direction_shift.tsv":
             return shift_rows
+        if name.startswith("table1_traits_condition_body_site_"):
+            return _table1_map_tables()[
+                name.removeprefix("table1_traits_condition_body_site_")[:-4]
+            ]
         if name in {
             "enrichment_results.tsv",
             "depletion_results.tsv",
@@ -2641,6 +3341,8 @@ def _mock_rerun_repo_for_deck(
         **dict.fromkeys(deck.PLATE_COUNT_KEYS, 5),
         "matrix_taxa": matrix_taxa,
         "trait_count": trait_count,
+        # Plate II draws every pooled study-BH trait (#2548)
+        "plate2_bh_rows": len(deck.study_bh_rows(loaded["paired_contrasts"]["pooled"])),
     }
     loaded["cellulose_statements"] = {"fragile": ""}
     return loaded
@@ -2959,7 +3661,7 @@ def test_plate_six_text_and_remediation_labels_read_the_coverage_tsvs(
     real_close = plates.plt.close
     closed: list[Any] = []
     monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
-    monkeypatch.setattr(plates, "trait_labels", lambda _repo: {})
+    monkeypatch.setattr(plates, "trait_labels", lambda _repo: RAW_FACULTATIVE_LABEL)
     monkeypatch.setattr(plates, "guild_text", lambda _labels: "• Aerobes vs Anaerobes")
 
     mp1_out = tmp_path / "methods_plate1_data_architecture_funnel.png"
@@ -2993,6 +3695,10 @@ def test_plate_six_text_and_remediation_labels_read_the_coverage_tsvs(
             "2,333 MediaDive growth-media recipes" in mp1_all_text
         )
         assert "over M = 5,829 distinct BugSigDB taxa" in mp1_all_text
+        # The pinned BugSigDB release and its Zenodo record, from mtp.download (#2546)
+        assert "1. BugSigDB Literature Corpus (v1.3.1)" in mp1_all_text
+        assert "BugSigDB v1.3.1 (Zenodo 10.5281/zenodo.19740674)" in mp1_all_text
+        assert "10627578" not in mp1_all_text
         assert "5,829 Trait-Bearing Taxa" not in mp1_all_text
         assert "5,829 KG-Microbe Taxa" not in mp1_all_text
         for stale_mp1 in ("41,279", "4,569", "5,629", "932 Curated"):
@@ -3028,6 +3734,15 @@ def test_plate_six_text_and_remediation_labels_read_the_coverage_tsvs(
                         assert title_artist.get_window_extent().x1 <= fig.bbox.x1 * 0.99
             for t in fig.texts:
                 assert t.get_window_extent().x1 <= fig.bbox.x1 * 0.99
+            # Panel A's legend sits in the band below the last rank, so it covers no point
+            # and no label whatever the coverage values (#2549)
+            legend = fig.axes[0].get_legend().get_window_extent()
+            assert legend.y1 <= fig.axes[0].transData.transform((0, -0.5))[1]
+            for collection in fig.axes[0].collections:
+                for x, y in collection.get_offset_transform().transform(collection.get_offsets()):
+                    assert not legend.contains(x, y)
+            for t in fig.axes[0].texts:
+                assert not legend.overlaps(t.get_window_extent())
         rank_labels = [label.get_text() for label in fig.axes[0].get_yticklabels()]
         assert all("Other / unrecorded" not in lbl and "0/0" not in lbl for lbl in rank_labels)
         panel_b_labels = [label.get_text() for label in fig.axes[1].get_yticklabels()]
@@ -3746,7 +4461,8 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     for missing_key in ("matrix_taxa", "trait_count"):
         reduced_counts = {k: v for k, v in metrics["plate_counts"].items() if k != missing_key}
         assert deck.record_problems(reduced_counts, "v2.0", "v2.0") == [
-            f'the plates record no {missing_key} count, so its slides would print "?" (#682)'
+            f'the plates record no {missing_key} count, so its slides would print "?" (#682); '
+            "redraw them with `just figure-review-plates`"
         ]
     assert (
         deck.record_problems(
@@ -3863,7 +4579,6 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
 
     # Verify build_deck calls check_coverage_table_sync with require_enrichment_infographic=True:
     plates_prov.write_text(json.dumps({"counts": metrics["plate_counts"]}), encoding="utf-8")
-    monkeypatch.setattr(deck, "extract_committed_figures", lambda _p: None)
     monkeypatch.setattr(deck, "plate_revision", lambda _r: "deadbeef")
     monkeypatch.setattr(
         deck,
@@ -3883,7 +4598,7 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         )
     with pytest.raises(
         ValueError,
-        match=r"Missing data/derived/enrichment_infographic\.png slide in deck",
+        match=r"Missing data/derived/ora_summary_figures/enrichment_infographic\.png slide",
     ):
         deck.build_deck(
             tmp_path,
@@ -3907,6 +4622,54 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     # condition_trait_module_clustered_heatmap title, and enrichment_infographic takeaway:
     new_slides = deck.get_new_slides_metadata(metrics)
     by_analysis = {s["analysis"]: s for s in new_slides}
+    # Plates II and VII are shown under the names the generator draws them (#2459, #2564)
+    assert by_analysis["tufte_plate_2"]["figure_file_path"] == (
+        f"{deck.PLATES_DIR}{plates.PLATE2_FILE}"
+    )
+    assert by_analysis["tufte_plate_7"]["figure_file_path"] == (
+        f"{deck.PLATES_DIR}{plates.PLATE7_FILE}"
+    )
+    # The guild Sankey is the redrawn combined figure; PR #315's are no slide (#2464)
+    oxygen = by_analysis["oxygen_guild_sankey_combined"]
+    assert oxygen["figure_file_path"] == deck.GUILD_SANKEY_COMBINED
+    # The slide quotes its figure's provenance (#2492) and the #2506 test's (#2542)
+    assert oxygen["quoted_tables"] == [
+        deck.GUILD_SANKEYS_PROVENANCE,
+        deck.COENRICHMENT_PROVENANCE,
+        deck.COENRICHMENT_NULL,
+    ]
+    # The six-trait slides are the redrawn figures, credited to both (#2471)
+    for direction, word in (("inc", "increased"), ("dec", "decreased")):
+        six = by_analysis[f"six_trait_sankey_{word}"]
+        assert six["figure_file_path"] == deck.SIX_SANKEYS[direction]
+        assert six["code_path"] == "src/mtp/six_trait_sankeys.py"
+        assert six["owner"] == "Ilyas / Marcin"
+        assert six["tag"] == f"Six-trait ORA Sankey · {word}, redrawn from the final rerun"
+        assert six["design_credit"] == "Ilyas, PR #315"
+        assert six["caveat"].endswith("Design: Ilyas, PR #315.")
+        assert six["quoted_tables"] == [deck.SIX_SANKEYS_PROVENANCE]
+        assert deck.unmerged_source(six["code_path"]) is None
+    # A redrawn Ilyas figure credits both (#2495)
+    assert oxygen["owner"] == "Ilyas / Marcin"
+    assert oxygen["tag"] == ("Oxygen-group ORA Sankey, redrawn from the final rerun")
+    # The design is credited in the source note, not the header (#2512)
+    assert oxygen["design_credit"] == "Ilyas, PR #315"
+    assert "Ilyas" not in oxygen["tag"]
+    assert oxygen["code_path"] == "src/mtp/guild_sankeys.py"
+    assert deck.unmerged_source(oxygen["code_path"]) is None
+    # The slides the paper does not cite are gone; the Feces-vs-Other slide shows main's map
+    assert not [s for s in new_slides if s["figure_file_path"] in deck.UNCITED_FIGURES]
+    feces_other = by_analysis["table1_traits_focus_feces_other"]
+    assert feces_other["figure_file_path"] == (
+        "data/derived/table1_map_slides/table1_map_focus_feces_other.png"
+    )
+    assert feces_other["code_path"] == "src/mtp/table1_map_slides.py"
+    assert feces_other["quoted_tables"] == deck.table1_map_quoted_tables()
+    assert not [
+        s
+        for s in new_slides
+        if "Sankey_Diagrams/" in s["figure_file_path"] and "six_trait" not in s["figure_file_path"]
+    ]
     assert (
         "6,120 BugSigDB taxa (3,680 with any KG-Microbe annotation, incl. MediaDive) "
         "\N{MULTIPLICATION SIGN} 344 normalized traits"
@@ -3922,24 +4685,33 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     )
 
     enr_row: dict[str, str] = {
-        "figure_file_path": "data/derived/enrichment_infographic.png",
+        "figure_file_path": deck.SEPTEMBER_INFOGRAPHIC,
         "title": "",
         "takeaway": "",
         "caveat": "",
     }
+    # The slide shows the infographic redrawn on main and stops without its provenance (#2599)
+    with pytest.raises(FileNotFoundError, match="ora_summary_figures_provenance"):
+        deck.update_previous_slide_text(dict(enr_row), metrics)
+    with_record = {**metrics, "ora_summary_record": _ora_summary_record(4670, 344)}
     enr_row["title"], enr_row["takeaway"], enr_row["caveat"] = deck.update_previous_slide_text(
-        enr_row, metrics
+        enr_row, with_record
     )
+    assert enr_row["figure_file_path"] == deck.ORA_SUMMARY_INFOGRAPHIC
+    assert enr_row["code_path"] == "src/mtp/ora_summary_figures.py"
+    assert deck.unmerged_source(enr_row["code_path"]) is None
+    assert enr_row["code_ref"] == "c" * 40
+    # A redrawn Ilyas figure credits both, the design in the caveat (#2495, #2512)
+    assert enr_row["owner"] == "Ilyas / Marcin"
+    assert "Ilyas" not in enr_row["tag"]
+    assert enr_row["caveat"].endswith("Design: Ilyas, PR #315.")
     assert "(4,670 human profiles \N{MULTIPLICATION SIGN} 344 traits;" in enr_row["takeaway"]
     assert "317" not in enr_row["takeaway"]
-    enr_with_header = {
-        **metrics,
-        "ora_enrichment": deck.OraCalls(
-            calls=62205, tests=2172718, p_threshold=0.001, fold=1.5, input_profiles=4700
-        ),
-    }
-    _, enr_header_takeaway, _ = deck.update_previous_slide_text(dict(enr_row), enr_with_header)
-    assert "(4,700 human profiles \N{MULTIPLICATION SIGN} 344 traits;" in enr_header_takeaway
+    assert "September" not in enr_row["caveat"]
+    # Panel B ranks BugSigDB conditions and says how many rest on one study (#2629)
+    assert "BugSigDB conditions" in enr_row["caveat"]
+    assert "two of them from a single study" in enr_row["caveat"]
+    assert "diseases" not in enr_row["caveat"]
 
     all_slides = [*new_slides, enr_row]
     deck.check_coverage_table_sync(metrics, all_slides, require_enrichment_infographic=True)
@@ -3985,12 +4757,23 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     ):
         broken_enr = [
             {**enr_row, "takeaway": bad_enr_takeaway}
-            if s.get("figure_file_path") == "data/derived/enrichment_infographic.png"
+            if s.get("figure_file_path") == deck.ORA_SUMMARY_INFOGRAPHIC
             else s
             for s in all_slides
         ]
         with pytest.raises(ValueError, match="out of sync"):
             deck.check_coverage_table_sync(metrics, broken_enr, require_enrichment_infographic=True)
+    # A figure drawn from another profile count than the rerun's is out of sync too (#2599)
+    stale_row = deck.update_previous_slide_text(
+        {**enr_row, "figure_file_path": deck.SEPTEMBER_INFOGRAPHIC},
+        {**metrics, "ora_summary_record": _ora_summary_record(4700, 344)},
+    )
+    redrawn = dict(zip(("title", "takeaway", "caveat"), stale_row, strict=True))
+    redrawn["figure_file_path"] = deck.ORA_SUMMARY_INFOGRAPHIC
+    with pytest.raises(ValueError, match="out of sync"):
+        deck.check_coverage_table_sync(
+            metrics, [*new_slides, redrawn], require_enrichment_infographic=True
+        )
 
     # Also verify Methods Plate I and Methods Plate II render dynamic organism (6,120),
     # trait-bearing (3,680), raw (2,677), MediaDive (2,333), and retained trait (344) counts:
@@ -4127,6 +4910,11 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
     closed: list[Any] = []
     monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
     monkeypatch.setattr(plates, "guild_text", lambda _labels: "• Aerobes vs Anaerobes")
+    real_trait_labels = plates.trait_labels
+    # The synthetic columns table has no METPO:1000608; the real reads stay recorded
+    monkeypatch.setattr(
+        plates, "trait_labels", lambda repo: {**real_trait_labels(repo), **RAW_FACULTATIVE_LABEL}
+    )
     monkeypatch.setattr(
         plates,
         "ora_calls",
@@ -4256,13 +5044,59 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
             mc_s_bbox = mc_sub.get_window_extent()
             assert mc_s_bbox.x0 >= mc_bbox.x0
             assert mc_s_bbox.x1 <= mc_bbox.x1
+            # Arm 1's card subtitle and its normalization box fit their boxes (#2545)
+            arm1_header = next(
+                p
+                for p in ax_mp2.patches
+                if isinstance(p, plates.mpatches.FancyBboxPatch)
+                and abs(p.get_x() - 1.5) < 1e-3
+                and abs(p.get_y() - 83.5) < 1e-3
+            ).get_window_extent()
+            arm1_subtitle = next(
+                t for t in ax_mp2.texts if t.get_text().startswith("Per-Trait z-Scores")
+            ).get_window_extent()
+            assert arm1_header.x0 <= arm1_subtitle.x0 <= arm1_subtitle.x1 <= arm1_header.x1
+            norm_box = next(
+                p
+                for p in ax_mp2.patches
+                if isinstance(p, plates.mpatches.FancyBboxPatch)
+                and abs(p.get_x() - 3.3) < 1e-3
+                and abs(p.get_y() - 68.5) < 1e-3
+            ).get_window_extent()
+            # The legacy labels fit the comparison box (#2562)
+            ora_box = next(
+                p
+                for p in ax_mp2.patches
+                if isinstance(p, plates.mpatches.FancyBboxPatch)
+                and abs(p.get_x() - 36.55) < 1e-3
+                and abs(p.get_y() - 38.5) < 1e-3
+            ).get_window_extent()
+            for figure in plates.LEGACY_ORA_FIGURES.values():
+                label = next(
+                    t for t in ax_mp2.texts if t.get_text() == figure["drawn_as"]
+                ).get_window_extent()
+                assert ora_box.x0 <= label.x0 <= label.x1 <= ora_box.x1
+            for prefix in ("1. Compositional Normalization", "share of retained trait counts"):
+                box = next(
+                    t for t in ax_mp2.texts if t.get_text().startswith(prefix)
+                ).get_window_extent()
+                assert norm_box.x0 <= box.x0 <= box.x1 <= norm_box.x1
+                assert norm_box.y0 <= box.y0 <= box.y1 <= norm_box.y1
         mp2_text = "\n".join(
             [
                 *(t.get_text() for t in mp2_fig.texts),
                 *(t.get_text() for ax in mp2_fig.axes for t in ax.texts),
             ]
         )
-        assert "1. Dual Normalization (4,452 \N{MULTIPLICATION SIGN} 344)" in mp2_text
+        # Arm 1's transform as native_composition.build_zscore_matrix computes it (#2545)
+        assert "Per-Trait z-Scores of Compositional Shares & Stratified Contrasts" in mp2_text
+        assert "1. Compositional Normalization (4,452 \N{MULTIPLICATION SIGN} 344)" in mp2_text
+        assert (
+            "share of retained trait counts per profile → log1p(1,000 \N{MULTIPLICATION SIGN} "
+            "share)\n→ per-trait z-score across the 4,452 paired profiles" in mp2_text
+        )
+        for stale in ("Dual Normalization", "assertion count", "row z-score", "Row/Col"):
+            assert stale not in mp2_text
         assert (
             "2\N{MULTIPLICATION SIGN}2 Hypergeometric Over-Representation (M = 5,999 Taxa)"
             in mp2_text
@@ -4273,6 +5107,12 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
             "10\N{SUPERSCRIPT MINUS}\N{SUPERSCRIPT EIGHT}, 1 test)" in mp2_text
         )
         assert "1.56, p =" not in mp2_text
+        # The legacy bars are labelled as such (#1036)
+        assert "Legacy Rollup (not rerun):" in mp2_text
+        assert "pre-Oct." not in mp2_text
+        assert "100,999 Depl. calls (317 traits)" in mp2_text
+        assert "63,292 Enrich. (no recorded source)" in mp2_text
+        assert "Legacy Assertion Rollup:" not in mp2_text
         assert "Pass conservative 344-trait\nBenjamini\N{EN DASH}Yekutieli q ≤ 0.05" in mp2_text
         assert "Aggregated across N = 908 unique studies" in mp2_text
         assert "344-trait BH/BY screen (fixes 0.354 screening bias)" in mp2_text
@@ -4281,7 +5121,9 @@ def test_deck_and_plates_derive_corpus_and_trait_counts_from_tables(
         assert "344 Biological Traits" in mp2_text
         assert "Cellulose ↓ nominal p=4.1e-06 (1/5 tests)" in mp2_text
         assert "5,829" not in mp2_text
-        assert "317" not in mp2_text
+        # The only 317 on the plate is the legacy bar's scope (#2562)
+        legacy = plates.LEGACY_ORA_FIGURES["legacy_rollup_depletion_calls"]["drawn_as"]
+        assert "317" not in mp2_text.replace(legacy, "")
     finally:
         real_close(mp2_fig)
 
@@ -4466,6 +5308,9 @@ def test_committed_phenotype_coverage_tables_drive_deck_and_plate6(tmp_path: Pat
     assert next(iter(retained_counts)) >= len(pooled_stats)
 
 
+WILCOXON = "two-sided Wilcoxon signed-rank test vs zero"
+
+
 def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -4486,6 +5331,7 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
         "p_value": "0.03",
         "q_value": "NaN",
         "passes_min_paired_studies": "False",
+        "test": WILCOXON,
     }
     net_rows = [
         outside_nan_q_row,
@@ -4499,6 +5345,7 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
             "p_value": "0.000167",
             "q_value": "0.0561",
             "passes_min_paired_studies": "True",
+            "test": WILCOXON,
         },
         {
             "condition": "Parkinson's disease",
@@ -4510,6 +5357,7 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
             "p_value": "0.01",
             "q_value": "0.10",
             "passes_min_paired_studies": "True",
+            "test": WILCOXON,
         },
     ]
     monkeypatch.setattr(
@@ -4560,7 +5408,13 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
         "takeaway": "",
         "caveat": "",
     }
-    title, takeaway, _ = deck.update_previous_slide_text(net_slide, loaded)
+    title, takeaway, caveat = deck.update_previous_slide_text(net_slide, loaded)
+    # The caveat counts the family from the table, not the September manifest (#2544)
+    assert caveat == (
+        f"Across 1 fecal condition: one study-level {WILCOXON} per tested condition and trait, "
+        "BH over all 2 (2 traits \N{MULTIPLICATION SIGN} 1 condition; 2 tested, 0 not tested). "
+        "These are annotation scores."
+    )
     assert title == "PD halophily leads the 2-test study-level fecal screen (BH q = 0.0561)"
     assert takeaway == (
         "PD moderately halophilic scores change by +0.312 across 17 paired studies "
@@ -4581,7 +5435,13 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
     for extra_tested, unrun_row in (
         (
             4,
-            {"condition": "HIV infection", "trait": "coccus shaped", "p_value": "", "q_value": ""},
+            {
+                "condition": "HIV infection",
+                "trait": "coccus shaped",
+                "p_value": "",
+                "q_value": "",
+                "test": WILCOXON,
+            },
         ),
         (
             5,
@@ -4590,6 +5450,7 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
                 "trait": "coccus shaped",
                 "p_value": "NA",
                 "q_value": "",
+                "test": WILCOXON,
             },
         ),
         (
@@ -4601,6 +5462,7 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
                 "p_value_type": "not_tested",
                 "q_value": "NaN",
                 "passes_min_paired_studies": "True",
+                "test": WILCOXON,
             },
         ),
     ):
@@ -4645,7 +5507,8 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
             "Exploratory PD diagnostic; evaluate alongside the 3-test study-level fecal Wilcoxon "
             "screen (1 not tested)."
         )
-        u_title, u_takeaway, _ = deck.update_previous_slide_text(dict(net_slide), with_unrun)
+        u_title, u_takeaway, u_caveat = deck.update_previous_slide_text(dict(net_slide), with_unrun)
+        assert "BH over all 3 (condition\N{EN DASH}trait pairs; 2 tested, 1 not tested)" in u_caveat
         assert u_title == (
             "PD halophily leads the 3-test study-level fecal screen (1 not tested; BH q = 0.0561)"
         )
@@ -4733,6 +5596,7 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
             "negative_study_count": "4",
             "p_value": "0.20",
             "q_value": "0.40",
+            "test": WILCOXON,
         },
     ]
     monkeypatch.setattr(
@@ -4767,7 +5631,6 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
     )
     monkeypatch.setattr(deck, "cellulose_revision", lambda _r: "deadbeef")
     monkeypatch.setattr(deck, "plate_revision", lambda _r: "deadbeef")
-    monkeypatch.setattr(deck, "extract_committed_figures", lambda _p: None)
     monkeypatch.setattr(deck, "placed_slides", lambda *_a, **_kw: [])
     monkeypatch.setattr(deck, "cellulose_decr_slides", lambda *_a, **_kw: [])
     monkeypatch.setattr(deck, "get_remaining_appendix_slides", lambda *_a, **_kw: [])
@@ -4795,6 +5658,8 @@ def test_pd_network_slide_and_cover_label_nominal_p_and_exclude_unrun_tests(
     prov_src = tmp_path / deck.DECK_DIR / "provenance" / deck.PROVENANCE_NAME
     prov_src.parent.mkdir(parents=True, exist_ok=True)
     prov_src.write_text("figures: []\nstatistical_results: []\n", encoding="utf-8")
+    # The provenance content check has its own tests (tests/test_figure_provenance.py)
+    monkeypatch.setattr(deck, "refuse_stale_provenance", lambda *_a: None)
     deck.build_deck(
         tmp_path,
         tmp_path / "out_slides",
@@ -4828,7 +5693,7 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
     monkeypatch.setattr(
         plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
     )
-    monkeypatch.setattr(plates, "trait_labels", lambda _repo: {})
+    monkeypatch.setattr(plates, "trait_labels", lambda _repo: RAW_FACULTATIVE_LABEL)
     monkeypatch.setattr(
         plates, "REPO_ROOT", _cellulose_repo(tmp_path / "cell_root", "HIV definition-dependent")
     )
@@ -4853,7 +5718,7 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
                 assert box.y0 >= fig_box.y0 - 0.5, artist.get_text()
                 assert box.y1 <= fig_box.y1 + 0.5, artist.get_text()
 
-    # Plate 2 (26 rows shown; 1 untested padded-q trait in pooled BH family):
+    # Plate 2 (1 untested padded-q trait in pooled BH family):
     def _p2_read_tsv(path: Path, *, adjusted_ora: bool = False) -> list[dict[str, str]]:
         rows: list[dict[str, str]] = base_read_tsv(path, adjusted_ora=adjusted_ora)
         if path.name == "trait_profile_paired_contrast_trait_stats_pooled.tsv":
@@ -4870,12 +5735,9 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
             ]
         return rows
 
-    orig_p2_rows = plates.PLATE2_TRAIT_ROWS
-    monkeypatch.setattr(plates, "PLATE2_TRAIT_ROWS", orig_p2_rows[:-1])
     monkeypatch.setattr(plates, "read_tsv", _p2_read_tsv)
     assert plates.build_plate2(REPO, tmp_path).exists()
     monkeypatch.setattr(plates, "read_tsv", base_read_tsv)
-    monkeypatch.setattr(plates, "PLATE2_TRAIT_ROWS", orig_p2_rows)
     p2_fig = closed.pop()
     try:
         p2_text = "\n".join(
@@ -4885,12 +5747,17 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
                 *(t.get_text() for ax in p2_fig.axes for t in ax.texts),
             ]
         )
-        assert "† nominal p ≤ 0.05 (26 rows shown)" in p2_text
-        assert "/341 traits study BH q ≤ 0.05)" in p2_text
+        # Every pooled study-BH survivor of the committed table, then the comparators (#2548)
+        assert "† nominal p ≤ 0.05 (28 study-BH rows + 4 comparators)" in p2_text
+        # 338 pooled traits since the #2397 regeneration (340 before: facultative_union_v1
+        # merges METPO:1000605 and METPO:1000612 into METPO:1000608) plus 1 padded row.
+        assert "/339 traits study BH q ≤ 0.05)" in p2_text
     finally:
         real_close(p2_fig)
 
-    # Plate 4 (10 of 11 lead rows; 1 drawn Panel A Wilcoxon row untested -> 82 cells, 395 tests):
+    # Plate 4 (10 of 11 lead rows; 1 drawn Panel A Wilcoxon row untested -> 82 cells, 391 tests).
+    # Since the #2397 regeneration 4 of the 396 Wilcoxon rows have p_value NA (every paired
+    # study's contrast is zero), so 392 are tested before the patch below (all 396 before it).
     def _p4_read_tsv(path: Path, *, adjusted_ora: bool = False) -> list[dict[str, str]]:
         rows: list[dict[str, str]] = base_read_tsv(path, adjusted_ora=adjusted_ora)
         if path.name == "pd_ecological_reporter_combined_condition_trait_summary.tsv":
@@ -4933,7 +5800,7 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
         assert "*nominal p≤0.05 (82 Wilcoxon tests) / CI≠0" in p4_text
         assert (
             "COVID-19; 10 shown)\nStudy win/loss, Profile Fisher FDR (★), "
-            "Study Wilcoxon nominal p/BH q (395 tests)"
+            "Study Wilcoxon nominal p/BH q (391 tests)"
         ) in p4_text
         assert "Wilc nominal p=0.020" in p4_text
         assert "Wilc p=" not in p4_text
@@ -5014,10 +5881,13 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
         encoding="utf-8",
     )
     (p7_derived / "trait_screen" / "trait_direction_screen.tsv").write_text(
-        "trait\tbh_q_nominal\tby_q_nominal\tstudies_up\tstudies_down\tshare_up\n"
+        "trait\tbh_q_nominal\tby_q_nominal\tstudies_up\tstudies_down\tshare_up\tci_low\t"
+        "ci_high\n"
         + "".join(
             f"{tid}\t0.001\t0.002\t{300 if float(t_st) > 0 else 200}\t"
-            f"{200 if float(t_st) > 0 else 300}\t{0.60 if float(t_st) > 0 else 0.40}\n"
+            f"{200 if float(t_st) > 0 else 300}\t{0.60 if float(t_st) > 0 else 0.40}\t"
+            # The exact 95% interval of 300 of 500 studies up, or of 200
+            + ("0.5557\t0.6431\n" if float(t_st) > 0 else "0.3569\t0.4443\n")
             for tid, _lbl, t_st, _mean_d in t1_specs
         ),
         encoding="utf-8",
@@ -5069,6 +5939,22 @@ def test_generate_tufte_plates_nominal_p_displays_state_computed_test_counts(
             "Oriented 550-study filter (○, 5 Table 1 nominal tests): "
             "Cellulose 39.4%↑/60.6%↓ (nominal p=4.1e-06, BH₆ q=0.0020)"
         ) in p7_text
+        # Panel B: the screen's exact intervals, and x ticks that clear each other (#2549, #2551)
+        ax_forest = p7_fig.axes[1]
+        assert "exact 95% CI" in ax_forest.get_xlabel()
+        spans = sorted(
+            tuple(round(x, 2) for x in line.get_xdata())
+            for line in ax_forest.lines
+            # The interval segments, not the axis-spanning rules (drawn from 0 to 1)
+            if len(line.get_xdata()) == 2 and 30 <= min(line.get_xdata()) < max(line.get_xdata())
+        )
+        assert spans[0] == (35.69, 44.43)
+        assert spans[-1] == (55.57, 64.31)
+        ticks = [t for t in ax_forest.get_xticklabels() if t.get_text()]
+        assert [t.get_text() for t in ticks] == ["35%", "50% (Null)", "65%"]
+        boxes = [t.get_window_extent() for t in ticks]
+        for first, second in itertools.pairwise(boxes):
+            assert first.x1 < second.x0
     finally:
         real_close(p7_fig)
 
@@ -5125,3 +6011,2189 @@ def test_plate5_labels_mcnemar_nominal_p_with_one_test(
         assert "st., p =" not in p5_text
     finally:
         real_close(p5_fig)
+
+
+# --------------------------------------------------------------------------- oxygen-group Sankeys
+
+
+def _guild_record(
+    png_sha: str = "a" * 64, table_sha: str = "b" * 64, commit: str = COMMIT
+) -> dict[str, Any]:
+    drawn = {
+        "pairs_passing": 52,
+        "conditions_passing": 46,
+        "pairs": 25,
+        "conditions": 20,
+        "body_sites": 6,
+        "tested_profiles": 1274,
+    }
+    return {
+        "code_commit": commit,
+        "inputs": {
+            name: {"path": f"/x/{name}", "sha256": table_sha}
+            for name in ("enrichment", "experiments", "column_metadata")
+        },
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "support": {"min_profiles": 3, "min_studies": 2, "max_conditions": 20},
+        "groups": [
+            {"key": "aerobe", "label": "aerobe guild (aerobic, microaerophilic)"},
+            {"key": "facultative", "label": "facultative (aerobe or anaerobe)"},
+            {"key": "anaerobe", "label": "anaerobe guild (anaerobic, obligately anaerobic)"},
+        ],
+        "counts": {
+            "enriched_profiles": {
+                "aerobe": {"inc": 245, "dec": 203},
+                "facultative": {"inc": 182, "dec": 133},
+                "anaerobe": {"inc": 553, "dec": 1498},
+            },
+            "overlap": {
+                "aerobe+facultative": 267,
+                "aerobe+anaerobe": 263,
+                "facultative+anaerobe": 150,
+                "all": 120,
+            },
+            "figures": {
+                "oxygen_guild_sankey_combined": {
+                    **drawn,
+                    "groups": {
+                        "aerobe": {"enriched_inc_profiles": 56, "enriched_dec_profiles": 41},
+                        "facultative": {"enriched_inc_profiles": 50, "enriched_dec_profiles": 22},
+                        "anaerobe": {"enriched_inc_profiles": 188, "enriched_dec_profiles": 1180},
+                    },
+                }
+            },
+        },
+        "outputs": {"oxygen_guild_sankey_combined.png": png_sha},
+    }
+
+
+def test_guild_sankey_text_quotes_drawn_and_total_counts() -> None:
+    """The slide names the three panels with the merged label, separates what is drawn from
+    the totals, and says the panels overlap (#2464, #2477, #2478)."""
+    text = deck.guild_sankey_text(_guild_record())
+    takeaway, caveat = text["takeaway"], text["caveat"]
+    assert "facultative (aerobe or anaerobe)" in takeaway
+    assert "facultatively aerobic" not in takeaway + caveat
+    assert "245 / 182 / 553 increased and 203 / 133 / 1,498 decreased in all" in takeaway
+    assert "56 / 50 / 188 and 41 / 22 / 1,180 fall in the 25 condition → body-site" in takeaway
+    assert "top 20 of 46 conditions; 52 pairs pass support" in takeaway
+    assert "BH q ≤ 0.001, fold ≥ 1.5" in takeaway
+    assert "≥ 3 enriched profiles from ≥ 2 studies" in caveat
+    # 267 of 182 + 133 facultative-enriched profiles, from the record (#2478)
+    assert "267 of the 315 facultative-enriched profiles (85%) are also aerobe-enriched" in caveat
+    assert "and 120 profiles are enriched for all three groups" in caveat
+
+
+def test_guild_sankey_slide_text_before_drawing() -> None:
+    assert deck.guild_sankey_commit(_guild_record()) == COMMIT
+    assert deck.guild_sankey_commit(_guild_record(commit=COMMIT + "+dirty")) is None
+    text = deck.guild_sankey_slide_text(None)
+    assert text["takeaway"] == "Not drawn: run `just guild-sankeys` (#2464)."
+
+
+def _guild_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A checkout holding the drawn figure, and an input root holding its three tables."""
+    monkeypatch.setattr(deck, "REPO_ROOT", tmp_path / "checkout")
+    figure = tmp_path / "checkout" / deck.GUILD_SANKEY_COMBINED
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"png")
+    for rel in deck.GUILD_SANKEY_INPUTS:
+        table = tmp_path / "input" / rel
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_bytes(b"tsv")
+    return tmp_path / "input"
+
+
+def test_guild_sankey_problems_check_every_input_and_the_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slide is unverified unless committed code drew the figure shown from the input
+    root's three tables (#2464, #2476, #2481)."""
+    root = _guild_checkout(tmp_path, monkeypatch)
+    png, tsv = hashlib.sha256(b"png").hexdigest(), hashlib.sha256(b"tsv").hexdigest()
+    shown = [deck.GUILD_SANKEY_COMBINED]
+    assert deck.guild_sankey_problems(root, _guild_record(png, tsv), shown) == []
+    (root / "data/derived/taxa_trait_matrix_columns.tsv").write_bytes(b"relabelled")
+    assert deck.guild_sankey_problems(root, _guild_record(png, tsv), shown) == [
+        "data/derived/taxa_trait_matrix_columns.tsv: not the table the Sankeys were drawn from"
+    ]
+    (root / "data/derived/taxa_trait_matrix_columns.tsv").write_bytes(b"tsv")
+    assert deck.guild_sankey_problems(root, _guild_record(table_sha=tsv), shown) == [
+        f"{deck.GUILD_SANKEY_COMBINED}: not the file that was drawn"
+    ]
+    dirty = _guild_record(png, tsv, commit=COMMIT + "+dirty")
+    (reason,) = deck.guild_sankey_problems(root, dirty, shown)
+    assert reason.startswith("drawn from uncommitted code")
+
+
+def test_guild_sankey_record_names_its_commands_and_drawn_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The figure record says how to redraw it and which input hashes it was drawn from
+    (#2475, #2476)."""
+    _guild_checkout(tmp_path, monkeypatch)
+    record = _guild_record()
+    (tmp_path / "checkout" / deck.GUILD_SANKEYS_PROVENANCE).write_text(json.dumps(record))
+    rec: dict[str, Any] = {"command_series": ["uv run python src/mtp/guild_sankeys.py"]}
+    row = {
+        "code_path": "src/mtp/guild_sankeys.py",
+        "figure_file_path": deck.GUILD_SANKEY_COMBINED,
+        "evidence_path": deck.GUILD_SANKEY_INPUT,
+        "methods_path": "",
+    }
+    deck.drawn_provenance(rec, row, {}, {})
+    assert rec["command_series"] == [
+        *deck.UPSTREAM_COMMANDS,
+        "just study-trait-profiles-ora",
+        "just analyze",
+        f"just guild-sankeys {deck.GUILD_SANKEY_INPUT} --overwrite",
+    ]
+    assert rec["just_recipe"] == rec["command_series"][-1]
+    # Slides 44-46 named only steps 01-05 and no methods (#2594)
+    assert rec["pipeline_step_ids"] == [
+        *deck.UPSTREAM_STEPS,
+        "step_06_study_trait_profiles_ora",
+        "step_11_arm2_ora_analysis",
+    ]
+    assert rec["methods_doc_path"] == "methods/ora_enrichment.md"
+    assert (Path(__file__).resolve().parents[1] / rec["methods_doc_path"]).is_file()
+    assert rec["input_data_files"] == deck.GUILD_SANKEY_INPUTS
+    assert rec["input_data_sha256s"] == [f"{rel}:{'b' * 64}" for rel in deck.GUILD_SANKEY_INPUTS]
+
+
+def test_guild_sankey_stamp_names_the_drawing_commit() -> None:
+    row = {
+        "figure_file_path": deck.GUILD_SANKEY_COMBINED,
+        "commit": COMMIT,
+        "code_commit": "f" * 40,
+    }
+    assert deck.base_revision_stamp(row) == f"Rerun revision {COMMIT[:12]} · drawn at {'f' * 12}"
+    row["code_commit"] = ""
+    assert deck.base_revision_stamp(row).endswith("drawn without a clean commit")
+
+
+def test_appendix_shows_no_guild_sankey(tmp_path: Path) -> None:
+    """Neither PR #315's guild Sankeys nor the single-group panels become appendix slides
+    (#2464, #2484)."""
+    september = tmp_path / "data/derived/Sankey_Diagrams"
+    september.mkdir(parents=True)
+    for i, name in enumerate(
+        (
+            "facultative-aerobe_sankey_inc.png",
+            "facultative-aerobe_sankey_inc_with_unenriched.png",
+            "anaerobe_sankey_dec.png",
+            "anaerobe_sankey_dec_with_unenriched.png",
+            "combined_aerobe_anaerobe_sankey.png",
+        )
+    ):
+        (september / name).write_bytes(f"september {i}".encode())
+    panels = tmp_path / deck.GUILD_SANKEYS_DIR
+    panels.mkdir(parents=True)
+    (panels / "oxygen_guild_sankey_aerobe_inc.png").write_bytes(b"panel")
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_guild_sankey_source_note_names_the_drawing_commit() -> None:
+    note = deck.guild_sankey_source_note("f" * 40)
+    assert note.startswith(f"Drawn at {'f' * 12} by `just guild-sankeys`")
+    assert deck.GUILD_SANKEYS_PROVENANCE in note
+    assert deck.guild_sankey_source_note("").startswith("Drawn without a clean commit")
+
+
+def test_appendix_skips_hidden_folders(tmp_path: Path) -> None:
+    """A crashed run's hidden staging folder never becomes a slide or stops the build (#2496)."""
+    staging = tmp_path / "data/derived/.guild_sankeys.x.partial"
+    staging.mkdir(parents=True)
+    (staging / "oxygen_guild_sankey_aerobe_inc.png").write_bytes(b"half drawn")
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_guild_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
+    """A missing or older provenance names the recipe that draws it (#2499)."""
+    with pytest.raises(FileNotFoundError, match="just guild-sankeys"):
+        deck.guild_sankey_record(tmp_path)
+    path = tmp_path / deck.GUILD_SANKEYS_PROVENANCE
+    path.parent.mkdir(parents=True)
+    older = _guild_record()
+    del older["counts"]["overlap"]
+    path.write_text(json.dumps(older), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"counts\.overlap.*--overwrite"):
+        deck.guild_sankey_record(tmp_path)
+    path.write_text(json.dumps(_guild_record()), encoding="utf-8")
+    assert deck.guild_sankey_record(tmp_path)["code_commit"] == COMMIT
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "text"),
+    [
+        (267, 315, "85%"),
+        (0, 315, "0%"),
+        (1, 1000, "under 1%"),
+        (999, 1000, "over 99%"),
+        (5, 5, "100%"),
+        (0, 0, "no profiles to compare"),
+    ],
+)
+def test_share_text_never_misrounds_or_divides_by_zero(part: int, whole: int, text: str) -> None:
+    """The slide's overlap share (#2511)."""
+    assert deck.share_text(part, whole) == text
+
+
+def _six_record() -> dict[str, Any]:
+    figure = {
+        "links_passing": 234,
+        "conditions_passing": 70,
+        "links": 153,
+        "conditions": 25,
+        "display_sites": 8,
+        "memberships": 542,
+        "fecal_memberships": 360,
+        "by_trait": {},
+    }
+    return {
+        "code_commit": COMMIT,
+        "inputs": {},
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "support": {"min_profiles": 2, "min_studies": 1, "max_conditions": 25},
+        "traits": [{"column": "METPO:1000608", "label": "facultative (aerobe or anaerobe)"}],
+        "counts": {
+            "figures": {
+                "six_trait_sankey_increased": figure,
+                "six_trait_sankey_decreased": {**figure, "memberships": 0, "fecal_memberships": 0},
+            }
+        },
+        "outputs": {},
+    }
+
+
+def test_six_sankey_text_quotes_the_provenance() -> None:
+    """The six-trait slides quote their counts and the merged label (#2471)."""
+    text = deck.six_sankey_text(_six_record(), "inc")
+    assert (
+        "153 of 234 supported condition → body-site links drawn (25 of 70 conditions)"
+        in (text["takeaway"])
+    )
+    assert "542 enriched-profile memberships, 66% fecal" in text["takeaway"]
+    assert "'facultative (aerobe or anaerobe)'" in text["caveat"]
+    # The figure no longer prints node counts; the caveat says where they are (#2533)
+    assert "Each node's links, traits and profile-trait memberships are in " in text["caveat"]
+    assert "six_trait_sankeys_provenance.json" in text["caveat"]
+    assert "facultatively aerobic" not in text["takeaway"] + text["caveat"]
+    assert "no profiles to compare fecal" in deck.six_sankey_text(_six_record(), "dec")["takeaway"]
+    assert deck.six_sankey_text(None, "inc")["takeaway"].startswith("Not drawn")
+
+
+def test_six_sankey_record_says_how_to_redraw(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="just six-trait-sankeys"):
+        deck.six_sankey_record(tmp_path)
+    path = tmp_path / deck.SIX_SANKEYS_PROVENANCE
+    path.parent.mkdir(parents=True)
+    older = _six_record()
+    del older["counts"]["figures"]["six_trait_sankey_decreased"]
+    path.write_text(json.dumps(older), encoding="utf-8")
+    with pytest.raises(ValueError, match="six_trait_sankey_decreased"):
+        deck.six_sankey_record(tmp_path)
+
+
+def test_six_sankeys_are_checkout_drawn_and_september_ones_retired(tmp_path: Path) -> None:
+    """The redrawn figures come from this checkout and are stamped with their drawing commit;
+    PR #315's never return as slides (#2471)."""
+    assert deck.figure_root(tmp_path, deck.SIX_SANKEYS["inc"]) == deck.REPO_ROOT
+    row = {"figure_file_path": deck.SIX_SANKEYS["dec"], "commit": COMMIT, "code_commit": "e" * 40}
+    assert deck.base_revision_stamp(row).endswith(f"drawn at {'e' * 12}")
+    note = deck.drawn_source_note(
+        "e" * 40, "just six-trait-sankeys", deck.SIX_SANKEYS_PROVENANCE, "#2471"
+    )
+    assert note.startswith(f"Drawn at {'e' * 12} by `just six-trait-sankeys`")
+    assert note.endswith("(#2471).")
+    assert "scripts/generate_six_trait_sankey.py" not in deck.UNMERGED_CODE
+    september = tmp_path / "data/derived/Sankey_Diagrams"
+    september.mkdir(parents=True)
+    for word in ("increased", "decreased"):
+        (september / f"six_trait_sankey_{word}.png").write_bytes(word.encode())
+    redrawn = tmp_path / deck.SIX_SANKEYS_DIR
+    redrawn.mkdir(parents=True)
+    (redrawn / "six_trait_sankey_increased.png").write_bytes(b"new")
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_plate_two_and_trait_sankey_text_use_the_merged_label() -> None:
+    """Plate II's trait list and the facultative six-shared Sankey titles name METPO:1000608
+    as the tables do (#2525, #2471)."""
+    rows = [
+        {"trait": "METPO:1000608", "trait_label": "facultatively aerobic METPO:1000608"},
+        {"trait": "METPO:1000623", "trait_label": "moderately halophilic METPO:1000623"},
+    ]
+    members = {"METPO:1000608": ("METPO:1000605", "METPO:1000608", "METPO:1000612")}
+    assert deck.trait_names(rows, members) == (
+        "facultative (aerobe or anaerobe) and moderately halophilic"
+    )
+    # Without recorded members the column is not known to be merged
+    assert deck.trait_names(rows) == "facultatively aerobic and moderately halophilic"
+
+
+def test_six_sankey_problems_use_their_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The six-trait figures are checked against their own provenance's output hashes (#2534)."""
+    monkeypatch.setattr(deck, "REPO_ROOT", tmp_path / "checkout")
+    figure = tmp_path / "checkout" / deck.SIX_SANKEYS["inc"]
+    figure.parent.mkdir(parents=True)
+    figure.write_bytes(b"png")
+    root = tmp_path / "input"
+    for rel in deck.GUILD_SANKEY_INPUTS:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"tsv")
+    tsv = hashlib.sha256(b"tsv").hexdigest()
+    record = {
+        "code_commit": COMMIT,
+        "inputs": {name: {"sha256": tsv} for name in deck.GUILD_SANKEY_INPUT_FILES},
+        "outputs": {"six_trait_sankey_increased.png": hashlib.sha256(b"png").hexdigest()},
+    }
+    shown = [deck.SIX_SANKEYS["inc"]]
+    assert deck.guild_sankey_problems(root, record, shown, deck.SIX_SANKEYS_DIR) == []
+    record["outputs"] = {}
+    assert deck.guild_sankey_problems(root, record, shown, deck.SIX_SANKEYS_DIR) == [
+        f"{deck.SIX_SANKEYS['inc']}: not the file that was drawn"
+    ]
+
+
+def test_earlier_tags_name_the_merged_facultative_column() -> None:
+    """Headers carried from the earlier manifests use the merged label (#2530)."""
+    members = {"METPO:1000608": ("METPO:1000605", "METPO:1000608", "METPO:1000612")}
+    tag = "Jed · Appendix · facultatively aerobic · increased profiles"
+    assert deck.merged_facultative_text(tag, {"trait_member_ids": members}) == (
+        "Jed · Appendix · facultative (aerobe or anaerobe) · increased profiles"
+    )
+    assert deck.merged_facultative_text(tag, {}) == tag
+
+
+def test_design_credit_leads_the_note_and_ends_the_caveat_once() -> None:
+    """The credit leads a credited slide's source note and ends its caveat, once (#2512, #2539)."""
+    entry = {"design_credit": "Ilyas, PR #315", "caveat": "Profile-level ORA."}
+    assert deck.credited_note(entry, "Drawn at abc.") == "Design: Ilyas, PR #315. Drawn at abc."
+    assert deck.credited_note({}, "Drawn at abc.") == "Drawn at abc."
+    slides = [entry, {"caveat": "Other."}]
+    deck.credit_caveats(slides)
+    deck.credit_caveats(slides)
+    assert slides[0]["caveat"] == "Profile-level ORA. Design: Ilyas, PR #315."
+    assert slides[1]["caveat"] == "Other."
+
+
+def _coenrichment_record(
+    commit: str = COMMIT, enrichment: str = "b" * 64, null_sha: str = "", all_three: int = 120
+) -> dict[str, Any]:
+    """A #2506 co-enrichment provenance with its null row for all three groups (#2542)."""
+    return {
+        "code_commit": commit,
+        "inputs": {"enrichment": {"path": "x", "sha256": enrichment}},
+        "null": {"method": "curveball, both margins fixed", "draws": 1000},
+        "observed": {deck.COENRICHMENT_ALL: all_three, deck.COENRICHMENT_PAIR: 267},
+        "correlations": {"spearman_hits_rho": 0.7645},
+        "outputs": {"null_comparison.tsv": null_sha},
+        "null_rows": {
+            deck.COENRICHMENT_ALL: {
+                "groups": deck.COENRICHMENT_ALL,
+                "observed": str(all_three),
+                "null_mean": "211.297",
+                "null_low": "198.0",
+                "null_high": "224.0",
+                "p_greater": "1.0",
+                "p_less": "0.000999000999000999",
+            },
+            deck.COENRICHMENT_PAIR: {
+                "groups": deck.COENRICHMENT_PAIR,
+                "observed": "267",
+                "null_mean": "215.214",
+                "null_low": "202.975",
+                "null_high": "228.0",
+                "p_greater": "0.000999000999000999",
+                "p_less": "1.0",
+            },
+        },
+    }
+
+
+def test_guild_sankey_caveat_quotes_the_coenrichment_null() -> None:
+    """Slide 44's caveat states the #2506 result for the all-three overlap and for the
+    aerobe+facultative overlap it quotes, from the test's own table, with p as a bound at the
+    floor of the draws, and draws no cause from it (#2542, #2554, #2556)."""
+    caveat = deck.guild_sankey_text(_guild_record(), _coenrichment_record())["caveat"]
+    assert (
+        "and 120 profiles are enriched for all three groups. Under a null that keeps every "
+        "profile's and every trait's number of significant calls (1,000 curveball draws, "
+        "#2506), the 120 all-three profiles are fewer than the 211 (95% 198\N{EN DASH}224) "
+        "expected (one-sided p ≤ 0.001), and the 267 aerobe+facultative profiles are more "
+        "than the 215 (95% 203\N{EN DASH}228) expected (one-sided p ≤ 0.001). The "
+        "facultative panel" in caveat
+    )
+    assert "joint oxygen" not in caveat
+    assert "Spearman" not in caveat
+    assert "curveball" not in deck.guild_sankey_text(_guild_record())["caveat"]
+    above = _coenrichment_record(all_three=230)
+    above["null_rows"][deck.COENRICHMENT_ALL]["p_greater"] = "0.002"
+    assert "the 230 all-three profiles are more than the 211" in deck.coenrichment_text(above)
+    assert "expected (one-sided p = 0.002), and" in deck.coenrichment_text(above)
+    inside = _coenrichment_record(all_three=210)
+    assert "the 210 all-three profiles are within the 211 (95%" in deck.coenrichment_text(inside)
+
+
+def test_coenrichment_problems_tie_the_test_to_the_sankeys(tmp_path: Path) -> None:
+    """The test slide 44 quotes must be committed code's run on the Sankeys' ORA table, with
+    the Sankeys' all-three count, and its table the one it wrote (#2542)."""
+    table = tmp_path / deck.COENRICHMENT_NULL
+    table.parent.mkdir(parents=True)
+    table.write_bytes(b"null")
+    null_sha = hashlib.sha256(b"null").hexdigest()
+    guild = _guild_record()
+    assert (
+        deck.coenrichment_problems(tmp_path, _coenrichment_record(null_sha=null_sha), guild) == []
+    )
+    found = deck.coenrichment_problems(
+        tmp_path,
+        _coenrichment_record(COMMIT + "+dirty", "c" * 64, "d" * 64, all_three=121),
+        guild,
+    )
+    assert found == [
+        f"run from uncommitted code ({COMMIT}+dirty)",
+        "not run on the ORA table the oxygen-group Sankeys were drawn from",
+        "its all-three count (121) is not the Sankeys' (120)",
+        f"{deck.COENRICHMENT_NULL}: not the file that was written",
+    ]
+    other_pair = _coenrichment_record(null_sha=null_sha)
+    other_pair["observed"][deck.COENRICHMENT_PAIR] = 266
+    assert deck.coenrichment_problems(tmp_path, other_pair, guild) == [
+        "its aerobe+facultative count (266) is not the Sankeys' (267)"
+    ]
+
+
+def test_coenrichment_record_reads_the_null_table(tmp_path: Path) -> None:
+    """The record carries the null comparison by group, and says how to make it (#2542)."""
+    with pytest.raises(FileNotFoundError, match="just oxygen-coenrichment"):
+        deck.coenrichment_record(tmp_path)
+    record = _coenrichment_record()
+    rows = record.pop("null_rows")
+    path = tmp_path / deck.COENRICHMENT_PROVENANCE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({key: value for key, value in record.items() if key != "null"}))
+    with pytest.raises(ValueError, match="null"):
+        deck.coenrichment_record(tmp_path)
+    path.write_text(json.dumps(record))
+    # A record without its null table says how to remake it (#2560)
+    with pytest.raises(FileNotFoundError, match="just oxygen-coenrichment"):
+        deck.coenrichment_record(tmp_path)
+    header = list(rows[deck.COENRICHMENT_ALL])
+    (tmp_path / deck.COENRICHMENT_NULL).write_text(
+        "\t".join(header) + "\n" + "\t".join(rows[deck.COENRICHMENT_ALL][k] for k in header) + "\n"
+    )
+    loaded = deck.coenrichment_record(tmp_path)
+    assert loaded["null_rows"][deck.COENRICHMENT_ALL]["null_low"] == "198.0"
+
+
+# ------------------------------------------------- carried-over Main slides (#2544, #2547)
+
+SIX = "trait-visualization/trait-profile-investigation/six-shared-traits/"
+PD = "trait-visualization/trait-profile-investigation/PD-cellulose/"
+# The September text these slides carried over, as the v6 deck at 463ab3d8 printed it
+# (deck-builds/v6-main-463ab3d8/slides/slide_manifest_v6.tsv, slides 17-34) (#2570)
+SEPTEMBER_TEXT = {
+    "trait-visualization/trait-profile-investigation/"
+    "trait_profile_paired_contrast_infographic.png": (
+        "Six traits differ across 2,335 paired microbial signatures",
+        "All six selected traits have pooled q ≤ 0.001 in this source branch; 2,335 experiment "
+        "pairs are the test units.",
+        "These pooled, experiment-level comparisons use the source "
+        "branch\N{RIGHT SINGLE QUOTATION MARK}s original "
+        "denominator; they do not isolate individual conditions.",
+    ),
+    f"{SIX}six_shared_traits_increased_shared_high_support_profile_sankey.png": (
+        "Coccus traits favor increased fecal signatures in infectious disease",
+        "Infectious-disease group: coccus z > 0 in 62% of increased and 39% of decreased fecal "
+        "profiles (grouped-screen q = 0.0346).",
+        "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 links. "
+        "Width is "
+        "positive-z profile support; grouped BH family = 747.",
+    ),
+    f"{SIX}six_shared_traits_decreased_shared_high_support_profile_sankey.png": (
+        "Cellulose favors decreased fecal signatures in neurologic disease",
+        "Neurologic/cognitive group: cellulose z > 0 in 55% of decreased and 31% of increased "
+        "fecal profiles (grouped-screen q = 0.00193).",
+        "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 links. "
+        "Width is "
+        "positive-z profile support; grouped BH family = 747.",
+    ),
+    f"{PD}pd_ecological_reporter_combined.png": (
+        "PD\N{RIGHT SINGLE QUOTATION MARK}s cellulose\N{EN DASH}halophily pattern recurs in "
+        "other fecal conditions",
+        "PD's increased-minus-decreased paired contrast is -0.684 for cellulose and +1.124 for "
+        "the reporter composite across 45 paired studies; other conditions share this pattern.",
+        "Shown: 13 conditions with an unadjusted 95% interval excluding zero for ≥1 individual "
+        "trait. The data-derived composite is exploratory.",
+    ),
+    f"{PD}pd_condition_taxon_trait_network.png": (
+        "PD halophily in the 396-test study-level fecal screen (4 not tested; BH q = 0.079)",
+        "PD moderately halophilic scores change by +0.515 across 45 paired studies (32 up vs 8 "
+        "down, nominal p = 2.07e-04, BH q = 0.0790); no taxon survives the separate 288-test "
+        "family.",
+        "Across 56 fecal conditions: two-sided study-level Wilcoxon tests, global BH over six "
+        "traits \N{MULTIPLICATION SIGN} 56 conditions. These are annotation scores.",
+    ),
+    f"{SIX}six_shared_traits_increased_individual_conditions_condition_body_site_trait_pattern_"
+    "heatmap.png": (
+        "PD facultative aerobiosis depends on the testing family",
+        "PD facultative aerobiosis passes this 117-test, one-sided family (q = 0.0272).",
+        "Its full-screen, two-sided q is 0.1232. Do not substitute the narrower-family call for "
+        "the main analysis.",
+    ),
+    f"{SIX}six_shared_traits_decreased_individual_conditions_condition_body_site_trait_pattern_"
+    "heatmap.png": (
+        "COVID-19 cellulose passes only the narrower trait screen",
+        "The selected-edge view uses 105 one-sided tests; it additionally flags COVID-19 "
+        "cellulose (q = 0.0393).",
+        "COVID-19 cellulose has q = 0.1935 in the full two-sided screen. These are overlapping "
+        "analyses.",
+    ),
+    f"{SIX}six_shared_traits_individual_conditions_condition_body_site_signed_direction_contrast_"
+    "heatmap_page_04.png": (
+        "The oral coccus contrast is large but misses FDR significance",
+        "Squamous cell carcinoma \N{MULTIPLICATION SIGN} oral/dental: coccus effect "
+        "\N{MINUS SIGN}60 percentage points, five "
+        "studies; BH q = 0.2911.",
+        "This raw condition label is distinct from \N{LEFT DOUBLE QUOTATION MARK}Oral squamous "
+        "cell carcinoma.\N{RIGHT DOUBLE QUOTATION MARK} No adjusted oral association is "
+        "established.",
+    ),
+    f"{PD}pd_species_six_traits_influence_heatmap.png": (
+        "Five PD species change trait scores, with uncertain direction",
+        "Five retained species span 30 trait cells; nine exceed the display threshold. All 30 "
+        "descriptive 95% intervals include zero.",
+        "Outlines mark direct annotation. Full-vector taxon removal changes numerator and "
+        "denominator; contributions are not additive.",
+    ),
+    f"{PD}pd_trait_contributors_species_family_dot_heatmap.png": (
+        "Eleven taxa show large PD contributor-share differences",
+        "Eleven of 53 candidate taxa have an increased\N{EN DASH}decreased contributor-share "
+        "difference of "
+        "at least five percentage points for one trait.",
+        "Grey retains unresolved mass. The specificity strip is PD minus other-feces prevalence "
+        "in percentage points; counts remain descriptive.",
+    ),
+}
+# The numbers only the September decks held, per slide: none may survive the rebuild (#2570)
+SEPTEMBER_ONLY = {
+    "trait_profile_paired_contrast_infographic.png": (r"2,335",),
+    "six_shared_traits_increased_shared_high_support_profile_sankey.png": (r"\b747\b",),
+    "six_shared_traits_decreased_shared_high_support_profile_sankey.png": (r"\b747\b",),
+    "pd_ecological_reporter_combined.png": (r"\b13 conditions",),
+    "pd_condition_taxon_trait_network.png": (r"\b56\b",),
+    "six_shared_traits_increased_individual_conditions_condition_body_site_trait_pattern_"
+    "heatmap.png": (r"\b117\b", r"0\.0272", r"0\.1232"),
+    "six_shared_traits_decreased_individual_conditions_condition_body_site_trait_pattern_"
+    "heatmap.png": (r"\b105\b", r"0\.0393", r"0\.1935"),
+    "six_shared_traits_individual_conditions_condition_body_site_signed_direction_contrast_"
+    "heatmap_page_04.png": (r"\b60 percentage", r"0\.2911", r"(?i)\bfive\b"),
+    "pd_species_six_traits_influence_heatmap.png": (r"(?i)\bfive\b", r"\b30\b", r"(?i)\bnine\b"),
+    "pd_trait_contributors_species_family_dot_heatmap.png": (r"(?i)\beleven\b",),
+}
+FACULTATIVE = "METPO:1000608"
+COCCUS = "METPO:1000668"
+CELLULOSE_ID = "METPO:2000103|GO:0030245"
+HALOPHILY = "METPO:1000623"
+
+
+def _cell(
+    view: str, condition: str, site: str, trait_id: str, label: str, **values: str
+) -> dict[str, str]:
+    return {
+        "view_key": view,
+        "condition": condition,
+        "body_site_group": site,
+        "trait_id": trait_id,
+        "trait_label": label,
+        "selected_after_bh": "False",
+        **values,
+    }
+
+
+def _pooled_row(trait: str, label: str, q: str, study_q: str) -> dict[str, str]:
+    return {
+        "trait": trait,
+        "trait_label": label,
+        "pair_count": "2257",
+        "n_nonzero_experiments": "2214",
+        "study_count": "932",
+        "correction_family_size": "338",
+        "q_value": q,
+        "study_q_value": study_q,
+    }
+
+
+def _eco_row(condition: str, trait: str, contrast: float, excludes: bool) -> dict[str, str]:
+    return {
+        "condition": condition,
+        "trait": trait,
+        "study_weighted_mean_contrast": str(contrast),
+        "ci_excludes_zero": str(excludes),
+        "paired_study_count": "45",
+    }
+
+
+def _eco_summary() -> list[dict[str, str]]:
+    """PD's cellulose and composite contrasts, and 17 other conditions: 14 with PD's signs (4
+    of them with both intervals excluding zero) and 3 with the opposite signs, as in the final
+    run (#2569)."""
+    rows = [
+        _eco_row("Parkinson's disease", "cellulose catabolic process", -0.684, True),
+        _eco_row("Parkinson's disease", "ecological-reporter composite", 1.124, True),
+    ]
+    for i in range(17):
+        sign = 1 if i < 14 else -1
+        rows += [
+            _eco_row(f"Condition {i}", "cellulose catabolic process", -0.5 * sign, i < 4),
+            _eco_row(f"Condition {i}", "ecological-reporter composite", 0.9 * sign, i < 4),
+        ]
+    return rows
+
+
+def _inherited_metrics() -> dict[str, Any]:
+    """Small tables holding the final run's values for the carried-over Main slides."""
+    individual = "individual_conditions_direction_contrast"
+    contrasts = [
+        _cell(
+            "grouped_direction_contrast",
+            "Infectious disease",
+            "Feces",
+            COCCUS,
+            "coccus shaped",
+            increased_positive_fraction="0.62",
+            decreased_positive_fraction="0.39",
+            fisher_q_value="0.0346",
+        ),
+        _cell(
+            "grouped_direction_contrast",
+            "Neurologic / cognitive disease",
+            "Feces",
+            CELLULOSE_ID,
+            "cellulose catabolic process",
+            increased_positive_fraction="0.31",
+            decreased_positive_fraction="0.55",
+            fisher_q_value="0.00193",
+        ),
+        _cell(
+            individual,
+            "Parkinson's disease",
+            "Feces",
+            FACULTATIVE,
+            "facultatively aerobic",
+            fisher_p_value="0.00203206150547",
+            fisher_q_value="0.478316015904",
+        ),
+        _cell(
+            individual,
+            "COVID-19",
+            "Feces",
+            CELLULOSE_ID,
+            "cellulose catabolic process",
+            fisher_p_value="0.00104959065829",
+            fisher_q_value="0.351239669421",
+        ),
+        _cell(
+            individual,
+            "Squamous cell carcinoma",
+            "Oral cavity / dental",
+            COCCUS,
+            "coccus shaped",
+            study_count="5",
+            increased_minus_decreased_positive_fraction="-0.625",
+            fisher_p_value="0.00653594771242",
+            fisher_q_value="0.8",
+            heatmap_page="5",
+        ),
+    ]
+    pattern = [
+        _cell(
+            "increased_individual_conditions",
+            "Parkinson's disease",
+            "Feces",
+            FACULTATIVE,
+            "facultatively aerobic",
+            fisher_p_value="0.0010901585008",
+            fisher_q_value="0.0681349062998",
+        ),
+        _cell(
+            "increased_individual_conditions",
+            "Parkinson's disease",
+            "Feces",
+            HALOPHILY,
+            "moderately halophilic",
+            fisher_p_value="0.000279571379688",
+            fisher_q_value="0.034946422461",
+            selected_after_bh="True",
+        ),
+        *(
+            _cell(
+                "increased_individual_conditions",
+                f"Condition {i}",
+                "Feces",
+                COCCUS,
+                "coccus shaped",
+                fisher_p_value="0.5",
+                fisher_q_value="1",
+            )
+            for i in range(123)
+        ),
+        *(
+            _cell(
+                "decreased_individual_conditions",
+                condition,
+                "Feces",
+                CELLULOSE_ID,
+                "cellulose catabolic process",
+                fisher_p_value=p,
+                fisher_q_value=q,
+                selected_after_bh="True",
+            )
+            for condition, p, q in (
+                ("Parkinson's disease", "2.86e-07", "3.20087555104e-05"),
+                ("Colorectal cancer", "0.000110854330735", "0.00433556944498"),
+                ("HIV infection", "0.000116131324419", "0.00433556944498"),
+                ("COVID-19", "0.000930354439688", "0.0260499243113"),
+            )
+        ),
+        *(
+            _cell(
+                "decreased_individual_conditions",
+                f"Condition {i}",
+                "Feces",
+                COCCUS,
+                "coccus shaped",
+                fisher_p_value="0.5",
+                fisher_q_value="1",
+            )
+            for i in range(108)
+        ),
+    ]
+    traits = (FACULTATIVE, CELLULOSE_ID, COCCUS, HALOPHILY, "T5", "T6")
+    pd_tests = [
+        {
+            "condition": f"Condition {c}",
+            "trait_id": trait,
+            "trait": trait,
+            "test": "two-sided Wilcoxon signed-rank test vs zero",
+        }
+        for c in range(66)
+        for trait in traits
+    ]
+    by_key = {
+        (r["view_key"], r["condition"], r["body_site_group"], r["trait_label"]): r
+        for r in contrasts
+    }
+    return {
+        "contrasts": contrasts,
+        "contrasts_by_key": by_key,
+        "grouped_hiv": [
+            {
+                "view_key": "grouped_direction_contrast",
+                "condition": "Infectious disease",
+                "trait_label": trait,
+                "fisher_q_value_all_contrasts": "0.0345763",
+                "fisher_q_value_hiv_vs_control": q,
+                "selected_after_bh_all_contrasts": "True",
+                "selected_after_bh_hiv_vs_control": "False",
+            }
+            for trait, q in (
+                ("coccus shaped", "0.0698"),
+                ("cellulose catabolic process", "0.0644"),
+            )
+        ],
+        "ind_total_tests": 3060,
+        "grp_total_tests": 872,
+        "ind_tested": 2792,
+        "grp_tested": 811,
+        "trait_member_ids": {FACULTATIVE: ["METPO:1000605", "METPO:1000612"]},
+        "paired_contrasts": {
+            "pooled": [
+                _pooled_row(
+                    FACULTATIVE, "facultatively aerobic METPO:1000608", "1.8e-10", "3.5e-07"
+                ),
+                _pooled_row(
+                    "METPO:2000103|pathways:arsenate_reduction",
+                    "arsenate reduction arsenate_reduction",
+                    "4.5e-05",
+                    "0.00037",
+                ),
+                _pooled_row(HALOPHILY, "moderately halophilic METPO:1000623", "4.5e-05", "0.00037"),
+                _pooled_row(COCCUS, "coccus shaped METPO:1000668", "3.0e-06", "0.00088"),
+                _pooled_row(
+                    CELLULOSE_ID, "cellulose catabolic process GO:0030245", "1.2e-06", "0.0023"
+                ),
+                _pooled_row("METPO:1000683", "sphere shaped METPO:1000683", "2.4e-05", "0.0072"),
+            ]
+        },
+        "shared_sankeys": {
+            direction: {
+                "selected_pairs": [{"condition": f"C{i}"} for i in range(12)],
+                "display_edges": [{"trait_id": t} for _ in range(12) for t in traits],
+            }
+            for direction in ("increased", "decreased")
+        },
+        "pd_eco_cellulose": {"study_weighted_mean_contrast": "-0.684", "paired_study_count": "45"},
+        "pd_eco_composite": {"study_weighted_mean_contrast": "1.124"},
+        "eco_selection": [
+            {
+                "condition": condition,
+                "selection_rule": "at least one of six individual traits has a descriptive 95% "
+                "study-level t interval excluding zero",
+                "is_parkinsons_disease": str(condition == "Parkinson's disease"),
+            }
+            for condition in ("Parkinson's disease", *(f"Condition {i}" for i in range(17)))
+        ],
+        "eco_summary": _eco_summary(),
+        "pd_halo_wilcoxon": {
+            "mean_contrast": "0.515",
+            "q_value": "0.079",
+            "p_value": "0.000207",
+            "paired_study_count": "45",
+            "positive_study_count": "32",
+            "negative_study_count": "8",
+        },
+        "pd_net_total": 396,
+        "pd_net_tested": 392,
+        "pd_net_untested": 4,
+        "pd_net_family_rows": pd_tests,
+        "pd_taxon_family": 288,
+        "pd_taxon_survivors": 0,
+        "trait_pattern_matrix": pattern,
+        "species_heatmap": {
+            "manifest": {
+                "species": 4,
+                "cells": 24,
+                "displayed_cells": 7,
+                "absolute_influence_display_threshold_z": 0.01,
+            },
+            "cells": [{"ci95_low": "-0.1", "ci95_high": "0.2"} for _ in range(24)],
+        },
+        "contributors": {
+            "heatmap_taxa": [
+                {"rank": "species", "max_absolute_direction_share_difference": d}
+                for d in ("0.406", "0.200", "0.070")
+            ]
+            + [
+                {"rank": "family", "max_absolute_direction_share_difference": d}
+                for d in ("0.436", "0.21", "0.20", "0.15", "0.15", "0.09", "0.09", "0.07", "0.051")
+            ],
+            "selected_taxa": [{"rank": "species"}] * 28 + [{"rank": "family"}] * 25,
+        },
+    }
+
+
+def _carried_over(figure: str, metrics: dict[str, Any]) -> tuple[dict[str, str], tuple[str, ...]]:
+    title, takeaway, caveat = SEPTEMBER_TEXT[figure]
+    row = {"figure_file_path": figure, "title": title, "takeaway": takeaway, "caveat": caveat}
+    return row, deck.update_previous_slide_text(row, metrics)
+
+
+def test_carried_over_main_slides_read_their_numbers_from_the_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The slides kept the v1/v2 manifests' numbers: 2,335 pairs, a 747-test grouped family,
+    13 and 56 conditions, a passing PD facultative call, five species, eleven taxa (#2544)."""
+    monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", False)
+    metrics = _inherited_metrics()
+    text = {figure: _carried_over(figure, metrics)[1] for figure in SEPTEMBER_TEXT}
+    paired, inc_sankey, dec_sankey, eco, network, inc_view, dec_view, oral, species, contrib = (
+        text[figure] for figure in SEPTEMBER_TEXT
+    )
+    assert paired == (
+        "Six traits\N{RIGHT SINGLE QUOTATION MARK} annotation shares differ across 2,257 "
+        "increased/decreased signature pairs",
+        "Experiment level: all six traits have BH q ≤ 0.001 across 2,257 increased/decreased "
+        "experiment pairs (2,214 with a nonzero annotation total) from 932 studies, BH over 338 "
+        "traits. Study level: 4 of 6 have q ≤ 0.001 (cellulose catabolic process q = 0.0023; "
+        "sphere shaped q = 0.0072).",
+        "Pooled across conditions and body sites, so these comparisons do not isolate individual "
+        "conditions; pairs from one study are not independent, which the study-level test "
+        "addresses by averaging each study's pairs first.",
+    )
+    links = (
+        "Six colored trait links per selected condition\N{EN DASH}site pair: 12 pairs, 72 "
+        "links. Width is positive-z profile support; grouped BH family = 872 cells, 811 of "
+        "them tested and the rest held at p = 1."
+    )
+    assert dec_sankey[2] == links
+    assert inc_sankey[2] == (
+        f"{links} In the two-sided grouped screen, restricting HIV to supported direct "
+        "comparisons changes the number of significant associations from 2 to 0. For "
+        "infectious disease, BH q rises from 0.035 to 0.070 for coccus and from 0.035 to 0.064 "
+        "for cellulose."
+    )
+    assert inc_sankey[1].endswith(
+        "62% of increased and 39% of decreased fecal profiles (grouped-screen q = 0.0346)."
+    )
+    assert eco == (
+        "PD\N{RIGHT SINGLE QUOTATION MARK}s cellulose and reporter-composite signs recur in 14 "
+        "of 17 other shown fecal conditions",
+        "PD's increased-minus-decreased paired contrast is -0.684 for cellulose and +1.124 for "
+        "the reporter composite across 45 paired studies. Of the 17 other conditions shown, 14 "
+        "have the same signs, 3 the opposite signs; 4 of those 14 have both descriptive 95% "
+        "intervals excluding zero.",
+        "Shown: 18 conditions, selected because at least one of six individual traits has a "
+        "descriptive 95% study-level t interval excluding zero. The intervals are unadjusted, "
+        "and the data-derived composite is exploratory.",
+    )
+    assert network[2] == (
+        "Across 66 fecal conditions: one study-level two-sided Wilcoxon signed-rank test vs zero "
+        "per tested condition and trait, BH over all 396 (6 traits \N{MULTIPLICATION SIGN} 66 "
+        "conditions; 392 tested, 4 not tested). These are annotation scores."
+    )
+    assert inc_view == (
+        "PD facultative (aerobe or anaerobe) passes neither testing family",
+        "This one-sided view (increased signatures, individual conditions) is a 125-test BH "
+        "family: PD facultative (aerobe or anaerobe) has nominal p = 0.0011, q = 0.068, not "
+        "selected; the only cell passing BH is PD halophily (q = 0.035).",
+        "In the full two-sided screen (BH over 3,060 cells, 2,792 of them tested and the rest "
+        "held at p = 1), PD facultative (aerobe or anaerobe) has nominal p = 0.0020, q = 0.48, "
+        "not selected. These are overlapping analyses; do not substitute the narrower-family "
+        "call for the main analysis.",
+    )
+    assert dec_view[0] == "COVID-19 cellulose passes only the narrower trait screen"
+    assert dec_view[1].startswith(
+        "This one-sided view (decreased signatures, individual conditions) is a 112-test BH "
+        "family: COVID-19 cellulose has nominal p = 0.00093, q = 0.026, selected; 4 cells pass "
+        "BH: PD cellulose"
+    )
+    assert "COVID-19 cellulose has nominal p = 0.0010, q = 0.35, not selected" in dec_view[2]
+    assert oral[1] == (
+        "Squamous cell carcinoma \N{MULTIPLICATION SIGN} oral/dental: coccus effect "
+        "\N{MINUS SIGN}62.5 percentage points (increased minus decreased positive-profile share), "
+        "5 studies; nominal p = 0.0065, BH q = 0.80 over 3,060 cells, 2,792 of them tested and "
+        "the rest held at p = 1."
+    )
+    assert species[:2] == (
+        "Leaving out any of four PD species: all 24 influence intervals include zero",
+        "Four retained species span 24 trait cells; 7 exceed the display threshold (|mean "
+        "influence| > 0.01 z). All 24 descriptive 95% intervals include zero.",
+    )
+    assert contrib[:2] == (
+        "Twelve taxa differ by ≥ 5 percentage points in PD contributor share",
+        "Twelve of 53 candidate taxa (3 of 28 species and 9 of 25 families) are shown: those "
+        "whose largest increased\N{EN DASH}decreased contributor-share difference across the "
+        "traits is ≥ 5 percentage points (range 5.1\N{EN DASH}43.6).",
+    )
+
+
+def test_grouped_hiv_text_follows_the_choice_of_experiments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If condition groups held HIV-vs-control experiments only, the slides would say what adding
+    the others changes (#2660)."""
+    monkeypatch.setattr(deck, "GROUPS_HIV_VS_CONTROL_ONLY", True)
+    assert deck.group_hiv_text(_inherited_metrics()) == (
+        "In the two-sided grouped screen, including every HIV comparison changes the number of "
+        "significant associations from 0 to 2. For infectious disease, BH q falls from "
+        "0.070 to 0.035 for coccus and from 0.064 to 0.035 for cellulose."
+    )
+
+
+def _draws_hiv(rows: pd.DataFrame) -> bool:
+    """Whether a table of drawn rows or nodes names HIV infection."""
+    labels = rows.drop(columns="raw_conditions", errors="ignore").astype(str)
+    return bool(labels.apply(lambda c: c.str.startswith("HIV infection")).any(axis=None))
+
+
+def _drawn_rows() -> Iterator[tuple[str, pd.DataFrame]]:
+    """Each figure whose drawn rows a committed table lists, by folder and name, and those rows."""
+    root = deck.REPO_ROOT / "trait-visualization"
+    endings = {
+        "_display_edges": "",
+        "_map_edges": "_map",
+        "_map_v2_edges": "_map_v2",
+        "_map_v3_individual_edges": "_map_v3_individual",
+        "_nodes": "",
+        "_heatmap_matrix": "_heatmap",
+        "_top40x100_matrix": "_top40x100",
+        "_scatter": "_scatter",
+        "_six_trait_rows": "_six_trait_heatmap",
+    }
+    for table in root.rglob("*.tsv"):
+        ending = next((e for e in endings if table.stem.endswith(e)), None)
+        if ending is None:
+            continue
+        figure = f"{table.stem.removesuffix(ending)}{endings[ending]}.png"
+        rows = pd.read_csv(table, sep="\t")
+        if "_map" in ending:
+            rows = rows[rows["displayed_in_map"]]
+        elif ending == "_six_trait_rows":
+            rows = rows[rows["in_main_figure"]]
+        if table.with_name(figure).exists() and len(rows):
+            yield f"{table.parent.name}/{figure}", rows
+
+    prefix = "six-shared-traits/six_shared_traits_"
+    suffix = "individual_conditions_condition_body_site_"
+    folder = root / "trait-profile-investigation/six-shared-traits"
+    cells = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_trait_pattern_matrix.tsv", sep="\t"
+    )
+    for direction in ("increased", "decreased"):
+        view = cells[cells["view_key"] == f"{direction}_individual_conditions"]
+        figure = f"{prefix}{direction}_{suffix}trait_pattern_heatmap.png"
+        yield figure, view[view["displayed_in_heatmap"]]
+    cells = pd.read_csv(
+        folder / "six_shared_trait_condition_body_site_direction_contrasts.tsv", sep="\t"
+    )
+    cells = cells[cells["view_key"] == "individual_conditions_direction_contrast"]
+    cells = cells[cells["heatmap_page"].notna()]
+    figure = f"{prefix}{suffix}signed_direction_contrast_"
+    yield f"{figure}heatmap.png", cells
+    yield f"{figure}clustered_heatmap.png", cells
+    for page, rows in cells.groupby("heatmap_page"):
+        yield f"{figure}heatmap_page_{page:02.0f}.png", rows
+
+
+def test_slides_note_hiv_where_their_figure_draws_it() -> None:
+    """HIV_FIGURES missed the oral heatmap and noted figures without an HIV row (#2658, #2667)."""
+    drawn = {figure: _draws_hiv(rows) for figure, rows in _drawn_rows()}
+    assert {figure for figure in deck.HIV_FIGURES if figure in drawn} == {
+        figure for figure, hiv in drawn.items() if hiv
+    }
+    # No committed table lists what these draw
+    assert deck.HIV_FIGURES - drawn.keys() == {
+        "PD-cellulose/pd_condition_taxon_trait_network.png",
+        "aerobe-enrichment-v2/condition_target_taxa_stacked_bar.png",
+        "aerobe-enrichment-v2/target_taxa_condition_breakdown_bar.png",
+        "anaerobe-depletion-v2/target_taxa_condition_breakdown_bar.png",
+        "guild_maps/guild_condition_body_site_heatmap.png",
+        "guild_sankeys/oxygen_guild_sankey_combined.png",
+        "profile-condition-bars/condition_depleted_profile_signal_diagram.png",
+        "six_trait_sankeys/six_trait_sankey_decreased.png",
+        "six_trait_sankeys/six_trait_sankey_increased.png",
+        "table1_map_slides/table1_map_condition_body_site_heatmap.png",
+        "table1_map_slides/table1_map_focus_feces.png",
+        "table1_map_slides/table1_map_focus_feces_other.png",
+        "tufte_plates/tufte_plate4_diverging_condition_trait_triangulation.png",
+        "tufte_plates/tufte_plate5_anatomical_oxygen_polarity_and_switchers.png",
+    }
+
+
+def test_no_carried_over_main_slide_keeps_inherited_numbers() -> None:
+    """No number only the September decks held survives on a carried-over slide, and each
+    slide lists the tables it reads (#2544, #2570)."""
+    metrics = _inherited_metrics()
+    assert {Path(figure).name for figure in SEPTEMBER_TEXT} == set(SEPTEMBER_ONLY)
+    for figure, september in SEPTEMBER_TEXT.items():
+        row, text = _carried_over(figure, metrics)
+        for pattern in SEPTEMBER_ONLY[Path(figure).name]:
+            assert re.search(pattern, " ".join(september)), (figure, pattern)
+            assert not re.search(pattern, " ".join(text)), (figure, pattern, text)
+        quoted = json.loads(row["quoted_tables"])
+        assert quoted == deck.INHERITED_SLIDE_TABLES[Path(figure).name]
+        assert all(not path.startswith("/") for path in quoted)
+
+
+def test_paired_infographic_title_follows_the_experiment_level_calls() -> None:
+    """The title said six traits differ whatever their q values were (#2567)."""
+    metrics = _inherited_metrics()
+    pooled = metrics["paired_contrasts"]["pooled"]
+    weaker = [row | {"q_value": "0.2"} if i < 2 else row for i, row in enumerate(pooled)]
+    title, _, _ = deck.paired_infographic_text({**metrics, "paired_contrasts": {"pooled": weaker}})
+    assert title == (
+        "4 of 6 traits\N{RIGHT SINGLE QUOTATION MARK} annotation shares differ across 2,257 "
+        "increased/decreased signature pairs"
+    )
+    none = [row | {"q_value": "0.2"} for row in pooled]
+    title, _, _ = deck.paired_infographic_text({**metrics, "paired_contrasts": {"pooled": none}})
+    assert title.startswith("No trait\N{RIGHT SINGLE QUOTATION MARK}s annotation share differs")
+
+
+def test_bh_family_text_says_how_many_cells_were_tested() -> None:
+    """Untested cells enter the BH family at p = 1; the text says so only when there are any
+    (#2572)."""
+    assert deck.family_cells(872, 811) == "872 cells, 811 of them tested and the rest held at p = 1"
+    assert deck.family_cells(125, 125) == "125 cells"
+
+
+def test_eco_selection_caveat_counts_each_rule() -> None:
+    """Several rules joined with "and" read as if every condition met all of them (#2573)."""
+    rows = [{"selection_rule": "rule A"}] * 2 + [{"selection_rule": "rule B"}]
+    caveat = deck.eco_selection_caveat({"eco_selection": rows})
+    assert caveat.startswith(
+        "Shown: 3 conditions, selected by one of these rules: rule A (2 conditions); rule B "
+        "(1 condition)."
+    )
+
+
+def test_contributor_slide_states_the_generator_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The slide reads the generator's cut, and a shown taxon below it stops the build
+    (#2566)."""
+    metrics = _inherited_metrics()
+    monkeypatch.setattr(deck, "MIN_LARGE_DIRECTION_SHARE_DIFFERENCE", 0.04)
+    title, takeaway, _ = deck.contributors_heatmap_text(metrics)
+    assert title == "Twelve taxa differ by ≥ 4 percentage points in PD contributor share"
+    assert "is ≥ 4 percentage points (range 5.1" in takeaway
+    monkeypatch.setattr(deck, "MIN_LARGE_DIRECTION_SHARE_DIFFERENCE", 0.06)
+    with pytest.raises(ValueError, match="below the 6-point cut"):
+        deck.contributors_heatmap_text(metrics)
+
+
+def test_oral_contrast_slide_shows_the_page_that_draws_its_cell(tmp_path: Path) -> None:
+    """The slide showed heatmap page 4, which has no oral/dental row; the table places the cell
+    on page 5 (#2544)."""
+    metrics = _inherited_metrics()
+    figure = deck.SEPTEMBER_ORAL_PAGE
+    row, _ = _carried_over(figure, metrics)
+    assert row["figure_file_path"] == figure.replace("page_04", "page_05")
+    with pytest.raises(FileNotFoundError, match="page_05"):
+        deck.redirect_figure(row, figure, tmp_path)
+    shown = tmp_path / row["figure_file_path"]
+    shown.parent.mkdir(parents=True)
+    shown.write_bytes(b"page 5")
+    deck.redirect_figure(row, figure, tmp_path)
+    undrawn = metrics["contrasts"][-1] | {"heatmap_page": "NA"}
+    with pytest.raises(ValueError, match="no heatmap page"):
+        deck.oral_contrast_text({**metrics, "contrasts": [*metrics["contrasts"][:-1], undrawn]})
+
+
+def test_carried_over_slide_text_stops_on_a_missing_table_row() -> None:
+    """A slide whose table lacks its row stopped nothing and kept the September text (#2544)."""
+    metrics = _inherited_metrics()
+    without = {**metrics, "trait_pattern_matrix": metrics["trait_pattern_matrix"][1:]}
+    figure = next(f for f in SEPTEMBER_TEXT if "increased_individual_conditions" in f)
+    with pytest.raises(ValueError, match="0 rows match"):
+        _carried_over(figure, without)
+    sankey = next(f for f in SEPTEMBER_TEXT if "increased_shared_high_support" in f)
+    with pytest.raises(ValueError, match="no infectious-disease fecal coccus row"):
+        _carried_over(sankey, {**metrics, "contrasts_by_key": {}})
+    eco = next(f for f in SEPTEMBER_TEXT if f.endswith("pd_ecological_reporter_combined.png"))
+    with pytest.raises(ValueError, match="0 rows match"):
+        _carried_over(eco, {**metrics, "eco_summary": metrics["eco_summary"][1:]})
+
+
+# The column names of the final run's tables (regen-v5-2397 at 4c488fa7), so the loader and the
+# text functions are tested on the headers the generators write (#2573)
+PATTERN_COLUMNS = [
+    "view_key",
+    "view_label",
+    "focus_direction",
+    "condition_mode",
+    "condition",
+    "body_site_group",
+    "condition_body_site_pair",
+    "trait_id",
+    "trait_label",
+    "trait_rank",
+    "focus_positive_profile_count",
+    "focus_positive_study_count",
+    "focus_profile_count",
+    "comparator_positive_profile_count",
+    "comparator_profile_count",
+    "signal",
+    "strength",
+    "fisher_p_value",
+    "passes_support",
+    "fisher_q_value",
+    "minus_log10_fisher_p_value",
+    "plot_minus_log10_fisher_p_value",
+    "passes_nominal_p_value_cutoff",
+    "passes_p_value_cutoff",
+    "nominal_p_value_selected",
+    "displayed_in_heatmap",
+    "significant_in_heatmap",
+    "selected_after_bh",
+    "blank_reason",
+]
+SELECTED_PAIR_COLUMNS = [
+    "shared_pattern_rank",
+    "condition",
+    "body_site_group",
+    "shared_pattern_trait_count",
+    "shared_pattern_link_count",
+    "shared_pattern_focus_profile_count",
+    "shared_pattern_max_focus_profile_count",
+    "shared_pattern_max_rank_score",
+]
+DISPLAY_EDGE_COLUMNS = [
+    "analysis",
+    "trait_id",
+    "trait_label",
+    "trait_slug",
+    "trait_color",
+    "trait_rank",
+    "condition",
+    "body_site_group",
+    "raw_conditions",
+    "raw_body_sites",
+    "raw_body_site_groups",
+    "profile_count",
+    "study_count",
+    "study_ids",
+    "focus_direction",
+    "comparator_direction",
+    "focus_profile_count",
+    "focus_study_count",
+    "focus_study_ids",
+    "focus_enriched_profile_count",
+    "focus_enriched_study_count",
+    "focus_enriched_study_ids",
+    "focus_no_enriched_trait_profile_count",
+    "comparator_profile_count",
+    "comparator_study_count",
+    "comparator_study_ids",
+    "comparator_enriched_profile_count",
+    "background_no_enriched_profile_count",
+    "background_no_enriched_study_count",
+    "background_no_enriched_study_ids",
+    "increased_profile_count",
+    "decreased_profile_count",
+    "selected_guild_enriched_profile_count",
+    "mean_guild_z",
+    "focus_mean_guild_z",
+    "focus_enriched_mean_guild_z",
+    "comparator_mean_guild_z",
+    "focus_enriched_minus_comparator_guild_z",
+    "rank_signal",
+    "rank_score",
+    "displayed_in_map",
+    "shared_pattern_rank",
+    "shared_pattern_trait_count",
+    "shared_pattern_link_count",
+    "shared_pattern_focus_profile_count",
+    "shared_pattern_max_focus_profile_count",
+    "shared_pattern_max_rank_score",
+]
+ECO_SUMMARY_COLUMNS = [
+    "condition",
+    "condition_group",
+    "trait",
+    "study_weighted_mean_contrast",
+    "study_weighted_median_contrast",
+    "ci_low",
+    "ci_high",
+    "ci_excludes_zero",
+    "paired_study_count",
+    "positive_study_count",
+    "negative_study_count",
+    "zero_study_count",
+    "majority_direction_fraction",
+    "increased_profile_count",
+    "decreased_profile_count",
+    "contrast_definition",
+]
+ECO_SELECTION_COLUMNS = [
+    "condition",
+    "qualifying_significant_trait_count",
+    "qualifying_significant_traits",
+    "selection_rule",
+    "is_parkinsons_disease",
+]
+SPECIES_CELL_COLUMNS = [
+    "taxon_id",
+    "taxon_name",
+    "taxonomic_rank",
+    "trait_id",
+    "trait",
+    "trait_direction",
+    "trait_overall_direction",
+    "trait_overall_mean_z_contrast",
+    "annotation_count",
+    "has_trait_annotation",
+    "influence_basis",
+    "paired_profiles",
+    "paired_studies",
+    "taxon_support_profiles",
+    "taxon_support_studies",
+    "mean_influence_contrast_z",
+    "ci95_low",
+    "ci95_high",
+    "status",
+    "passes_absolute_influence_filter",
+    "displayed_in_heatmap",
+    "heatmap_filter_reason",
+]
+CONTRIBUTOR_COLUMNS = [
+    "scope",
+    "rank",
+    "taxon",
+    "name",
+    "display_name",
+    "total_count",
+    "filled_cells",
+    "max_studies",
+    "selection_reason",
+    "pd_feces_profiles",
+    "other_feces_profiles",
+    "pd_other_feces_counts",
+    "pd_feces_studies",
+    "other_feces_studies",
+    "pd_specificity_fraction",
+    "pd_vs_other_feces_log2_ratio",
+    "pd_feces_total_profiles",
+    "other_feces_total_profiles",
+    "pd_feces_prevalence",
+    "other_feces_prevalence",
+    "pd_minus_other_feces_prevalence_difference",
+    "pd_other_feces_display",
+    "pd_vs_other_feces_log2_prevalence_ratio",
+]
+
+
+def _write_table(path: Path, columns: list[str], rows: list[dict[str, str]]) -> None:
+    """A TSV with every column the generator writes; columns a row omits are "NA"."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns, delimiter="\t", restval="NA")
+        writer.writeheader()
+        for row in rows:
+            assert set(row) <= set(columns), set(row) - set(columns)
+            writer.writerow(row)
+
+
+def test_inherited_tables_load_and_read_in_their_real_format(tmp_path: Path) -> None:
+    """Every earlier test handed the text functions hand-built dicts; these tables carry the
+    generators' headers and go through load_inherited_tables (#2573)."""
+    metrics = _inherited_metrics()
+    pattern = [
+        {k: v for k, v in row.items() if k in PATTERN_COLUMNS}
+        for row in metrics["trait_pattern_matrix"]
+    ]
+    _write_table(tmp_path / deck.TRAIT_PATTERN_MATRIX, PATTERN_COLUMNS, pattern)
+    for direction in ("increased", "decreased"):
+        _write_table(
+            tmp_path / deck.shared_sankey_table(direction, "selected_pairs"),
+            SELECTED_PAIR_COLUMNS,
+            [{"shared_pattern_rank": str(i), "condition": f"C{i}"} for i in range(12)],
+        )
+        _write_table(
+            tmp_path / deck.shared_sankey_table(direction, "display_edges"),
+            DISPLAY_EDGE_COLUMNS,
+            [
+                {"trait_id": edge["trait_id"]}
+                for edge in metrics["shared_sankeys"][direction]["display_edges"]
+            ],
+        )
+    _write_table(tmp_path / deck.ECO_SUMMARY, ECO_SUMMARY_COLUMNS, metrics["eco_summary"])
+    _write_table(tmp_path / deck.ECO_SELECTION, ECO_SELECTION_COLUMNS, metrics["eco_selection"])
+    manifest = tmp_path / deck.SPECIES_MANIFEST
+    manifest.write_text(json.dumps(metrics["species_heatmap"]["manifest"]), encoding="utf-8")
+    _write_table(
+        tmp_path / deck.SPECIES_CELLS, SPECIES_CELL_COLUMNS, metrics["species_heatmap"]["cells"]
+    )
+    _write_table(
+        tmp_path / deck.CONTRIBUTOR_TAXA,
+        [*CONTRIBUTOR_COLUMNS, "max_absolute_direction_share_difference"],
+        metrics["contributors"]["heatmap_taxa"],
+    )
+    _write_table(
+        tmp_path / deck.CONTRIBUTOR_CANDIDATES,
+        CONTRIBUTOR_COLUMNS,
+        metrics["contributors"]["selected_taxa"],
+    )
+    for kind, table in _table1_map_tables().items():
+        _write_table(tmp_path / deck.TABLE1_MAP_TABLES[kind], list(table[0]), table)
+    loaded = {
+        **metrics,
+        "shared_sankeys": None,
+        "eco_summary": None,
+        **deck.load_inherited_tables(tmp_path),
+    }
+    assert loaded["table1_maps"] == _table1_map_tables()
+    for figure in SEPTEMBER_TEXT:
+        assert _carried_over(figure, loaded)[1] == _carried_over(figure, metrics)[1], figure
+
+
+def test_aerobe_v2_appendix_words_each_figure_by_its_guild_specificity(tmp_path: Path) -> None:
+    """Every aerobe v2 slide said "Aerobe guild ... profile", also on the views that count fixed
+    target taxa, and the guild's traits were a literal (#2565)."""
+    selection = Path(deck.AEROBE_V2_SELECTION)
+    table = tmp_path / selection
+    table.parent.mkdir(parents=True)
+    shutil.copyfile(REPO / selection, table)
+    with table.open(encoding="utf-8") as handle:
+        members = [
+            f"{row['trait_name']} {row['trait_id']}"
+            for row in csv.DictReader(handle, delimiter="\t")
+        ]
+    for name in ("anatomical_sites_diagram.png", "target_taxa_condition_breakdown_bar.png"):
+        (table.parent / name).write_bytes(name.encode())  # distinct bytes: copies are skipped
+    guild, counts = deck.get_remaining_appendix_slides(set(), tmp_path, {})
+    assert guild["takeaway"] == (
+        f"Aerobe v2 guild ({' and '.join(members)}): color encodes aerobe v2 trait enrichment by "
+        "body-site group (anatomical_sites_diagram.png, rerun corpus)."
+    )
+    assert counts["title"].startswith("Aerobe v2 investigation, not a guild view")
+    assert counts["takeaway"].startswith(
+        "Not guild-specific: fixed target-taxon occurrence-count view"
+    )
+    assert counts["takeaway"].endswith(f"The aerobe v2 guild is {' and '.join(members)}.")
+    assert "guild-level" not in counts["caveat"]
+    assert all("facultative" not in slide["takeaway"] for slide in (guild, counts))
+    (table.parent / "unlabelled.png").write_bytes(b"aerobe")
+    with pytest.raises(KeyError, match="unlabelled"):
+        deck.get_remaining_appendix_slides(set(), tmp_path, {})
+
+
+def test_aerobe_v2_specificity_agrees_with_the_analysis_tables() -> None:
+    """The deck words a slide by the specificity map; the analysis READMEs record the same
+    calls (#2565)."""
+    folder = REPO / deck.INVESTIGATION_DIR / "aerobe-enrichment-v2"
+    rows = []
+    for name in ("README.md", "autism_autoimmune_followup.md"):
+        text = (folder / name).read_text(encoding="utf-8")
+        rows += re.findall(r"^\| \x60([^\x60]+\.png)\x60 \| (yes|no) \|", text, re.MULTILINE)
+    assert len(rows) == 7
+    for figure, call in rows:
+        specific, _ = deck.guild_specificity(Path("aerobe-enrichment-v2") / figure)
+        assert specific == (call == "yes"), figure
+
+
+# --------------------------------------------------------------- Plate file names (#2459)
+
+
+def test_plates_two_and_seven_are_named_without_the_317_trait_run() -> None:
+    """The plates show the 342-trait screen; their records under the old names carry over."""
+    assert plates.PLATE2_FILE == "tufte_plate2_trait_guild_dichotomy.png"
+    assert plates.PLATE7_FILE == "tufte_plate7_three_arm_trait_concordance.png"
+    for name in (plates.PLATE2_FILE, plates.PLATE7_FILE):
+        assert "317" not in name
+    old = {
+        f"{deck.PLATES_DIR}tufte_plate2_317_trait_guild_dichotomy.png": plates.PLATE2_FILE,
+        f"{deck.PLATES_DIR}tufte_plate7_three_arm_317_trait_concordance.png": plates.PLATE7_FILE,
+    }
+    for path, name in old.items():
+        assert deck.RENAMED_FIGURES[path] == f"{deck.PLATES_DIR}{name}"
+    # The slides show the files the generator draws; their metadata is checked where the
+    # deck's metrics are built (test_deck_and_plates_derive_corpus_and_trait_counts_from_tables)
+    assert f"{deck.PLATES_DIR}{plates.PLATE2_FILE}" == deck.PLATE2_FIGURE
+    assert f"{deck.PLATES_DIR}{plates.PLATE7_FILE}" == deck.PLATE7_FIGURE
+
+
+# --------------------------------------------------------------- Plate 2 rows (#2548)
+
+
+def _plate_two_pooled(q_of: dict[str, str] | None = None) -> dict[str, dict[str, str]]:
+    """A pooled table with every display row; survivors at q = 0.01, comparators at 0.2."""
+    rows = {}
+    for trait, _, group in plates.PLATE2_TRAIT_ROWS:
+        sign = -1 if group.endswith("↓") else 1
+        q = "0.2" if trait in plates.PLATE2_COMPARATORS else "0.01"
+        rows[trait] = {
+            "trait": trait,
+            "study_mean_increased_minus_decreased": str(0.1 * sign),
+            "study_ci95_lower": str(0.1 * sign - 0.05),
+            "study_ci95_upper": str(0.1 * sign + 0.05),
+            "study_t_statistic": str(3.0 * sign),
+            "study_p_value": "0.03" if q == "0.2" else "0.001",
+            "study_q_value": (q_of or {}).get(trait, q),
+            "study_count": "932",
+            "pair_count": "2257",
+        }
+    rows["T:unshown"] = {**rows["METPO:1000602"], "trait": "T:unshown", "study_q_value": "0.5"}
+    return rows
+
+
+def test_plate_two_draws_every_study_bh_survivor_and_the_comparators() -> None:
+    """Plate II drew 27 hand-picked rows: 23 of the 28 survivors and 4 that do not pass."""
+    pooled = _plate_two_pooled()
+    bh_rows, comparators = plates.plate_two_rows(pooled)
+    survivors = {t for t, r in pooled.items() if float(r["study_q_value"]) <= 0.05}
+    assert {trait for trait, _, _ in bh_rows} == survivors
+    assert len(bh_rows) == len(plates.PLATE2_TRAIT_ROWS) - 4
+    assert [trait for trait, _, _ in comparators] == [
+        "METPO:1000606",
+        "METPO:2000103|pathways:nitrate_reduction",
+        "METPO:2000006|CHEBI:16634",
+        "METPO:1000607",
+    ]
+    # Each group's tag sits on its first drawn row only
+    tags = [label.split("]")[0] + "]" for _, label, _ in bh_rows if label.startswith("[")]
+    assert tags == list(plates.PLATE2_GROUP_TAGS.values())
+    assert all(not label.startswith("[") for _, label, _ in comparators)
+    # A comparator that passes in a rerun is drawn with the survivors
+    passing = _plate_two_pooled({"METPO:2000103|pathways:nitrate_reduction": "0.04"})
+    bh_rows, comparators = plates.plate_two_rows(passing)
+    assert "METPO:2000103|pathways:nitrate_reduction" in {t for t, _, _ in bh_rows}
+    assert len(comparators) == 3
+    # The O₂ tag moves to the first O₂ row drawn when METPO:1000608 no longer passes
+    dropped = _plate_two_pooled({"METPO:1000608": "0.06"})
+    bh_rows, _ = plates.plate_two_rows(dropped)
+    assert ("METPO:1000602", "[O₂]  Aerobic", "O₂ / Aerotolerance") in bh_rows
+
+
+def test_plate_two_stops_on_a_survivor_it_cannot_draw() -> None:
+    pooled = _plate_two_pooled()
+    pooled["T:new"] = {**pooled["METPO:1000602"], "trait": "T:new"}
+    with pytest.raises(ValueError, match=r"no display row for \['T:new'\]"):
+        plates.plate_two_rows(pooled)
+
+
+def test_plate_two_sign_check_covers_the_study_bh_rows_only() -> None:
+    """A study-BH row under the wrong direction tag stops the plate (#579); a comparator,
+    drawn untagged, may cross zero in a rerun (#2564)."""
+    pooled = _plate_two_pooled()
+    bh_rows, comparators = plates.plate_two_rows(pooled)
+    flipped = {
+        trait: {**row, "study_mean_increased_minus_decreased": "-0.1"}
+        for trait, row in pooled.items()
+    }
+    with pytest.raises(ValueError, match="pooled contrast has the other sign"):
+        plates.check_plate_two_directions(bh_rows, flipped)
+    assert {trait for trait, _, _ in comparators} == set(plates.PLATE2_COMPARATORS)
+
+
+def test_plate_two_figure_states_what_it_draws(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pooled = _plate_two_pooled()
+    tables = {
+        f"trait_profile_paired_contrast_trait_stats_{stratum}.tsv": list(pooled.values())
+        for stratum in ("pooled", "feces", "feces_excluded", "saliva")
+    }
+    monkeypatch.setattr(plates, "read_tsv", lambda path, **_kw: tables[path.name])
+    monkeypatch.setattr(plates, "trait_labels", lambda _repo: {})
+    closed: list[Any] = []
+    real_close = plates.plt.close
+    monkeypatch.setattr(plates.plt, "close", lambda fig: closed.append(fig))
+    monkeypatch.setattr(
+        plates.plt.Figure, "savefig", lambda _self, path, *_a, **_kw: Path(path).write_text("ok")
+    )
+    plates.PLATE_COUNTS.clear()
+    assert plates.build_plate2(tmp_path, tmp_path).name == plates.PLATE2_FILE
+    n_bh = len(plates.PLATE2_TRAIT_ROWS) - 4
+    assert dict(plates.PLATE_COUNTS) == {"plate2_bh_rows": n_bh, "plate2_comparators": 4}
+    fig = closed.pop()
+    try:
+        assert fig._suptitle.get_text().startswith(
+            f"TUFTE PLATE 2 · Beyond Table 1: {n_bh} Study-BH Traits"
+        )
+        assert any(f"({n_bh} study-BH rows + 4 comparators)" in t.get_text() for t in fig.texts)
+        y_of = {t.get_text(): t.get_position()[1] for t in fig.axes[0].texts}
+        # The block is selected on the pooled test, not on every stratum's (#2561)
+        assert "pooled study test" in plates.PLATE2_COMPARATOR_LABEL
+        assert "BH-significant" not in plates.PLATE2_COMPARATOR_LABEL
+        # The comparator block's label sits between the last survivor and the comparators
+        assert y_of["Acetogenesis"] > y_of[plates.PLATE2_COMPARATOR_LABEL]
+        assert y_of[plates.PLATE2_COMPARATOR_LABEL] > y_of["Obligately aerobic"]
+        for check_dpi in (100, 220):
+            fig.set_dpi(check_dpi)
+            fig.canvas.draw()
+            for t in (*fig.texts, fig._suptitle):
+                box = t.get_window_extent()
+                assert fig.bbox.x0 <= box.x0
+                assert box.x1 <= fig.bbox.x1
+    finally:
+        real_close(fig)
+    # A comparator is drawn untagged, so one that crosses zero in a rerun still draws (#2564):
+    # METPO:1000607 sits in a "↓" group's display row
+    crossed = {**pooled["METPO:1000607"], "study_mean_increased_minus_decreased": "0.1"}
+    for name in tables:
+        tables[name] = [crossed if r["trait"] == "METPO:1000607" else r for r in tables[name]]
+    assert plates.build_plate2(tmp_path, tmp_path).name == plates.PLATE2_FILE
+    real_close(closed.pop())
+
+
+# ------------------------------------------------------- Table 1 maps from main (#2596)
+
+TABLE1_MAP_SITES = ("Feces", "Uterine cervix", "Other")
+TABLE1_MAP_CELLS = {
+    # condition: {site: (studies, increased share, decreased share, cellulose inc, dec)}
+    "Parkinson's disease": {"Feces": (10, "0.020000", "0.010000", "0.001000", "0.003000")},
+    "Cervical glandular intraepithelial neoplasia": {
+        "Uterine cervix": (4, "0.010000", "0.020000", "0.010000", "0.020000"),
+        "Other": (3, "0.020000", "0.010000", "0.020000", "0.010000"),
+    },
+    "Human papilloma virus infection": {
+        "Uterine cervix": (5, "0.010000", "0.020000", "0.010000", "0.020000")
+    },
+}
+
+
+def _table1_map_tables() -> dict[str, list[dict[str, str]]]:
+    """A small matrix and study-count table with the columns `just table1-trait-maps` writes."""
+    columns = [
+        f"{site}|{trait}_{side}"
+        for site in TABLE1_MAP_SITES
+        for trait in deck.TRAIT_ORDER
+        for side in ("inc", "dec")
+    ]
+    matrix, counts = [], []
+    for condition, sites in TABLE1_MAP_CELLS.items():
+        values = {"condition": condition, **dict.fromkeys(columns, "")}
+        studies = {"condition": condition, **dict.fromkeys(columns, "0")}
+        for site, (n, inc, dec, cellulose_inc, cellulose_dec) in sites.items():
+            for trait in deck.TRAIT_ORDER:
+                cellulose = trait == "cellulose_catabolic_process"
+                values[f"{site}|{trait}_inc"] = cellulose_inc if cellulose else inc
+                values[f"{site}|{trait}_dec"] = cellulose_dec if cellulose else dec
+                studies[f"{site}|{trait}_inc"] = studies[f"{site}|{trait}_dec"] = str(n)
+        matrix.append(values)
+        counts.append(studies)
+    return {"matrix": matrix, "study_counts": counts}
+
+
+def _table1_map_record() -> dict[str, Any]:
+    """What the slides quote of table1_map_slides_provenance.json (#2637)."""
+    figure = {
+        "conditions": 2,
+        "body_sites": ["Uterine cervix", "Other"],
+        "layout": {"label_px": 17.5, "height_px": 570},
+        "saturated": 2,
+        "other_drawn": True,
+        "missing_note": None,
+        "left_out": {
+            "condition": {"labels": 369, "total": 429, "profile_percent": 40},
+            "body_site": {"labels": 139, "total": 147, "profile_percent": 21},
+        },
+    }
+    figures = dict.fromkeys(deck.TABLE1_MAP_FIGURES.values(), figure)
+    figures["focus_feces"] = {**figure, "body_sites": ["Feces"], "other_drawn": False}
+    return {
+        "code_commit": "c" * 40,
+        "range_quantile": 0.98,
+        "excluded_pairs": 43,
+        "figures": figures,
+    }
+
+
+def _table1_map_metrics() -> dict[str, Any]:
+    return {
+        "table1_maps": _table1_map_tables(),
+        "table1_map_record": _table1_map_record(),
+        "contrasts_by_key": {},
+        "trait_member_ids": {FACULTATIVE: ["METPO:1000605", "METPO:1000612"]},
+    }
+
+
+def _table1_map(name: str) -> str:
+    return f"data/derived/table1_map_slides/table1_map_{name}.png"
+
+
+def test_table1_map_slides_cut_the_matrix_as_the_maps_do() -> None:
+    """A site panel keeps the conditions drawn in its sites, a condition panel the sites its
+    conditions are drawn in, and the combined map everything (#2596)."""
+    tables = _table1_map_tables()
+    assert deck.table1_map_cut(_table1_map("focus_feces"), tables) == (
+        ["Parkinson's disease"],
+        ["Feces"],
+        [("Parkinson's disease", "Feces")],
+    )
+    cervical = "Cervical glandular intraepithelial neoplasia"
+    assert deck.table1_map_cut(_table1_map("focus_cervical"), tables) == (
+        [cervical, "Human papilloma virus infection"],
+        ["Uterine cervix", "Other"],
+        [
+            (cervical, "Uterine cervix"),
+            (cervical, "Other"),
+            ("Human papilloma virus infection", "Uterine cervix"),
+        ],
+    )
+    conditions, sites, cells = deck.table1_map_cut(
+        _table1_map("condition_body_site_heatmap"), tables
+    )
+    assert (len(conditions), sites, len(cells)) == (3, list(TABLE1_MAP_SITES), 4)
+    # None of the oral cluster's conditions is drawn: the slide stops rather than says nothing
+    with pytest.raises(ValueError, match="draw no cell"):
+        deck.table1_map_cut(_table1_map("focus_oral"), tables)
+
+
+def test_table1_map_slides_are_worded_from_their_tables() -> None:
+    """The slides that showed PR #173's maps now count main's cells, under a neutral title
+    that picks out no trait (#2596, #2635), with each trait's own denominator (#2632) and
+    the trait names the map draws (#2618)."""
+    metrics = _table1_map_metrics()
+    title, takeaway, caveat = deck.table1_map_text(_table1_map("focus_cervical"), metrics)
+    assert title == (
+        "Cervical neoplasia and papilloma virus infection: Table 1 trait shares in increased "
+        "and decreased signatures, 3 drawn condition\N{EN DASH}site cells"
+    )
+    assert takeaway == (
+        "2 conditions \N{MULTIPLICATION SIGN} 2 body-site blocks (Uterine cervix and Other); 3 "
+        "drawn condition\N{EN DASH}site cells, each from 3\N{EN DASH}5 studies. Of the cells "
+        "holding both shares of a trait, those with the larger mean share in increased vs "
+        "decreased signatures: facultative (aerobe or anaerobe) 1 vs 2 of 3; cellulose "
+        "catabolic process 1 vs 2 of 3; coccus shaped 1 vs 2 of 3; sphere shaped 1 vs 2 of 3; "
+        "arsenate reduction 1 vs 2 of 3; moderately halophilic 1 vs 2 of 3."
+    )
+    assert caveat.startswith("Descriptive map, not a test:")
+    # What the publication map states in its header (#2637)
+    for statement in (
+        "study-level mean share of trait assertions",
+        "not abundance or a patient trait",
+        "cut at its 98% quantile (2 shares above it)",
+        "Excluded: 43 experiment pairs without retained annotations on a side",
+        # What the map draws, of everything its data hold (#2640, #2661)
+        "Drawn: 2 of 429 conditions and 1 of 147 body sites in the data.",
+        "369 rarer conditions (40% of profiles) are on no map",
+        "Other pools 139 rarer sites (21%)",
+    ):
+        assert statement in caveat
+    assert "Gaps" not in caveat
+    unread = deck.table1_map_text(
+        _table1_map("focus_cervical"), {**metrics, "table1_map_record": None}
+    )
+    assert unread[2] == "Not drawn: run `just table1-map-slides` (#2637)."
+    title = deck.table1_map_text(_table1_map("condition_body_site_heatmap"), metrics)[0]
+    assert title == (
+        "Condition \N{MULTIPLICATION SIGN} body site: Table 1 trait shares in increased and "
+        "decreased signatures, 4 drawn condition\N{EN DASH}site cells"
+    )
+    feces = deck.table1_map_text(_table1_map("focus_feces"), metrics)
+    assert "1 drawn condition\N{EN DASH}site cell, each from 10 studies." in feces[1]
+    assert "Other pools" not in feces[2]
+    assert "are on no map; 139 rarer sites (21%) are not drawn." in feces[2]
+    # The maps that keep one row per condition separate the row clusters (#2641)
+    assert "Gaps split row clusters." in feces[2]
+
+
+def test_table1_map_slides_name_traits_as_the_map_draws_them() -> None:
+    """Slide and figure resolve names through the same function (#2618)."""
+    metrics = _table1_map_metrics()
+    takeaway = deck.table1_map_text(_table1_map("focus_cervical"), metrics)[1]
+    for trait in deck.TRAIT_ORDER:
+        assert deck.heatmap_axis_label(trait, metrics["trait_member_ids"]) in takeaway
+    assert "facultatively aerobic" not in takeaway
+
+
+def test_table1_map_slides_name_what_their_panel_leaves_out() -> None:
+    """A condition panel says which of its conditions the map does not draw (#2596)."""
+    metrics = _table1_map_metrics()
+    tables = metrics["table1_maps"]
+    for table in tables.values():
+        for row in table:
+            if row["condition"] == "Human papilloma virus infection":
+                row["condition"] = "Rheumatoid arthritis"
+    takeaway = deck.table1_map_text(_table1_map("focus_oral"), metrics)[1]
+    assert takeaway.endswith("Not drawn: Gingivitis, Periodontitis and Smoking behavior.")
+    # The reason the publication map's header gives (#2637)
+    note = "Sampled in this export but outside the top-60 condition cut, so not drawn: Gingivitis."
+    metrics["table1_map_record"]["figures"]["focus_oral"] = {
+        **metrics["table1_map_record"]["figures"]["focus_oral"],
+        "missing_note": note,
+    }
+    assert deck.table1_map_text(_table1_map("focus_oral"), metrics)[1].endswith(f". {note}")
+
+
+# The PR #173 slides' September text, as the v6 deck at 701cc447 showed it
+PR173_SEPTEMBER_TEXT = {
+    "methods/figures/table1_traits_focus_cervical.png": (
+        "Coccus enrichment recurs in decreased cervical-neoplasia signatures",
+        "Coccus-shaped annotations meet the study-support rule in decreased cervical glandular "
+        "intraepithelial neoplasia signatures from cervix and vagina.",
+        "Outlines aggregate profile enrichment (BH q ≤ 0.001; fold ≥ 1.5) across studies. They "
+        "do not establish a condition \N{MULTIPLICATION SIGN} site effect.",
+    ),
+    "methods/figures/table1_traits_focus_feces.png": (
+        "No fecal condition\N{EN DASH}trait cell passes the study-level sign screen",
+        "Triangles summarize tests pooled across conditions in Feces. Solid outlines summarize "
+        "profile-enrichment support.",
+        "No condition \N{MULTIPLICATION SIGN} site cell passes "
+        "Noel\N{RIGHT SINGLE QUOTATION MARK}s 18,152-test sign screen; this is a different test "
+        "and family from Jed\N{RIGHT SINGLE QUOTATION MARK}s fecal Wilcoxon analysis.",
+    ),
+    "methods/figures/table1_traits_condition_body_site_heatmap.png": (
+        "No association survives the 18,152-test condition\N{EN DASH}site screen",
+        "Reported study-level composition screen: zero of 18,152 condition "
+        "\N{MULTIPLICATION SIGN} site \N{MULTIPLICATION SIGN} trait tests "
+        "pass BH q ≤ 0.05.",
+        "For the six selected traits, 410 cells meet the three-study floor; 1,800 do not. "
+        "Missing support is not a zero effect.",
+    ),
+    "methods/figures/table1_traits_focus_oral.png": (
+        "Salivary trait shifts show no adjusted evidence of change",
+        "Saliva site-level tests are nonsignificant for all six traits (reported q = 0.96). "
+        "This panel also includes Feces and Other.",
+        "The saved gingivitis-width caption is obsolete: its exclusion can result from "
+        "insufficient per-site study support.",
+    ),
+}
+# Numbers and marks only PR #173's maps and screen had
+PR173_ONLY = (
+    r"18,152",
+    r"0\.96",
+    r"\b410\b",
+    r"1,800",
+    r"(?i)outline",
+    r"(?i)triangle",
+    r"q ≤ 0\.001",
+)
+
+
+def test_pr173_map_slides_keep_no_september_number() -> None:
+    """Slides 24, 29, 31 and 32 move to main's maps and read their tables; nothing PR #173's
+    screen or ORA outlines gave them survives (#2596)."""
+    metrics = _table1_map_metrics()
+    metrics["table1_maps"]["matrix"].append(
+        {
+            "condition": "Rheumatoid arthritis",
+            **{
+                f"{site}|{trait}_{side}": "0.010000" if site == "Feces" else ""
+                for site in TABLE1_MAP_SITES
+                for trait in deck.TRAIT_ORDER
+                for side in ("inc", "dec")
+            },
+        }
+    )
+    metrics["table1_maps"]["study_counts"].append(
+        {
+            "condition": "Rheumatoid arthritis",
+            **{
+                f"{site}|{trait}_{side}": "3"
+                for site in TABLE1_MAP_SITES
+                for trait in deck.TRAIT_ORDER
+                for side in ("inc", "dec")
+            },
+        }
+    )
+    for september, (title, takeaway, caveat) in PR173_SEPTEMBER_TEXT.items():
+        row = {
+            "figure_file_path": september,
+            "title": title,
+            "takeaway": takeaway,
+            "caveat": caveat,
+        }
+        deck.moved_figure(row)
+        text = deck.update_previous_slide_text(row, metrics)
+        assert row["figure_file_path"] == deck.MOVED_FIGURES[september]
+        assert json.loads(row["quoted_tables"]) == deck.table1_map_quoted_tables()
+        for pattern in PR173_ONLY:
+            assert not re.search(pattern, " ".join(text)), (september, pattern, text)
+    slide = deck.table1_map_slide_text(_table1_map("focus_feces_other"), metrics)
+    for pattern in PR173_ONLY:
+        assert not re.search(pattern, " ".join(slide.values())), pattern
+
+
+def test_uncited_figures_leave_the_deck() -> None:
+    """The twelve PR #148 / #315 figures the paper does not cite leave the deck; the ones it
+    cites stay for #2599 (#2596)."""
+    assert len(deck.UNCITED_FIGURES) == 12
+    for cited in (
+        "data/derived/enrichment_infographic.png",
+        "data/derived/profile_enrichment_y_histogram.png",
+        "data/derived/trait_enrichment_x_histogram.png",
+    ):
+        assert cited not in deck.UNCITED_FIGURES
+
+
+def test_uncited_figures_stay_out_of_the_appendix(tmp_path: Path) -> None:
+    """A dropped figure on disk is not picked up again as an appendix slide (#2596)."""
+    for rel in deck.UNCITED_FIGURES:
+        figure = tmp_path / rel
+        figure.parent.mkdir(parents=True, exist_ok=True)
+        figure.write_bytes(rel.encode())
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def test_table1_map_tallies_give_each_traits_denominator() -> None:
+    """A side without trait signal is blank, so that cell is not compared, and equal shares
+    are said to be equal rather than left to the reader (#2617, #2632)."""
+    metrics = _table1_map_metrics()
+    for row in metrics["table1_maps"]["matrix"]:
+        if row["condition"] == "Cervical glandular intraepithelial neoplasia":
+            row["Other|facultatively_aerobic_inc"] = ""
+            row["Other|coccus_shaped_dec"] = row["Other|coccus_shaped_inc"]
+    takeaway = deck.table1_map_text(_table1_map("focus_cervical"), metrics)[1]
+    assert "facultative (aerobe or anaerobe) 0 vs 2 of 2;" in takeaway
+    assert "coccus shaped 0 vs 2 of 3 (1 equal);" in takeaway
+
+
+def test_table1_map_records_read_every_table_their_slides_quote() -> None:
+    """The map records listed only the matrix (#2615)."""
+    recipes = _recipes()
+    row = {
+        "code_path": "src/mtp/table1_map_slides.py",
+        "figure_file_path": _table1_map("focus_oral"),
+        "evidence_path": deck.TABLE1_MAP_TABLES["matrix"],
+        "methods_path": deck.TABLE1_MAPS_METHODS,
+    }
+    rec: dict[str, Any] = {"input_data_files": ["methods/table1_trait_condition_body_site_maps.md"]}
+    deck.drawn_provenance(rec, row, recipes, deck.recipes_by_code(recipes))
+    assert rec["input_data_files"] == deck.table1_map_quoted_tables()
+    assert rec["command_series"][-2:] == ["just table1-trait-maps", "just table1-map-slides"]
+    assert rec["just_recipe"] == "just table1-map-slides"
+    assert rec["methods_doc_path"] == deck.TABLE1_MAPS_METHODS
+
+
+def test_table1_map_images_must_be_drawn_from_the_input_roots_tables(tmp_path: Path) -> None:
+    """Missing images, other tables and replaced files are all reported (#2637)."""
+    with pytest.raises(FileNotFoundError, match="just table1-map-slides"):
+        deck.table1_map_record(tmp_path)
+    figure = _table1_map("focus_oral")
+    record: dict[str, Any] = {"inputs": {}, "outputs": {}}
+    for name, rel in deck.TABLE1_MAP_INPUTS.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(name)
+        record["inputs"][name] = {"sha256": deck.sha256_file(tmp_path / rel)}
+    (tmp_path / deck.TABLE1_MAP_SLIDES).mkdir(parents=True)
+    for shown in (figure, figure.replace(".png", ".svg")):
+        (tmp_path / shown).write_text(shown)
+        record["outputs"][Path(shown).name] = deck.sha256_file(tmp_path / shown)
+    assert deck.table1_map_problems(tmp_path, record, [figure]) == []
+    matrix = deck.TABLE1_MAP_TABLES["matrix"]
+    (tmp_path / matrix).write_text("another run's table")
+    (tmp_path / figure.replace(".png", ".svg")).unlink()
+    assert deck.table1_map_problems(tmp_path, record, [figure]) == [
+        f"{matrix}: not the file the maps were drawn from",
+        f"{figure.replace('.png', '.svg')}: not the file that was drawn",
+    ]
+
+
+def test_table1_maps_drawn_by_older_code_must_be_redrawn(tmp_path: Path) -> None:
+    """The maps' tables and slide images are checked like the plates, over what their module
+    imports on loading (#2619, #2637)."""
+    files = {
+        "src/mtp/__init__.py": "",
+        "src/mtp/maps.py": "from mtp.a import x\n\n\ndef main():\n    from mtp.record import y\n",
+        "src/mtp/a.py": "x = 1\n",
+        "src/mtp/record.py": "y = 1\n",
+        "pyproject.toml": "[project]\n",
+        "uv.lock": "version = 1\n",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    trees = {DRAWN: {rel: deck.git_blob_id(tmp_path / rel) for rel in files}}
+
+    def problem(drawn: str | None = DRAWN) -> str | None:
+        found = deck.table1_code_problem(drawn, "mtp.maps", "just maps", trees, tmp_path)
+        return None if found is None else str(found)
+
+    assert problem() is None
+    (tmp_path / "src/mtp/record.py").write_text("y = 2\n")
+    assert problem() is None
+    (tmp_path / "src/mtp/a.py").write_text("x = 2\n")
+    assert problem() == (
+        f"drawn at {DRAWN[:12]}, before the last change to src/mtp/a.py; run `just maps`"
+    )
+    assert "clean commit" in str(problem(None))
+    assert "no listing" in str(problem("e" * 40))
+    closure = deck._module_closure(deck.REPO_ROOT, ["mtp.table1_map_slides"], lazy=False)
+    assert {f"src/mtp/{m}.py" for m in ("table1_trait_maps", "guild_maps", "trait_guilds")} <= (
+        closure
+    )
+
+
+def test_longer_slide_text_must_not_shrink_a_maps_labels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One more line of text leaves the image less room, and its labels fall under the caveat's
+    size (#2643). Widths are counted in characters, so any font agrees."""
+    monkeypatch.setattr(deck, "table1_map_text_width", lambda text, size, _weight: len(text) * size)
+    line = "x" * 80  # 1360 of the note's 1486 px
+    title = " ".join(["y" * 40] * 2)  # two lines of 1520 px
+    drawn = {"layout": {"label_px": 17.5, "height_px": 570.0}}
+
+    def entry(lines: int) -> dict[str, str]:
+        return {
+            "title": title,
+            "takeaway": " ".join([line] * 3),
+            "caveat": " ".join([line] * lines),
+        }
+
+    assert deck.figure_box_height(**entry(3)) == pytest.approx(573, abs=1)
+    assert deck.table1_label_problem(entry(3), drawn) is None
+    assert "labels are 16.9 px on the slide, under the caveat's 17 px" in str(
+        deck.table1_label_problem(entry(4), drawn)
+    )
+    # A one-line title leaves room for the seventh line
+    assert deck.table1_label_problem({**entry(4), "title": "y"}, drawn) is None
+    # The sizes the box is worked out from are the slide's own
+    source = (REPO / "scripts/build_slide_deck.py").read_text(encoding="utf-8")
+    for css in (
+        "@page{size:1600px 1000px",
+        "padding:28px ",
+        "86px;gap:10px;",
+        ".tag{font-size:13px;",
+        "margin-bottom:7px}",
+        "h1{font-size:32px;line-height:1.13;",
+        ".note{font-size:17px;line-height:1.35;border-left:4px solid #16798e;padding:9px ",
+        ".note p+p{margin-top:3px;",
+    ):
+        assert css in source, css
+
+
+def test_stale_table1_maps_are_reported_for_every_slide_that_shows_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tables drawn by older code are reported for the five maps and the direction-shift
+    figure, and only for those the deck shows (#2619, #2644)."""
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: [])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: None)
+    monkeypatch.setattr(deck, "table1_map_record", lambda _repo: _table1_map_record())
+    monkeypatch.setattr(deck, "table1_map_revision", lambda _repo: "c" * 40)
+    monkeypatch.setattr(deck, "table1_tables_revision", lambda _repo: "d" * 40)
+    stale = {"mtp.table1_trait_maps": "tables predate their code"}
+    monkeypatch.setattr(deck, "table1_code_problem", lambda _drawn, module, *_a: stale.get(module))
+    figures = [*deck.TABLE1_MAP_FIGURES, deck.TABLE1_SHIFT_FIGURE]
+    entries = [{"figure_file_path": figure} for figure in (*figures, "other.png")]
+    reason = ("Table 1 trait maps", "tables predate their code")
+    assert deck.table1_map_unverified(tmp_path, entries, {}) == {
+        figure: [reason] for figure in figures
+    }
+    assert deck.table1_map_unverified(tmp_path, entries[-1:], {}) == {}
+    # Older slide images, replaced files and small labels are reported for the maps only
+    stale.clear()
+    stale["mtp.table1_map_slides"] = "images predate their code"
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: ["changed"])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: "small")
+    found = deck.table1_map_unverified(tmp_path, entries, {})
+    assert found.keys() == deck.TABLE1_MAP_FIGURES.keys()
+    assert [text for _what, text in found[figures[0]]] == [
+        "changed",
+        "images predate their code",
+        "small",
+    ]
+    stale.clear()
+    monkeypatch.setattr(deck, "table1_map_problems", lambda *_args: [])
+    monkeypatch.setattr(deck, "table1_label_problem", lambda *_args: None)
+    assert deck.table1_map_unverified(tmp_path, entries, {}) == {}
+
+
+def test_table1_map_images_stay_out_of_the_appendix(tmp_path: Path) -> None:
+    """Neither the slide images nor the publication maps become extra slides (#2637)."""
+    for name in deck.TABLE1_MAP_FIGURES.values():
+        for rel in (_table1_map(name), f"{deck.TABLE1_MAPS}table1_traits_{name}.png"):
+            (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / rel).write_bytes(rel.encode())
+    assert deck.get_remaining_appendix_slides(set(), tmp_path, {}) == []
+
+
+def _ora_summary_record(lists: int, traits: int, commit: str = "c" * 40) -> dict[str, Any]:
+    """A provenance record of `just ora-summary-figures` with the counts the slides quote
+    (#2599)."""
+    return {
+        "code_commit": commit,
+        "inputs": {},
+        "ora_thresholds": {"q": "0.001", "fold": "1.5"},
+        "selection": {"min_condition_lists": 12, "min_body_site_lists": 20},
+        "counts": {
+            "tests": lists * traits,
+            "traits_tested": traits,
+            "lists": lists,
+            "significant_calls": 62205,
+            "calls_inc": 35000,
+            "calls_dec": 27205,
+            "active_lists": 1900,
+            "active_lists_inc": 1000,
+            "active_lists_dec": 900,
+            "active_traits": traits - 10,
+            "max_lists_per_trait": 800,
+            "max_traits_per_list": 260,
+            "figures": {
+                "enrichment_infographic": {
+                    "top_traits_drawn": 10,
+                    "conditions_qualifying": 99,
+                    "conditions_drawn": 10,
+                    "conditions_single_study_drawn": 2,
+                    "body_sites_qualifying": 20,
+                    "body_sites_drawn": 10,
+                },
+                "trait_enrichment_x_histogram": {"bins": 30, "bin_width": 27},
+                "profile_enrichment_y_histogram": {"bins": 30, "bin_width": 9},
+            },
+        },
+        "top_traits": [],
+        "outputs": {},
+    }
+
+
+def _drawn_ora_summary(root: Path) -> dict[str, Any]:
+    """The ORA summary figures and their inputs in an input root, with a record that matches
+    them (#2599)."""
+    record = _ora_summary_record(4670, 344)
+    for name, rel in deck.GUILD_SANKEY_INPUT_FILES.items():
+        table = root / rel
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_text(f"{name}\n", encoding="utf-8")
+        record["inputs"][name] = {"path": rel, "sha256": deck.sha256_file(table)}
+    for rel in deck.ORA_SUMMARY.values():
+        for shown in (rel, rel.removesuffix(".png") + ".svg"):
+            path = root / shown
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(shown.encode())
+            record["outputs"][shown.removeprefix(deck.ORA_SUMMARY_DIR)] = deck.sha256_file(path)
+    (root / deck.ORA_SUMMARY_PROVENANCE).write_text(json.dumps(record), encoding="utf-8")
+    return record
+
+
+def test_ora_summary_slides_are_checked_against_their_provenance(tmp_path: Path) -> None:
+    """The redrawn Figures 2B, 4A and 4B must be the files committed code drew from the input
+    root's tables, counting the rerun's tests and calls (#2599)."""
+    with pytest.raises(FileNotFoundError, match="just ora-summary-figures"):
+        deck.ora_summary_record(tmp_path)
+    record = _drawn_ora_summary(tmp_path)
+    assert deck.ora_summary_record(tmp_path) == record
+    assert "c" * 40 in deck.cited_refs(tmp_path)
+    shown = list(deck.ORA_SUMMARY.values())
+    metrics = {
+        "ora_enrichment": deck.OraCalls(
+            calls=62205, tests=4670 * 344, p_threshold=0.001, fold=1.5, input_profiles=4670
+        ),
+        "trait_count": 344,
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, metrics) == []
+    rerun = {
+        **metrics,
+        "ora_enrichment": deck.OraCalls(
+            calls=1, tests=4670 * 344, p_threshold=0.001, fold=1.5, input_profiles=4670
+        ),
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, rerun) == [
+        "its significant_calls count (62205) is not the rerun's (1)"
+    ]
+    # A missing reference is a problem, not the record compared with itself (#2630)
+    unknown = {
+        **metrics,
+        "ora_enrichment": deck.OraCalls(
+            calls=62205, tests=4670 * 344, p_threshold=0.001, fold=1.5, input_profiles=None
+        ),
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, unknown) == [
+        "the rerun records no lists to compare with"
+    ]
+    assert deck.ora_summary_problems(tmp_path, record, shown, {"trait_count": 344}) == [
+        "no ORA results header to compare its counts with"
+    ]
+    # The thresholds the slides print are the rerun's (#2630)
+    looser = {
+        **metrics,
+        "ora_enrichment": deck.OraCalls(
+            calls=62205, tests=4670 * 344, p_threshold=0.05, fold=1.5, input_profiles=4670
+        ),
+    }
+    assert deck.ora_summary_problems(tmp_path, record, shown, looser) == [
+        "its q threshold (0.001) is not the rerun's (0.05)"
+    ]
+    dirty = {**record, "code_commit": "c" * 40 + "+dirty"}
+    assert "uncommitted" in deck.ora_summary_problems(tmp_path, dirty, shown, metrics)[0]
+    (tmp_path / deck.GUILD_SANKEY_INPUT).write_text("changed\n", encoding="utf-8")
+    (tmp_path / (deck.ORA_SUMMARY_INFOGRAPHIC.removesuffix(".png") + ".svg")).write_text("x")
+    assert deck.ora_summary_problems(tmp_path, record, shown, metrics) == [
+        f"{deck.GUILD_SANKEY_INPUT}: not the table the ORA summary figures were drawn from",
+        f"{deck.ORA_SUMMARY_DIR}enrichment_infographic.svg: not the file that was drawn",
+    ]
+    (tmp_path / deck.ORA_SUMMARY_PROVENANCE).write_text(json.dumps({"code_commit": "c"}))
+    with pytest.raises(ValueError, match="lacks"):
+        deck.ora_summary_record(tmp_path)
+
+
+def test_appendix_shows_the_redrawn_histograms_not_pr315s(tmp_path: Path) -> None:
+    """Slides 76 and 80 show the histograms `just ora-summary-figures` draws, credited and
+    linked at their drawing commit, and PR #315's September copies are no slide (#2599)."""
+    record = _drawn_ora_summary(tmp_path)
+    for september in deck.SEPTEMBER_ORA_SUMMARY:
+        (tmp_path / september).write_bytes(b"september " + september.encode())
+    slides = deck.get_remaining_appendix_slides(
+        {deck.ORA_SUMMARY_INFOGRAPHIC}, tmp_path, {"ora_summary_record": record}
+    )
+    by_figure = {s["figure_file_path"]: s for s in slides}
+    assert set(by_figure) == {
+        deck.ORA_SUMMARY["trait_enrichment_x_histogram"],
+        deck.ORA_SUMMARY["profile_enrichment_y_histogram"],
+    }
+    frequency = by_figure[deck.ORA_SUMMARY["trait_enrichment_x_histogram"]]
+    assert frequency["code_path"] == "src/mtp/ora_summary_figures.py"
+    assert frequency["code_ref"] == "c" * 40
+    assert frequency["quoted_tables"] == [deck.ORA_SUMMARY_PROVENANCE]
+    assert frequency["title"] == "334 of 344 traits are ORA-enriched in at least one profile"
+    assert frequency["caveat"].endswith("Design: Ilyas, PR #315.")
+    depth = by_figure[deck.ORA_SUMMARY["profile_enrichment_y_histogram"]]
+    assert depth["title"] == "1,900 of 4,670 profiles carry at least one ORA-enriched trait"
+    assert "(4,670 human profiles \N{MULTIPLICATION SIGN} 344 traits;" in depth["takeaway"]
+    with pytest.raises(ValueError, match="not a figure"):
+        deck.get_remaining_appendix_slides(set(), tmp_path, {})

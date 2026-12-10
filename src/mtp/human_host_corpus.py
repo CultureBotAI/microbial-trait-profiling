@@ -78,7 +78,7 @@ def join_human_host_profiles(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Join profile metadata to occurrences in the corpus; return the rest with their reason.
 
-    `occurrences` has one row per taxon and profile, with `study_id`, `experiment_id`
+    `occurrences` holds taxon rows at signature or profile level, with `study_id`, `experiment_id`
     and `profile_id`; `profiles` is the corpus metadata indexed by profile ID;
     `experiment_hosts` gives `host_species` and `sequencing_type` per study and
     experiment, read from the file the corpus filter read (#713). Columns that both
