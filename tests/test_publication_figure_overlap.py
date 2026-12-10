@@ -587,8 +587,8 @@ def test_verified_label_is_not_rewritten_by_wording_guard(fixture: Fixture) -> N
     fixture.provenance["consumed_products"]["feature_metadata"]["sha256"] = identity(
         fixture.metadata
     )["sha256"]
-    fixture.frame.loc[fixture.frame.trait_a_id == frame.loc[0, "column_id"], "trait_a_label"] = (
-        frame.loc[0, "object_name"]
+    fixture.frame.loc[fixture.frame.trait_a_id == frame["column_id"].loc[0], "trait_a_label"] = (
+        frame["object_name"].loc[0]
     )
     fixture.seal()
     page = next(overlap.overlap_pages(fixture.load()))

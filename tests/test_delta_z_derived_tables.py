@@ -523,6 +523,7 @@ def test_row_three_counts_every_trait_cell_against_exact_raw_stool_metadata(inpu
     expected_counts = exact.groupby("condition").size().to_dict()
     assert expected_counts == {"Disease A": 1, "Disease B": 3, "Disease C": 1}
     for row in result.stool_disease_shifts.itertuples(index=False):
+        assert isinstance(row.condition, str)
         assert row.n_comparisons == expected_counts[row.condition]
         rows = exact.loc[exact["condition"].eq(row.condition)]
         assert row.n_studies == rows["study_id"].nunique()

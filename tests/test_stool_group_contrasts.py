@@ -114,9 +114,9 @@ def test_undefined_delta_is_retained_without_changing_support_or_significance() 
     source = cells()
     source.loc["cell-4", DELTA_FRACTION_COLUMN] = np.nan
     selected, _ = select_stool_group_contrasts(source)
-    assert pd.isna(selected.loc["cell-4", DELTA_PERCENTAGE_POINTS_COLUMN])
+    assert selected[DELTA_PERCENTAGE_POINTS_COLUMN].isna().loc["cell-4"]
     assert bool(selected.loc["cell-4", "passes_support"])
-    assert selected.loc["cell-4", "fisher_p_value"] == source.loc["cell-4", "fisher_p_value"]
+    assert selected["fisher_p_value"].loc["cell-4"] == source["fisher_p_value"].loc["cell-4"]
 
 
 def test_no_eligible_groups_and_empty_cells_have_stable_empty_outputs() -> None:
