@@ -12,6 +12,7 @@ import multiprocessing
 import os
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
@@ -187,16 +188,21 @@ def check_nominal(inputs, profiles, traits, archive, out):
     return records
 
 
-def worker_init(inputs, out):
-    global worker_inputs, worker_out
+def worker_init(inputs, out, protocol=PROTOCOL, seed=SEED):
+    global worker_inputs, worker_out, worker_protocol, worker_seed
     worker_inputs, worker_out = inputs, out
+    worker_protocol, worker_seed = protocol, seed
 
 
 def run_rep(index):
     out = worker_out / f"rep-{index:04d}.npz"
     if out.exists():
         with np.load(out) as f:
-            if (str(f["protocol"]), int(f["seed"]), int(f["replicate"])) != (PROTOCOL, SEED, index):
+            if (str(f["protocol"]), int(f["seed"]), int(f["replicate"])) != (
+                worker_protocol,
+                worker_seed,
+                index,
+            ):
                 raise ValueError(f"Incompatible checkpoint {out}")
             if not np.array_equal(f["hits"].sum(axis=1), f["calls"]):
                 raise ValueError(f"Corrupt checkpoint {out}")
@@ -205,14 +211,68 @@ def run_rep(index):
                     raise ValueError(f"Corrupt full-family checkpoint {out}")
         return index
     ntaxa = worker_inputs[1].shape[0]
-    rng = np.random.default_rng(np.random.SeedSequence([SEED, index]))
+    rng = np.random.default_rng(np.random.SeedSequence([worker_seed, index]))
     weights = np.bincount(rng.integers(ntaxa, size=ntaxa), minlength=ntaxa)
     data, q, called = analyze(worker_inputs, weights, return_full=True)
     data.update(
-        protocol=PROTOCOL, seed=SEED, replicate=index, distinct_taxa=np.count_nonzero(weights)
+        protocol=worker_protocol,
+        seed=worker_seed,
+        replicate=index,
+        distinct_taxa=np.count_nonzero(weights),
     )
     write_checkpoint(out, data, q, called)
     return index
+
+
+def run_replicates(inputs, out, start, stop, workers, protocol, seed):
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=multiprocessing.get_context("spawn"),
+        initializer=worker_init,
+        initargs=(inputs, out, protocol, seed),
+    ) as pool:
+        for index in pool.map(run_rep, range(start, stop)):
+            print(f"Verified checkpoint {index}", flush=True)
+
+
+def verify_output_cohort(out, protocol, seed, *, initialize=False):
+    """Claim a new directory atomically, or verify the identity of an existing run."""
+    expected = {"protocol": protocol, "seed": seed}
+    binding = out / "bootstrap-cohort.json"
+    nominal = out / "nominal.npz"
+    payload = out / "full" / nominal.name
+    mismatch = "Output directory is bound to another cohort or protocol"
+    if not initialize and not nominal.is_file():
+        raise FileNotFoundError(f"Run the nominal check first: {nominal}")
+    # A legacy initialization could stop after writing the full nominal payload.
+    # Validate both available checkpoints before adopting that directory.
+    for path in (nominal, payload):
+        if path.exists():
+            with np.load(path, allow_pickle=False) as record:
+                if str(record["protocol"]) != protocol or int(record["seed"]) != seed:
+                    raise ValueError(mismatch)
+    if not binding.exists():
+        if (
+            not nominal.exists()
+            and not payload.exists()
+            and (
+                (out / "summary").exists()
+                or (out / "full-summary").exists()
+                or next(out.glob("rep-*.npz"), None) is not None
+                or next(out.glob("full/rep-*.npz"), None) is not None
+            )
+        ):
+            raise ValueError(
+                "Prior bootstrap outputs have no nominal identity; use a fresh directory"
+            )
+        # link() publishes the complete identity and never replaces another claimant.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=out) as candidate:
+            json.dump(expected, candidate)
+            candidate.flush()
+            with suppress(FileExistsError):
+                os.link(candidate.name, binding)
+    if json.loads(binding.read_text(encoding="utf-8")) != expected:
+        raise ValueError(mismatch)
 
 
 def main():
@@ -228,6 +288,7 @@ def main():
     if not 0 <= args.start < args.stop or args.workers < 1:
         p.error("Require 0 <= start < stop, and at least one worker")
     args.out.mkdir(parents=True, exist_ok=True)
+    verify_output_cohort(args.out, PROTOCOL, SEED, initialize=args.phase == "check")
     incidence, annotation, profiles, traits = load_inputs(args.steps)
     focal = np.isin(traits, list(FOCAL))
     if focal.sum() != 6 or traits != sorted(traits):
@@ -236,22 +297,12 @@ def main():
     if args.phase == "check":
         print(check_nominal(inputs, profiles, traits, args.archive, args.out), flush=True)
         return
-    with np.load(args.out / "nominal.npz") as f:
-        if str(f["protocol"]) != PROTOCOL or int(f["seed"]) != SEED:
-            raise ValueError("Run check for this protocol first")
     if args.phase == "summarize":
         from bootstrap263_summary import summarize
 
         summarize(args.out, profiles, traits, focal, args.stop)
         return
-    with ProcessPoolExecutor(
-        max_workers=args.workers,
-        mp_context=multiprocessing.get_context("spawn"),
-        initializer=worker_init,
-        initargs=(inputs, args.out),
-    ) as pool:
-        for index in pool.map(run_rep, range(args.start, args.stop)):
-            print(f"Verified checkpoint {index}", flush=True)
+    run_replicates(inputs, args.out, args.start, args.stop, args.workers, PROTOCOL, SEED)
 
 
 if __name__ == "__main__":

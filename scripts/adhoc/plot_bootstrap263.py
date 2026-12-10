@@ -28,6 +28,7 @@ def retention_counts(root: Path):
     with np.load(full / "profile_trait_q.npz", allow_pickle=False) as data:
         methods = data["method"].tolist()
         reps = int(data["replicates"].item())
+        study_count = len(np.unique(data["profile"][:, 0]))
         traits = data["trait"].tolist()
         nominal = data["nominal_call"]
         called = data["called_replicates"]
@@ -56,7 +57,7 @@ def retention_counts(root: Path):
                 ranked[row["method"]].append(int(row["ranked_replicates"]))
     if seen != {(method, trait) for method in methods for trait in traits}:
         raise ValueError("Methods or trait vocabulary differ between the two summaries")
-    return reps, calls, ranked
+    return reps, calls, ranked, study_count
 
 
 def survival(counts, reps: int):
@@ -74,8 +75,8 @@ def survival(counts, reps: int):
     return 100 * bins[::-1].cumsum()[::-1] / counts.size
 
 
-def plot(root: Path, destination: Path) -> None:
-    reps, cells, ranked = retention_counts(root)
+def plot(root: Path, destination: Path, show_studies: bool = False) -> None:
+    reps, cells, ranked, study_count = retention_counts(root)
     cutoffs = 100 * np.arange(reps + 1) / reps
     style = {"pdf.fonttype": 42, "font.family": "DejaVu Sans", "font.size": 8.5}
     with matplotlib.rc_context(style):
@@ -124,7 +125,10 @@ def plot(root: Path, destination: Path) -> None:
             ha="center",
             fontsize=9,
         )
-        fig.text(0.10, 0.938, f"{reps:,} taxon resample{'s' if reps != 1 else ''}", fontsize=9)
+        sample_label = f"{reps:,} taxon resample{'s' if reps != 1 else ''}"
+        if show_studies:
+            sample_label = f"{study_count:,} studies · {sample_label}"
+        fig.text(0.10, 0.938, sample_label, fontsize=9)
         handles, labels = axes[0].get_legend_handles_labels()
         fig.legend(
             handles,
@@ -155,5 +159,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output_root", type=Path)
     parser.add_argument("figure_dir", type=Path)
+    parser.add_argument("--show-studies", action="store_true", help="Label the cohort size")
     args = parser.parse_args()
-    plot(args.output_root, args.figure_dir)
+    plot(args.output_root, args.figure_dir, args.show_studies)

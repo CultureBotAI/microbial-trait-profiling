@@ -296,7 +296,13 @@ def _publish_summary(out, stage):
 
 
 def summarize(
-    out: Path, profiles: list[tuple[str, str, str]], traits: list[str], focal: np.ndarray, reps: int
+    out: Path,
+    profiles: list[tuple[str, str, str]],
+    traits: list[str],
+    focal: np.ndarray,
+    reps: int,
+    *,
+    write_supplement=None,
 ) -> None:
     if reps < 1 or not profiles or not traits or len(set(profiles)) != len(profiles):
         raise ValueError("Positive replicate count and unique profile keys are required")
@@ -353,6 +359,8 @@ def summarize(
         report["full_family_q"] = summarize_full(
             out, staging, profiles, traits, focal, nominal, records
         )
+        if write_supplement is not None:
+            report["cohort_results"] = write_supplement(staging, traits, nominal, records)
         (staging / "summary.json").write_text(
             json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )

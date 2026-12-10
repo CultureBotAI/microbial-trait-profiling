@@ -1,5 +1,7 @@
 # Stability of historical enrichment results under taxon resampling
 
+For the primary manuscript results, see the [548-study taxon bootstrap](manuscript_taxon_bootstrap.md).
+
 This analysis addresses experiment 3 in [issue 263](https://github.com/CultureBotAI/microbial-trait-profiling/issues/263). It uses the 959-study cohort that produced the original 267-trait ranking. The 548-study primary manuscript cohort and the 932-study rerun have different membership.
 
 ## Results

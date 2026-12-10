@@ -1,0 +1,18 @@
+{
+  "assertion": {
+    "verified_q_values": 255855,
+    "max_absolute_q_difference": 2.220446049250313e-16,
+    "calls": 27708,
+    "profiles_with_calls": 1690,
+    "traits_with_calls": 278,
+    "ranked_traits": 263
+  },
+  "taxon": {
+    "verified_q_values": 639540,
+    "max_absolute_q_difference": 0.0,
+    "calls": 37324,
+    "profiles_with_calls": 945,
+    "traits_with_calls": 327,
+    "ranked_traits": 318
+  }
+}
