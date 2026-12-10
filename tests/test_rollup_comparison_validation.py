@@ -616,6 +616,6 @@ def test_rank_validation_preserves_adjacent_float_decimal_strings(tmp_path: Path
             )
         parent.evidence[effect] = values.map(repr)
     assert (
-        parent.evidence.at[1, "study_mean_delta_z"] != parent.evidence.at[2, "study_mean_delta_z"]
+        parent.evidence["study_mean_delta_z"].loc[1] != parent.evidence["study_mean_delta_z"].loc[2]
     )
     validate_evidence(parent)

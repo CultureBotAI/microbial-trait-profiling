@@ -50,14 +50,14 @@ def test_native_observed_t_is_reused_with_full_family_and_study_weights(
             profiles, pd.DataFrame(), {"traits": traits, "correction": correction}
         ).results_df.set_index("trait")
         for trait in traits[:2]:
-            assert table.loc[trait, "study_t_p"] == native.loc[trait, "p_value"]
-            assert table.loc[trait, "study_t_statistic"] == native.loc[trait, "t_statistic"]
-            assert table.loc[trait, f"study_t_q_{correction}"] == native.loc[trait, "q_value"]
+            assert table["study_t_p"].loc[trait] == native["p_value"].loc[trait]
+            assert table["study_t_statistic"].loc[trait] == native["t_statistic"].loc[trait]
+            assert table[f"study_t_q_{correction}"].loc[trait] == native["q_value"].loc[trait]
             assert (
-                table.loc[trait, "study_mean_delta_z_ci95_low"] == native.loc[trait, "ci95_lower"]
+                table["study_mean_delta_z_ci95_low"].loc[trait] == native["ci95_lower"].loc[trait]
             )
             assert (
-                table.loc[trait, "study_mean_delta_z_ci95_high"] == native.loc[trait, "ci95_upper"]
+                table["study_mean_delta_z_ci95_high"].loc[trait] == native["ci95_upper"].loc[trait]
             )
     assert set(table["composition_family_size"]) == {3}
     assert set(table["composition_studies"]) == {4}
@@ -113,8 +113,8 @@ def test_secondary_wilcoxon_counts_studies_and_uses_full_catalog(profiles: pd.Da
     expected_by = stats.false_discovery_control([*raw, 1.0], method="by")
     assert table.loc["trait_A", "study_wilcoxon_q_by"] == expected_by[0]
     assert table.loc["trait_zero", "study_wilcoxon_reason"] == "all_tied"
-    assert pd.isna(table.loc["trait_zero", "study_wilcoxon_q_by"])
-    assert pd.isna(table.loc["trait_zero", "study_t_p"])
+    assert table["study_wilcoxon_q_by"].isna().loc["trait_zero"]
+    assert table["study_t_p"].isna().loc["trait_zero"]
     assert table.loc["trait_zero", "study_t_reason"] == "all_tied"
     assert table.loc["trait_zero", "study_mean_delta_z"] == 0
 
@@ -127,7 +127,7 @@ def test_rank_ties_and_reordering_are_explicit(profiles: pd.DataFrame) -> None:
     for prefix in ("experiment_mean_delta_z", "study_mean_delta_z"):
         for order in ("ascending", "descending", "absolute_descending"):
             column = f"{prefix}_rank_{order}"
-            assert expected.loc["trait_A", column] == expected.loc["trait_twin", column]
+            assert expected[column].loc["trait_A"] == expected[column].loc["trait_twin"]
             assert expected.loc["trait_zero", f"{prefix}_rank_absolute_descending"] == 4
             pd.testing.assert_series_equal(
                 expected[column].sort_index(), observed[column].sort_index()
@@ -329,7 +329,7 @@ def test_small_one_sign_study_samples_use_exact_wilcoxon(studies: int, expected_
         assert row[f"study_wilcoxon_q_{correction}"] == expected[0]
         assert table.loc["trait_B", f"study_wilcoxon_q_{correction}"] == expected[1]
     assert table.loc["trait_zero", "study_wilcoxon_status"] == "untestable"
-    assert pd.isna(table.loc["trait_zero", "study_wilcoxon_q_by"])
+    assert table["study_wilcoxon_q_by"].isna().loc["trait_zero"]
 
 
 def test_signed_rank_declares_policy_and_keeps_all_traits_in_both_families(
