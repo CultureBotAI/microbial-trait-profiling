@@ -18,14 +18,16 @@ import csv
 import importlib.util
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import pandas as pd
 from scipy.cluster.hierarchy import fcluster, leaves_list, linkage
 from scipy.spatial.distance import pdist
 from scipy.stats import binomtest, spearmanr
 
+from mtp.condition_harmonization import condition_strata
 from mtp.corpus_identity import corpus_identity, summary_lines, write_identity
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.trait_guilds import (
@@ -373,6 +375,22 @@ def build_matrix(
     )
 
 
+def _profile_strata(profiles: Sequence[Profile]) -> list[Profile]:
+    """The profiles that belong to a condition row, under harmonized names (#2605).
+
+    The pooled tests beside the matrix read every profile.
+    """
+    labels = pd.DataFrame(
+        [(i, p.experiment_id, p.condition) for i, p in enumerate(profiles)],
+        columns=["position", "experiment_id", "condition"],
+    )
+    strata = condition_strata(labels, unit="paired")
+    return [
+        replace(profiles[int(i)], condition=str(name))
+        for i, name in zip(strata["position"], strata["condition"], strict=True)
+    ]
+
+
 def build_figure_matrix(
     profiles: Sequence[Profile],
     *,
@@ -401,7 +419,7 @@ def build_figure_matrix(
     population (#811).
     """
     return build_matrix(
-        drop_zero_total_pairs(profiles).profiles,
+        _profile_strata(drop_zero_total_pairs(profiles).profiles),
         max_conditions=max_conditions,
         max_body_sites=max_body_sites,
         min_studies=min_studies,
@@ -542,10 +560,27 @@ def study_direction_means(
     }
 
 
-def _sign(value: float) -> int:
+def contrast_sign(value: float) -> int:
+    """Return the sign of a paired contrast, 0 within ``SIGN_TOLERANCE`` of zero."""
     if abs(value) < SIGN_TOLERANCE:
         return 0
     return 1 if value > 0 else -1
+
+
+_sign = contrast_sign
+
+
+def exact_mcnemar_p(first_up: int, second_up: int) -> float | None:
+    """Exact two-sided McNemar p-value on the two discordant pair counts.
+
+    The test is a binomial test of ``first_up`` out of all discordant pairs
+    against one half. ``None`` when no pair is discordant: there is then no test,
+    and 1.0 would read as "tested, no difference".
+    """
+    discordant = first_up + second_up
+    if not discordant:
+        return None
+    return float(binomtest(first_up, discordant, p=0.5).pvalue)
 
 
 def compute_correlation(profiles: list[Profile]) -> CorrelationResult:
@@ -571,7 +606,7 @@ def compute_correlation(profiles: list[Profile]) -> CorrelationResult:
             dec = per_key.get(f"{guild}_dec")
             if inc is None or dec is None:
                 continue
-            sign = _sign(inc - dec)
+            sign = contrast_sign(inc - dec)
             if sign == 0:
                 continue
             signs[study][guild] = sign
@@ -591,11 +626,7 @@ def compute_correlation(profiles: list[Profile]) -> CorrelationResult:
     # like one (#289). This is the fault the Table 1 arm already fixed; the guild
     # arm carried it until now. Neither branch fires on the pinned corpus.
     n_discordant = aerobe_up_anaerobe_down + anaerobe_up_aerobe_down
-    mcnemar_p = (
-        float(binomtest(aerobe_up_anaerobe_down, n_discordant, p=0.5).pvalue)
-        if n_discordant
-        else None
-    )
+    mcnemar_p = exact_mcnemar_p(aerobe_up_anaerobe_down, anaerobe_up_aerobe_down)
     odds_ratio = (
         aerobe_up_anaerobe_down / anaerobe_up_aerobe_down if anaerobe_up_aerobe_down else None
     )
@@ -889,9 +920,20 @@ def _guild_of_column(column: str) -> str:
     return column.split("|", 1)[1].rsplit("_", 1)[0]
 
 
+def _column_tick(column: str, labels: Mapping[str, str]) -> str:
+    """A `site|guild_direction` column as `site|label direction`, with the group's
+    display label where one is given (#2618)."""
+    guild = _guild_of_column(column)
+    return f"{_site_of_column(column)}|{labels.get(guild, guild)} {column.rsplit('_', 1)[1]}"
+
+
 def _site_of_column(column: str) -> str:
     """Return the body site encoded in a `site|guild_direction` column label."""
     return column.split("|", 1)[0]
+
+
+# Characters a horizontal colour-bar title holds before it runs into the next bar's (#2618)
+COLORBAR_TITLE_WIDTH = 24
 
 
 def _wrapped(label: str, width: int = 16) -> str:
@@ -995,7 +1037,7 @@ def _coverage_note(matrix: GuildMatrix) -> list[str]:
         return f"{verb} ({pool.pooled_share:.0f}% of profiles)"
 
     lines = [
-        f"Rows and columns are a cut of the corpus: {condition_part} and {site_part}.",
+        f"Rows and columns are a cut of the map data: {condition_part} and {site_part}.",
         f"The remaining {condition.pooled_labels} conditions are {fate(condition)} and the "
         f"remaining {site.pooled_labels} body sites are {fate(site)}.",
     ]
@@ -1218,7 +1260,21 @@ def write_figure(
     title_layout.update({"yref": "container", "yanchor": "top", "y": 1 - 20 / height})
     figure.update_layout(
         title=title_layout,
-        xaxis={"title": f"body site | {group_noun} _ direction", "tickangle": -60},
+        xaxis={
+            "title": f"body site | {group_noun} _ direction",
+            "tickangle": -60,
+            # Named columns read "site|label direction" with the display labels the colour
+            # bars use, not the trait keys (#2618); the categories stay the matrix columns
+            **(
+                {
+                    "tickmode": "array",
+                    "tickvals": list(matrix.columns),
+                    "ticktext": [_column_tick(column, labels) for column in matrix.columns],
+                }
+                if labels
+                else {}
+            ),
+        },
         yaxis={"title": "condition", "autorange": "reversed"},
         shapes=shapes,
         annotations=annotations,
@@ -1479,7 +1535,12 @@ def write_body_site_panels(
                     colorbar={
                         # The unit is in the subtitle: three bars across a narrow
                         # figure leave no room to repeat it under each one.
-                        "title": {"text": labels.get(guild, guild), "side": "bottom"},
+                        # A long display name is broken in two so it does not run into the
+                        # next bar's title (#2618)
+                        "title": {
+                            "text": _wrapped(labels.get(guild, guild), COLORBAR_TITLE_WIDTH),
+                            "side": "bottom",
+                        },
                         "orientation": "h",
                         "x": 0.07 + column * (0.88 / legend_columns),
                         "xanchor": "left",

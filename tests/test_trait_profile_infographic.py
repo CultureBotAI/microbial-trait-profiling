@@ -1414,6 +1414,7 @@ def test_main_draws_display_labels_and_writes_recorded_labels(
     pd.DataFrame(
         {
             "study_id": studies,
+            "experiment_id": ["e1"] * 14,
             "condition": ["Condition A"] * 14,
             "body_site_group": ["Feces"] * 14,
             "increased_profile_ids": [f"{study}|e1|inc" for study in studies],

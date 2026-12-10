@@ -73,9 +73,11 @@ PLATES_DIR = Path("data/derived/tufte_plates")
 CELLULOSE_DIR = Path("data/analysis/cellulose_decr")
 TRAIT_COLUMNS = Path("data/derived/taxa_trait_matrix_columns.tsv")
 TRAIT_MATRIX = Path("data/derived/taxa_trait_matrix.tsv")
-# The rerun the plates' tables come from. The deck stamps and links the plate slides at the
-# same revision and refuses inputs that differ from it (#637); the two move together (#579).
-RERUN_COMMIT = "4c488fa7d0ff295dd930a1b0fd640740e85398c2"
+# The rerun revision on main the plates' tables come from: its short form is every plate's
+# source stamp, and plates_provenance.json records it. It must equal COMMIT in
+# scripts/build_slide_deck.py, which stamps and links the plate slides at the same revision
+# and refuses inputs that differ from it (#637); the two move together (#579, #2595).
+RERUN_COMMIT = "2e28c12ef0bd3fc3e368dc86be41e6bdb008bf2f"
 RERUN_SOURCE = f"Source: Rerun on main ({RERUN_COMMIT[:7]})"
 
 # Tufte palette: muted, high-contrast, colorblind-safe ink on warm paper/clean white
@@ -3469,7 +3471,7 @@ def plate5_strata(
 
 
 def crc_oxygen_split(rows: Sequence[dict[str, str]]) -> str:
-    """'Feces +0.68 (aerobe↑) vs Lower GI tract -0.79 (anaerobe↑)', or '' without both rows."""
+    """'Feces +0.66 (aerobe↑) vs Lower GI tract -0.94 (anaerobe↑)', or '' without both rows."""
     scores = {
         r["body_site_display"]: float(r["aerobe_up_anaerobe_down_score"])
         for r in rows
@@ -3641,7 +3643,6 @@ def build_plate5(repo: Path, out_dir: Path) -> Path:
                 "Colorectal cancer": "CRC",
                 "Irritable bowel syndrome": "IBS",
                 "HIV infection": "HIV",
-                "Human immunodeficiency virus": "HIV",
                 "Chronic constipation": "Constip.",
                 "Gestational diabetes": "GDM",
                 "Type II diabetes mellitus": "T2DM",

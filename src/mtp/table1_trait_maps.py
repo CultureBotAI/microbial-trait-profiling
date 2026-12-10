@@ -1008,6 +1008,11 @@ def main() -> int:
     result = compute_direction_shifts(profiles, TRAIT_ORDER)
 
     written = write_matrix_outputs(matrix, args.output_dir, OUTPUT_PREFIX)
+    # The figures name each trait by its display label from the recorded members, as the
+    # shift figure does; the written tables keep the trait keys and raw labels (#1250,
+    # #2300, #2618)
+    member_ids = read_recorded_member_ids(args.column_labels)
+    display_labels = {trait: heatmap_axis_label(trait, member_ids) for trait in TRAIT_ORDER}
     written.extend(
         write_shift_table(
             result,
@@ -1028,7 +1033,7 @@ def main() -> int:
             group_noun="trait",
             value_phrase="trait fraction",
             shared_range=False,
-            colorbar_labels={t: t.replace("_", " ") for t in TRAIT_ORDER},
+            colorbar_labels=display_labels,
             range_quantile=0.98,
             separate_body_sites=True,
             mark_no_signal=args.mark_no_signal,
@@ -1141,7 +1146,7 @@ def main() -> int:
                 title=f"{ANALYSIS_LABEL}: {panel.subtitle}",
                 group_noun="trait",
                 value_phrase="trait fraction",
-                colorbar_labels={t: t.replace("_", " ") for t in TRAIT_ORDER},
+                colorbar_labels=display_labels,
                 range_quantile=0.98,
                 mark_no_signal=args.mark_no_signal,
                 scale_reference=matrix,

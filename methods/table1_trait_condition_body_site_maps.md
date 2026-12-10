@@ -144,14 +144,16 @@ into an Other row**. Such a row mixes hundreds of unrelated conditions, so no ce
 in it reads as one condition, and at twelve columns per body site it is expensive
 to draw something that cannot be interpreted. Excluding them keeps every drawn row
 a single label at the cost of showing only part of the corpus, and the cost is
-reported on every run: the condition axis keeps the top 60 labels and drops 369
-labels carrying 40.4 per cent of profiles. Passing `--include-other-conditions`
+reported on every run: the condition axis keeps the top 60 labels and drops 367
+labels carrying 40.4 per cent of profiles. The HIV infection row uses experiments
+with direct HIV-versus-control signatures in both directions. [HIV contrast definitions](condition_harmonization.md).
+Passing `--include-other-conditions`
 restores the pooled row. Note that BugSigDB records study variables such as Diet,
 Age, and Extraction protocol in the same Condition field as diseases, so the
 condition axis is not purely a disease axis.
 
 The body-site axis is treated differently and **does keep its Other block**, which
-pools 139 labels carrying 21.1 per cent of profiles. A pooled body site still
+pools 138 labels carrying 21.2 per cent of profiles. A pooled body site still
 reads as a coherent quantity, everywhere the corpus sampled outside the eight
 commonest sites, in a way a pooled condition does not, and keeping it means the
 figure accounts for the whole corpus along that axis. `--drop-other-body-sites`
@@ -257,8 +259,8 @@ corpus where gingivitis carries at least three studies in one body site.
 **Flagged for the rerun (#908).** This account, like the other map counts in
 this note, was measured on the committed corpus before the final rerun. On the
 final rerun periodontitis is still drawn, in Subgingival dental plaque beside
-rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); its
-rank and profile counts there were not re-derived. The
+rheumatoid arthritis, and gingivitis is still not drawn (2026-11-30, #2580); of the
+427 conditions in the map data, periodontitis ranks 58th on 20 profiles and gingivitis 204th on 4 (#2605). The
 rerun must re-derive it from its own outputs rather than carry it over: it builds
 its matrix under #828's strain rollup default, and periodontitis sits close
 enough to the width cut that another matrix can move it back out, taking the
@@ -300,6 +302,35 @@ comparison to the reader. The paired contrast that would state it is already
 computed for the third figure, one value per study per trait, and could be drawn
 per condition on a diverging scale; that is a change of quantity, not of layout,
 and is not attempted here.
+
+## Slide versions of the maps
+
+At slide size the publication maps' row labels cannot be read, so the review deck shows
+versions drawn for the slide's shape by `just table1-map-slides`
+(`src/mtp/table1_map_slides.py`, #2637), which writes `table1_map_<name>.png` and `.svg`
+to `data/derived/table1_map_slides/`. The publication maps are unchanged.
+
+They are a redraw of the same cells. The module rebuilds the matrix with this recipe's own
+code and defaults and stops unless it reproduces the four tables `just table1-trait-maps`
+wrote, byte for byte; the row selection, the colours and the 98th-percentile colour ranges
+are the publication maps'. Only the layout differs:
+
+- `focus_feces` and `focus_feces_other` keep one row per condition in the clustered order,
+  wrapped into two side-by-side panels.
+- `condition_body_site_heatmap`, `focus_cervical` and `focus_oral` draw one row per drawn
+  condition and body site, grouped by site, so undrawn combinations take no room. The
+  combined map wraps into three panels; the two small cuts print each share in its cell.
+- Columns are numbered by trait, or named on the two small cuts, with `+` for increased and
+  `−` for decreased signatures. A key under the cells gives each trait's name and colour range.
+
+Every label is at least as large as the slide's caveat text (17 slide pixels); the recipe
+stops when one does not fit, as the combined map's do not in DejaVu Sans, so it needs Arial or
+Liberation Sans. The deck build refuses a slide whose text leaves the image too little room. The statements in the publication maps' headers are in the
+slide's caveat and in `table1_map_slides_provenance.json`, with the code commit, the inputs'
+SHA-256s and what each map draws. The deck build stops when the images are
+missing. It refuses, or marks as a review build with `--allow-unverified`, images that changed,
+were drawn from other tables or were drawn by older code, and does the same when the tables
+predate the code of `just table1-trait-maps` (#2619).
 
 ## Third figure: paired directional shift
 

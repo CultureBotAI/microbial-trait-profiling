@@ -51,7 +51,6 @@ def run_build_with_entries(
         "cellulose_revision": "test",
         "plate_revision": "test",
         "record_problems": [],
-        "extract_committed_figures": None,
         "cellulose_decr_slides": [],
         "get_remaining_appendix_slides": [],
         "check_coverage_table_sync": None,
@@ -157,6 +156,28 @@ def test_build_guards_and_quoted_table_review(
 ) -> None:
     module = load_deck(Path(__file__).resolve().parents[1] / "scripts/build_slide_deck.py")
     exercise_build(module, tmp_path, monkeypatch)
+
+
+def test_a_build_reports_a_stale_direction_shift_figure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Table 1 checks run in the build itself (#2619, #2644)."""
+    module = load_deck(Path(__file__).resolve().parents[1] / "scripts/build_slide_deck.py")
+    figure = module.TABLE1_SHIFT_FIGURE
+    (tmp_path / figure).parent.mkdir(parents=True)
+    entry = {
+        "figure_file_path": figure,
+        "owner": "test",
+        "title": "test",
+        "tag": "test",
+        "takeaway": "test",
+        "caveat": "test",
+        "code_path": "",
+        "quoted_tables": "[]",
+    }
+    # No corpus_identity.json beside it records the commit that drew it
+    rows, _guards, _output = run_build_with_entries(module, tmp_path, monkeypatch, [entry])
+    assert "just table1-trait-maps" in rows[0]["unverified"]
 
 
 def test_check_slides_normalizes_quoted_tables(tmp_path: Path) -> None:

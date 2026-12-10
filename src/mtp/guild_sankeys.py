@@ -47,6 +47,7 @@ from typing import Any
 
 import pandas as pd
 
+from mtp.condition_harmonization import condition_strata
 from mtp.guild_maps import require_plotly
 from mtp.paths import DERIVED_DATA_DIR
 from mtp.provenance_paths import PortablePaths, assert_portable_text
@@ -144,7 +145,7 @@ def read_term_names(column_metadata_path: Path) -> dict[str, str]:
 class OraInput:
     """Every tested profile with its condition and body site, and the significant calls."""
 
-    profiles: pd.DataFrame  # profile_id, study_id, inc_dec, condition, body_site
+    profiles: pd.DataFrame  # profile_id, study_id, experiment_id, inc_dec, condition, body_site
     hits: pd.DataFrame  # profile_id, trait: significant calls only
     tested_traits: frozenset[str]
     counts: dict[str, int]
@@ -222,7 +223,9 @@ def ora_from_frames(table: pd.DataFrame, experiments: pd.DataFrame) -> OraInput:
         **{f"profiles_{d}": int((joined["inc_dec"] == d).sum()) for d in DIRECTIONS},
     }
     return OraInput(
-        profiles=joined[["profile_id", "study_id", "inc_dec", *PAIR]].reset_index(drop=True),
+        profiles=joined[["profile_id", "study_id", "experiment_id", "inc_dec", *PAIR]].reset_index(
+            drop=True
+        ),
         hits=hits.reset_index(drop=True),
         tested_traits=frozenset(table["trait"].unique()),
         counts=counts,
@@ -278,7 +281,8 @@ def panel_table(
 
     A pair is drawn when its enriched profiles reach MIN_PROFILES from MIN_STUDIES studies.
     """
-    side = ora.profiles[ora.profiles["inc_dec"] == direction]
+    profiles = condition_strata(ora.profiles)
+    side = profiles[profiles["inc_dec"] == direction]
     enriched = side[side["profile_id"].isin(enriched_profiles(ora, group))]
     table = _support(side, "tested").merge(_support(enriched, "enriched"), on=PAIR, how="left")
     for column in ("enriched_profiles", "enriched_studies"):
@@ -299,11 +303,12 @@ def combined_table(
     Per group and pair: tested profiles (both directions), enriched increased and
     decreased profiles, and the profiles enriched in neither.
     """
-    tested = _support(ora.profiles, "tested")
+    profiles = condition_strata(ora.profiles)
+    tested = _support(profiles, "tested")
     rows: list[pd.DataFrame] = []
     shared: set[tuple[str, str]] = set()
     for group in groups:
-        enriched = ora.profiles[ora.profiles["profile_id"].isin(enriched_profiles(ora, group))]
+        enriched = profiles[profiles["profile_id"].isin(enriched_profiles(ora, group))]
         table = tested.copy()
         for direction in DIRECTIONS:
             side = _support(enriched[enriched["inc_dec"] == direction], f"enriched_{direction}")
