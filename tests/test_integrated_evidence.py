@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import sys
+import zlib
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import NamedTuple, TypedDict
@@ -12,6 +14,7 @@ from typing import NamedTuple, TypedDict
 import pytest
 
 from mtp import guild_maps
+from mtp.count_input import ProfileCoverage, annotation_coverage_status
 from mtp.guild_maps import (
     CELL_BELOW_MIN_STUDIES,
     CELL_NO_SIGNAL,
@@ -47,11 +50,13 @@ from mtp.integrated_evidence import (
     UNTESTED,
     ZERO_ANNOTATION,
     AssessmentStatus,
+    CoverageBinding,
     Record,
     apply_statuses,
     assessment_rows,
     build_guild_matrix,
     cell_support_records,
+    coverage_binding,
     family_inventory,
     feature_column_rows,
     fraction_sign_records,
@@ -67,7 +72,8 @@ from mtp.integrated_evidence import (
     write_table,
     write_view,
 )
-from mtp.paths import file_sha256
+from mtp.integrated_provenance import verify_integrated_provenance
+from mtp.paths import REPO_ROOT, file_sha256
 from mtp.table1_trait_maps import compute_direction_shifts
 from mtp.trait_composition import compute_log_ratio_shifts
 from mtp.trait_guilds import (
@@ -75,8 +81,10 @@ from mtp.trait_guilds import (
     TABLE1_TRAITS,
     Profile,
     drop_zero_total_pairs,
+    load_profiles,
     resolve_trait_columns,
 )
+from mtp.workflow.coverage import feature_filter_id, write_profile_coverage
 
 
 class _Thresholds(TypedDict):
@@ -2201,3 +2209,858 @@ def test_strict_cli_rejects_unbound_status_816(
     with pytest.raises(ValueError, match="unreadable or unbound statuses"):
         main(arguments)
     assert not (tmp_path / "output/integrated_evidence_provenance.json").exists()
+
+
+#: The retained, non-MediaDive vocabulary every profile total in `_corpus` is built from.
+RETAINED_FILTER_ID = feature_filter_id(list(MATRIX_COLUMNS.values()))
+
+
+def _coverage_record(key: tuple[str, str, str], kind: str, filter_id: str) -> ProfileCoverage:
+    """One sidecar row across lookup and annotation completeness states."""
+    matched, unmatched, annotated = {
+        "complete": (3, 0, 3),
+        "many_annotated": (5, 0, 5),
+        "partial_annotated": (3, 0, 2),
+        "unmatched": (2, 1, 2),
+        "unannotated": (3, 0, 0),
+        "no_lookup": (0, 2, 0),
+        "no_reported": (0, 0, 0),
+    }[kind]
+    return ProfileCoverage(
+        *key,
+        reported_distinct_taxa=matched + unmatched,
+        lookup_matched_taxa=matched,
+        lookup_unmatched_taxa=unmatched,
+        matched_taxa_with_annotations=annotated,
+        matched_taxa_without_annotations=matched - annotated,
+        coverage_status=annotation_coverage_status(
+            reported=matched + unmatched,
+            matched=matched,
+            unmatched=unmatched,
+            with_annotations=annotated,
+            without_annotations=matched - annotated,
+        ),
+        unmatched_taxon_ids=tuple(f"NCBITaxon:9{i}" for i in range(unmatched)),
+        matched_without_annotation_taxon_ids=tuple(
+            f"NCBITaxon:{i}" for i in range(matched - annotated)
+        ),
+        trait_filter_id=filter_id,
+    )
+
+
+def _corpus_coverage(
+    tmp_path: Path,
+    profile_path: Path,
+    *,
+    filter_id: str = RETAINED_FILTER_ID,
+    drop: tuple[str, str, str] | None = None,
+    overrides: dict[tuple[str, str, str], str] | None = None,
+) -> Path:
+    """A sidecar for every matrix row: the zero-total study unannotated, bsdb:1 short."""
+    with profile_path.open(encoding="utf-8") as handle:
+        keys = [
+            (row["study_id"], row["experiment_id"], row["inc_dec"])
+            for row in csv.DictReader(handle, delimiter="\t")
+        ]
+    zero_total_study = f"bsdb:{sum(block[0] for block in CORPUS_BLOCKS[:4]) + 1}"
+    coverage = {}
+    for key in keys:
+        if key == drop:
+            continue
+        if overrides and key in overrides:
+            kind = overrides[key]
+        else:
+            kind = (
+                "unannotated"
+                if key[0] == zero_total_study
+                else "unmatched"
+                if key == ("bsdb:1", "bsdb:1-1", "inc")
+                else "complete"
+            )
+        coverage[key] = _coverage_record(key, kind, filter_id)
+    path = tmp_path / "core_consumption.coverage.tsv"
+    write_profile_coverage(path, coverage)
+    return path
+
+
+def _corpus_binding(profile_path: Path, experiments_path: Path) -> CoverageBinding:
+    profiles, _ = load_profiles(profile_path, experiments_path, {**TABLE1_TRAITS, **OXYGEN_GUILDS})
+    return coverage_binding(profile_path, profiles, drop_zero_total_pairs(profiles).profiles)
+
+
+def _complete_strict_cli_inputs(
+    directory: Path,
+    profile_path: Path,
+    experiments_path: Path,
+) -> list[str]:
+    """Build valid native and assessment inputs for a real ``--require-complete-sources`` run."""
+    directory.mkdir(parents=True, exist_ok=True)
+    dump_path = directory / "full_dump.csv"
+    dump_path.write_text("# BugSigDB 2026-04-24_00:41_UTC, License: CC-BY\n", encoding="utf-8")
+    profile_sha = file_sha256(profile_path)
+    experiments_sha = file_sha256(experiments_path)
+    dump_sha = file_sha256(dump_path)
+    expected = {
+        "profile_sha256": profile_sha,
+        "experiments_sha256": experiments_sha,
+        "full_dump_sha256": dump_sha,
+    }
+
+    guilds = {**TABLE1_TRAITS, **OXYGEN_GUILDS}
+    paired_profiles, _ = load_profiles(profile_path, experiments_path, guilds)
+    exclusion = drop_zero_total_pairs(paired_profiles)
+    kept_profiles = exclusion.profiles
+    shifts = compute_direction_shifts(kept_profiles, exclude_zero_totals=True).shifts
+    columns = resolve_trait_columns(profile_path, guilds)
+    table1_raw = [columns[slug][0][1] for slug in TABLE1_TRAITS]
+    extra_col = "METPO:1000603"
+
+    n_pairs = len({(p.study_id, p.experiment_id) for p in paired_profiles})
+    n_studies = len({p.study_id for p in paired_profiles})
+    n_nonzero = n_pairs - exclusion.zero_total_experiments
+    arm1_path = directory / "arm1_pooled.tsv"
+    arm1_rows = [
+        {
+            "trait": col,
+            "stratum_kind": "pooled",
+            "stratum": "pooled",
+            "profile_sha256": profile_sha,
+            "experiments_sha256": experiments_sha,
+            "correction_family_size": str(len(table1_raw) + 1),
+            "correction_method": "BH",
+            "test_method": "two_sided_one_sample_t_test",
+            "pair_count": str(n_pairs),
+            "study_count": str(n_studies),
+            "profile_count": str(len(paired_profiles)),
+            "n_nonzero_experiments": str(n_nonzero),
+            "n_zero_total_experiments": str(exclusion.zero_total_experiments),
+            "n_zero_total_excluded": "0",
+            "zero_total_policy": "historical zero-total pairs retained",
+            "study_mean_increased_minus_decreased": "0.2",
+            "study_median_increased_minus_decreased": "0.15",
+            "study_ci95_lower": "0.1",
+            "study_ci95_upper": "0.3",
+            "study_p_value": "0.02",
+            "study_q_value": "0.02",
+            "p_value": "0.00001",
+            "q_value": "0.00001",
+            "mean_increased_minus_decreased": "-0.7",
+        }
+        for col in [*table1_raw, extra_col]
+    ]
+    with arm1_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(arm1_rows[0]), delimiter="\t")
+        writer.writeheader()
+        writer.writerows(arm1_rows)
+
+    n_ora = len(paired_profiles)
+    total_ora_tests = n_ora * len(table1_raw)
+    enrichment_path = directory / "enrichment.tsv"
+    depletion_path = directory / "depletion.tsv"
+    for target, tail, hit_flag, fold_val in (
+        (enrichment_path, "upper", True, "2"),
+        (depletion_path, "lower", False, "1"),
+    ):
+        meta = {
+            "Tail": tail,
+            "Testable-Set": "K>0 & N>0",
+            "FDR": "True",
+            "FDR-Scope": "global",
+            "P-Threshold": "0.001",
+            "Min-Fold" if tail == "upper" else "Max-Fold": "1.5" if tail == "upper" else "0.5",
+            "Total-Profiles-Input": str(n_ora),
+            "Testable-Profiles": str(n_ora),
+            "Background-Taxa-Universe-M": "100",
+            "Background-Mode": "TaxaMatrix (fixture.tsv)",
+            "Background-Universe-Definition": "fixture taxa",
+            "Total-Tests-Performed": str(total_ora_tests),
+        }
+        ora_rows = [
+            {
+                "study_id": p.study_id,
+                "experiment_id": p.experiment_id,
+                "inc_dec": p.inc_dec,
+                "trait": col,
+                "fdr_q": "0.0001" if hit_flag and p.inc_dec == "inc" else "0.5",
+                "fold": fold_val if hit_flag and p.inc_dec == "inc" else "1",
+                "is_significant": str(hit_flag and p.inc_dec == "inc"),
+                "correction_family": "global",
+                "eligibility_status": "testable",
+                "background_m": "100",
+                "background_k": "10",
+                "testable_profiles": str(n_ora),
+            }
+            for col in table1_raw
+            for p in paired_profiles
+        ]
+        with target.open("w", encoding="utf-8", newline="") as handle:
+            for m_key, m_val in meta.items():
+                handle.write(f"# {m_key}: {m_val}\n")
+            writer = csv.DictWriter(handle, fieldnames=list(ora_rows[0]), delimiter="\t")
+            writer.writeheader()
+            writer.writerows(ora_rows)
+
+    screen_path = directory / "screen.tsv"
+    screen_prov_path = directory / "screen_provenance.json"
+    family_size = len(shifts) + 1
+    screen_rows = [
+        {
+            "trait": columns[shift.trait][0][1],
+            "studies_scored": str(shift.studies_scored),
+            "studies_tied": str(shift.studies_tied),
+            "family_size_nominal": str(family_size),
+            "family_id": "trait-direction-screen-v1",
+            "test_status": TESTED if shift.p_value is not None else "all_tied",
+            "binomial_p": "" if shift.p_value is None else f"{shift.p_value:.12g}",
+            "share_up": "0" if shift.share_up is None else f"{shift.share_up:.12g}",
+            "bh_q_nominal": "0.2",
+            "by_q_nominal": "0.5",
+        }
+        for shift in shifts
+    ]
+    screen_rows.append(
+        {
+            "trait": extra_col,
+            "studies_scored": str(shifts[0].studies_scored),
+            "studies_tied": str(shifts[0].studies_tied),
+            "family_size_nominal": str(family_size),
+            "family_id": "trait-direction-screen-v1",
+            "test_status": TESTED,
+            "binomial_p": "0.25",
+            "share_up": "0.6",
+            "bh_q_nominal": "0.3",
+            "by_q_nominal": "0.6",
+        }
+    )
+    with screen_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(screen_rows[0]), delimiter="\t")
+        writer.writeheader()
+        writer.writerows(screen_rows)
+    screen_prov_path.write_text(
+        json.dumps(
+            {
+                "profile_sha256": profile_sha,
+                "experiments_sha256": experiments_sha,
+                "family_size_nominal": family_size,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    calibration_path = directory / "calibration.json"
+    calibration_path.write_text(
+        json.dumps(_bound_status_payload("calibration_status", expected)), encoding="utf-8"
+    )
+    review_path = directory / "review.tsv"
+    review_path.write_text("reviewed\n", encoding="utf-8")
+    orientation_payload = _bound_status_payload("orientation_status", expected)
+    orientation_payload["review"] = {
+        "path": str(review_path),
+        "sha256": file_sha256(review_path),
+        "reviewed_experiments": 60,
+        "agreed": 58,
+        "disagreed": 2,
+    }
+    orientation_path = directory / "orientation.json"
+    orientation_path.write_text(json.dumps(orientation_payload), encoding="utf-8")
+    sensitivity_path = directory / "sensitivity.json"
+    sensitivity_path.write_text(
+        json.dumps(
+            {
+                "profile_sha256": profile_sha,
+                "experiments_sha256": experiments_sha,
+                "family_status": {
+                    "S1:six_fractions": {
+                        "scenario": "S1_fraction_baseline",
+                        "family_size": 6,
+                        "correction": "Benjamini-Hochberg",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    influence_path = directory / "influence.json"
+    influence_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "taxon-influence-assessment-v1",
+                "input_sha256": {
+                    "study_trait_profiles_wide.tsv": profile_sha,
+                    "experiments.tsv": experiments_sha,
+                },
+                "procedure_verdicts": {
+                    "fraction_sign_test": {
+                        "verdict": "assessed_fixture",
+                        "basis": "fixture",
+                        "applies_to": "all_rows_of_procedure",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    return [
+        "--profile-input",
+        str(profile_path),
+        "--experiments-input",
+        str(experiments_path),
+        "--full-dump-input",
+        str(dump_path),
+        "--arm1-pooled-stats",
+        str(arm1_path),
+        "--arm2-enrichment-results",
+        str(enrichment_path),
+        "--arm2-depletion-results",
+        str(depletion_path),
+        "--full-screen",
+        str(screen_path),
+        "--full-screen-provenance",
+        str(screen_prov_path),
+        "--calibration-status",
+        str(calibration_path),
+        "--sensitivity-status",
+        str(sensitivity_path),
+        "--orientation-provenance",
+        str(orientation_path),
+        "--influence-status",
+        str(influence_path),
+    ]
+
+
+def test_coverage_sidecar_reaches_every_row_and_keeps_zero_exclusion_apart(
+    tmp_path: Path,
+) -> None:
+    """#184/#2747: each row names its own coverage denominator alongside paired source counts.
+
+    Source missingness (a reported taxon with no matrix row, a matched taxon with no
+    retained annotation) is described per method population rather than mislabeling
+    pre-exclusion paired source profiles as every row's analysed population.
+    """
+    profile_path, experiments_path = _corpus(tmp_path)
+    sidecar = _corpus_coverage(tmp_path, profile_path)
+    output = tmp_path / "out"
+    assert (
+        main(
+            [
+                "--profile-input",
+                str(profile_path),
+                "--experiments-input",
+                str(experiments_path),
+                "--full-dump-input",
+                str(tmp_path / "no_such_full_dump.csv"),
+                "--calibration-status",
+                str(tmp_path / "no_such_calibration_status.json"),
+                "--sensitivity-status",
+                str(tmp_path / "no_such_sensitivity_status.json"),
+                "--orientation-provenance",
+                str(tmp_path / "no_such_orientation_provenance.json"),
+                "--coverage-status",
+                str(sidecar),
+                "--output-dir",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    with (output / "integrated_evidence.tsv").open(encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    source_clause = "3 of 32 paired source profiles incomplete before zero-total exclusion"
+    by_method: dict[str, set[str]] = {}
+    for row in rows:
+        by_method.setdefault(row["method"], set()).add(row["coverage_status"])
+        assert "32 analysed profiles" not in row["coverage_status"]
+    shared_expected = (
+        f"source coverage described, 1 of 30 zero-total-excluded paired profiles "
+        f"incomplete ({source_clause}), no verdict #184"
+    )
+    assert by_method["directional_consistency_fraction_sign_test"] == {shared_expected}
+    assert by_method["oxygen_guild_mcnemar"] == {shared_expected}
+    assert by_method["oxygen_guild_cell_support"] == {
+        f"source coverage described, 1 of 30 zero-total-excluded figure-grid profiles "
+        f"incomplete ({source_clause}), no verdict #184"
+    }
+    unsupplied_expected = (
+        f"source coverage described, method source not supplied ({source_clause}), no verdict #184"
+    )
+    assert by_method["composition_arm_native_transformed_contrast"] == {unsupplied_expected}
+    assert by_method["enrichment_arm_profile_hypergeometric"] == {unsupplied_expected}
+    assert by_method["aggregated_profile_support"] == {unsupplied_expected}
+    assert by_method["directional_consistency_log_ratio_sign_test"] == {
+        f"source coverage described, 1 of 24 pair-eligible profiles incomplete "
+        f"(1 of 30 zero-total-excluded candidate profiles; {source_clause}), no verdict #184",
+        f"source coverage described, 1 of 30 pair-eligible profiles incomplete "
+        f"(1 of 30 zero-total-excluded candidate profiles; {source_clause}), no verdict #184",
+    }
+
+    with (output / "integrated_evidence_assessments.tsv").open(encoding="utf-8") as handle:
+        detail = {
+            (row["scope_kind"], row["scope"], row["state_variable"]): row["state_value"]
+            for row in csv.DictReader(handle, delimiter="\t")
+            if row["assessment"] == "coverage_status"
+        }
+    paired_source = "paired_source_profiles"
+    assert detail[(paired_source, "complete_annotation_coverage", "profiles")] == "29"
+    assert detail[(paired_source, "partial_lookup_coverage", "profiles")] == "1"
+    assert detail[(paired_source, "matched_without_annotations", "profiles")] == "2"
+    assert detail[(paired_source, "taxa", "lookup_unmatched_taxa")] == "1"
+    shared = "shared_basis_profiles"
+    assert detail[(shared, "complete_annotation_coverage", "profiles")] == "29"
+    assert detail[(shared, "partial_lookup_coverage", "profiles")] == "1"
+    assert detail[(shared, "matched_without_annotations", "profiles")] == "0"
+    excluded = "zero_total_excluded_profiles"
+    assert detail[(excluded, "matched_without_annotations", "profiles")] == "2"
+    assert detail[(excluded, "complete_annotation_coverage", "profiles")] == "0"
+    assert (
+        detail[
+            (
+                "log_ratio_pair",
+                "facultatively_aerobic/cellulose_catabolic_process",
+                "eligible_profiles",
+            )
+        ]
+        == "24"
+    )
+    assert detail[("log_ratio_pair", "coccus_shaped/sphere_shaped", "eligible_profiles")] == "30"
+    # The mouse study's two profiles and the unpaired side are in the sidecar only.
+    assert detail[("note", "sidecar_profiles_outside_paired_source", "profiles")] == "3"
+
+    provenance = json.loads(
+        (output / "integrated_evidence_provenance.json").read_text(encoding="utf-8")
+    )
+    source = provenance["assessment_status"]["coverage_status"]["source"]
+    assert source["binding"] == "matched"
+    assert source["feature_filter_id"] == [RETAINED_FILTER_ID]
+    assert source["input_origin"] == "supplied"
+    # The analytical exclusion is still reported by its own rule, unchanged.
+    assert provenance["pair_exclusion"]["zero_total_experiments"] == 1
+
+
+def test_coverage_sidecar_for_another_vocabulary_or_cohort_is_unbound(tmp_path: Path) -> None:
+    """A sidecar counted over MediaDive too, or missing a profile, is not this table's."""
+    profile_path, experiments_path = _corpus(tmp_path)
+    binding = _corpus_binding(profile_path, experiments_path)
+    assert binding.feature_filter_id == RETAINED_FILTER_ID
+
+    with_media = feature_filter_id([*MATRIX_COLUMNS.values(), "mediadive.medium:372"])
+    other = read_status(
+        _corpus_coverage(tmp_path, profile_path, filter_id=with_media),
+        "coverage_status",
+        "#184",
+        coverage=binding,
+    )
+    assert other.default == (
+        "unreadable #184: coverage sidecar describes another retained feature vocabulary"
+    )
+    assert other.source["binding"] == "mismatch_or_missing_identity"
+
+    short = read_status(
+        _corpus_coverage(tmp_path, profile_path, drop=("bsdb:2", "bsdb:2-1", "dec")),
+        "coverage_status",
+        "#184",
+        coverage=binding,
+    )
+    assert short.default == "unreadable #184: coverage sidecar lacks 1 of 32 paired source profiles"
+    assert short.source["binding"] == "mismatch_or_missing_identity"
+
+
+def test_malformed_coverage_sidecar_is_unreadable_without_a_machine_path(
+    tmp_path: Path,
+) -> None:
+    """The strict sidecar reader's rejection reaches the row, naming only the file."""
+    profile_path, experiments_path = _corpus(tmp_path)
+    sidecar = _corpus_coverage(tmp_path, profile_path)
+    lines = sidecar.read_text(encoding="utf-8").splitlines()
+    lines[1] = lines[1].replace("complete_annotation_coverage", "partial_lookup_coverage", 1)
+    sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    status = read_status(
+        sidecar,
+        "coverage_status",
+        "#184",
+        coverage=_corpus_binding(profile_path, experiments_path),
+    )
+    assert status.default.startswith(
+        "unreadable #184: Coverage status mismatch in core_consumption.coverage.tsv:2"
+    )
+    assert str(tmp_path) not in status.default
+
+
+@pytest.mark.parametrize(
+    ("target_key", "bad_kind", "profile_edit", "expected_fragment"),
+    [
+        (("bsdb:1", "bsdb:1-1", "dec"), "no_reported", None, "0 annotated (0 reported"),
+        (("bsdb:1", "bsdb:1-1", "dec"), "no_lookup", None, "0 annotated (2 reported"),
+        (("bsdb:1", "bsdb:1-1", "dec"), "unannotated", None, "0 annotated (3 reported"),
+        (("bsdb:16", "bsdb:16-1", "inc"), "complete", None, "zero retained annotation total"),
+        (
+            ("bsdb:16", "bsdb:16-1", "dec"),
+            "partial_annotated",
+            None,
+            "zero retained annotation total",
+        ),
+        (
+            ("bsdb:1", "bsdb:1-1", "dec"),
+            "many_annotated",
+            "two_retained_total",
+            "retained annotation total 2 is less than 5 distinct annotated",
+        ),
+        (("bsdb:1", "bsdb:1-1", "dec"), "annotated_gt_reported_tsv", None, "must equal"),
+    ],
+)
+def test_coverage_sidecar_rejects_contradictory_profile_counts_2746(
+    tmp_path: Path,
+    target_key: tuple[str, str, str],
+    bad_kind: str,
+    profile_edit: str | None,
+    expected_fragment: str,
+) -> None:
+    """#2746: contradictory profile totals vs sidecar taxon counts fail in permissive & strict."""
+    profile_path, experiments_path = _corpus(tmp_path)
+    if profile_edit == "two_retained_total":
+        with profile_path.open(encoding="utf-8", newline="") as handle:
+            raw_rows = list(csv.reader(handle, delimiter="\t"))
+        header, body = raw_rows[0], raw_rows[1:]
+        for row in body:
+            if tuple(row[:3]) == target_key:
+                for col_idx in range(3, len(header) - 1):
+                    row[col_idx] = "2" if col_idx == 3 else "0"
+        with profile_path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+            writer.writerow(header)
+            writer.writerows(body)
+
+    if bad_kind == "annotated_gt_reported_tsv":
+        sidecar = _corpus_coverage(tmp_path, profile_path)
+        lines = sidecar.read_text(encoding="utf-8").splitlines()
+        fields_row = lines[1].split("\t")
+        # reported=3, matched=3, unmatched=0, with_annotations=4 (> reported!), without=0
+        fields_row[3:8] = ["3", "3", "0", "4", "0"]
+        lines[1] = "\t".join(fields_row)
+        sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    else:
+        sidecar = _corpus_coverage(tmp_path, profile_path, overrides={target_key: bad_kind})
+
+    status = read_status(
+        sidecar,
+        "coverage_status",
+        "#184",
+        coverage=_corpus_binding(profile_path, experiments_path),
+    )
+    assert status.default.startswith("unreadable #184:")
+    assert expected_fragment in status.default
+    assert str(tmp_path) not in status.default
+    if bad_kind != "annotated_gt_reported_tsv":
+        assert status.source["binding"] == "mismatch_or_missing_identity"
+
+    strict_inputs = _complete_strict_cli_inputs(tmp_path / "inputs", profile_path, experiments_path)
+    permissive_out = tmp_path / "permissive_out"
+    assert (
+        main(
+            [*strict_inputs, "--coverage-status", str(sidecar), "--output-dir", str(permissive_out)]
+        )
+        == 0
+    )
+    with (permissive_out / "integrated_evidence_method_results.tsv").open(
+        encoding="utf-8"
+    ) as handle:
+        permissive_rows = list(csv.DictReader(handle, delimiter="\t"))
+    assert all(row["coverage_status"].startswith("unreadable #184:") for row in permissive_rows)
+    assert all(expected_fragment in row["coverage_status"] for row in permissive_rows)
+    verify_integrated_provenance(permissive_out / "integrated_evidence_provenance.json")
+
+    strict_out = tmp_path / "strict_out"
+    with pytest.raises(ValueError, match=r"unreadable or unbound statuses.*coverage_status"):
+        main(
+            [
+                *strict_inputs,
+                "--coverage-status",
+                str(sidecar),
+                "--output-dir",
+                str(strict_out),
+                "--require-complete-sources",
+            ]
+        )
+    assert not strict_out.exists()
+
+
+def test_coverage_denominators_distinguish_every_method_and_zero_total_exclusion_2747(
+    tmp_path: Path,
+) -> None:
+    """#2747: asymmetric zero-total exclusions separate source, shared-basis, ORA and ratio counts.
+
+    Six paired human studies (12 profiles) are constructed so no two population levels
+    coincide:
+    - Paired source cohort: 5 of 12 incomplete (s1 inc, s2 dec, s4 inc, s5 inc, s6 inc).
+    - Asymmetric zero-total pairs s5 and s6 each have one zero-total incomplete side and one
+      positive complete side, removing 2 incomplete and 2 complete profiles (50% vs 37.5%).
+    - Shared comparison basis (s1..s4): 3 of 8 incomplete.
+    - Log-ratio pairs with facultatively_aerobic (s1..s3, since s4 has no oxygen signal):
+      2 of 6 pair-eligible profiles incomplete; other pairs: 3 of 8 incomplete.
+    - ORA N > 0 testable subset (drops s6 inc with 0 lookup matches, keeps s6 dec):
+      4 of 11 ORA-testable paired profiles incomplete.
+    """
+    profile_rows: list[list[str]] = []
+    experiment_rows: list[list[str]] = []
+    study_specs = [
+        ("s1", "Colitis", "Feces", "signal", "signal"),
+        ("s2", "Colitis", "Feces", "signal", "signal"),
+        ("s3", "Colitis", "Feces", "signal", "signal"),
+        ("s4", "Crohn", "Feces", "no_oxygen", "no_oxygen"),
+        ("s5", "IBS", "Saliva", "zero_total", "signal"),
+        ("s6", "IBS", "Saliva", "zero_total", "signal"),
+    ]
+    for study_id, condition, site, inc_kind, dec_kind in study_specs:
+        exp_id = f"{study_id}-1"
+        experiment_rows.append([study_id, exp_id, condition, site, "Homo sapiens"])
+        for direction, kind in (("inc", inc_kind), ("dec", dec_kind)):
+            counts = _counts(direction, kind)
+            profile_rows.append(
+                [
+                    study_id,
+                    exp_id,
+                    direction,
+                    *(str(counts[column]) for column in MATRIX_COLUMNS.values()),
+                    "77",
+                ]
+            )
+    profile_path = write_matrix(tmp_path, profile_rows)
+    experiments_path = tmp_path / "experiments.tsv"
+    with experiments_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+        writer.writerow(["study_id", "experiment_id", "condition", "body_site", "host_species"])
+        writer.writerows(experiment_rows)
+
+    coverage_kinds = {
+        ("s1", "s1-1", "inc"): "unmatched",
+        ("s1", "s1-1", "dec"): "complete",
+        ("s2", "s2-1", "inc"): "complete",
+        ("s2", "s2-1", "dec"): "partial_annotated",
+        ("s3", "s3-1", "inc"): "complete",
+        ("s3", "s3-1", "dec"): "complete",
+        ("s4", "s4-1", "inc"): "partial_annotated",
+        ("s4", "s4-1", "dec"): "complete",
+        ("s5", "s5-1", "inc"): "unannotated",
+        ("s5", "s5-1", "dec"): "complete",
+        ("s6", "s6-1", "inc"): "unannotated",
+        ("s6", "s6-1", "dec"): "complete",
+    }
+    sidecar = tmp_path / "asymmetric.coverage.tsv"
+    write_profile_coverage(
+        sidecar,
+        {
+            key: _coverage_record(key, kind, RETAINED_FILTER_ID)
+            for key, kind in coverage_kinds.items()
+        },
+    )
+
+    strict_inputs = _complete_strict_cli_inputs(tmp_path / "inputs", profile_path, experiments_path)
+    out_dir = tmp_path / "full_out"
+    assert (
+        main(
+            [
+                *strict_inputs,
+                "--coverage-status",
+                str(sidecar),
+                "--output-dir",
+                str(out_dir),
+                "--require-complete-sources",
+            ]
+        )
+        == 0
+    )
+    with (out_dir / "integrated_evidence.tsv").open(encoding="utf-8") as handle:
+        exported = list(csv.DictReader(handle, delimiter="\t"))
+
+    src_clause = "5 of 12 paired source profiles incomplete before zero-total exclusion"
+    for row in exported:
+        method = row["method"]
+        cov = row["coverage_status"]
+        assert "12 analysed profiles" not in cov
+        if method in {"directional_consistency_fraction_sign_test", "oxygen_guild_mcnemar"}:
+            assert row["profiles"] == "8"
+            assert cov == (
+                f"source coverage described, 3 of 8 zero-total-excluded paired profiles "
+                f"incomplete ({src_clause}), no verdict #184"
+            )
+        elif method == "oxygen_guild_cell_support":
+            assert cov == (
+                f"source coverage described, 3 of 8 zero-total-excluded figure-grid profiles "
+                f"incomplete ({src_clause}), no verdict #184"
+            )
+        elif method == "composition_arm_native_transformed_contrast":
+            assert row["profiles"] == "12"
+            assert cov == (
+                "source coverage described, 5 of 12 paired profiles incomplete "
+                "(zero-total pairs retained), no verdict #184"
+            )
+        elif method in {"enrichment_arm_profile_hypergeometric", "aggregated_profile_support"}:
+            assert row["n_tests"] == "12"
+            assert cov == (
+                f"source coverage described, 5 of 12 ORA-testable paired profiles "
+                f"incomplete ({src_clause}), no verdict #184"
+            )
+        elif method == "directional_consistency_log_ratio_sign_test":
+            eligible_profiles = 2 * int(row["experiments_eligible"])
+            if "facultatively_aerobic" in {row["trait"], row["reference"]}:
+                assert eligible_profiles == 6
+                assert cov == (
+                    "source coverage described, 2 of 6 pair-eligible profiles incomplete "
+                    f"(3 of 8 zero-total-excluded candidate profiles; {src_clause}), "
+                    "no verdict #184"
+                )
+            else:
+                assert eligible_profiles == 8
+                assert cov == (
+                    "source coverage described, 3 of 8 pair-eligible profiles incomplete "
+                    f"(3 of 8 zero-total-excluded candidate profiles; {src_clause}), "
+                    "no verdict #184"
+                )
+
+    # Also verify N > 0 ORA subset (11 profiles, excluding s6 inc when it has 0 lookup matches).
+    no_lookup_kinds = {**coverage_kinds, ("s6", "s6-1", "inc"): "no_lookup"}
+    no_lookup_sidecar = tmp_path / "asymmetric_no_lookup.coverage.tsv"
+    write_profile_coverage(
+        no_lookup_sidecar,
+        {
+            key: _coverage_record(key, kind, RETAINED_FILTER_ID)
+            for key, kind in no_lookup_kinds.items()
+        },
+    )
+    guilds = {**TABLE1_TRAITS, **OXYGEN_GUILDS}
+    paired, _ = load_profiles(profile_path, experiments_path, guilds)
+    compared = drop_zero_total_pairs(paired).profiles
+    ora_n_pos = {key for key in no_lookup_kinds if key != ("s6", "s6-1", "inc")}
+    ora_binding = coverage_binding(profile_path, paired, compared, ora_profiles=ora_n_pos)
+    ora_status = read_status(no_lookup_sidecar, "coverage_status", "#184", coverage=ora_binding)
+    ora_placeholder = replace(
+        placeholder_records("enrichment_arm_profile_hypergeometric", "profile", "", ("aerobe",))[0],
+        test_status="tested_profiles_summarized",
+        n_tests=11,
+    )
+    (applied_ora,) = apply_statuses([ora_placeholder], {**STATUSES, "coverage_status": ora_status})
+    assert applied_ora.coverage_status == (
+        f"source coverage described, 4 of 11 ORA-testable paired profiles incomplete "
+        f"({src_clause}), no verdict #184"
+    )
+
+    # Contradicting ORA N > 0 by including the 0-matched profile s6 inc in ora_profiles is rejected.
+    bad_ora_binding = coverage_binding(
+        profile_path, paired, compared, ora_profiles=set(no_lookup_kinds)
+    )
+    bad_ora_status = read_status(
+        no_lookup_sidecar, "coverage_status", "#184", coverage=bad_ora_binding
+    )
+    assert bad_ora_status.default.startswith("unreadable #184:")
+    assert "ORA-tested profile (N > 0) contradicts 0 lookup-matched taxa" in bad_ora_status.default
+    assert bad_ora_status.source["binding"] == "mismatch_or_missing_identity"
+
+
+@pytest.mark.parametrize("corruption", ["strip_6_trailer_bytes", "zlib_corrupt", "bad_header"])
+def test_truncated_or_corrupt_compressed_coverage_sidecar_2748(
+    tmp_path: Path, corruption: str
+) -> None:
+    """#2748: a truncated or corrupt .tsv.gz coverage sidecar never crashes permissive runs."""
+    profile_path, experiments_path = _corpus(tmp_path)
+    plain_sidecar = _corpus_coverage(tmp_path, profile_path)
+    gz_sidecar = tmp_path / "core_consumption.coverage.tsv.gz"
+    compressed = gzip.compress(plain_sidecar.read_bytes())
+
+    # Sanity check: the intact compressed sidecar binds cleanly in strict mode.
+    gz_sidecar.write_bytes(compressed)
+    strict_inputs = _complete_strict_cli_inputs(tmp_path / "inputs", profile_path, experiments_path)
+    intact_out = tmp_path / "intact_out"
+    assert (
+        main(
+            [
+                *strict_inputs,
+                "--coverage-status",
+                str(gz_sidecar),
+                "--output-dir",
+                str(intact_out),
+                "--require-complete-sources",
+            ]
+        )
+        == 0
+    )
+
+    if corruption == "strip_6_trailer_bytes":
+        damaged = compressed[:-6]
+        with pytest.raises(EOFError):
+            gzip.decompress(damaged)
+    elif corruption == "zlib_corrupt":
+        midpoint = max(12, len(compressed) // 2)
+        damaged = (
+            compressed[:midpoint]
+            + bytes([compressed[midpoint] ^ 0xFF])
+            + compressed[midpoint + 1 :]
+        )
+        with pytest.raises((zlib.error, gzip.BadGzipFile, EOFError)):
+            gzip.decompress(damaged)
+    else:
+        damaged = b"not-a-gzip-stream\n"
+    gz_sidecar.write_bytes(damaged)
+
+    status = read_status(
+        gz_sidecar,
+        "coverage_status",
+        "#184",
+        coverage=_corpus_binding(profile_path, experiments_path),
+    )
+    assert status.default.startswith("unreadable #184:")
+    assert str(tmp_path) not in status.default
+
+    permissive_out = tmp_path / "permissive_out"
+    assert (
+        main(
+            [
+                *strict_inputs,
+                "--coverage-status",
+                str(gz_sidecar),
+                "--output-dir",
+                str(permissive_out),
+            ]
+        )
+        == 0
+    )
+    with (permissive_out / "integrated_evidence_method_results.tsv").open(
+        encoding="utf-8"
+    ) as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    assert all(row["coverage_status"].startswith("unreadable #184:") for row in rows)
+    assert all(str(tmp_path) not in row["coverage_status"] for row in rows)
+    verify_integrated_provenance(permissive_out / "integrated_evidence_provenance.json")
+
+    strict_out = tmp_path / "strict_out"
+    with pytest.raises(ValueError, match=r"unreadable or unbound statuses.*coverage_status"):
+        main(
+            [
+                *strict_inputs,
+                "--coverage-status",
+                str(gz_sidecar),
+                "--output-dir",
+                str(strict_out),
+                "--require-complete-sources",
+            ]
+        )
+    assert not strict_out.exists()
+
+
+def test_methods_integrated_evidence_documents_strict_gate_and_coverage_rules_2749() -> None:
+    """#2749/#2611: Methods prose matches the strict identity gate and #184 sidecar rules."""
+    text = (REPO_ROOT / "methods/integrated_evidence.md").read_text(encoding="utf-8")
+    assert "accepted, pending #816" not in text
+    assert "outputs once those exist" not in text
+    for required in (
+        "UNBOUND_STATUSES",
+        "inputs_not_declared",
+        "incomplete_inputs",
+        "mismatch_or_missing_identity",
+        "missing_producer_identity",
+        "matched_taxa_with_annotations == 0",
+        "paired_source_profiles",
+        "shared_basis_profiles",
+        "pair-eligible profiles",
+        "truncated or corrupt `.tsv.gz`",
+    ):
+        assert required in text, f"Missing {required!r} in methods/integrated_evidence.md"

@@ -30,14 +30,26 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import math
 import re
 import statistics
+import zlib
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
+from itertools import combinations
 from pathlib import Path
 
+from mtp.count_input import (
+    COVERAGE_COUNT_COLUMNS,
+    COVERAGE_STATUSES,
+    ProfileCoverage,
+    annotation_coverage_status,
+    profile_count_reader,
+    read_profile_coverage,
+)
 from mtp.guild_maps import (
     CELL_BELOW_MIN_STUDIES,
     CELL_NO_SIGNAL,
@@ -70,8 +82,10 @@ from mtp.trait_guilds import (
     load_profiles,
     read_bugsigdb_vintage,
     resolve_trait_columns,
+    retained_trait_columns,
     write_stats_report,
 )
+from mtp.workflow.coverage import feature_filter_id
 
 #: Declared term ids and the raw matrix columns they resolved to, per feature.
 #: The raw column is the only key that joins a result back to the matrix: two of
@@ -1452,6 +1466,22 @@ def attach_full_screen(
 
 
 @dataclass(frozen=True)
+class _CoverageStatusContext:
+    """Bound profile counts for resolving row-specific #184 denominators (#2747)."""
+
+    issue: str
+    paired_source: tuple[int, int]
+    shared_basis: tuple[int, int]
+    ora_matched_positive: tuple[int, int]
+    ora_explicit: tuple[int, int] | None
+    ratio_pairs: tuple[tuple[tuple[str, str], tuple[int, int]], ...]
+
+    def pair_counts(self, trait: str, reference: str) -> tuple[int, int] | None:
+        lookup = dict(self.ratio_pairs)
+        return lookup.get((trait, reference)) or lookup.get((reference, trait))
+
+
+@dataclass(frozen=True)
 class AssessmentStatus:
     """One assessment's state, per procedure, plus the detail it reports.
 
@@ -1474,10 +1504,18 @@ class AssessmentStatus:
     detail: tuple[tuple[str, str, str, str], ...] = ()
     #: Identity and corpus-binding result for an imported assessment (#729).
     source: dict[str, object] = field(default_factory=dict)
+    #: Bound per-population coverage counts for row-level #184 denominators (#2747).
+    _coverage_context: _CoverageStatusContext | None = None
 
     def for_procedure(self, procedure: str) -> str:
         """The status that applies to one procedure, never another's verdict."""
         return self.verdicts.get(procedure, self.default)
+
+    def for_record(self, record: Record) -> str:
+        """The status that applies to one exported row, with its exact denominator (#2747)."""
+        if self._coverage_context is None:
+            return self.for_procedure(assessed_procedure(record.method))
+        return _coverage_status_for_record(record, self._coverage_context, self)
 
 
 #: Bindings that mean a status belongs to other input bytes or names no producer.
@@ -1685,6 +1723,541 @@ def _orientation_status(content: Mapping[str, object], issue: str) -> Assessment
     )
 
 
+_CoverageKey = tuple[str, str, str]
+
+
+@dataclass(frozen=True)
+class CoverageBinding:
+    """The profiles, retained counts and vocabulary a #184 coverage sidecar must bind."""
+
+    #: Paired human source profiles before the zero-total pair exclusion.
+    analysed_profiles: frozenset[_CoverageKey]
+    #: Shared-basis paired human profiles left after that exclusion.
+    compared_profiles: frozenset[_CoverageKey]
+    #: ``feature_filter_id`` of the retained columns that form every profile total.
+    feature_filter_id: str
+    #: Summed retained non-MediaDive trait counts per ``analysed_profiles`` key (#2746).
+    retained_totals: Mapping[_CoverageKey, int]
+    #: Positive-count eligible profile keys per ``(numerator, reference)`` log-ratio (#2747).
+    ratio_eligible_profiles: Mapping[tuple[str, str], frozenset[_CoverageKey]] = field(
+        default_factory=dict
+    )
+    #: Testable paired profile keys when a complete ORA enrichment export is present (#2747).
+    ora_profiles: frozenset[_CoverageKey] | None = None
+    #: Procedures whose native source was not supplied in this run (#2747).
+    unsupplied_procedures: frozenset[str] = field(default_factory=frozenset)
+    #: Native composition ``(profiles, n_zero_total_excluded)`` when supplied (#2747).
+    native_composition_profiles: tuple[int, int | None] | None = None
+
+    def __post_init__(self) -> None:
+        if set(self.retained_totals) != self.analysed_profiles:
+            raise ValueError(
+                "CoverageBinding must carry retained_totals for every analysed profile"
+            )
+        if any(total < 0 for total in self.retained_totals.values()):
+            raise ValueError("Retained profile totals must be nonnegative")
+        if not self.compared_profiles.issubset(self.analysed_profiles):
+            raise ValueError("compared_profiles must be a subset of analysed_profiles")
+        if self.ora_profiles is not None and not self.ora_profiles.issubset(self.analysed_profiles):
+            raise ValueError("ora_profiles must be a subset of analysed_profiles")
+
+
+def _ratio_eligible_profile_keys(
+    compared: Sequence[Profile],
+) -> dict[tuple[str, str], frozenset[_CoverageKey]]:
+    """Return positive-count eligible profile keys for each Table 1 log-ratio pair (#2747)."""
+    by_experiment: defaultdict[tuple[str, str], dict[str, Profile]] = defaultdict(dict)
+    for profile in compared:
+        by_experiment[(profile.study_id, profile.experiment_id)][profile.inc_dec] = profile
+    pairs = [
+        (sides["inc"], sides["dec"])
+        for _, sides in sorted(by_experiment.items())
+        if set(sides) == {"inc", "dec"}
+        and all(
+            trait in side.guild_counts
+            for trait in TABLE1_TRAITS
+            for side in (sides["inc"], sides["dec"])
+        )
+    ]
+    if not pairs:
+        return {}
+    eligible: dict[tuple[str, str], frozenset[_CoverageKey]] = {}
+    for numerator, reference in combinations(TABLE1_TRAITS, 2):
+        keys = frozenset(
+            (side.study_id, side.experiment_id, side.inc_dec)
+            for inc, dec in pairs
+            if min(
+                inc.guild_counts[numerator],
+                inc.guild_counts[reference],
+                dec.guild_counts[numerator],
+                dec.guild_counts[reference],
+            )
+            > 0
+            for side in (inc, dec)
+        )
+        eligible[(numerator, reference)] = keys
+    return eligible
+
+
+def coverage_binding(
+    profile_input: Path,
+    analysed: Iterable[Profile],
+    compared: Iterable[Profile],
+    *,
+    ora_profiles: Iterable[_CoverageKey] | None = None,
+    records: Sequence[Record] | None = None,
+) -> CoverageBinding:
+    """Bind coverage to this table's profiles, retained counts and feature vocabulary."""
+    _, columns, _ = retained_trait_columns(profile_count_reader(profile_input).header)
+    analysed_rows = tuple(analysed)
+    compared_rows = tuple(compared)
+    retained_totals: dict[_CoverageKey, int] = {}
+    for profile in analysed_rows:
+        key = (profile.study_id, profile.experiment_id, profile.inc_dec)
+        if key in retained_totals:
+            raise ValueError(f"Duplicate analysed profile key: {key!r}")
+        retained_totals[key] = profile.total
+    unsupplied: set[str] = set()
+    native_comp: tuple[int, int | None] | None = None
+    if records is not None:
+        by_procedure: defaultdict[str, list[Record]] = defaultdict(list)
+        for record in records:
+            by_procedure[assessed_procedure(record.method)].append(record)
+        for procedure, group in by_procedure.items():
+            if all(item.test_status == SOURCE_MISSING for item in group):
+                unsupplied.add(procedure)
+        comp_rows = [
+            item
+            for item in by_procedure.get("composition_arm_native_transformed_contrast", ())
+            if item.test_status != SOURCE_MISSING and item.profiles is not None
+        ]
+        if comp_rows:
+            native_comp = (comp_rows[0].profiles or 0, comp_rows[0].n_zero_total_excluded)
+    return CoverageBinding(
+        analysed_profiles=frozenset(retained_totals),
+        compared_profiles=frozenset(
+            (p.study_id, p.experiment_id, p.inc_dec) for p in compared_rows
+        ),
+        feature_filter_id=feature_filter_id(columns),
+        retained_totals=retained_totals,
+        ratio_eligible_profiles=_ratio_eligible_profile_keys(compared_rows),
+        ora_profiles=frozenset(ora_profiles) if ora_profiles is not None else None,
+        unsupplied_procedures=frozenset(unsupplied),
+        native_composition_profiles=native_comp,
+    )
+
+
+def _is_coverage_sidecar(path: Path) -> bool:
+    """A TSV is a count-input-v1 profile coverage sidecar; anything else is a JSON status."""
+    return path.name.endswith((".tsv", ".tsv.gz"))
+
+
+def _sidecar_error_reason(path: Path, error: Exception) -> str:
+    """Strip local path prefixes from sidecar reader errors, including gzip streams (#2748)."""
+    detail = str(error).strip() or type(error).__name__
+    for candidate in (str(path.resolve()), str(path)):
+        if candidate:
+            detail = detail.replace(candidate, path.name)
+    return detail
+
+
+def _profile_coverage_contradiction(
+    total: int,
+    record: ProfileCoverage,
+    *,
+    ora_tested: bool = False,
+) -> str | None:
+    """Return why a profile's retained count sum contradicts its coverage row (#2746)."""
+    reported = record.reported_distinct_taxa
+    matched = record.lookup_matched_taxa
+    unmatched = record.lookup_unmatched_taxa
+    annotated = record.matched_taxa_with_annotations
+    unannotated = record.matched_taxa_without_annotations
+    try:
+        expected_status = annotation_coverage_status(
+            reported=reported,
+            matched=matched,
+            unmatched=unmatched,
+            with_annotations=annotated,
+            without_annotations=unannotated,
+        )
+    except ValueError as exc:
+        return str(exc)
+    if record.coverage_status != expected_status:
+        return (
+            f"coverage_status {record.coverage_status!r} disagrees with "
+            f"expected {expected_status!r}"
+        )
+    if total > 0 and annotated == 0:
+        return (
+            f"retained annotation total {total} contradicts {annotated} annotated "
+            f"({reported} reported, {matched} lookup-matched) taxa"
+        )
+    if total == 0 and annotated > 0:
+        return (
+            f"zero retained annotation total contradicts {annotated} annotated "
+            f"({reported} reported, {matched} lookup-matched) taxa"
+        )
+    if total < annotated:
+        return (
+            f"retained annotation total {total} is less than {annotated} distinct "
+            f"annotated ({reported} reported) taxa"
+        )
+    if ora_tested and matched == 0:
+        return f"ORA-tested profile (N > 0) contradicts {matched} lookup-matched taxa"
+    return None
+
+
+def _incomplete_pair(records: Sequence[ProfileCoverage]) -> tuple[int, int]:
+    return sum(not record.is_complete for record in records), len(records)
+
+
+def _native_composition_coverage(
+    profiles: int | None,
+    n_zero_total_excluded: int | None,
+    paired_source: tuple[int, int],
+    shared_basis: tuple[int, int],
+    issue: str,
+) -> str:
+    inc_src, n_src = paired_source
+    inc_shared, n_shared = shared_basis
+    source_clause = (
+        f"{inc_src} of {n_src} paired source profiles incomplete before zero-total exclusion"
+    )
+    if profiles == n_src and n_zero_total_excluded in (None, 0):
+        return (
+            f"source coverage described, {inc_src} of {n_src} paired profiles "
+            f"incomplete (zero-total pairs retained), no verdict {issue}"
+        )
+    if (
+        profiles == n_shared
+        and n_zero_total_excluded is not None
+        and 2 * n_zero_total_excluded == n_src - n_shared
+    ):
+        return (
+            f"source coverage described, {inc_shared} of {n_shared} "
+            f"zero-total-excluded paired profiles incomplete ({source_clause}), "
+            f"no verdict {issue}"
+        )
+    return (
+        f"source coverage described, native subset profile keys not exported "
+        f"({profiles} native profiles; {source_clause}), no verdict {issue}"
+    )
+
+
+def _coverage_status_for_record(
+    record: Record,
+    context: _CoverageStatusContext,
+    status: AssessmentStatus,
+) -> str:
+    inc_src, n_src = context.paired_source
+    inc_shared, n_shared = context.shared_basis
+    source_clause = (
+        f"{inc_src} of {n_src} paired source profiles incomplete before zero-total exclusion"
+    )
+    if record.test_status == SOURCE_MISSING:
+        return (
+            f"source coverage described, method source not supplied ({source_clause}), "
+            f"no verdict {context.issue}"
+        )
+    if record.method == "directional_consistency_fraction_sign_test":
+        if record.population == SHARED_BASIS_POPULATION:
+            return (
+                f"source coverage described, {inc_shared} of {n_shared} "
+                f"zero-total-excluded paired profiles incomplete ({source_clause}), "
+                f"no verdict {context.issue}"
+            )
+        return (
+            f"source coverage described, {inc_src} of {n_src} paired profiles "
+            f"incomplete (zero-total pairs retained), no verdict {context.issue}"
+        )
+    if record.method == "oxygen_guild_mcnemar":
+        return (
+            f"source coverage described, {inc_shared} of {n_shared} "
+            f"zero-total-excluded paired profiles incomplete ({source_clause}), "
+            f"no verdict {context.issue}"
+        )
+    if record.method == "oxygen_guild_cell_support":
+        return (
+            f"source coverage described, {inc_shared} of {n_shared} "
+            f"zero-total-excluded figure-grid profiles incomplete ({source_clause}), "
+            f"no verdict {context.issue}"
+        )
+    if record.method == "directional_consistency_log_ratio_sign_test":
+        pair = context.pair_counts(record.trait, record.reference)
+        if pair is not None and (
+            record.experiments_eligible is None or pair[1] == 2 * record.experiments_eligible
+        ):
+            inc_pair, n_pair = pair
+            return (
+                f"source coverage described, {inc_pair} of {n_pair} pair-eligible profiles "
+                f"incomplete ({inc_shared} of {n_shared} zero-total-excluded candidate "
+                f"profiles; {source_clause}), no verdict {context.issue}"
+            )
+        return status.for_procedure("log_ratio_sign_test")
+    if record.method == "composition_arm_native_transformed_contrast":
+        return _native_composition_coverage(
+            record.profiles,
+            record.n_zero_total_excluded,
+            context.paired_source,
+            context.shared_basis,
+            context.issue,
+        )
+    if record.method in {"enrichment_arm_profile_hypergeometric", "aggregated_profile_support"}:
+        if context.ora_explicit is not None and (
+            record.n_tests is None or record.n_tests == context.ora_explicit[1]
+        ):
+            inc_ora, n_ora = context.ora_explicit
+            return (
+                f"source coverage described, {inc_ora} of {n_ora} ORA-testable paired "
+                f"profiles incomplete ({source_clause}), no verdict {context.issue}"
+            )
+        if record.n_tests == n_src:
+            return (
+                f"source coverage described, {inc_src} of {n_src} ORA-testable paired "
+                f"profiles incomplete ({source_clause}), no verdict {context.issue}"
+            )
+        if record.n_tests == context.ora_matched_positive[1]:
+            inc_ora, n_ora = context.ora_matched_positive
+            return (
+                f"source coverage described, {inc_ora} of {n_ora} ORA-testable paired "
+                f"profiles incomplete ({source_clause}), no verdict {context.issue}"
+            )
+        return (
+            f"source coverage described, ORA subset profile keys not supplied "
+            f"({record.n_tests} ORA-testable profiles; {source_clause}), "
+            f"no verdict {context.issue}"
+        )
+    return status.for_procedure(assessed_procedure(record.method))
+
+
+def _coverage_sidecar_status(
+    path: Path, issue: str, binding: CoverageBinding | None
+) -> AssessmentStatus:
+    """#184: source annotation coverage reconciled per method denominator, and no verdict.
+
+    Coverage is a property of the source: how many reported taxa found a matrix
+    row, and how many of those carry a retained annotation. It is kept apart from
+    the zero-total pair exclusion, which is an analytical rule recorded in
+    ``pair_exclusion``, and from figure masking, which is ``display_status``. Each
+    procedure and row names its own profile denominator alongside the paired
+    source cohort before zero-total exclusion (#2747).
+    """
+    try:
+        coverage = read_profile_coverage(path)
+    except (ValueError, EOFError, zlib.error, csv.Error, gzip.BadGzipFile) as error:
+        return _unreadable(issue, _sidecar_error_reason(path, error))
+    filter_ids = sorted({record.trait_filter_id for record in coverage.values()})
+    source: dict[str, object] = {
+        "path": str(path.resolve()),
+        "sha256": _sha256(path),
+        "format": "profile coverage sidecar (count-input-v1)",
+        "feature_filter_id": filter_ids,
+        "expected_feature_filter_id": binding.feature_filter_id if binding else None,
+        "binding": "not_checked" if binding is None else "matched",
+        "validation_scope": (
+            "Profile keys, retained annotation count compatibility and the retained feature "
+            "vocabulary checked against this table's inputs; the sidecar records no input "
+            "hashes of its own"
+            if binding is not None
+            else "No profiles or vocabulary supplied; corpus compatibility not checked"
+        ),
+    }
+    if binding is None:
+        if not coverage:
+            return AssessmentStatus(issue, {}, f"pending {issue}", source=source)
+        sidecar_rows = [coverage[key] for key in sorted(coverage)]
+        inc_sidecar, n_sidecar = _incomplete_pair(sidecar_rows)
+        unbound_detail = (
+            *_coverage_counts("sidecar_profiles", sidecar_rows),
+            ("note", "trait_filter_id", "feature_filter_id", filter_ids[0] if filter_ids else ""),
+            ("note", "lineage_resolution", "lineage", "unresolved"),
+        )
+        return AssessmentStatus(
+            issue,
+            {},
+            f"source coverage described, {inc_sidecar} of {n_sidecar} sidecar profiles "
+            f"incomplete, no verdict {issue}",
+            unbound_detail,
+            source=source,
+        )
+
+    analysed = binding.analysed_profiles
+    missing = analysed.difference(coverage)
+    why = ""
+    if filter_ids != [binding.feature_filter_id]:
+        why = "coverage sidecar describes another retained feature vocabulary"
+    elif missing:
+        why = f"coverage sidecar lacks {len(missing)} of {len(analysed)} paired source profiles"
+    else:
+        ora_set = binding.ora_profiles or frozenset()
+        contradictions = [
+            (key, reason)
+            for key in sorted(analysed)
+            if (
+                reason := _profile_coverage_contradiction(
+                    binding.retained_totals[key],
+                    coverage[key],
+                    ora_tested=key in ora_set,
+                )
+            )
+            is not None
+        ]
+        if contradictions:
+            first_key, first_reason = contradictions[0]
+            why = (
+                "coverage sidecar contradicts retained profile counts for "
+                f"{len(contradictions)} of {len(analysed)} profiles "
+                f"(first: {'/'.join(first_key)}: {first_reason})"
+            )
+    if why:
+        source["binding"] = "mismatch_or_missing_identity"
+        return replace(_unreadable(issue, why), source=source)
+    if not analysed:
+        return AssessmentStatus(issue, {}, f"pending {issue}", source=source)
+
+    source_rows = [coverage[key] for key in sorted(analysed)]
+    shared_rows = [coverage[key] for key in sorted(binding.compared_profiles)]
+    excluded_rows = [
+        coverage[key] for key in sorted(analysed.difference(binding.compared_profiles))
+    ]
+    matched_positive_rows = [
+        coverage[key] for key in sorted(analysed) if coverage[key].lookup_matched_taxa > 0
+    ]
+    paired_source = _incomplete_pair(source_rows)
+    shared_basis = _incomplete_pair(shared_rows)
+    ora_matched_positive = _incomplete_pair(matched_positive_rows)
+    ora_explicit = (
+        _incomplete_pair([coverage[key] for key in sorted(binding.ora_profiles)])
+        if binding.ora_profiles is not None
+        else None
+    )
+
+    detail: list[tuple[str, str, str, str]] = []
+    scopes: list[tuple[str, Sequence[ProfileCoverage]]] = [
+        ("paired_source_profiles", source_rows),
+        ("shared_basis_profiles", shared_rows),
+        ("zero_total_excluded_profiles", excluded_rows),
+    ]
+    if binding.ora_profiles is not None:
+        scopes.append(
+            ("ora_testable_profiles", [coverage[key] for key in sorted(binding.ora_profiles)])
+        )
+    for scope_kind, records in scopes:
+        detail += _coverage_counts(scope_kind, records)
+    ratio_pairs: list[tuple[tuple[str, str], tuple[int, int]]] = []
+    for pair_key, pair_profiles in sorted(binding.ratio_eligible_profiles.items()):
+        pair_counts = _incomplete_pair([coverage[key] for key in sorted(pair_profiles)])
+        ratio_pairs.append((pair_key, pair_counts))
+        pair_label = f"{pair_key[0]}/{pair_key[1]}"
+        detail += [
+            ("log_ratio_pair", pair_label, "eligible_profiles", str(pair_counts[1])),
+            ("log_ratio_pair", pair_label, "incomplete_profiles", str(pair_counts[0])),
+        ]
+    detail += [
+        (
+            "note",
+            "sidecar_profiles_outside_paired_source",
+            "profiles",
+            str(len(coverage) - len(analysed)),
+        ),
+        ("note", "trait_filter_id", "feature_filter_id", filter_ids[0] if filter_ids else ""),
+        ("note", "lineage_resolution", "lineage", "unresolved"),
+    ]
+
+    inc_src, n_src = paired_source
+    inc_shared, n_shared = shared_basis
+    source_clause = (
+        f"{inc_src} of {n_src} paired source profiles incomplete before zero-total exclusion"
+    )
+    shared_verdict = (
+        f"source coverage described, {inc_shared} of {n_shared} "
+        f"zero-total-excluded paired profiles incomplete ({source_clause}), "
+        f"no verdict {issue}"
+    )
+    unsupplied_verdict = (
+        f"source coverage described, method source not supplied ({source_clause}), "
+        f"no verdict {issue}"
+    )
+    if "composition_arm_native_transformed_contrast" in binding.unsupplied_procedures:
+        native_comp_verdict = unsupplied_verdict
+    elif binding.native_composition_profiles is not None:
+        native_comp_verdict = _native_composition_coverage(
+            binding.native_composition_profiles[0],
+            binding.native_composition_profiles[1],
+            paired_source,
+            shared_basis,
+            issue,
+        )
+    else:
+        native_comp_verdict = (
+            f"source coverage described, {inc_src} of {n_src} paired profiles "
+            f"incomplete (zero-total pairs retained), no verdict {issue}"
+        )
+
+    ora_target = ora_explicit if ora_explicit is not None else ora_matched_positive
+    ora_verdict = (
+        f"source coverage described, {ora_target[0]} of {ora_target[1]} ORA-testable "
+        f"paired profiles incomplete ({source_clause}), no verdict {issue}"
+    )
+    verdicts = {
+        "fraction_sign_test": shared_verdict,
+        "guild_mcnemar": shared_verdict,
+        "oxygen_guild_cell_support": (
+            f"source coverage described, {inc_shared} of {n_shared} "
+            f"zero-total-excluded figure-grid profiles incomplete ({source_clause}), "
+            f"no verdict {issue}"
+        ),
+        "log_ratio_sign_test": (
+            f"source coverage described, {inc_shared} of {n_shared} "
+            f"zero-total-excluded candidate profiles incomplete ({source_clause}); "
+            f"per-pair eligible profile coverage reported per row, no verdict {issue}"
+        ),
+        "composition_arm_native_transformed_contrast": native_comp_verdict,
+        "enrichment_arm_profile_hypergeometric": (
+            unsupplied_verdict
+            if "enrichment_arm_profile_hypergeometric" in binding.unsupplied_procedures
+            else ora_verdict
+        ),
+        "aggregated_profile_support": (
+            unsupplied_verdict
+            if "aggregated_profile_support" in binding.unsupplied_procedures
+            else ora_verdict
+        ),
+    }
+    context = _CoverageStatusContext(
+        issue=issue,
+        paired_source=paired_source,
+        shared_basis=shared_basis,
+        ora_matched_positive=ora_matched_positive,
+        ora_explicit=ora_explicit,
+        ratio_pairs=tuple(ratio_pairs),
+    )
+    return AssessmentStatus(
+        issue,
+        verdicts,
+        f"source coverage described, {source_clause} "
+        f"({inc_shared} of {n_shared} after zero-total exclusion), no verdict {issue}",
+        tuple(detail),
+        source=source,
+        _coverage_context=context,
+    )
+
+
+def _coverage_counts(
+    scope_kind: str, records: Sequence[ProfileCoverage]
+) -> list[tuple[str, str, str, str]]:
+    counts = [
+        (scope_kind, status, "profiles", str(sum(r.coverage_status == status for r in records)))
+        for status in COVERAGE_STATUSES
+    ]
+    counts += [
+        (scope_kind, "taxa", column, str(sum(getattr(r, column) for r in records)))
+        for column in COVERAGE_COUNT_COLUMNS
+    ]
+    return counts
+
+
 def read_status(
     path: Path | None,
     key: str,
@@ -1692,6 +2265,7 @@ def read_status(
     *,
     expected_input_sha256: Mapping[str, str] | None = None,
     supplied: bool | None = None,
+    coverage: CoverageBinding | None = None,
 ) -> AssessmentStatus:
     """Read an assessment and retain how the caller selected its input.
 
@@ -1701,7 +2275,9 @@ def read_status(
     supplied by the caller.
     """
     try:
-        status = _read_status(path, key, issue, expected_input_sha256=expected_input_sha256)
+        status = _read_status(
+            path, key, issue, expected_input_sha256=expected_input_sha256, coverage=coverage
+        )
     except OSError:
         # An influence assessment also hashes its source inside _read_status.
         # Filesystem failures remain an unreadable verdict for every assessment.
@@ -1732,6 +2308,7 @@ def _read_status(
     issue: str,
     *,
     expected_input_sha256: Mapping[str, str] | None = None,
+    coverage: CoverageBinding | None = None,
 ) -> AssessmentStatus:
     """Read one assessment's state from its own output, or say it is pending.
 
@@ -1773,6 +2350,8 @@ def _read_status(
             influence.detail,
             source={"path": str(path.resolve()), "sha256": _sha256(path), "binding": "supplied"},
         )
+    if key == "coverage_status" and _is_coverage_sidecar(path):
+        return _coverage_sidecar_status(path, issue, coverage)
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
@@ -2117,7 +2696,7 @@ def _with_statuses(record: Record, statuses: Mapping[str, AssessmentStatus]) -> 
         record,
         calibration_status=statuses["calibration_status"].for_procedure(procedure),
         sensitivity_status=statuses["sensitivity_status"].for_procedure(procedure),
-        coverage_status=statuses["coverage_status"].for_procedure(procedure),
+        coverage_status=statuses["coverage_status"].for_record(record),
         orientation_status=statuses["orientation_status"].for_procedure(procedure),
         taxon_influence_status=statuses["taxon_influence_status"].for_procedure(procedure),
     )
@@ -2723,7 +3302,12 @@ def _build_parser(
     parser.add_argument("--calibration-status", type=Path)
     parser.add_argument("--sensitivity-status", type=Path)
     parser.add_argument("--orientation-provenance", type=Path)
-    parser.add_argument("--coverage-status", type=Path)
+    parser.add_argument(
+        "--coverage-status",
+        type=Path,
+        help="#184 profile coverage sidecar (.tsv or .tsv.gz) for the retained "
+        "non-MediaDive features, such as a core consumer's .coverage.tsv",
+    )
     parser.add_argument("--influence-status", type=Path)
     parser.add_argument(
         "--influence-profile-source",
@@ -2829,6 +3413,7 @@ def _read_assessment_statuses(
     experiments_input: Path,
     full_dump_input: Path,
     supplied: Mapping[str, bool],
+    coverage: CoverageBinding | None = None,
 ) -> dict[str, AssessmentStatus]:
     """Read selected assessments with the producer's exact input identities.
 
@@ -2874,6 +3459,7 @@ def _read_assessment_statuses(
             "#184",
             expected_input_sha256=assessment_inputs,
             supplied=supplied["coverage_status"],
+            coverage=coverage,
         ),
         "orientation_status": read_status(
             args.orientation_provenance,
@@ -3077,14 +3663,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         expected_profiles=historical_profiles,
         **thresholds,
     )
+    ora_profile_keys = (
+        ora_testable_profile_keys(bundle.path("ora_profiles")) if bundle is not None else None
+    )
     records += ora_profile_records(
         enrichment_path,
         depletion_path,
         columns=columns,
         expected_profiles=historical_profiles,
-        expected_profile_keys=(
-            ora_testable_profile_keys(bundle.path("ora_profiles")) if bundle is not None else None
-        ),
+        expected_profile_keys=ora_profile_keys,
         expected_input_hashes=(
             {
                 "Profiles-SHA256": _sha256(bundle.path("ora_profiles")),
@@ -3094,6 +3681,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             else None
         ),
     )
+    bound_ora_profiles: Iterable[_CoverageKey] | None = None
+    if enrichment_path.exists():
+        bound_ora_profiles = (
+            ora_profile_keys
+            if ora_profile_keys is not None
+            else [(p.study_id, p.experiment_id, p.inc_dec) for p in historical_profiles]
+        )
     records = attach_full_screen(
         records,
         screen_path,
@@ -3117,8 +3711,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             if candidate is None or not candidate.is_file()
         ]
-        # Nothing produces the #184 coverage status yet, so a complete run may leave it
-        # out and it reads as not supplied; a path that is supplied must exist (#814).
+        # The comparison stage does not pass a #184 coverage sidecar yet, so a complete
+        # run may leave it out and it reads as not supplied; a path that is supplied
+        # must exist (#814).
         if args.coverage_status is not None and not args.coverage_status.is_file():
             missing_files.append("coverage_status")
         if missing_files:
@@ -3145,6 +3740,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         experiments_input=args.experiments_input,
         full_dump_input=args.full_dump_input,
         supplied=assessment_supplied,
+        coverage=coverage_binding(
+            args.profile_input,
+            historical_profiles,
+            profiles,
+            ora_profiles=bound_ora_profiles,
+            records=records,
+        ),
     )
     if args.require_complete_sources:
         # A status that cannot be read, or that belongs to other input bytes, is no more
