@@ -5,6 +5,8 @@ These maps summarize all BugSigDB study/experiment/direction profiles available 
 Profiles summarized: 5,629
 Studies summarized: 1,047
 
+The `HIV infection` row includes source-supported HIV-versus-control signatures recorded under HIV infection or Human immunodeficiency virus. Paired analyses require qualifying signatures in both directions. Other individual conditions retain all their contrasts (#2605, #2675). Grouped conditions keep every HIV comparison.
+
 ## Files
 
 - `all_bugsigdb_condition_body_site_direction_summary.tsv`: all condition/body-site pairs, including broad labels and `Other`/`unknown` body-site groups.
@@ -45,4 +47,4 @@ The `_v3_individual` PNGs keep raw condition labels and raw body-site labels. Th
 
 In each v3 direction map, colored edges count the focus-direction BugSigDB profiles and parallel grey edges count comparator-direction profiles in the same condition/body-site pair for that display mode. V3 condition nodes are ordered by the colored focus-profile count reported as `n=`; `bg=` reports comparator-profile support. The plot subtitle identifies these abbreviations as profile and study units.
 
-The v3 individual summary contains 869 condition/body-site pairs before PNG selection. The v3 grouped summary contains 180 display condition/body-site pairs before PNG selection.
+The v3 individual summary contains 865 condition/body-site pairs before PNG selection. The v3 grouped summary contains 180 display condition/body-site pairs before PNG selection.

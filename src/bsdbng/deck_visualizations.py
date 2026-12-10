@@ -6,9 +6,12 @@ from typing import Any
 import mtp.deck_visualizations as _target
 from mtp.deck_visualizations import (
     EXPLORATORY_LEADS,
+    FIGURE4_PANEL_B_LABEL_WIDTH,
+    FIGURE4_PANEL_B_TICK_FONT_PX,
     TABLE_1_TRAITS,
     TRAIT_SHORT_NAMES,
     clean_trait_label,
+    format_nominal_p,
     generate_all_deck_figures,
     generate_figure1_condition_anatomy_ora_heatmap,
     generate_figure2_calibrated_ora_infographic,
@@ -19,13 +22,17 @@ from mtp.deck_visualizations import (
     load_profile_data,
     main,
     wilcoxon_signed_rank_diff,
+    wrap_tick_label,
 )
 
 __all__ = [
     "EXPLORATORY_LEADS",
+    "FIGURE4_PANEL_B_LABEL_WIDTH",
+    "FIGURE4_PANEL_B_TICK_FONT_PX",
     "TABLE_1_TRAITS",
     "TRAIT_SHORT_NAMES",
     "clean_trait_label",
+    "format_nominal_p",
     "generate_all_deck_figures",
     "generate_figure1_condition_anatomy_ora_heatmap",
     "generate_figure2_calibrated_ora_infographic",
@@ -36,6 +43,7 @@ __all__ = [
     "load_profile_data",
     "main",
     "wilcoxon_signed_rank_diff",
+    "wrap_tick_label",
 ]
 
 sys.modules[__name__] = _target

@@ -179,6 +179,10 @@ _ZERO_MEAN = 1e-9
 
 # Inclusive BH q threshold for every significance decision in a status (#1321).
 _SIGNIFICANCE_Q = 0.05
+# Wilcoxon, Spearman and binomial p values are doubles. A p that underflows to 0.0 lies
+# below the smallest positive double (about 4.9e-324), so "< 1e-300" is a true,
+# conservative bound rather than the false "0.00e+00" (#2549, #2578).
+NOMINAL_P_UNDERFLOW_BOUND = "1e-300"
 
 
 def family_bh_q_values(
@@ -254,8 +258,13 @@ def format_q_value(q: SupportsFloat) -> str:
 
 
 def format_p_and_q(p: SupportsFloat, q: SupportsFloat) -> str:
-    """Label a nominal Wilcoxon p and its BH q; undefined values read NA."""
+    """Label a nominal Wilcoxon p and its BH q; undefined values read NA.
+
+    A p that underflowed to 0.0 is written as the bound "nominal p < 1e-300" (#2578).
+    """
     p = float(p)
+    if p == 0.0:
+        return f"nominal p < {NOMINAL_P_UNDERFLOW_BOUND}, q={format_q_value(q)}"
     p_text = "NA" if math.isnan(p) else f"{p:.2e}"
     return f"nominal p={p_text}, q={format_q_value(q)}"
 

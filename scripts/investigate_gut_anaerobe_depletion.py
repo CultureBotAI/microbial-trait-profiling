@@ -13,7 +13,7 @@ from matplotlib.colors import TwoSlopeNorm
 from matplotlib.patches import Circle, Patch, PathPatch
 from matplotlib.path import Path as MplPath
 
-from create_study_trait_profile_heatmap import load_raw_experiment_metadata
+from create_study_trait_profile_heatmap import load_raw_experiment_metadata, load_trait_labels
 from mtp.body_site_diagram import (
     add_colorbar_beside,
     anatomical_site_base,
@@ -24,8 +24,12 @@ from mtp.body_site_diagram import (
 from mtp.composition_denominators import (
     DENOMINATOR_DEFINITION,
     load_retained_profiles,
+    profile_trait_z_scores,
+    retained_trait_counts,
     trait_fractions,
 )
+from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata, condition_taxon_profiles
+from mtp.guild_trait_scores import guild_trait_z_scores as shared_guild_trait_z_scores
 from mtp.human_host_corpus import (
     excluded_host_note,
     excluded_host_summary,
@@ -36,6 +40,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 VIS_DIR = REPO_ROOT / "trait-visualization"
 OUTPUT_DIR = VIS_DIR / "trait-profile-investigation" / "anaerobe-depletion-v2"
 PROFILE_MATRIX_PATH = REPO_ROOT / "data/derived/study_trait_profiles_wide.tsv"
+TRAIT_COLUMNS_PATH = REPO_ROOT / "data/derived/taxa_trait_matrix_columns.tsv"
 
 GUILD_TRAITS = {
     "METPO:1000603": "anaerobic",
@@ -311,7 +316,8 @@ def profile_id_from_taxa_row(row: pd.Series) -> str:
     return f"{row['study_id']}|{row['experiment_id']}|{direction}"
 
 
-def load_study_heatmap() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def load_study_heatmap() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Return the heatmap matrix, profile metadata, trait metadata and retained counts."""
     matrix = read_tsv(VIS_DIR / "study_trait_profile_clustered_heatmap_matrix.tsv", index_col=0)
     matrix = matrix.apply(pd.to_numeric, errors="coerce").fillna(0.0)
     metadata = read_tsv(VIS_DIR / "study_trait_profile_study_metadata.tsv", index_col=0)
@@ -353,12 +359,7 @@ def load_study_heatmap() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         raise ValueError("Heatmap matrix has columns missing from trait metadata")
     counts = load_retained_profiles(PROFILE_MATRIX_PATH, metadata)
     trait_ids = [column_to_id[column] for column in matrix.columns]
-    expected_comp = trait_fractions(counts).loc[metadata.index, trait_ids]
-    expected_scaled = (expected_comp * 1000).apply(lambda column: column.map(math.log1p))
-    expected_z = (
-        (expected_scaled - expected_scaled.mean(axis=0))
-        / expected_scaled.std(axis=0, ddof=0).replace(0, float("nan"))
-    ).fillna(0.0)
+    expected_z = profile_trait_z_scores(counts, trait_ids)
     expected_z.columns = matrix.columns
     if not np.allclose(matrix.to_numpy(dtype=float), expected_z.to_numpy(dtype=float), atol=1e-9):
         raise ValueError(
@@ -366,21 +367,82 @@ def load_study_heatmap() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             "regenerate from the non-MediaDive raw profile matrix."
         )
     matrix = matrix.rename(columns=column_labels)
-    return matrix, metadata, trait_metadata
+    return matrix, metadata, trait_metadata, counts
 
 
-def add_guild_scores(matrix: pd.DataFrame, metadata: pd.DataFrame) -> pd.DataFrame:
-    available_traits = [trait for trait in GUILD_TRAITS.values() if trait in matrix.columns]
-    if not available_traits:
-        msg = "No requested anaerobe v2 trait-enrichment traits were found in the matrix."
-        raise ValueError(msg)
+def guild_trait_z_scores(counts: pd.DataFrame) -> pd.DataFrame:
+    """Score every declared guild trait from the full profile table (#2399).
+
+    The guild traits are not guaranteed to be in the heatmap's top-trait selection, so
+    they are scored from the retained counts rather than read from the heatmap matrix.
+    """
+    return shared_guild_trait_z_scores(counts, GUILD_TRAITS)
+
+
+def extend_with_guild_traits(
+    matrix: pd.DataFrame,
+    trait_metadata: pd.DataFrame,
+    counts: pd.DataFrame,
+    guild_z: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Add guild traits outside the heatmap selection to the analysis matrix and metadata (#2399).
+
+    Their z-scores come from guild_trait_z_scores (the heatmap's own scale); their support,
+    signal and variance are computed as the heatmap computes them. `heatmap_selected` marks
+    which rows belong to the heatmap's top-trait selection.
+    """
+    matrix = matrix.copy()
+    trait_metadata = trait_metadata.copy()
+    trait_metadata["heatmap_selected"] = True
+    missing = [trait_id for trait_id in GUILD_TRAITS if trait_id not in trait_metadata.index]
+    if not missing:
+        return matrix, trait_metadata
+    retained = retained_trait_counts(counts)
+    fractions = trait_fractions(counts)
+    labels = load_trait_labels(TRAIT_COLUMNS_PATH)
+    rows: list[dict[str, object]] = []
+    for trait_id in missing:
+        trait_name = GUILD_TRAITS[trait_id]
+        label_row = labels.loc[trait_id]
+        if clean_text(label_row["object_name"]) != trait_name:
+            raise ValueError(
+                f"{trait_id} is named {label_row['object_name']!r} in {TRAIT_COLUMNS_PATH.name}, "
+                f"not {trait_name!r}"
+            )
+        matrix[trait_name] = guild_z[trait_name]
+        rows.append(
+            {
+                "trait_id": trait_id,
+                "profile_support": int(retained[trait_id].gt(0).sum()),
+                "total_signal": float(retained[trait_id].sum()),
+                "composition_variance": float(fractions[trait_id].var()),
+                "display_label": label_row["display_label"],
+                "column_label": label_row["column_label"],
+                "object_name": trait_name,
+                "object_category": label_row["object_category"],
+                "display_category": label_row["display_category"],
+                "selection_score": pd.NA,
+                "heatmap_selected": False,
+            }
+        )
+    extra = pd.DataFrame(rows).set_index(pd.Index(missing))
+    return matrix, pd.concat([trait_metadata, extra])
+
+
+def add_guild_scores(guild_z: pd.DataFrame, metadata: pd.DataFrame) -> pd.DataFrame:
+    missing = [trait for trait in GUILD_TRAITS.values() if trait not in guild_z.columns]
+    if missing:
+        raise ValueError(f"Guild trait z-scores are missing for: {missing}")
+    if not guild_z.index.equals(metadata.index):
+        raise ValueError("Guild trait z-scores are not aligned to the profile metadata")
+    traits = list(GUILD_TRAITS.values())
     scored = metadata.copy()
-    scored["guild_z_mean"] = matrix[available_traits].mean(axis=1)
+    scored["guild_z_mean"] = guild_z[traits].mean(axis=1)
     scored["anaerobe_z_mean"] = scored["guild_z_mean"]
-    scored["enriched_guild_trait_count"] = matrix[available_traits].gt(0).sum(axis=1)
+    scored["enriched_guild_trait_count"] = guild_z[traits].gt(0).sum(axis=1)
     scored["has_enriched_guild_trait"] = scored["enriched_guild_trait_count"] > 0
-    for trait_name in available_traits:
-        scored[f"z_{trait_name}"] = matrix[trait_name]
+    for trait_name in traits:
+        scored[f"z_{trait_name}"] = guild_z[trait_name]
     return scored
 
 
@@ -846,8 +908,10 @@ def build_guild_trait_selection(study_trait_metadata: pd.DataFrame) -> pd.DataFr
     return pd.DataFrame(records)
 
 
-def load_profile_taxa_occurrences(scored_profiles: pd.DataFrame) -> pd.DataFrame:
-    """Load all taxon/profile occurrences and join scored profile metadata."""
+def load_profile_taxa_occurrences(
+    scored_profiles: pd.DataFrame, *, condition_only: bool = False
+) -> pd.DataFrame:
+    """Load a profile's taxa from all signatures or just its eligible condition signatures."""
     taxa = read_tsv(
         REPO_ROOT / "data/derived/bugsigdb_taxa.tsv",
         usecols=[
@@ -861,7 +925,6 @@ def load_profile_taxa_occurrences(scored_profiles: pd.DataFrame) -> pd.DataFrame
         ],
     )
     taxa["profile_id"] = taxa.apply(profile_id_from_taxa_row, axis=1)
-    taxa = taxa.drop_duplicates(subset=["taxon_id", "profile_id"])
     profile_columns = [
         "study_id",
         "experiment_id",
@@ -879,13 +942,16 @@ def load_profile_taxa_occurrences(scored_profiles: pd.DataFrame) -> pd.DataFrame
         "anaerobe_z_mean",
     ]
     profiles = scored_profiles[profile_columns].copy()
-    return taxa.merge(
+    joined = taxa.merge(
         profiles,
         left_on="profile_id",
         right_index=True,
         how="inner",
         suffixes=("_taxa", ""),
     )
+    if condition_only:
+        return condition_taxon_profiles(joined)
+    return joined.drop_duplicates(["taxon_id", "profile_id"])
 
 
 def trait_metadata_for_inference(
@@ -1272,9 +1338,9 @@ def load_target_taxa_trait_counts() -> pd.DataFrame:
 
 
 def load_target_taxa_occurrences(
-    scored_profiles: pd.DataFrame,
+    scored_profiles: pd.DataFrame, *, by_signature: bool = False
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return target-taxon occurrences in human-host profiles and those set aside (#587)."""
+    """Return human target taxa and excluded profile counts; optionally keep signed source rows."""
     taxa = read_tsv(
         REPO_ROOT / "data/derived/bugsigdb_taxa.tsv",
         usecols=[
@@ -1289,7 +1355,6 @@ def load_target_taxa_occurrences(
     )
     taxa = taxa[taxa["taxon_id"].isin(TARGET_TAXA)].copy()
     taxa["profile_id"] = taxa.apply(profile_id_from_taxa_row, axis=1)
-    taxa = taxa.drop_duplicates(subset=["taxon_id", "profile_id"])
     taxa["target_taxon_name"] = taxa["taxon_id"].map(TARGET_TAXA)
     # The human-host corpus filter reads the host from full_dump.csv, so the set-aside
     # check reads it, and the sequencing type (#742), from the same file with the same
@@ -1313,7 +1378,12 @@ def load_target_taxa_occurrences(
         "guild_z_mean",
         "anaerobe_z_mean",
     ]
-    return join_human_host_profiles(taxa, scored_profiles[profile_columns], experiment_hosts)
+    joined, excluded = join_human_host_profiles(
+        taxa, scored_profiles[profile_columns], experiment_hosts
+    )
+    if not by_signature:
+        joined = joined.drop_duplicates(["taxon_id", "profile_id"])
+    return joined, excluded.drop_duplicates(["taxon_id", "profile_id"])
 
 
 def summarize_taxa_conditions(occurrences: pd.DataFrame) -> pd.DataFrame:
@@ -2314,7 +2384,10 @@ def write_summary_report(
         "# Anaerobe v2 Depletion Investigation",
         "",
         "This investigation uses the existing study trait profile clustered heatmap matrix, "
-        "study metadata, taxa guild heatmap metadata, and derived taxa/trait matrices.",
+        "study metadata, taxa guild heatmap metadata, and derived taxa/trait matrices. "
+        "Guild-trait z-scores are computed from the retained counts of "
+        "data/derived/study_trait_profiles_wide.tsv on the heatmap's scale, so a selected "
+        "trait outside the heatmap's top traits is still scored (#2399).",
         "",
         "## Scope",
         "",
@@ -2449,6 +2522,8 @@ def write_summary_report(
 
     lines.extend(
         [
+            "",
+            HIV_STRATUM_NOTE,
             "",
             "Reported paired p values are uncorrected two-sided paired t-test nominal p-values "
             f"across {n_tested_conditions} tested conditions after excluding broad study-design "
@@ -2664,8 +2739,13 @@ def write_summary_report(
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    study_matrix, study_metadata, study_trait_metadata = load_study_heatmap()
-    scored_profiles = add_guild_scores(study_matrix, study_metadata)
+    heatmap_matrix, study_metadata, heatmap_trait_metadata, profile_counts = load_study_heatmap()
+    guild_z = guild_trait_z_scores(profile_counts)
+    scored_profiles = add_guild_scores(guild_z, study_metadata)
+    # Every declared guild trait is analysed, including any outside the heatmap selection.
+    study_matrix, study_trait_metadata = extend_with_guild_traits(
+        heatmap_matrix, heatmap_trait_metadata, profile_counts, guild_z
+    )
     analysis_profiles = scored_profiles.copy()
 
     direction_summary = summarize_direction(analysis_profiles)
@@ -2674,30 +2754,33 @@ def main() -> None:
         analysis_profiles,
         min_profiles=10,
     )
+    strata = condition_strata(analysis_profiles)
     condition_summary = remove_excluded_condition_labels(
-        summarize_group(analysis_profiles, "condition", min_profiles=5)
+        summarize_group(strata, "condition", min_profiles=5)
     )
     trait_enriched_profile_counts = summarize_trait_enriched_profile_counts(
         study_matrix,
         analysis_profiles,
         study_trait_metadata,
     )
-    condition_enriched_profile_counts = summarize_condition_enriched_profile_counts(
-        analysis_profiles
-    )
+    condition_enriched_profile_counts = summarize_condition_enriched_profile_counts(strata)
     zero_enriched_trait_counts = count_zero_enriched_traits_by_direction(analysis_profiles)
     taxa_summary = load_taxa_direction_summary()
     trait_presence = load_target_taxa_trait_counts()
-    occurrences, excluded_occurrences = load_target_taxa_occurrences(scored_profiles)
-    condition_taxa_summary = summarize_taxa_conditions(occurrences)
-    profile_taxa_occurrences = load_profile_taxa_occurrences(scored_profiles)
+    signature_rows, excluded_occurrences = load_target_taxa_occurrences(
+        scored_profiles, by_signature=True
+    )
+    occurrences = signature_rows.drop_duplicates(["taxon_id", "profile_id"])
+    occurrence_strata = condition_taxon_profiles(signature_rows)
+    condition_taxa_summary = summarize_taxa_conditions(occurrence_strata)
+    profile_taxa_occurrences = load_profile_taxa_occurrences(scored_profiles, condition_only=True)
     kg_microbe_taxon_universe = build_kg_microbe_taxon_universe()
     kg_microbe_taxon_universe_ids = set(kg_microbe_taxon_universe["taxon_id"])
 
     inferred_group_summary, inferred_trait_evidence, inferred_taxa_evidence = (
         summarize_inferred_guild_evidence(
             study_matrix,
-            analysis_profiles,
+            strata,
             study_trait_metadata,
             profile_taxa_occurrences,
             select_top_conditions(condition_summary, 8),
@@ -2791,7 +2874,7 @@ def main() -> None:
         direction_summary,
         body_site_summary,
         body_site_enriched_profile_summary,
-        occurrences,
+        occurrence_strata,
         excluded_occurrences,
         trait_enriched_profile_counts,
         condition_enriched_profile_counts,

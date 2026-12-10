@@ -16,6 +16,7 @@ from mtp.deck_visualizations import (
     generate_figure3_lead_findings_ora_evidence,
     generate_figure4_annotation_density_pc1_landscape,
     generate_figure5_pd_crc_taxon_attribution_bubble,
+    load_profile_data,
     main,
 )
 
@@ -31,8 +32,8 @@ def mock_pipeline_data(tmp_path: Path) -> dict[str, Path]:
         ("study_1", "exp_1", "Parkinson's disease", "Feces", "Homo sapiens"),
         ("study_1", "exp_2", "Parkinson's disease", "Feces", "Homo sapiens"),
         ("study_2", "exp_3", "Parkinson's disease", "Feces", "Homo sapiens"),
-        ("study_3", "exp_4", "HIV infection", "Feces", "Homo sapiens"),
-        ("study_4", "exp_5", "HIV infection", "Feces", "Homo sapiens"),
+        ("study_3", "bsdb:24399150-1", "HIV infection", "Feces", "Homo sapiens"),
+        ("study_4", "bsdb:24451087-1", "HIV infection", "Feces", "Homo sapiens"),
         ("study_5", "exp_6", "Colorectal cancer", "Feces", "Homo sapiens"),
         ("study_6", "exp_7", "Colorectal cancer", "Feces", "Homo sapiens"),
         ("study_7", "exp_8", "Crohn's disease", "Ileum", "Homo sapiens"),
@@ -185,6 +186,87 @@ def mock_pipeline_data(tmp_path: Path) -> dict[str, Path]:
         "enrichment_results": enc_path,
         "depletion_results": dep_path,
     }
+
+
+@pytest.mark.parametrize("use_cols", [None, ["trait"]])
+def test_paired_deck_figures_require_observed_directions_per_hiv_experiment(
+    tmp_path: Path, use_cols: list[str] | None
+) -> None:
+    experiments_path = tmp_path / "experiments.tsv"
+    profiles_path = tmp_path / "profiles.tsv"
+    experiments = pd.DataFrame(
+        [
+            ("bsdb:31078141-1", "HIV infection", ["inc", "dec"]),  # mixed
+            ("bsdb:29411528-2", "HIV infection", ["inc", "dec"]),  # multiclass
+            ("bsdb:29411528-1", "HIV infection", ["inc", "dec"]),
+            ("bsdb:34336719-1", "Human immunodeficiency virus", ["inc"]),
+            ("bsdb:34336719-2", "Human immunodeficiency virus", ["dec"]),
+            ("bsdb:38310301-1", "HIV infection", ["inc", "inc", "unchanged"]),
+            ("bsdb:24451087-1", "HIV infection", []),
+            ("bsdb:10-1", "Asthma", ["inc"]),
+        ],
+        columns=["experiment_id", "condition", "directions"],
+    )
+    experiments["study_id"] = experiments["experiment_id"].str.rsplit("-", n=1).str[0]
+    directions = experiments.pop("directions")
+    experiments.to_csv(experiments_path, sep="\t", index=False)
+    profiles = experiments[["study_id", "experiment_id"]].assign(inc_dec=directions)
+    profiles = profiles.explode("inc_dec").dropna(subset=["inc_dec"])
+    profiles["trait"] = profiles["inc_dec"].eq("inc").astype(int)
+    profiles["other_trait"] = 7
+    profiles.to_csv(profiles_path, sep="\t", index=False)
+
+    loaded, eligible = load_profile_data(profiles_path, experiments_path, use_cols=use_cols)
+    assert set(eligible["experiment_id"]) == {"bsdb:29411528-1", "bsdb:10-1"}
+    assert ("other_trait" in loaded) == (use_cols is None)
+    eligible_profiles = loaded.merge(eligible, on=["study_id", "experiment_id"])
+    observed = eligible_profiles.loc[eligible_profiles["condition"] == "HIV infection"]
+    assert observed.set_index("inc_dec")["trait"].to_dict() == {"inc": 1, "dec": 0}
+
+
+@pytest.mark.parametrize(
+    ("profiles_have_study", "experiments_have_study"),
+    [
+        (False, False),
+        (True, False),
+        (False, True),
+        (True, True),
+    ],
+)
+@pytest.mark.parametrize("use_cols", [None, ["trait"]])
+def test_paired_deck_loader_uses_available_study_identifiers(
+    tmp_path: Path,
+    profiles_have_study: bool,
+    experiments_have_study: bool,
+    use_cols: list[str] | None,
+) -> None:
+    profiles_path = tmp_path / "profiles.tsv"
+    experiments_path = tmp_path / "experiments.tsv"
+    paired, one_sided = "bsdb:24399150-1", "bsdb:24451087-1"
+    profiles = pd.DataFrame(
+        {
+            "experiment_id": [paired, paired, one_sided],
+            "inc_dec": ["inc", "dec", "inc"],
+            "trait": [1, 0, 2],
+        }
+    )
+    experiments = pd.DataFrame({"experiment_id": [paired, one_sided], "condition": "HIV infection"})
+    if profiles_have_study:
+        profiles["study_id"] = ["bsdb:24399150", "bsdb:24399150", "bsdb:24451087"]
+    if experiments_have_study:
+        experiments["study_id"] = ["bsdb:24399150", "bsdb:24451087"]
+    if profiles_have_study and experiments_have_study:
+        # A decreased row under another study must not complete this experiment's pair.
+        other_study_row = pd.DataFrame(
+            [[one_sided, "dec", 3, "bsdb:other_study"]], columns=profiles.columns
+        )
+        profiles = pd.concat([profiles, other_study_row], ignore_index=True)
+    profiles.to_csv(profiles_path, sep="\t", index=False)
+    experiments.to_csv(experiments_path, sep="\t", index=False)
+    loaded, eligible = load_profile_data(profiles_path, experiments_path, use_cols=use_cols)
+    assert eligible["experiment_id"].tolist() == [paired]
+    assert ("study_id" in loaded) == profiles_have_study
+    assert ("study_id" in eligible) == experiments_have_study
 
 
 def test_figure1_generation(mock_pipeline_data: dict[str, Path], tmp_path: Path) -> None:
@@ -1169,7 +1251,7 @@ def test_figure3_lead_concordance_depends_on_shift_sign(
     # (opposite, p >= 0.05 -> Opposite Direction).
     for idx in range(2):
         s_id = f"study_hiv_{idx}"
-        e_id = f"exp_hiv_{idx}"
+        e_id = ("bsdb:24399150-1", "bsdb:24451087-1")[idx]  # HIV-vs-control in the audit
         exp_rows.append((s_id, e_id, "HIV infection", "Feces", "Homo sapiens"))
         inc_vals = dict.fromkeys(trait_cols, 5.0)
         dec_vals = dict.fromkeys(trait_cols, 5.0)
@@ -1229,3 +1311,71 @@ def test_figure3_lead_concordance_depends_on_shift_sign(
     table3 = next(trace for trace in fig3.data if trace.type == "table")
     assert list(table3.cells.fill.color[0]) == ["#ffffff", "#f8f9fa", "#ffffff"]
     assert list(table3.cells.fill.color[4]) == ["#e8f5e9", "#e8f5e9", "#e8f5e9"]
+
+
+def test_format_nominal_p_bounds_an_underflowed_p_value() -> None:
+    """A p value that underflows to 0.0 prints as a bound, never as 0.00e+00 (#2549)."""
+    from mtp.deck_visualizations import format_nominal_p
+
+    assert format_nominal_p(0.0) == "nominal p < 1e-300"
+    assert format_nominal_p(0.0, separator="=") == "nominal p<1e-300"
+    assert format_nominal_p(3.2e-12) == "nominal p = 3.20e-12"
+    assert format_nominal_p(0.0123, separator="=") == "nominal p=0.0123"
+
+
+def test_figure4_underflowed_spearman_p_and_panel_b_labels_clear_panel_a(
+    mock_pipeline_data: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Slide 38: a 0.0 Spearman p prints as a bound and Panel B labels stay out of Panel A."""
+    import json
+    from types import SimpleNamespace
+
+    import plotly.graph_objects as go
+
+    from mtp import deck_visualizations
+
+    figures: list[Any] = []
+
+    def capture(figure: Any, path: str, **_kwargs: Any) -> None:
+        figures.append(figure)
+        Path(path).write_bytes(b"")
+
+    monkeypatch.setattr(go.Figure, "write_image", capture)
+    # scipy returns exactly 0.0 for the real rerun (rho 0.832, n 2675): t is far beyond
+    # the smallest double.
+    monkeypatch.setattr(
+        deck_visualizations,
+        "stats",
+        SimpleNamespace(spearmanr=lambda *_args: SimpleNamespace(statistic=0.832, pvalue=0.0)),
+    )
+    columns = pd.read_csv(mock_pipeline_data["columns"], sep="\t")
+    columns["trait_member_ids_json"] = [
+        json.dumps(["METPO:1000605", "METPO:1000608", "METPO:1000612"])
+        if column_id == "METPO:1000608"
+        else json.dumps([column_id])
+        for column_id in columns["column_id"]
+    ]
+    union_columns = tmp_path / "union_columns.tsv"
+    columns.to_csv(union_columns, sep="\t", index=False)
+
+    generate_figure4_annotation_density_pc1_landscape(
+        taxa_matrix_path=mock_pipeline_data["taxa_matrix"],
+        columns_path=union_columns,
+        profiles_path=mock_pipeline_data["profiles"],
+        table1_effects_path=mock_pipeline_data["table1_effects"],
+        output_path=tmp_path / "fig4.png",
+    )
+
+    (figure,) = figures
+    panel_a_title = str(figure.layout.annotations[0].text)
+    assert "nominal p < 1e-300" in panel_a_title
+    assert "0.00e+00" not in panel_a_title
+
+    ticks = [str(text) for text in figure.layout.yaxis2.ticktext]
+    assert "facultative (aerobe<br>or anaerobe)" in ticks
+    plot_width = float(figure.layout.width) - figure.layout.margin.l - figure.layout.margin.r
+    gap_px = (figure.layout.xaxis2.domain[0] - figure.layout.xaxis.domain[1]) * plot_width
+    font_px = float(figure.layout.yaxis2.tickfont.size)
+    # Conservative width: 0.62 em per character, above Arial and DejaVu Sans averages.
+    widest_px = max(len(line) * 0.62 * font_px for tick in ticks for line in tick.split("<br>"))
+    assert widest_px + 6 <= gap_px, f"{widest_px:.0f}px label in a {gap_px:.0f}px gap"

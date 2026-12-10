@@ -199,19 +199,21 @@ def test_ontology_redundancy_audit_integration(tmp_path: Path) -> None:
     assert results["n_clusters"] == 10
     assert results["n_redundant_pairs"] == 24
     assert results["n_collapsed_features"] == 16
-    assert results["bounded_trait_space"] == 301
+    assert results["bounded_trait_space"] == 326
 
-    # Verify that raw traits were 317
-    assert results["raw_metrics"].n_traits == 317
-    assert results["native_metrics"].n_traits == 301
-    assert results["max_metrics"].n_traits == 301
-    assert results["adj_collapsed_metrics"].n_traits == 301
+    # Raw traits in the #2397 regenerated profiles (342; 317 before the regeneration, #2433).
+    # The configuration labels carry no count; n_traits records it (#2435).
+    assert results["raw_metrics"].n_traits == 342
+    assert results["native_metrics"].n_traits == 326
+    assert results["max_metrics"].n_traits == 326
+    assert results["adj_collapsed_metrics"].n_traits == 326
 
     # Key scientific assertions:
     # 1. PC1 variance in collapsed matrix remains > 60% (curation density, not redundancy!)
     assert results["max_metrics"].pc1_variance_pct > 60.0
 
-    # 2. PC1 regression residualization drops PC1 variance substantially (from ~66.9% to ~38.7%)
+    # 2. PC1 regression residualization drops PC1 variance substantially
+    #    (from ~65.7% to ~39.3% in the #2397 regeneration)
     assert results["adj_collapsed_metrics"].pc1_variance_pct < 40.0
 
     # 3. Post-PC1 residualization median pairwise r is centered near 0
@@ -221,19 +223,19 @@ def test_ontology_redundancy_audit_integration(tmp_path: Path) -> None:
     comp_df = pd.read_csv(results["comparison_tsv"], sep="\t")
     assert len(comp_df) == 4
     assert set(comp_df["configuration"]) == {
-        "raw_uncollapsed_317",
-        "collapsed_native_survivor_301",
-        "collapsed_deduplicated_max_301",
-        "collapsed_max_plus_pc1_adjusted_301",
+        "raw_uncollapsed",
+        "collapsed_native_survivor",
+        "collapsed_deduplicated_max",
+        "collapsed_max_plus_pc1_adjusted",
     }
 
     # 5. near_twin_r is finite in raw and NaN in collapsed configurations (#475)
-    raw_row = comp_df[comp_df["configuration"] == "raw_uncollapsed_317"].iloc[0]
+    raw_row = comp_df[comp_df["configuration"] == "raw_uncollapsed"].iloc[0]
     assert not np.isnan(raw_row["near_twin_r"])
     for cfg in [
-        "collapsed_native_survivor_301",
-        "collapsed_deduplicated_max_301",
-        "collapsed_max_plus_pc1_adjusted_301",
+        "collapsed_native_survivor",
+        "collapsed_deduplicated_max",
+        "collapsed_max_plus_pc1_adjusted",
     ]:
         collapsed_row = comp_df[comp_df["configuration"] == cfg].iloc[0]
         assert np.isnan(collapsed_row["near_twin_r"])
@@ -658,6 +660,44 @@ def test_ontology_redundancy_audit_counts_observed_clusters_only(tmp_path: Path)
     assert res_multi_orphan["n_clusters"] == 1
     assert res_multi_orphan["n_collapsed_features"] == 3
     assert res_multi_orphan["n_orphan_features"] == 2
+
+
+def test_comparison_labels_carry_no_trait_count(tmp_path: Path) -> None:
+    """#2435: a label must not state a count that n_traits in its own row can contradict."""
+    traits = ["METPO:1000668", "METPO:1000683", "METPO:1000608"]
+    profiles = tmp_path / "profiles.tsv"
+    columns = tmp_path / "columns.tsv"
+    pd.DataFrame(
+        {
+            "study_id": ["s1", "s1", "s2", "s2"],
+            "experiment_id": ["e1", "e1", "e2", "e2"],
+            "inc_dec": ["inc", "dec", "inc", "dec"],
+            "METPO:1000668": [2.0, 4.0, 6.0, 8.0],
+            "METPO:1000683": [1.0, 2.0, 3.0, 4.0],
+            "METPO:1000608": [5.0, 1.0, 2.0, 3.0],
+        }
+    ).to_csv(profiles, sep="\t", index=False)
+    pd.DataFrame(
+        {
+            "column_id": traits,
+            "column_label": ["coccus shaped", "sphere shaped", "facultatively aerobic"],
+            "object_name": ["coccus shaped", "sphere shaped", "facultatively aerobic"],
+            "object_category": ["biolink:PhenotypicQuality"] * len(traits),
+        }
+    ).to_csv(columns, sep="\t", index=False)
+
+    results = run_ontology_redundancy_audit(
+        profiles_path=profiles, columns_path=columns, output_dir=tmp_path / "out"
+    )
+    comp_df = pd.read_csv(results["comparison_tsv"], sep="\t")
+    assert list(comp_df["configuration"]) == [
+        "raw_uncollapsed",
+        "collapsed_native_survivor",
+        "collapsed_deduplicated_max",
+        "collapsed_max_plus_pc1_adjusted",
+    ]
+    assert not comp_df["configuration"].str.contains(r"_\d+$").any()
+    assert list(comp_df["n_traits"]) == [3, 2, 2, 2]
 
 
 def test_build_redundant_pairs_table_applies_display_trait_label(tmp_path: Path) -> None:

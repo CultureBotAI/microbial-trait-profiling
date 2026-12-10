@@ -1,11 +1,14 @@
 [codespell]
 skip = .venv,uv.lock
 quiet-level = 3
-ignore-regex = 10\.\d{4,9}/\S+
+# DOI suffixes and the abbreviated trait label "Facultative (aer./anaer.)" (#2598).
+ignore-regex = (?:10\.\d{4,9}/\S+|aer\./anaer\.)
 # Medical term and spelling preserved in a quoted source-study title.
 # "protectin" is BugSigDB's own misspelling of "calprotectin" in the group
 # description of bsdb:35888992-6. The #292 fixtures reproduce source strings
 # verbatim, so correcting it here would make the fixture stop matching the corpus.
 # "FPR" (false-positive rate) is printed on NCASM plate VIII and in its speaker note,
 # which src/mtp/ncasm_tufte_plates/ reproduces as drawn (#2264).
-ignore-words-list = infarction,homogenous,protectin,fpr
+# "nAMD" (neovascular age-related macular degeneration) is BugSigDB's own wording in an
+# experiment description that the enrichment-infographic-followup READMEs copy verbatim (#2460).
+ignore-words-list = infarction,homogenous,protectin,fpr,namd

@@ -45,3 +45,32 @@ def test_study_family_helper_and_correction() -> None:
         "(../scripts/create_trait_profile_infographic.py)"
     ) in paragraph
     assert "[#133]" in paragraph
+
+
+def test_zero_total_exclusion_counts_name_their_matrix() -> None:
+    """#2581: the 55-pair / 922-study exclusion is the pre-rerun `off` corpus's; the
+    final rerun's `phenotype` matrix gives 43 pairs and 923 studies."""
+    text = " ".join(DOC.read_text().split())
+    assert "On the committed corpus the exclusion removes 55" not in text
+    assert (
+        "On that corpus the exclusion removed 55 of 2,257 experiment pairs and left 922 of "
+        "932 studies. On the final rerun's `phenotype` matrix (`dd20b920…`) it removes 43 "
+        "of the same 2,257 pairs and leaves 923 of 932 studies"
+    ) in text
+    assert "606 to 909 of 923 studies in the final rerun's shift table" in directional_cell(
+        "Typical n per test"
+    )
+
+
+def test_taxon_influence_summary_scopes_its_pair_counts_to_its_run() -> None:
+    """#2581: the 190-v2 summary's 2,202 / 922 counts are that run's, not the final rerun's."""
+    results = DOC.parent / "table1_taxon_influence_results.md"
+    text = " ".join(results.read_text().split())
+    assert (
+        "In this `190-v2` run, on the `off`-scope matrix it read, shared fractions retain "
+        "2,202 pairs from 922 studies."
+    ) in text
+    assert (
+        "removes 43 pairs and leaves 2,214 pairs from 923 studies, and this summary has not "
+        "been rerun on it"
+    ) in text
