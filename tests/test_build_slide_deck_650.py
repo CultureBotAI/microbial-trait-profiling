@@ -51,7 +51,6 @@ def run_build_with_entries(
         "cellulose_revision": "test",
         "plate_revision": "test",
         "record_problems": [],
-        "extract_committed_figures": None,
         "cellulose_decr_slides": [],
         "get_remaining_appendix_slides": [],
         "check_coverage_table_sync": None,
@@ -64,6 +63,8 @@ def run_build_with_entries(
     }
     for name, value in stubs.items():
         patch.setattr(module, name, Mock(return_value=value))
+    # The provenance content check has its own tests (tests/test_figure_provenance.py)
+    patch.setattr(module, "refuse_stale_provenance", Mock(return_value=None))
     patch.setattr(
         module,
         "revision_problem",
@@ -87,7 +88,6 @@ def run_build_with_entries(
     guards = {}
     for name in (
         "refuse_or_review",
-        "check_results_cite_the_deck",
         "verified_links",
         "placed_slides",
         "check_slides",
@@ -142,7 +142,10 @@ def exercise_build(module: ModuleType, root: Path, patch: pytest.MonkeyPatch) ->
         "manifest_default",
         "provenance_yaml",
     } <= validation["outputs"].keys()
-    review = Path(validation["outputs"]["review_html_v6"])
+    # Every output is named relative to the validation file's folder (#2543)
+    assert not any(Path(value).is_absolute() for value in validation["outputs"].values())
+    assert str(output) not in json.dumps(validation["outputs"])
+    review = output / validation["outputs"]["review_html_v6"]
     assert review.name == "selected_figures_v6_review.html"
     assert review.read_text() == (output / "selected_figures_v6.html").read_text()
     assert "REVIEW BUILD" in review.read_text()
@@ -153,6 +156,28 @@ def test_build_guards_and_quoted_table_review(
 ) -> None:
     module = load_deck(Path(__file__).resolve().parents[1] / "scripts/build_slide_deck.py")
     exercise_build(module, tmp_path, monkeypatch)
+
+
+def test_a_build_reports_a_stale_direction_shift_figure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Table 1 checks run in the build itself (#2619, #2644)."""
+    module = load_deck(Path(__file__).resolve().parents[1] / "scripts/build_slide_deck.py")
+    figure = module.TABLE1_SHIFT_FIGURE
+    (tmp_path / figure).parent.mkdir(parents=True)
+    entry = {
+        "figure_file_path": figure,
+        "owner": "test",
+        "title": "test",
+        "tag": "test",
+        "takeaway": "test",
+        "caveat": "test",
+        "code_path": "",
+        "quoted_tables": "[]",
+    }
+    # No corpus_identity.json beside it records the commit that drew it
+    rows, _guards, _output = run_build_with_entries(module, tmp_path, monkeypatch, [entry])
+    assert "just table1-trait-maps" in rows[0]["unverified"]
 
 
 def test_check_slides_normalizes_quoted_tables(tmp_path: Path) -> None:

@@ -49,7 +49,7 @@ from mtp.contribution_inputs import (
     verify_kg,
 )
 from mtp.taxa_trait_matrix import PRIMARY_STRAIN_ROLLUP, StrainRollup
-from mtp.taxon_contributions import Ledger, reconcile
+from mtp.taxon_contributions import MIN_LARGE_DIRECTION_SHARE_DIFFERENCE, Ledger, reconcile
 from mtp.trait_guilds import table1_trait_label
 from mtp.trait_key_policy import (
     DEFAULT_TRAIT_KEY_POLICY,
@@ -89,7 +89,6 @@ SLATE_500 = "#64748b"
 SLATE_700 = "#334155"
 SLATE_900 = "#111827"
 SPECIFICITY_PREVALENCE_DIFFERENCE_LIMIT = 0.05
-MIN_LARGE_DIRECTION_SHARE_DIFFERENCE = 0.05
 UNRESOLVED_COLOR = "#cbd5e1"
 BACKGROUND_CIRCLE_AREA = 680.0
 SHARE_TOLERANCE = 1e-12

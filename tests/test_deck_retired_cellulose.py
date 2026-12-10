@@ -79,7 +79,6 @@ def selected_inherited_entries(
     monkeypatch.setattr(deck, "cellulose_revision", lambda _repo: "fixture")
     monkeypatch.setattr(deck, "plate_revision", lambda _repo: "fixture")
     monkeypatch.setattr(deck, "record_problems", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(deck, "extract_committed_figures", lambda _path: None)
     monkeypatch.setattr(deck, "get_new_slides_metadata", lambda _metrics: [])
     monkeypatch.setattr(deck, "cellulose_decr_slides", lambda *_args, **_kwargs: [])
     monkeypatch.setattr(deck, "get_remaining_appendix_slides", lambda *_args, **_kwargs: [])

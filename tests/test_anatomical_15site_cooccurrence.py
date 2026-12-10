@@ -1,0 +1,362 @@
+"""Unit tests for the 15-site oxygen-axis figure and directional trait co-occurrence module."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from mtp.anatomical_15site_cooccurrence import (
+    COHORT_TOTALS,
+    REGION_MAP,
+    REGION_ORDER,
+    REGION_TARGETS,
+    SHARED_14_TRAITS,
+    RegionSummary,
+    TraitCall,
+    assign_anatomical_regions,
+    build_cooccurrence_matrix,
+    classify_oxygen_axis,
+    composition_counts,
+    compute_tier12_ora_upper_global,
+    export_supp_table_tsv,
+    paired_profiles,
+    release_ora_traits,
+)
+
+
+def test_region_order_matches_targets_and_map() -> None:
+    ordered_names = [name for name, _ in REGION_ORDER]
+    assert len(ordered_names) == 15
+    assert set(ordered_names) == set(REGION_TARGETS)
+    assert set(REGION_MAP.values()) == set(ordered_names)
+
+
+def test_classify_oxygen_axis_boundaries() -> None:
+    assert classify_oxygen_axis(0.33, -0.32) == "white"
+    assert classify_oxygen_axis(0.10, -0.10) == "white"
+    assert classify_oxygen_axis(-0.21, 0.75) == "black"
+    assert classify_oxygen_axis(-0.17, 0.104) == "black"
+    assert classify_oxygen_axis(0.16, 0.18) == "half"
+    assert classify_oxygen_axis(-0.33, 0.05) == "half"
+
+
+def _sample_summaries() -> list[RegionSummary]:
+    return [
+        RegionSummary(
+            region="Feces (stool)",
+            system="Gastrointestinal",
+            comparisons=595,
+            profiles=1190,
+            studies=355,
+            diseases=138,
+            oxygen_symbol="white",
+            fac_mean_dz=0.33,
+            ana_mean_dz=-0.32,
+            inc_top=(TraitCall("t1", "Arsenate reduction", 0.38, 64.5, 149, 231, 44, 20, True),),
+            dec_top=(TraitCall("t2", "Cellulose breakdown", -0.37, 35.7, 111, 311, 65, 90, True),),
+        ),
+        RegionSummary(
+            region="Dental plaque & gingiva",
+            system="Oral & dental",
+            comparisons=29,
+            profiles=58,
+            studies=21,
+            diseases=15,
+            oxygen_symbol="black",
+            fac_mean_dz=-0.21,
+            ana_mean_dz=0.75,
+            inc_top=(TraitCall("t3", "Obligate anaerobe", 0.73, 83.3, 15, 18, 4, 1, True),),
+            dec_top=(TraitCall("t4", "Facultative O2", -0.43, 44.4, 8, 18, 2, 2, False),),
+        ),
+        RegionSummary(
+            region="Vagina & reproductive tract",
+            system="Urogenital & reproductive",
+            comparisons=32,
+            profiles=64,
+            studies=25,
+            diseases=15,
+            oxygen_symbol="black",
+            fac_mean_dz=-0.23,
+            ana_mean_dz=0.25,
+            inc_top=(TraitCall("t3", "Obligate anaerobe", 0.52, 52.2, 12, 23, 7, 0, True),),
+            dec_top=(TraitCall("t4", "Facultative O2", -0.51, 21.1, 4, 19, 3, 7, True),),
+        ),
+    ]
+
+
+def test_build_cooccurrence_matrix_symmetry_and_counts() -> None:
+    traits, cooc = build_cooccurrence_matrix(_sample_summaries())
+    assert len(traits) == 4
+    assert cooc.shape == (4, 4)
+    assert np.array_equal(cooc, cooc.T)
+
+    idx = {t: i for i, t in enumerate(traits)}
+    assert cooc[idx["↑ Obligate anaerobe"], idx["↑ Obligate anaerobe"]] == 2
+    assert cooc[idx["↓ Facultative O2"], idx["↓ Facultative O2"]] == 2
+    assert cooc[idx["↑ Obligate anaerobe"], idx["↓ Facultative O2"]] == 2
+    assert cooc[idx["↑ Arsenate reduction"], idx["↑ Obligate anaerobe"]] == 0
+
+
+def test_export_supp_table_tsv_per_trait_rows(tmp_path: Path) -> None:
+    tsv_path = export_supp_table_tsv(_sample_summaries(), tmp_path)
+    df = pd.read_csv(tsv_path, sep="\t")
+    assert len(df) == 6
+    assert list(df["concordance"].value_counts().to_dict().keys()) == ["★ (3/3)", "2/3 (A+C)"]
+    # Verify every 3-arm star row has directional ORA agreement
+    for _, row in df.iterrows():
+        if row["concordance"] == "★ (3/3)":
+            if str(row["direction_rank"]).startswith("↑"):
+                assert int(row["arm_b_ora_inc"]) > int(row["arm_b_ora_dec"])
+            else:
+                assert int(row["arm_b_ora_dec"]) > int(row["arm_b_ora_inc"])
+
+
+def test_compute_tier12_ora_upper_global_testable_set_and_thresholds() -> None:
+    # Build synthetic universe M=100 where t_rare has K=10, t_dense has K=80, t_zero has K=0
+    taxa_matrix = pd.DataFrame(
+        {
+            "taxon_id": [f"tax_{i}" for i in range(100)],
+            "t_rare": [1] * 10 + [0] * 90,
+            "t_dense": [1] * 80 + [0] * 20,
+            "t_zero": [0] * 100,
+        }
+    )
+    ora_df = pd.DataFrame(
+        [
+            # Pair 1: inc has strong enrichment in t_rare (10/10 hits, fold=10.0) and
+            # high count in t_dense (10/10 hits, fold=1.25 < 1.5 -> must fail fold threshold)
+            {
+                "study_id": "S1",
+                "experiment_id": "E1",
+                "inc_dec": "inc",
+                "taxa_count": 10,
+                "t_rare": 10,
+                "t_dense": 10,
+                "t_zero": 0,
+            },
+            {
+                "study_id": "S1",
+                "experiment_id": "E1",
+                "inc_dec": "dec",
+                "taxa_count": 10,
+                "t_rare": 1,
+                "t_dense": 8,
+                "t_zero": 0,
+            },
+            # Pair 2: empty draw profile (N=0) excluded from BH family size and never significant
+            {
+                "study_id": "S2",
+                "experiment_id": "E1",
+                "inc_dec": "inc",
+                "taxa_count": 0,
+                "t_rare": 0,
+                "t_dense": 0,
+                "t_zero": 0,
+            },
+            {
+                "study_id": "S2",
+                "experiment_id": "E1",
+                "inc_dec": "dec",
+                "taxa_count": 10,
+                "t_rare": 0,
+                "t_dense": 8,
+                "t_zero": 0,
+            },
+        ]
+    )
+    sig = compute_tier12_ora_upper_global(ora_df, taxa_matrix, ["t_rare", "t_dense", "t_zero"])
+    assert list(sig.columns) == [
+        "study_id",
+        "experiment_id",
+        "inc_dec",
+        "t_rare",
+        "t_dense",
+        "t_zero",
+    ]
+    assert bool(sig.loc[0, "t_rare"]) is True
+    assert bool(sig.loc[0, "t_dense"]) is False  # fold = 1.25 < 1.5
+    assert not sig["t_zero"].any()  # K == 0 excluded
+    assert not sig.loc[2, ["t_rare", "t_dense", "t_zero"]].any()  # N == 0 excluded
+
+
+def test_compute_tier12_ora_upper_global_rejects_unmatched_pairs() -> None:
+    taxa_matrix = pd.DataFrame({"t1": [1, 0, 1, 0]})
+    unmatched = pd.DataFrame(
+        [
+            {"study_id": "S1", "experiment_id": "E1", "inc_dec": "inc", "taxa_count": 2, "t1": 1},
+        ]
+    )
+    with pytest.raises(ValueError, match="unmatched inc/dec"):
+        compute_tier12_ora_upper_global(unmatched, taxa_matrix, ["t1"])
+
+
+def test_six_source_specific_assignments_and_within_patient_exclusion() -> None:
+    rows = [
+        ("39469457", "5", "Mucosa of pyloric antrum", "Stomach & esophagus"),
+        ("33565055", "1", "Cheek,Forehead", "Skin"),
+        ("33565055", "3", "Cheek,Forehead", "Skin"),
+        ("33565055", "4", "Cheek,Forehead", "Skin"),
+        ("33879972", "2", "Mucus", "Intestinal & colorectal mucosa"),
+        ("40013792", "1", "Mucosa", "Intestinal & colorectal mucosa"),
+        ("40013792", "2", "Feces", "Feces (stool)"),
+    ]
+    eligible = pd.DataFrame(
+        [(f"bsdb:{s}", f"bsdb:{s}-{e}", site) for s, e, site, _ in rows],
+        columns=["study_id", "experiment_id", "body_site"],
+    )
+    primary = assign_anatomical_regions(eligible)
+    assert primary["region"].tolist() == [region for _, _, _, region in rows]
+    assert "region" not in eligible
+    exclusion = assign_anatomical_regions(eligible, exclude_within_patient=True)
+    assert exclusion["experiment_id"].tolist() == [
+        key for key in primary["experiment_id"] if key != "bsdb:40013792-1"
+    ]
+    assert COHORT_TOTALS == {False: (548, 935, 211), True: (547, 934, 210)}
+
+    changed_source = eligible.copy()
+    changed_source.loc[0, "body_site"] = "Feces"
+    with pytest.raises(ValueError, match="Source body site changed"):
+        assign_anatomical_regions(changed_source)
+    other_study = eligible.copy()
+    other_study.loc[5, "study_id"] = "another-study"
+    with pytest.raises(ValueError, match="Unmapped body sites"):
+        assign_anatomical_regions(other_study)
+
+
+def test_pair_coverage_is_checked_against_the_intended_contrasts() -> None:
+    experiments = pd.DataFrame({"study_id": ["S1", "S2"], "experiment_id": ["E1", "E1"]})
+    data = experiments.merge(pd.DataFrame({"inc_dec": ["inc", "dec"]}), how="cross")
+    unrelated = pd.DataFrame({"study_id": ["outside"], "experiment_id": ["E3"], "inc_dec": ["dec"]})
+    pd.testing.assert_frame_equal(paired_profiles(pd.concat([data, unrelated]), experiments), data)
+    for lost in [[1], [2, 3]]:
+        with pytest.raises(ValueError, match="Expected paired inc/dec"):
+            paired_profiles(data.drop(index=lost), experiments)
+    with pytest.raises(ValueError, match="Expected paired inc/dec"):
+        paired_profiles(data.replace({"inc": "unknown"}), experiments)
+    with pytest.raises(pd.errors.MergeError):
+        paired_profiles(pd.concat([data, data.iloc[[0]]]), experiments)
+    with pytest.raises(pd.errors.MergeError):
+        paired_profiles(data, pd.concat([experiments, experiments.iloc[[0]]]))
+    with pytest.raises(ValueError, match="Missing study_id"):
+        paired_profiles(data, experiments.replace({"S1": " "}))
+
+
+@pytest.mark.parametrize("bad_count", [-1, 0.5, np.nan, np.inf])
+def test_composition_rejects_invalid_counts_and_retains_multiplicity(bad_count: float) -> None:
+    profiles = pd.DataFrame({"a": [4, 0], "b": [2, 1]})
+    assert composition_counts(profiles, ["b", "a"]).tolist() == [[2, 4], [1, 0]]
+    with pytest.raises(ValueError, match="finite nonnegative integers"):
+        composition_counts(profiles.assign(b=[bad_count, 1]), ["a", "b"])
+
+
+def test_numeric_inputs_reject_complex_and_missing_counts() -> None:
+    with pytest.raises(ValueError, match="finite nonnegative integers"):
+        composition_counts(pd.DataFrame({"trait": [1 + 2j]}), ["trait"])
+    with pytest.raises(ValueError, match="finite nonnegative integers"):
+        composition_counts(pd.DataFrame({"trait": pd.array([pd.NA], dtype="Int64")}), ["trait"])
+
+
+def test_release_reconciles_all_traits_across_the_three_inputs() -> None:
+    traits = list(SHARED_14_TRAITS) + [f"other-{n}" for n in range(328)]
+    ora_header = ["study_id", "experiment_id", "inc_dec", "taxa_count", "mediadive.medium:33"]
+    taxon_header = ["taxon_id", "taxon_name", "taxonomic_rank", "mediadive.medium:101"]
+    reversed_traits = traits[::-1]
+    actual = release_ora_traits(traits, ora_header + reversed_traits, taxon_header + traits)
+    assert actual == reversed_traits
+    with pytest.raises(ValueError, match=r"ORA profiles.*missing .*other-327"):
+        release_ora_traits(traits, ora_header + traits[:-1], taxon_header + traits)
+    with pytest.raises(ValueError, match=r"Taxa background.*missing .*other-327.*extra .*wrong"):
+        release_ora_traits(traits, ora_header + traits, taxon_header + traits[:-1] + ["wrong"])
+    with pytest.raises(ValueError, match="342 distinct"):
+        release_ora_traits(traits[:-1], ora_header + traits[:-1], taxon_header + traits[:-1])
+
+
+def _ora_data() -> tuple[pd.DataFrame, pd.DataFrame]:
+    # K=3 distinct taxa in a population of four. One taxon has two annotations.
+    background = pd.DataFrame({"taxon_id": ["a", "b", "c", "d"], "trait": [2, 1, 1, 0]})
+    profiles = pd.DataFrame(
+        {
+            "study_id": ["s", "s"],
+            "experiment_id": ["e", "e"],
+            "inc_dec": ["inc", "dec"],
+            "taxa_count": [3, 3],
+            "trait": [2, 3],
+        }
+    )
+    return profiles, background
+
+
+def test_ora_counts_each_annotated_taxon_once() -> None:
+    profiles, background = _ora_data()
+    deduplicated_annotations = background.assign(trait=[1, 1, 1, 0])
+    pd.testing.assert_frame_equal(
+        compute_tier12_ora_upper_global(profiles, background, ["trait"]),
+        compute_tier12_ora_upper_global(profiles, deduplicated_annotations, ["trait"]),
+    )
+    with pytest.raises(ValueError, match="column names must be unique"):
+        compute_tier12_ora_upper_global(
+            profiles, pd.concat([background, background[["taxon_id"]]], axis=1), ["trait"]
+        )
+
+
+@pytest.mark.parametrize(
+    ("draws", "observed", "message"),
+    [
+        (5, 2, "exceeds the background"),
+        (3, 1, "hypergeometric support"),
+        (2, 3, "hypergeometric support"),
+        (4, 4, "hypergeometric support"),
+        (0, 1, "hypergeometric support"),
+        (2.5, 2, "ORA sample counts"),
+        (-1, 0, "ORA sample counts"),
+        (np.nan, 0, "ORA sample counts"),
+        (np.inf, 0, "ORA sample counts"),
+        (3, 2.5, "ORA observation counts"),
+        (3, -1, "ORA observation counts"),
+        (3, np.nan, "ORA observation counts"),
+        (3, np.inf, "ORA observation counts"),
+    ],
+)
+def test_ora_rejects_impossible_observations(draws: float, observed: float, message: str) -> None:
+    profiles, background = _ora_data()
+    profiles = profiles.assign(taxa_count=draws, trait=observed)
+    with pytest.raises(ValueError, match=message):
+        compute_tier12_ora_upper_global(profiles, background, ["trait"])
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -1, 0.5])
+def test_ora_rejects_invalid_background_annotations(bad: float) -> None:
+    profiles, background = _ora_data()
+    background = background.assign(trait=[bad, 1, 1, 0])
+    with pytest.raises(ValueError, match="Background taxon-trait matrix counts"):
+        compute_tier12_ora_upper_global(profiles, background, ["trait"])
+
+
+@pytest.mark.parametrize(
+    "taxon_ids", [["a", " a ", "c", "d"], ["a", "", "c", "d"], ["a", None, "c", "d"]]
+)
+def test_ora_validates_background_taxon_identity(taxon_ids: list[str | None]) -> None:
+    profiles, background = _ora_data()
+    background = background.assign(taxon_id=pd.Series(taxon_ids, index=background.index))
+    with pytest.raises(ValueError, match="nonempty, unique taxon_id"):
+        compute_tier12_ora_upper_global(profiles, background, ["trait"])
+    with pytest.raises(ValueError, match="identify each background taxon"):
+        compute_tier12_ora_upper_global(profiles, background.drop(columns="taxon_id"), ["trait"])
+
+
+@pytest.mark.parametrize(
+    ("dz", "ora_inc", "ora_dec", "label"),
+    [
+        (1, 1, 1, "1/3 (A; C tied)"),
+        (-1, 1, 2, "2/3 (A+B; C tied)"),
+        (-1, 2, 1, "1/3 (A; C tied)"),
+        (1, 2, 1, "2/3 (A+B; C tied)"),
+    ],
+)
+def test_study_vote_tie_is_neutral(dz: int, ora_inc: int, ora_dec: int, label: str) -> None:
+    call = TraitCall("t", "Trait", dz, 50.0, 3, 6, ora_inc, ora_dec, False)
+    assert call.arm_c_tied
+    assert call.concordance_label == label

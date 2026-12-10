@@ -100,6 +100,84 @@ def scored_profiles(score_column: str) -> pd.DataFrame:
     )
 
 
+@pytest.mark.parametrize("unsupported_first", [False, True])
+def test_hiv_occurrences_scope_raw_signatures_before_counting_profiles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unsupported_first: bool
+) -> None:
+    study, experiment = "bsdb:31078141", "bsdb:31078141-1"
+    supported, unsupported = f"{experiment}-2", f"{experiment}-3"
+    shared, direct, other = "NCBITaxon:101", "NCBITaxon:102", "NCBITaxon:103"
+    rows = [(supported, shared), (supported, direct), (unsupported, shared), (unsupported, other)]
+    if unsupported_first:
+        rows.reverse()
+    derived, raw = tmp_path / "data/derived", tmp_path / "data/raw"
+    derived.mkdir(parents=True)
+    raw.mkdir()
+    taxa = pd.DataFrame(rows, columns=["signature_id", "taxon_id"]).assign(
+        study_id=study,
+        experiment_id=experiment,
+        direction="increased",
+        taxon_name="example",
+        taxonomic_rank="genus",
+    )
+    taxa_path = derived / "bugsigdb_taxa.tsv"
+    taxa.to_csv(taxa_path, sep="\t", index=False)
+    (raw / "full_dump.csv").write_text(
+        "BSDB ID,Host species,Condition,Body site,Location of subjects,Sequencing type\n"
+        "bsdb:31078141/1/2,Homo sapiens,HIV infection,Feces,China,16S\n"
+        "bsdb:31078141/1/3,Homo sapiens,HIV infection,Feces,China,16S\n"
+    )
+    profile = (
+        scored_profiles("anaerobe_z_mean")
+        .iloc[:1]
+        .assign(
+            study_id=study,
+            experiment_id=experiment,
+            condition="HIV infection",
+            condition_display="HIV infection",
+            condition_rollup_rule="example",
+            body_site_display="Feces",
+            oxygen_tolerance_z_mean=0.5,
+        )
+    )
+    profile.index = pd.Index([f"{study}|{experiment}|inc"], name="profile_id")
+
+    def assert_strict(frame: pd.DataFrame) -> None:
+        assert frame["taxon_id"].is_unique
+        assert set(frame["taxon_id"]) == {shared, direct}
+        assert frame["signature_id"].eq(supported).all()
+
+    def assert_pooled(frame: pd.DataFrame) -> None:
+        assert frame["taxon_id"].is_unique
+        assert set(frame["taxon_id"]) == {shared, direct, other}
+        assert frame.set_index("taxon_id").at[shared, "signature_id"] == (
+            unsupported if unsupported_first else supported
+        )
+
+    for module, _, _ in SCRIPTS.values():
+        monkeypatch.setattr(module, "REPO_ROOT", tmp_path)
+        monkeypatch.setattr(module, "TARGET_TAXA", {key: key for key in (shared, direct, other)})
+        pooled, excluded = module.load_target_taxa_occurrences(profile)
+        assert excluded.empty
+        assert_pooled(pooled)
+        source_rows, _ = module.load_target_taxa_occurrences(profile, by_signature=True)
+        assert_strict(module.condition_taxon_profiles(source_rows))
+        assert_strict(module.load_profile_taxa_occurrences(profile, condition_only=True))
+        assert_pooled(module.load_profile_taxa_occurrences(profile))
+
+    oxygen = load_script("investigate_taxa_oxygen_switches")
+    monkeypatch.setattr(oxygen, "TAXA_PATH", taxa_path)
+    annotations = taxa[["taxon_id", "taxon_name", "taxonomic_rank"]].drop_duplicates()
+    annotations["oxygen_class"] = "aerobic_only"
+    annotations[oxygen.TRAIT_NAME_COLUMNS] = ""
+    annotations[oxygen.TRAIT_SIGNAL_COLUMNS] = 0
+    metadata = profile.reset_index()
+    assert_pooled(oxygen.load_taxa_occurrences(metadata, annotations))
+    source_rows = oxygen.load_taxa_occurrences(metadata, annotations, by_signature=True)
+    assert_strict(oxygen.condition_occurrences(source_rows))
+    assert_pooled(oxygen.condition_occurrences(source_rows, all_contrasts=True))
+
+
 def load_occurrences(
     script: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[pd.DataFrame, pd.DataFrame]:

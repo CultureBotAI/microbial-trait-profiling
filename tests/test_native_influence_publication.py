@@ -16,7 +16,14 @@ def run_directory(tmp_path: Path) -> Path:
     source = tmp_path / "run"
     source.mkdir()
     (source / "manifest.json").write_text(
-        json.dumps({"completed": True, "mismatches": 0, "traits": {"a": "A"}})
+        json.dumps(
+            {
+                "completed": True,
+                "mismatches": 0,
+                "traits": {"a": "A"},
+                "denominator_columns": ["A", "OTHER", "THIRD"],
+            }
+        )
     )
     output_hashes = {}
     for filename in (
@@ -254,6 +261,38 @@ def test_publication_preserves_comparisons_and_full_family_metadata(run_director
     assert "See run_manifest.json and native_composition_comparison.tsv.gz." in summary
     assert "Cross-scale interpretation flags (#213)" in summary
     assert "directional sign-test q is 0.0029" in summary
+
+
+def test_readme_states_the_trait_count_from_the_manifest(run_directory: Path) -> None:
+    """#2449: the composition-table count comes from denominator_columns, not a literal."""
+    path = run_directory / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["denominator_columns"] = [f"T{index}" for index in range(5)]
+    path.write_text(json.dumps(manifest))
+    native_path = run_directory / "native_manifest.json"
+    native = json.loads(native_path.read_text())
+    native["contribution_manifest_sha256"] = digest(path)
+    native_path.write_text(json.dumps(native))
+    destination = run_directory.parent / "review"
+    publish(run_directory, destination)
+    summary = (destination / "README.md").read_text()
+    assert "The full 5-trait composition table" in summary
+    assert "317-trait" not in summary
+
+
+def test_publication_rejects_manifest_without_denominator_columns(
+    run_directory: Path,
+) -> None:
+    path = run_directory / "manifest.json"
+    manifest = json.loads(path.read_text())
+    del manifest["denominator_columns"]
+    path.write_text(json.dumps(manifest))
+    native_path = run_directory / "native_manifest.json"
+    native = json.loads(native_path.read_text())
+    native["contribution_manifest_sha256"] = digest(path)
+    native_path.write_text(json.dumps(native))
+    with pytest.raises(ValueError, match="denominator_columns"):
+        publish(run_directory, run_directory.parent / "review")
 
 
 @pytest.mark.parametrize(

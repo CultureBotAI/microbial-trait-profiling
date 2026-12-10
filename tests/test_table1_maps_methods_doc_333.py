@@ -30,7 +30,8 @@ def test_table1_maps_methods_distinguishes_human_only_and_historical_all_host_ma
     )
     assert (
         "The host filter drops 0 rows on the canonical `count_input_16s_wms_v1` profile "
-        "matrix identified below (`519a095b…` / `43b2e230…`, 5,629 profile rows)"
+        "matrix identified below (`519a095b…` before the final rerun, `dd20b920…` in it; "
+        "5,629 profile rows each)"
     ) in section
 
     # Historical all-host wide matrices: 7,329 rows -> 1,500 dropped (#333) and
@@ -75,3 +76,37 @@ def test_table1_maps_methods_names_canonical_producer_module() -> None:
     )
     assert "src/bsdbng/table1_trait_maps.py" not in text
     assert "src/bsdbng/guild_maps.py" not in text
+
+
+def test_table1_maps_methods_names_the_final_rerun_matrix_and_dates_older_counts() -> None:
+    """#2580: the final-rerun matrix is dd20b920 (342 retained traits, 43 excluded pairs,
+    923 studies); 43b2e230 is run F's table and the 55-pair / 922-study counts are dated."""
+    normalized = " ".join(METHODS_PATH.read_text(encoding="utf-8").split())
+
+    assert (
+        "which the final rerun's inputs replaced in turn (#2397) with `dd20b920…`: 2,635 "
+        "header columns (3 identifier, 2,290 MediaDive, 342 retained)"
+    ) in normalized
+    assert "it with run F's `phenotype` table (`43b2e230…`" in normalized
+    assert (
+        "a dated record measured before the final rerun, with this exclusion, on the inputs "
+        "identified above (matrix `519a095b…`, experiment table `16271237…`), where it "
+        "removes 55 pairs and leaves 922 studies"
+    ) in normalized
+    assert "it removes 43 pairs and leaves 923 studies" in normalized
+    assert (
+        "On the final rerun the grid is 51 conditions by 72 columns; of 3,672 cells, 814 "
+        "carry a value, 420 fall below the study threshold, 146 are sampled with no signal"
+    ) in normalized
+    # The family the six q-values are corrected in, under both of its names.
+    assert (
+        "registered as `mt-supp-table1-direction` in `methods/multiple_testing_families.yaml` "
+        "and written to the run's table as `family_id` `table1_six_fractions`"
+    ) in normalized
+    # The final-run prose names METPO:1000608 by its merged label.
+    for stale in (
+        "against 14 for facultatively aerobic",
+        "Facultatively aerobic shifts up",
+        "Facultatively aerobic correlates",
+    ):
+        assert stale not in normalized

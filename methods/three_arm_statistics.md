@@ -197,12 +197,16 @@ back to the integrated McNemar. The basis covers:
 
 A zero-total pair's guild share is undefined, so it cannot enter a cell mean or
 a study sign as a measured 0. Scored that way, it lowered cell means. It also
-shaded cells as sampled without guild signal: on the committed corpus, 8 of the
-20 such cells were backed only by profiles with no retained annotation. And it
-gave the figure's McNemar a different population from the integrated table's
-and the calibration's (#730), so one run reported two McNemar results. On the
-committed corpus the exclusion removes 55 of 2,257 experiment pairs and leaves
-922 of 932 studies.
+shaded cells as sampled without guild signal: on the `off`-scope corpus
+committed before the final rerun (`519a095b…`), 8 of the 20 such cells were
+backed only by profiles with no retained annotation. And it gave the figure's
+McNemar a different population from the integrated table's and the
+calibration's (#730), so one run reported two McNemar results. On that corpus
+the exclusion removed 55 of 2,257 experiment pairs and left 922 of 932 studies.
+On the final rerun's `phenotype` matrix (`dd20b920…`) it removes 43 of the
+same 2,257 pairs and leaves 923 of 932 studies (`excluded_experiment_pairs` in
+`table1_traits_direction_shift.tsv`; the integrated table's guild McNemar row,
+2,214 pairs over 923 studies).
 
 The fraction and ratio populations also need separate names. First retain the
 full fraction-eligible analysis. For each A/B comparison, additionally calculate
@@ -269,7 +273,7 @@ framework, described under [Compositionality](#compositionality).
 | Paired | yes, by construction | no; increased and decreased tested separately | yes, then reduced to one sign per study |
 | Native multiple testing | Benjamini-Hochberg within each stratum's per-pair trait family (`mt-core-native-pair-t`); the separate current study-mean family is `mt-core-native-study-t` | Benjamini-Hochberg across eligible profile–trait tests separately per tail (`mt-core-ora-upper-global`, `mt-core-ora-lower-global`) | Benjamini-Yekutieli across the executed full retained-trait family (`mt-core-noel-sign-nominal`); effective-multiplier values (`mt-core-noel-sign-effective`, #255, #265) are sensitivity bounds with no FDR guarantee. The six-trait BH family (`mt-supp-table1-direction`) remains separate |
 | Historical selection/display rule | no significance cutoff; the figure takes the top ten by nominal p | upper-tail global-family BH q at most 0.001 and fold at least 1.5 | no display cutoff; full-candidate BY q reported per trait |
-| Typical n per test | 2,257 pairs, identical for every trait | a mean of 9.05 taxa per profile against 5,829 background taxa in the production run; tens of thousands of assertions per profile in the Table 1 native reruns | 2 to 905 of the 922 nonzero studies (932 total, in the historical `off`-scope table `519a095b` in [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md)) across the 317 `off`-scope candidates ([`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md)); the run producing that range is not identified ([Vintage](#vintage)). 606 to 898 for the six of Table 1 in that historical `off`-scope shift table ([`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md), ties excluded) |
+| Typical n per test | 2,257 pairs, identical for every trait | a mean of 9.05 taxa per profile against 5,829 background taxa in the production run; tens of thousands of assertions per profile in the Table 1 native reruns | 2 to 905 of the 922 nonzero studies (932 total, in the historical `off`-scope table `519a095b` in [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md)) across the 317 `off`-scope candidates ([`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md)); the run producing that range is not identified ([Vintage](#vintage)). 606 to 898 for the six of Table 1 in that historical `off`-scope shift table ([`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md), ties excluded); 606 to 909 of 923 studies in the final rerun's shift table (`dd20b920…`) |
 | Strength | Uses matched contrasts and their magnitudes; screens many traits | Locates profile-specific excess relative to a declared corpus background | Gives each study one directional vote; exact test without a normality assumption for magnitudes |
 | Main limitations | Repeated experiments within studies are not independent; denominator and transformation affect the estimand | Nested taxa inherit the same annotations, so draws are not independent; coverage and background composition affect calls | Discards magnitude, excludes ties, and remains denominator-dependent; support varies by orders of magnitude across the 317 `off`-scope candidates in that table ([`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md); [Vintage](#vintage)), so a lopsided share on few studies is not a finding |
 | Contribution to the shared comparison | Supply matched source counts and native transformed effects; reconcile the denominator, then report the common study-weighted fraction/ratio quantities | Supply profile counts, fixed-background folds and native profile evidence; provide separate descriptive increased/decreased study summaries | Supply study-level direction and coverage for the shared fraction quantities and all 15 explicitly referenced ratios |

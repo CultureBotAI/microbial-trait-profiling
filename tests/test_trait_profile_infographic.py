@@ -1357,3 +1357,98 @@ def test_stats_only_core_preflight_protects_inputs_and_sidecars(
     assert not (output / "trait_profile_paired_contrast_trait_stats_pooled.tsv").exists()
     if collision == "sidecar":
         assert (output / "core_consumption.json").read_text() == "previous consumer record\n"
+
+
+UNION_MEMBERS = '["METPO:1000608","METPO:1000605","METPO:1000612"]'
+
+
+def test_with_figure_trait_labels_relabels_only_a_copy_for_rendering() -> None:
+    """Figures get the merged facultative name; the recorded table is untouched (#2547)."""
+    recorded = pd.DataFrame(
+        {
+            "trait": ["METPO:1000608", "METPO:1000603"],
+            "trait_label": ["facultatively aerobic METPO:1000608", "anaerobic METPO:1000603"],
+        }
+    )
+    before = recorded.copy(deep=True)
+    members = {"METPO:1000608": ("METPO:1000608", "METPO:1000605", "METPO:1000612")}
+
+    drawn = infographic.native_support.with_figure_trait_labels(recorded, members)
+
+    assert drawn["trait_label"].tolist() == [
+        "facultative (aerobe or anaerobe) METPO:1000608",
+        "anaerobic METPO:1000603",
+    ]
+    pd.testing.assert_frame_equal(recorded, before)
+    # A run whose recorded members lack the union additions keeps the KG name.
+    assert (
+        infographic.native_support.with_figure_trait_labels(recorded, {})["trait_label"].tolist()
+        == before["trait_label"].tolist()
+    )
+
+
+def test_main_draws_display_labels_and_writes_recorded_labels(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_investigation: Callable[[ModuleType], Path],
+) -> None:
+    """The infographic draws the display label while every stats TSV keeps the raw one (#2547)."""
+    output = isolated_investigation(infographic)
+    drawn: list[pd.DataFrame] = []
+    monkeypatch.setattr(
+        infographic, "create_infographic", lambda stats, *_args, **_kwargs: drawn.append(stats)
+    )
+    profiles_path = tmp_path / "profiles.tsv"
+    metadata_path = tmp_path / "pairs.tsv"
+    labels_path = tmp_path / "labels.tsv"
+    studies = [f"s{i}" for i in range(1, 15)]
+    pd.DataFrame(
+        {
+            "study_id": [study for study in studies for _ in range(2)],
+            "experiment_id": ["e1"] * 28,
+            "inc_dec": ["inc", "dec"] * 14,
+            "METPO:1000608": [10, 1, 8, 1, 7, 3, 9, 2, 6, 2, 8, 3] * 2 + [4, 0, 0, 0],
+            "METPO:1000603": [1, 10, 2, 9, 2, 8, 1, 7, 3, 6, 2, 9] * 2 + [0, 3, 0, 0],
+        }
+    ).to_csv(profiles_path, sep="\t", index=False)
+    pd.DataFrame(
+        {
+            "study_id": studies,
+            "experiment_id": ["e1"] * 14,
+            "condition": ["Condition A"] * 14,
+            "body_site_group": ["Feces"] * 14,
+            "increased_profile_ids": [f"{study}|e1|inc" for study in studies],
+            "decreased_profile_ids": [f"{study}|e1|dec" for study in studies],
+        },
+        index=[f"{study}|e1|paired_inc_minus_dec" for study in studies],
+    ).to_csv(metadata_path, sep="\t")
+    pd.DataFrame(
+        {
+            "column_id": ["METPO:1000608", "METPO:1000603"],
+            "object_id": ["METPO:1000608", "METPO:1000603"],
+            "column_label": ["facultatively aerobic", "anaerobic"],
+            "object_name": ["facultatively aerobic", "anaerobic"],
+            "object_category": ["biolink:PhenotypicQuality"] * 2,
+            "trait_member_ids_json": [UNION_MEMBERS, '["METPO:1000603"]'],
+        }
+    ).to_csv(labels_path, sep="\t", index=False)
+
+    infographic.main(
+        [
+            "--profiles",
+            str(profiles_path),
+            "--pair-metadata",
+            str(metadata_path),
+            "--trait-labels",
+            str(labels_path),
+        ]
+    )
+
+    assert len(drawn) == 1
+    drawn_labels = dict(zip(drawn[0]["trait"], drawn[0]["trait_label"], strict=True))
+    assert drawn_labels["METPO:1000608"] == "facultative (aerobe or anaerobe) METPO:1000608"
+    assert drawn_labels["METPO:1000603"] == "anaerobic METPO:1000603"
+    for name in (infographic.TRAIT_STATS_TSV.name, infographic.POOLED_TRAIT_STATS_TSV.name):
+        written = pd.read_csv(output / name, sep="\t")
+        recorded = dict(zip(written["trait"], written["trait_label"], strict=True))
+        assert recorded["METPO:1000608"] == "facultatively aerobic METPO:1000608"
