@@ -55,6 +55,7 @@ from mtp.native_composition import (
     study_contrasts,
     study_moments,
 )
+from mtp.ora_inputs import ora_trait_columns, read_corpus_taxa, read_ora_background
 from mtp.paths import file_sha256
 from mtp.trait_guilds import DIRECTIONS, Profile, column_term_id, retained_trait_columns
 
@@ -463,6 +464,7 @@ class EnrichmentCalls:
     # (study, experiment, direction, trait name) -> the arm's is_significant.
     called: dict[tuple[str, str, str, str], bool]
     tested_profiles: frozenset[ProfileKey] = frozenset()
+    tested_traits: frozenset[str] = frozenset()
 
 
 def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> EnrichmentCalls:
@@ -496,6 +498,13 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
         raise ValueError(f"{path} has invalid inc_dec values {bad_directions}")
     if bool(table.frame.duplicated(["study_id", "experiment_id", "inc_dec", "trait"]).any()):
         raise ValueError(f"{path} contains duplicate profile-trait rows")
+    try:
+        p_threshold = float(table.metadata["P-Threshold"])
+        min_fold = float(table.metadata["Min-Fold"])
+    except (KeyError, ValueError) as err:
+        raise ValueError(f"{path} requires numeric P-Threshold and Min-Fold metadata") from err
+    if not 0 <= p_threshold <= 1 or not np.isfinite(min_fold) or min_fold < 0:
+        raise ValueError(f"{path} requires P-Threshold in [0, 1] and a finite nonnegative Min-Fold")
     if len(table.frame) > 0:
         p_values = table.frame["p_value"].to_numpy(dtype=float)
         q_values = table.frame["fdr_q"].to_numpy(dtype=float)
@@ -505,36 +514,29 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
                 f"{path} fdr_q values do not match global Benjamini-Hochberg adjustment "
                 f"across all {len(table.frame)} tests"
             )
-        if "P-Threshold" in table.metadata and "Min-Fold" in table.metadata:
-            try:
-                p_threshold = float(table.metadata["P-Threshold"])
-                min_fold = float(table.metadata["Min-Fold"])
-            except ValueError as err:
-                raise ValueError(f"{path} has non-numeric threshold metadata") from err
-            folds = table.frame["fold"].to_numpy(dtype=float)
-            expected_sig = (q_values <= p_threshold) & (folds >= min_fold)
-            actual_sig = flags.eq("True").to_numpy(dtype=bool)
-            if not np.array_equal(actual_sig, expected_sig):
-                raise ValueError(f"{path} is_significant disagrees with global FDR q and Min-Fold")
+        folds = table.frame["fold"].to_numpy(dtype=float)
+        expected_sig = (q_values <= p_threshold) & (folds >= min_fold)
+        actual_sig = flags.eq("True").to_numpy(dtype=bool)
+        if not np.array_equal(actual_sig, expected_sig):
+            raise ValueError(f"{path} is_significant disagrees with global FDR q and Min-Fold")
     tested_profiles = frozenset(
         (str(study), str(experiment), str(direction))
         for study, experiment, direction in table.frame[
             ["study_id", "experiment_id", "inc_dec"]
         ].itertuples(index=False, name=None)
     )
-    n_traits_in_file = int(table.frame["trait"].nunique())
-    if n_traits_in_file and len(table.frame) != len(tested_profiles) * n_traits_in_file:
+    tested_traits = frozenset(table.frame["trait"].unique())
+    if len(table.frame) != len(tested_profiles) * len(tested_traits):
         raise ValueError(f"{path} has an incomplete profile-by-trait grid")
-    if "Testable-Profiles" in table.metadata:
+    declared_profiles = table.metadata.get("Testable-Profiles")
+    if declared_profiles is not None:
         try:
-            declared_testable = int(table.metadata["Testable-Profiles"])
+            n_profiles = int(declared_profiles)
         except ValueError as err:
             raise ValueError(f"{path} has non-integer Testable-Profiles metadata") from err
-        if declared_testable != len(tested_profiles):
-            raise ValueError(
-                f"{path} declares {declared_testable} testable profiles "
-                f"but contains {len(tested_profiles)}"
-            )
+        # With no K > 0 traits, even positive-draw profiles produce no rows.
+        if n_profiles < 0 or (tested_traits and n_profiles != len(tested_profiles)):
+            raise ValueError(f"{path} Testable-Profiles disagrees with its result rows")
     names = {column: name for name, column in table1_columns.items()}
     called: dict[tuple[str, str, str, str], bool] = {}
     frame = table.frame[table.frame["trait"].isin(names)]
@@ -549,6 +551,7 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
         tests_performed=table.tests_performed or len(table.frame),
         called=called,
         tested_profiles=tested_profiles,
+        tested_traits=tested_traits,
     )
 
 
@@ -707,8 +710,8 @@ def _sibling_artifact(directory: Path, stem_filename: str) -> Path | None:
 
 def _read_ora_profile_eligibility(
     ora_profiles_path: Path,
-) -> tuple[set[ProfileKey], set[ProfileKey]]:
-    """Return ``(paired_keys, testable_keys)`` from an ORA profile table (`taxa_count > 0`)."""
+) -> tuple[set[ProfileKey], set[ProfileKey], set[str]]:
+    """Return paired keys, positive-draw keys and retained ORA trait columns."""
     draws: dict[ProfileKey, int] = {}
     directions: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
     with open_input_text(ora_profiles_path) as handle:
@@ -718,6 +721,7 @@ def _read_ora_profile_eligibility(
         missing = [col for col in required if col not in header]
         if missing:
             raise ValueError(f"{ora_profiles_path} lacks required columns {missing}")
+        candidate_traits = set(ora_trait_columns(header))
         study_idx = header.index("study_id")
         exp_idx = header.index("experiment_id")
         dir_idx = header.index("inc_dec")
@@ -749,7 +753,30 @@ def _read_ora_profile_eligibility(
     paired = {exp for exp, sides in directions.items() if sides == set(DIRECTIONS)}
     paired_keys = {key for key in draws if (key[0], key[1]) in paired}
     testable_keys = {key for key in paired_keys if draws[key] > 0}
-    return paired_keys, testable_keys
+    return paired_keys, testable_keys, candidate_traits
+
+
+def _bound_corpus_taxa(calls: EnrichmentCalls, corpus_taxa_file: Path | None) -> set[str] | None:
+    """Bind the reference population to the producer's explicit membership bytes."""
+    scope = calls.metadata.get("Background-Scope", "all_matrix")
+    if scope == "profile_corpus":
+        taxa, digest = read_corpus_taxa(corpus_taxa_file)
+        if calls.metadata.get("Corpus-Taxa-SHA256") != digest:
+            raise ValueError(
+                f"{calls.path} Corpus-Taxa-SHA256 is missing or does not match {corpus_taxa_file}"
+            )
+        return taxa
+    if scope != "all_matrix":
+        raise ValueError(f"{calls.path} has unknown Background-Scope {scope!r}")
+    if corpus_taxa_file is not None:
+        raise ValueError("--corpus-taxa-file requires a profile_corpus ORA export")
+    if "Corpus-Taxa-SHA256" in calls.metadata or calls.metadata.get(
+        "Background-Mode", ""
+    ).startswith("ProfileCorpusTaxaMatrix"):
+        raise ValueError(
+            f"{calls.path} declares corpus membership without Background-Scope: profile_corpus"
+        )
+    return None
 
 
 def _verify_enrichment_binding(
@@ -757,17 +784,13 @@ def _verify_enrichment_binding(
     *,
     plotted_keys: set[ProfileKey],
     profile_path: Path,
-    counts: pd.DataFrame,
     all_profile_keys: set[ProfileKey],
     paired_profile_keys: set[ProfileKey],
     ora_profiles_path: Path | None,
     taxa_matrix_path: Path | None,
+    corpus_taxa_file: Path | None,
 ) -> None:
     """Bind ``calls`` to the corpus and plotted profiles (#2740)."""
-    if taxa_matrix_path is not None and taxa_matrix_path.is_file():
-        recorded_taxa_sha = calls.metadata.get("Taxa-Matrix-SHA256")
-        if recorded_taxa_sha is not None and recorded_taxa_sha != file_sha256(taxa_matrix_path):
-            raise ValueError(f"{calls.path} Taxa-Matrix-SHA256 does not match {taxa_matrix_path}")
     unexpected = calls.tested_profiles - paired_profile_keys
     if unexpected:
         sample = sorted(unexpected)[:3]
@@ -785,36 +808,37 @@ def _verify_enrichment_binding(
                 f"{calls.path} declares Total-Profiles-Input={total_input}, incompatible with "
                 f"{len(plotted_keys)} plotted and {len(paired_profile_keys)} paired corpus profiles"
             )
-    if plotted_keys and not (calls.tested_profiles & plotted_keys):
+    if ora_profiles_path is None or not ora_profiles_path.is_file():
+        raise ValueError(f"{calls.path} requires its source study_trait_profiles_ora_wide.tsv")
+    if taxa_matrix_path is None or not taxa_matrix_path.is_file():
+        raise ValueError(f"{calls.path} requires its source taxa_trait_matrix.tsv")
+    for key, source in (
+        ("Profiles-SHA256", ora_profiles_path),
+        ("Taxa-Matrix-SHA256", taxa_matrix_path),
+    ):
+        if calls.metadata.get(key) != file_sha256(source):
+            raise ValueError(f"{calls.path} {key} is missing or does not match {source}")
+    corpus_taxa = _bound_corpus_taxa(calls, corpus_taxa_file)
+    ora_paired_keys, positive_keys, candidates = _read_ora_profile_eligibility(ora_profiles_path)
+    if not (plotted_keys <= ora_paired_keys <= all_profile_keys):
+        raise ValueError(f"{ora_profiles_path} profile population does not match {profile_path}")
+    declared_profiles = calls.metadata.get("Testable-Profiles")
+    if declared_profiles is not None and int(declared_profiles) != len(positive_keys):
+        raise ValueError(f"{calls.path} Testable-Profiles differs from positive ORA draws")
+    # The producer tests the product of N > 0 profiles and retained traits with K > 0.
+    # Read the background independently of the result labels, including non-Table 1 traits.
+    _, carriers = read_ora_background(taxa_matrix_path, candidates, corpus_taxa)
+    positive_traits = {col for col, count in carriers.items() if count > 0}
+    expected_traits = positive_traits if positive_keys else set()
+    if calls.tested_traits != expected_traits:
         raise ValueError(
-            f"{calls.path} has no overlap with the {len(plotted_keys)} plotted profiles"
+            f"{calls.path} testable trait family differs from the bound input matrices: "
+            f"missing {sorted(expected_traits - calls.tested_traits)}, "
+            f"unexpected {sorted(calls.tested_traits - expected_traits)}"
         )
-    if ora_profiles_path is not None and ora_profiles_path.is_file():
-        recorded_ora_sha = calls.metadata.get("Profiles-SHA256")
-        if recorded_ora_sha is not None and recorded_ora_sha != file_sha256(ora_profiles_path):
-            raise ValueError(f"{calls.path} Profiles-SHA256 does not match {ora_profiles_path}")
-        ora_paired_keys, ora_testable_keys = _read_ora_profile_eligibility(ora_profiles_path)
-        if not (plotted_keys <= ora_paired_keys <= all_profile_keys):
-            raise ValueError(
-                f"{ora_profiles_path} profile population does not match {profile_path}"
-            )
-        if calls.tested_profiles != ora_testable_keys:
-            raise ValueError(
-                f"{calls.path} tested profiles ({len(calls.tested_profiles)}) do not match "
-                f"testable N>0 profiles in {ora_profiles_path} ({len(ora_testable_keys)})"
-            )
-    else:
-        row_totals = counts.sum(axis=1)
-        missing_positive = [
-            key
-            for key in sorted(plotted_keys - calls.tested_profiles)
-            if bool(row_totals[_profile_id(key)] > 0.0)
-        ]
-        if missing_positive:
-            raise ValueError(
-                f"{calls.path} omits {len(missing_positive)} plotted profile(s) with positive "
-                f"retained trait counts (e.g. {missing_positive[:3]})"
-            )
+    expected_keys = positive_keys if positive_traits else set()
+    if calls.tested_profiles != expected_keys:
+        raise ValueError(f"{calls.path} tested profiles differ from the bound ORA input")
 
 
 def build_evidence(
@@ -825,6 +849,7 @@ def build_evidence(
     enrichment_results: Path | None = None,
     ora_profiles_path: Path | None = None,
     taxa_matrix_path: Path | None = None,
+    corpus_taxa_file: Path | None = None,
     min_site_pairs: int = MIN_SITE_PAIRS,
 ) -> Table1Evidence:
     """Compute every evidence type over ``profiles`` with no reference to a figure.
@@ -832,6 +857,8 @@ def build_evidence(
     ``profiles`` must already be the analysed population: human, paired, and
     without zero-total pairs, as the maps draw it.
     """
+    if corpus_taxa_file is not None and enrichment_results is None:
+        raise ValueError("--corpus-taxa-file requires enrichment results")
     keys = [(p.study_id, p.experiment_id, p.inc_dec) for p in profiles]
     counts, all_profile_keys, paired_profile_keys = _read_count_matrix_with_population(
         profile_path, keys
@@ -846,8 +873,6 @@ def build_evidence(
         else read_enrichment_calls(enrichment_results, table1_columns)
     )
     if calls is not None:
-        if not calls.called:
-            raise ValueError(f"{enrichment_results} holds no result for the six traits")
         resolved_ora = ora_profiles_path or _sibling_artifact(
             profile_path.parent, "study_trait_profiles_ora_wide.tsv"
         )
@@ -858,11 +883,11 @@ def build_evidence(
             calls,
             plotted_keys=set(keys),
             profile_path=profile_path,
-            counts=counts,
             all_profile_keys=all_profile_keys,
             paired_profile_keys=paired_profile_keys,
             ora_profiles_path=resolved_ora,
             taxa_matrix_path=resolved_taxa,
+            corpus_taxa_file=corpus_taxa_file,
         )
     return Table1Evidence(
         traits=tuple(traits),
@@ -897,8 +922,8 @@ def evidence_marks(evidence: Table1Evidence) -> EvidenceMarks:
         meta = evidence.enrichment.metadata
         legend[SUPPORT] = (
             "Solid outline - aggregated profile-level support: "
-            f"{SUPPORT_RULE} (one-tailed hypergeometric, FDR q <= {meta.get('P-Threshold')}, "
-            f"fold >= {meta.get('Min-Fold')}, over the arm's "
+            f"{SUPPORT_RULE} (one-tailed hypergeometric, FDR q <= {meta['P-Threshold']}, "
+            f"fold >= {meta['Min-Fold']}, over the arm's "
             f"{evidence.enrichment.tests_performed:,} profile-trait tests). A descriptive "
             "support rule with no cell-level p- or q-value."
         )

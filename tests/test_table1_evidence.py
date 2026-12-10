@@ -14,6 +14,7 @@ import csv
 import hashlib
 import json
 import re
+import runpy
 from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
@@ -308,6 +309,36 @@ def test_only_an_fdr_corrected_enrichment_run_is_accepted(tmp_path: Path) -> Non
         read_enrichment_calls(path, TABLE1_COLUMNS)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("P-Threshold", None),
+        ("Min-Fold", None),
+        ("P-Threshold", "nan"),
+        ("P-Threshold", "1.01"),
+        ("Min-Fold", "inf"),
+        ("Min-Fold", "-1"),
+        ("Min-Fold", "unknown"),
+    ],
+)
+def test_invalid_ora_thresholds_cannot_reach_support_legend(
+    tmp_path: Path, field: str, value: str | None
+) -> None:
+    path = _enrichment_file(tmp_path / "all.tsv", [("s1", "e1", "inc", FAC, True)])
+    # With P-Threshold absent, the remaining fold cutoff alone rules out the true flag.
+    text = path.read_text().replace("# Min-Fold: 1.5", "# Min-Fold: 3")
+    lines = text.splitlines()
+    original = next(line for line in lines if line.startswith(f"# {field}:"))
+    lines.remove(original)
+    if value is not None:
+        lines.insert(0, f"# {field}: {value}")
+    path.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError, match=field):
+        evidence_marks(
+            Table1Evidence(TRAIT_ORDER, [], {}, read_enrichment_calls(path, TABLE1_COLUMNS))
+        )
+
+
 def _matrix() -> GuildMatrix:
     columns = [
         f"{site}|{trait}_{side}"
@@ -521,6 +552,7 @@ def test_support_is_labelled_descriptive_with_no_cell_p_or_q(tmp_path: Path) -> 
     )
     marks = evidence_marks(evidence)
     assert "A descriptive support rule with no cell-level p- or q-value." in marks.legend[SUPPORT]
+    assert "FDR q <= 0.001, fold >= 1.5" in marks.legend[SUPPORT]
     assert marks.corpus_totals[SUPPORT] == 1
     assert not [c for c in SUPPORT_COLUMNS if re.search(r"(^|_)(p|q)(_|$)", c)]
 
@@ -878,22 +910,28 @@ def test_per_profile_fdr_enrichment_file_is_rejected(tmp_path: Path) -> None:
             read_enrichment_calls(candidate, TABLE1_COLUMNS)
 
 
-def _write_ora_profiles(
+def _write_ora_inputs(
     path: Path,
-    pairs: list[Pair],
+    keys: list[tuple[str, str, str]],
     *,
     zero_taxa_keys: Collection[tuple[str, str, str]] = (),
-) -> Path:
-    header = ["study_id", "experiment_id", "inc_dec", "taxa_count", *COLUMNS]
+    positive_traits: Collection[str] = COLUMNS,
+) -> None:
+    candidates = [*COLUMNS, "mediadive.medium:1"]
+    header = ["study_id", "experiment_id", "inc_dec", "taxa_count", *candidates]
     lines = ["\t".join(header)]
-    for study, experiment, _, _ in pairs:
-        for side in ("inc", "dec"):
-            is_zero = (study, experiment, side) in zero_taxa_keys
-            taxa_count = 0 if is_zero else 10
-            vals = [0 if is_zero else 1 for _ in COLUMNS]
-            lines.append("\t".join([study, experiment, side, str(taxa_count), *map(str, vals)]))
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return path
+    for key in keys:
+        taxa_count = 0 if key in zero_taxa_keys else 10
+        vals = [str(int(taxa_count > 0 and col in positive_traits)) for col in candidates]
+        lines.append("\t".join([*key, str(taxa_count), *vals]))
+    (path / "study_trait_profiles_ora_wide.tsv").write_text("\n".join(lines) + "\n")
+    # Include a positive MediaDive trait and a background-only column, both outside the family.
+    background_header = ["taxon_id", *candidates, "background_only"]
+    background_rows = ["\t".join(background_header)]
+    for i in range(100):
+        vals = [str(int(i < 20 and col in positive_traits)) for col in COLUMNS]
+        background_rows.append("\t".join([str(i), *vals, "1", "1"]))
+    (path / "taxa_trait_matrix.tsv").write_text("\n".join(background_rows) + "\n")
 
 
 def _write_matched_enrichment(
@@ -901,18 +939,21 @@ def _write_matched_enrichment(
     tested_keys: list[tuple[str, str, str]],
     *,
     total_profiles_input: int,
-    ora_profiles_path: Path | None = None,
+    traits: Collection[str] = COLUMNS,
 ) -> Path:
     rows = [
         (study, experiment, side, col, side == "inc" and col == FAC)
         for study, experiment, side in tested_keys
-        for col in TABLE1_COLUMNS.values()
+        for col in traits
     ]
     _enrichment_file(path, rows)
     extra_meta = [f"# Total-Profiles-Input: {total_profiles_input}"]
-    if ora_profiles_path is not None:
-        digest = hashlib.sha256(ora_profiles_path.read_bytes()).hexdigest()
-        extra_meta.insert(0, f"# Profiles-SHA256: {digest}")
+    for key, filename in (
+        ("Profiles-SHA256", "study_trait_profiles_ora_wide.tsv"),
+        ("Taxa-Matrix-SHA256", "taxa_trait_matrix.tsv"),
+    ):
+        digest = hashlib.sha256(path.with_name(filename).read_bytes()).hexdigest()
+        extra_meta.append(f"# {key}: {digest}")
     content = path.read_text(encoding="utf-8")
     path.write_text("\n".join(extra_meta) + "\n" + content, encoding="utf-8")
     return path
@@ -941,6 +982,14 @@ def test_enrichment_binding_rejects_unrelated_ids_and_accepts_matched_zero_taxa_
     profiles_tsv.write_text("\n".join(lines) + "\n", encoding="utf-8")
     profiles = _profiles(pairs)
     n_total = 2 * len(pairs)
+    untested_key = ("bsdb:c5", "bsdb:c5-1", "dec")
+    all_keys = [(s, e, side) for s, e, _, _ in pairs for side in ("inc", "dec")]
+    tested_keys = [k for k in all_keys if k != untested_key]
+    # One zero-background trait is legitimately absent from every profile's ORA export.
+    positive_traits = COLUMNS[:-1]
+    _write_ora_inputs(
+        tmp_path, all_keys, zero_taxa_keys={untested_key}, positive_traits=positive_traits
+    )
 
     # 1. Completely unrelated (study_id, experiment_id) keys must fail.
     unrelated_path = _write_matched_enrichment(
@@ -963,7 +1012,7 @@ def test_enrichment_binding_rejects_unrelated_ids_and_accepts_matched_zero_taxa_
         [("bsdb:a1", "bsdb:a1-1", "inc"), ("bsdb:a1", "bsdb:a1-1", "dec")],
         total_profiles_input=n_total,
     )
-    with pytest.raises(ValueError, match="positive retained trait counts"):
+    with pytest.raises(ValueError, match="positive ORA draws"):
         build_evidence(
             profiles,
             profiles_tsv,
@@ -974,19 +1023,11 @@ def test_enrichment_binding_rejects_unrelated_ids_and_accepts_matched_zero_taxa_
 
     # 3. Matched ORA run where ("bsdb:c5", "bsdb:c5-1", "dec") legitimately has taxa_count=0
     # in sibling study_trait_profiles_ora_wide.tsv must succeed and record untested_profiles=1.
-    untested_key = ("bsdb:c5", "bsdb:c5-1", "dec")
-    ora_tsv = _write_ora_profiles(
-        tmp_path / "study_trait_profiles_ora_wide.tsv",
-        pairs,
-        zero_taxa_keys={untested_key},
-    )
-    all_keys = [(s, e, side) for s, e, _, _ in pairs for side in ("inc", "dec")]
-    tested_keys = [k for k in all_keys if k != untested_key]
     matched_path = _write_matched_enrichment(
         tmp_path / "matched.tsv",
         tested_keys,
         total_profiles_input=len(all_keys),
-        ora_profiles_path=ora_tsv,
+        traits=positive_traits,
     )
     evidence = build_evidence(
         profiles,
@@ -1004,6 +1045,18 @@ def test_enrichment_binding_rejects_unrelated_ids_and_accepts_matched_zero_taxa_
     assert asthma_inc.supporting_studies == 5
     assert asthma_inc.status == MAJORITY_SUPPORT
 
+    # All profile keys, both companion hashes, the declared test count and the BH
+    # adjustment match. Dropping a whole testable trait still changes the family.
+    for omitted in (FAC, EXTRA_COLUMNS[0]):
+        truncated = _write_matched_enrichment(
+            tmp_path / "truncated.tsv",
+            tested_keys,
+            total_profiles_input=n_total,
+            traits=[col for col in positive_traits if col != omitted],
+        )
+        with pytest.raises(ValueError, match=f"missing .*{re.escape(omitted)}"):
+            build_evidence(profiles, profiles_tsv, TABLE1_TRAITS, enrichment_results=truncated)
+
 
 def test_rerun_without_enrichment_removes_stale_cell_support_tsv(
     corpus: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1014,6 +1067,7 @@ def test_rerun_without_enrichment_removes_stale_cell_support_tsv(
         reader = csv.reader(handle, delimiter="\t")
         next(reader)
         tested_keys = [(row[0], row[1], row[2]) for row in reader if row]
+    _write_ora_inputs(tmp_path, tested_keys)
     enrichment_path = _write_matched_enrichment(
         tmp_path / "enrichment_all.tsv",
         tested_keys,
@@ -1058,6 +1112,108 @@ def test_rerun_without_enrichment_removes_stale_cell_support_tsv(
     assert not support_tsv.exists()
     prov_without = json.loads(prov_json.read_text(encoding="utf-8"))
     assert prov_without["evidence_types"][SUPPORT] is None
+
+
+def test_profile_corpus_overlay_uses_producer_family_and_membership(
+    corpus: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Replay a real ORA export with subset-only exclusions and ORA-specific columns."""
+    with corpus[0].open(newline="") as handle:
+        rows = csv.reader(handle, delimiter="\t")
+        next(rows)
+        keys = [row[:3] for row in rows]
+    traits = [*TABLE1_COLUMNS.values(), "taxon_count", "species_count"]
+    ora = tmp_path / "study_trait_profiles_ora_wide.tsv"
+    with ora.open("w", newline="") as handle:
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow(["study_id", "experiment_id", "inc_dec", "taxa_count", *traits])
+        writer.writerows([*key, 1, *([0] * len(traits))] for key in keys)
+    background = tmp_path / "taxa_trait_matrix.tsv"
+    with background.open("w", newline="") as handle:
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow(["taxon_id", *traits])
+        writer.writerow(["a", *[int(t != FAC) for t in traits]])
+        writer.writerow(["b", *([0] * len(traits))])
+        writer.writerow(["c", *[int(t == FAC) for t in traits]])
+    membership = tmp_path / "original-subset.tsv"
+    membership.write_bytes(b"note\ttaxon_id\r\nfirst\ta\r\nsecond\tb\r\n")
+    results = tmp_path / "all.tsv"
+    producer = runpy.run_path(str(REPO_ROOT / "scripts/trait_enrichment.py"))["main"]
+    producer(
+        [
+            "--input",
+            str(ora),
+            "--taxa-matrix",
+            str(background),
+            "--output",
+            str(tmp_path / "report.txt"),
+            "--background-scope",
+            "profile_corpus",
+            "--corpus-taxa-file",
+            str(membership),
+            "--all-results-output",
+            str(results),
+        ]
+    )
+    args = ("--enrichment-results", str(results))
+    with pytest.raises(ValueError, match="profile_corpus requires --corpus-taxa-file"):
+        _run_main(corpus, tmp_path, monkeypatch, *args)
+    # The export names the original file. Its label cannot stand in for the user's supplied bytes.
+    other = tmp_path / "other.tsv"
+    other.write_text("a\nc\n")
+    with pytest.raises(ValueError, match="Corpus-Taxa-SHA256"):
+        _run_main(corpus, tmp_path, monkeypatch, *args, "--corpus-taxa-file", str(other))
+    output, _ = _run_main(
+        corpus, tmp_path, monkeypatch, *args, "--corpus-taxa-file", str(membership)
+    )
+    with (output / "table1_traits_cell_support.tsv").open(newline="") as handle:
+        support = list(csv.DictReader(handle, delimiter="\t"))
+    assert (
+        sum(
+            int(row["tested_profiles"])
+            for row in support
+            if row["trait"] == "facultatively_aerobic"
+        )
+        == 0
+    )
+    provenance = json.loads((output / "table1_traits_evidence_provenance.json").read_text())
+    recorded = provenance["evidence_types"][SUPPORT]
+    assert recorded["tests_performed"] == len(keys) * (len(traits) - 1)
+    assert (
+        recorded["results_metadata"]["Corpus-Taxa-SHA256"]
+        == hashlib.sha256(membership.read_bytes()).hexdigest()
+    )
+
+
+@pytest.mark.parametrize("zero_draws", [False, True])
+def test_empty_source_family_leaves_all_cells_untested(tmp_path: Path, zero_draws: bool) -> None:
+    """No K > 0 traits or no N > 0 profiles gives a legitimate zero-test export."""
+    pairs = [("s1", "e1", "Asthma", "Feces")]
+    profiles = _profiles(pairs)
+    keys = [(p.study_id, p.experiment_id, p.inc_dec) for p in profiles]
+    annotations = tmp_path / "profiles.tsv"
+    header = ["study_id", "experiment_id", "inc_dec", *COLUMNS]
+    with annotations.open("w", newline="") as handle:
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow(header)
+        writer.writerows([*key, *([1] * len(COLUMNS))] for key in keys)
+    _write_ora_inputs(
+        tmp_path,
+        keys,
+        zero_taxa_keys=keys if zero_draws else (),
+        positive_traits=COLUMNS if zero_draws else (),
+    )
+    path = _write_matched_enrichment(
+        tmp_path / "empty.tsv", [], total_profiles_input=len(keys), traits=()
+    )
+    metadata = path.read_text().replace("zero_discoveries", "zero_eligible_tests")
+    if not zero_draws:
+        metadata = metadata.replace("# Testable-Profiles: 0", "# Testable-Profiles: 2")
+    path.write_text(metadata)
+    evidence = build_evidence(profiles, annotations, TABLE1_TRAITS, enrichment_results=path)
+    assert evidence.support is not None
+    assert {r.untested_profiles for r in evidence.support.values()} == {1}
+    assert {r.tested_profiles for r in evidence.support.values()} == {0}
 
 
 def test_cell_display_status_distinguishes_hidden_traits_from_undrawn_sites(

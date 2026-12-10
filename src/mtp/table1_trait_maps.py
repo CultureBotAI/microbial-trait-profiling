@@ -912,8 +912,15 @@ def build_parser() -> argparse.ArgumentParser:
             "The enrichment arm's unfiltered results (scripts/trait_enrichment.py "
             "--all-results-output) for the aggregated profile-support marks. Defaults to "
             f"{DEFAULT_ENRICHMENT_RESULTS.name} beside the profile table when that exists; "
-            "without it the figures draw composition evidence only and say so."
+            "without it the figures draw composition evidence only and say so. Support requires "
+            "the matching study_trait_profiles_ora_wide.tsv and taxa_trait_matrix.tsv from the "
+            "core run or beside the profile table (plain TSV or gzip)."
         ),
+    )
+    parser.add_argument(
+        "--corpus-taxa-file",
+        type=Path,
+        help="Original corpus taxon membership file used by a profile_corpus enrichment run.",
     )
     parser.add_argument("--code-commit", help="Source revision, supplied by the Justfile recipe")
     return parser
@@ -1048,6 +1055,7 @@ def main() -> int:
         enrichment_results=args.enrichment_results,
         ora_profiles_path=ora_profiles_path,
         taxa_matrix_path=taxa_matrix_path,
+        corpus_taxa_file=args.corpus_taxa_file,
     )
     marks = evidence_marks(evidence)
     print("\n".join(report_lines(evidence, matrix)))

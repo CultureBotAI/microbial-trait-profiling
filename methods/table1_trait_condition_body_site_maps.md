@@ -467,7 +467,17 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
   `data/derived/trait_enrichment_all_results.tsv`), not recomputed. The reader verifies
   upper-tail global Benjamini-Hochberg adjustment (`FDR-Scope: global` and global BH
   q-values across the full profile-by-trait table, #2739) and binds the result file to
-  the plotted corpus and ORA profile eligibility (`#2740`). A study supports a
+  the plotted corpus and ORA profile eligibility (`#2740`). For support, supply the
+  original ORA profiles and full taxon matrix in the core run or as sibling tables
+  beside the profile input. Their SHA-256 hashes must match those in the results.
+  For a `profile_corpus` background, pass the original taxon membership file with
+  `--corpus-taxa-file`. Its bytes must match the recorded corpus hash, and only
+  those taxa contribute to background trait counts.
+  The expected family crosses every paired profile with a positive taxon draw and
+  every retained ORA trait carried by at least one background taxon, including traits
+  outside Table 1. Before drawing support, the reader verifies that the full family
+  is present and that every call agrees with the declared q and minimum-fold thresholds.
+  A study supports a
   cell when at least one of its tested profiles there is called; the cell is outlined
   when a strict majority of at least two eligible studies support it. That is a
   descriptive rule. It has no cell-level p- or q-value, and
