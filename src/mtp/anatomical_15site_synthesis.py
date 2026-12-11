@@ -1047,30 +1047,33 @@ def _format_trait_item(ts: RegionTraitStats, direction: str) -> str:
     return f"{ts.figure_label}{star}{suffix}"
 
 
-def _build_synthesis_figure(
+def _render_synthesis_figure(
     records: Sequence[RegionRecord],
-    top7_regions: set[str],
+    top7_records: Sequence[RegionRecord],
     totals: dict[str, int],
     inputs: SynthesisInputs,
+    staging_dir: Path,
     *,
     exclude_within_patient: bool = False,
-) -> Any:
-    """Build native 7.2 x 9.6 in journal-width two-panel anatomical synthesis figure (#2761)."""
+) -> tuple[Path, Path, Path, FigureLegibilityReport]:
+    """Build, inspect and save the journal figure under the same publication settings."""
     import matplotlib
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
     from matplotlib.patches import Circle, Ellipse, FancyBboxPatch, Polygon, Rectangle
     from matplotlib.typing import RcKeyType
 
+    top7_regions = {rec.region for rec in top7_records}
     style: dict[RcKeyType, Any] = {
         "font.family": "sans-serif",
         "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
         "pdf.fonttype": 42,
-        "ps.fonttype": 42,
+        "pdf.use14corefonts": False,
         "svg.fonttype": "none",
         "svg.hashsalt": "mtp-anatomical-15site-v2",
         "figure.facecolor": "white",
         "savefig.facecolor": "white",
+        "savefig.bbox": None,
     }
 
     def rounded_poly(
@@ -1738,29 +1741,16 @@ def _build_synthesis_figure(
             fontsize=6.1,
             color="#475569",
         )
-        return fig
+        return _save_synthesis_figure(fig, staging_dir)
 
 
-def _render_synthesis_figure(
-    records: Sequence[RegionRecord],
-    top7_records: Sequence[RegionRecord],
-    totals: dict[str, int],
-    inputs: SynthesisInputs,
+def _save_synthesis_figure(
+    fig: Any,
     staging_dir: Path,
-    *,
-    exclude_within_patient: bool = False,
 ) -> tuple[Path, Path, Path, FigureLegibilityReport]:
     import matplotlib.pyplot as plt
     from PIL import Image
 
-    top7_set = {rec.region for rec in top7_records}
-    fig = _build_synthesis_figure(
-        records,
-        top7_set,
-        totals,
-        inputs,
-        exclude_within_patient=exclude_within_patient,
-    )
     try:
         report = inspect_synthesis_figure_legibility(fig)
         if report.min_font_pt < 6.0:

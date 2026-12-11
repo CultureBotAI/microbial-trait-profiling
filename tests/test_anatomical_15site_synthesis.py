@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import xml.etree.ElementTree as ET
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -540,6 +541,8 @@ def _build_synthetic_dataset(
 
 def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: Path) -> None:
     """Verify #2756 (p-values), #2757 (explicit vs core labels), and #2760 (atomic publish)."""
+    import matplotlib
+
     paths, all_traits = _build_synthetic_dataset(tmp_path)
 
     # #2757: --core-run without run.json is rejected
@@ -591,6 +594,23 @@ def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: 
     svg_txt = (out_dir / "anatomy_15site_three_arm_synthesis.svg").read_text(encoding="utf-8")
     assert f"({len(all_traits)} traits)" in svg_txt
     assert "342 traits" not in svg_txt
+    labels = ET.fromstring(svg_txt).findall(".//{http://www.w3.org/2000/svg}text")
+    assert any(f"({len(all_traits)} traits)" in "".join(label.itertext()) for label in labels)
+    pdf_bytes = (out_dir / "anatomy_15site_three_arm_synthesis.pdf").read_bytes()
+    assert b"/Subtype /CIDFontType2" in pdf_bytes
+    assert b"/FontFile2" in pdf_bytes
+    assert b"/Subtype /Type3" not in pdf_bytes
+
+    replay_dir = tmp_path / "replay"
+    with matplotlib.rc_context(
+        {"font.sans-serif": ["Helvetica"], "pdf.use14corefonts": True, "savefig.bbox": "tight"}
+    ):
+        assert main([*explicit_args, "--output-dir", str(replay_dir)]) == 0
+    for name in OWNED_OUTPUT_FILES:
+        assert (out_dir / name).read_bytes() == (replay_dir / name).read_bytes(), name
+    assert prov_v1["outputs"] == {
+        name: _sha256(replay_dir / name) for name in OWNED_OUTPUT_FILES if name != "provenance.json"
+    }
 
     # #2761: legibility metrics recorded and within journal limits
     leg = prov_v1["figure_legibility"]
