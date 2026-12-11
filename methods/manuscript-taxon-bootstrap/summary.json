@@ -1,0 +1,209 @@
+{
+  "protocol": "manuscript-tier12-548-phenotype-facultative-union-v1-global-taxon-bootstrap-v1",
+  "seed": 277320261209,
+  "replicates": 200,
+  "focal_traits": [
+    "METPO:1000447",
+    "METPO:1000474",
+    "METPO:1000602",
+    "METPO:1000608",
+    "METPO:1000623",
+    "METPO:1000668",
+    "METPO:1000683",
+    "METPO:1000845",
+    "METPO:2000103|GO:0030245",
+    "METPO:2000103|GO:0045493",
+    "METPO:2000103|GO:0046274",
+    "METPO:2000103|pathways:arsenate_reduction"
+  ],
+  "arms": {
+    "assertion": {
+      "nominal_family": 255855,
+      "nominal_profile_trait_calls": 27708,
+      "nominal_ranked_traits": 263,
+      "bootstrap_family": {
+        "p05": 185692.95,
+        "median": 212131.5,
+        "p95": 232111.19999999998
+      },
+      "bootstrap_profile_trait_calls": {
+        "p05": 22645.55,
+        "median": 26272.0,
+        "p95": 30419.45
+      },
+      "bootstrap_ranked_traits": {
+        "p05": 263.0,
+        "median": 279.5,
+        "p95": 295.04999999999995
+      },
+      "nominal_focal_calls": 2385,
+      "retention_fraction_across_nominal_focal_calls": {
+        "p05": 0.435,
+        "median": 0.65,
+        "p95": 0.955
+      },
+      "mean_retention_across_nominal_focal_calls": 0.6761593291404612,
+      "nominal_focal_calls_retained_every_replicate": 13,
+      "nominal_focal_calls_lost_every_replicate": 0
+    },
+    "taxon": {
+      "nominal_family": 639540,
+      "nominal_profile_trait_calls": 37324,
+      "nominal_ranked_traits": 318,
+      "bootstrap_family": {
+        "p05": 578658.05,
+        "median": 594035.0,
+        "p95": 607401.4
+      },
+      "bootstrap_profile_trait_calls": {
+        "p05": 29285.25,
+        "median": 49127.0,
+        "p95": 69860.84999999996
+      },
+      "bootstrap_ranked_traits": {
+        "p05": 295.95,
+        "median": 318.0,
+        "p95": 335.0
+      },
+      "nominal_focal_calls": 1959,
+      "retention_fraction_across_nominal_focal_calls": {
+        "p05": 0.51,
+        "median": 0.745,
+        "p95": 0.995
+      },
+      "mean_retention_across_nominal_focal_calls": 0.7514522715671261,
+      "nominal_focal_calls_retained_every_replicate": 76,
+      "nominal_focal_calls_lost_every_replicate": 0
+    }
+  },
+  "cohort": {
+    "studies": 548,
+    "paired_experiments": 935,
+    "directional_profiles": 1870,
+    "tested_traits": 342,
+    "reference_taxa": 5829,
+    "methods": "methods/manuscript_taxon_bootstrap.md",
+    "input_binding": "scripts/adhoc/bootstrap2773_inputs.py"
+  },
+  "definitions": {
+    "cell_call": "BH q <= 0.001 and enrichment fold >= 1.5",
+    "q_percentiles": "Computed over draws with a defined test for that cell.",
+    "call_retention": "Fraction of all draws in which an original profile-trait call recurs.",
+    "rank_eligibility": "At least two called profiles.",
+    "cell_archive": "full-summary/profile_trait_q.npz"
+  },
+  "cross_procedure": {
+    "nominal": {
+      "assertion_ranked": 263,
+      "taxon_ranked": 318,
+      "shared_ranked": 248,
+      "fraction_assertion_ranking_retained": 0.9429657794676806,
+      "spearman_between_procedures_on_shared_ranks": -0.08626880514089792,
+      "shared_top_ten": 0
+    },
+    "bootstrap": {
+      "assertion_ranked": {
+        "p05": 263.0,
+        "median": 279.5,
+        "p95": 295.04999999999995
+      },
+      "taxon_ranked": {
+        "p05": 295.95,
+        "median": 318.0,
+        "p95": 335.0
+      },
+      "shared_ranked": {
+        "p05": 253.0,
+        "median": 271.0,
+        "p95": 291.04999999999995
+      },
+      "fraction_assertion_ranking_retained": {
+        "p05": 0.9349944207417131,
+        "median": 0.9744983277591973,
+        "p95": 1.0
+      },
+      "spearman_between_procedures_on_shared_ranks": {
+        "p05": -0.35276232970020027,
+        "median": -0.19162462481050196,
+        "p95": -0.01942624925966668
+      },
+      "shared_top_ten": {
+        "p05": 0.0,
+        "median": 0.0,
+        "p95": 0.0
+      }
+    }
+  },
+  "full_family_q": {
+    "assertion": {
+      "nominal_tested_cells": 255855,
+      "nominal_called_cells": 27708,
+      "cells_tested_in_any_replicate": 255855,
+      "cells_tested_in_all_replicates": 44199,
+      "nominal_tested_cells_with_boot_q": 255855,
+      "nominal_q_below_boot_p05": 0,
+      "nominal_q_above_boot_p95": 114,
+      "nominal_calls_with_boot_q": 27708,
+      "nominal_calls_boot_p95_above_0_001": 19927,
+      "nominal_calls_boot_median_above_0_001": 697,
+      "retained_nominal_calls_over_all_replicates": 3494598,
+      "mean_unconditional_retention_of_nominal_calls": 0.6306117366825466,
+      "median_nominal_q_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p05_across_evaluable_cells": 0.1082179938966431,
+      "median_cellwise_boot_median_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p95_across_evaluable_cells": 1.0
+    },
+    "taxon": {
+      "nominal_tested_cells": 639540,
+      "nominal_called_cells": 37324,
+      "cells_tested_in_any_replicate": 639540,
+      "cells_tested_in_all_replicates": 298500,
+      "nominal_tested_cells_with_boot_q": 639540,
+      "nominal_q_below_boot_p05": 0,
+      "nominal_q_above_boot_p95": 0,
+      "nominal_calls_with_boot_q": 37324,
+      "nominal_calls_boot_p95_above_0_001": 30533,
+      "nominal_calls_boot_median_above_0_001": 1057,
+      "retained_nominal_calls_over_all_replicates": 5615520,
+      "mean_unconditional_retention_of_nominal_calls": 0.7522666380880935,
+      "median_nominal_q_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p05_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_median_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p95_across_evaluable_cells": 1.0
+    }
+  },
+  "cohort_results": {
+    "assertion": {
+      "nominal_active_traits": 278,
+      "original_traits_active_every_draw": 200,
+      "groups": {
+        "convergent": {
+          "n_features": 9,
+          "nominal_active_features": 8,
+          "replicates_with_every_feature_active": 58
+        },
+        "reference": {
+          "n_features": 6,
+          "nominal_active_features": 6,
+          "replicates_with_every_feature_active": 200
+        }
+      }
+    },
+    "taxon": {
+      "nominal_active_traits": 327,
+      "original_traits_active_every_draw": 238,
+      "groups": {
+        "convergent": {
+          "n_features": 9,
+          "nominal_active_features": 9,
+          "replicates_with_every_feature_active": 188
+        },
+        "reference": {
+          "n_features": 6,
+          "nominal_active_features": 6,
+          "replicates_with_every_feature_active": 200
+        }
+      }
+    }
+  }
+}

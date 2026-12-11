@@ -5679,6 +5679,249 @@
           ]
         }
       ]
+    },
+    {
+      "family_id": "mt-historical-ora-bootstrap-assertion",
+      "area": "Historical ORA taxon-bootstrap sensitivity, annotation assertion counts",
+      "hypotheses": "In one paired profile, is the observed count of annotations for one trait enriched relative to the annotation counts pooled across the reweighted paired profiles?",
+      "family_definition": "One global upper-tail BH family for the historical assertion arm in the identity-weight fit and one separate family for this arm in each taxon resample.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Multiply each taxon's complete annotation row by its replicate multiplicity across all paired profiles. Enter only profile-trait cells with a positive resulting annotation count before applying the q or fold cutoff.",
+        "count_rule": "Count the nonzero cells in the weighted profile-by-trait count matrix for this fit. The per-replicate value is family_tests for method=assertion.",
+        "unfiltered_count_rule": "Count all paired profile rows times all retained trait columns before removing zero-count cells. Their coordinates are in the full-cell archive."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "BH reproduces the source ORA procedure within each fit for a stability analysis.",
+      "threshold": "Upper-tail BH q <= 0.001 and enrichment fold >= 1.5. Ranking requires calls in at least two profiles after correction.",
+      "outputs": [
+        {
+          "file": "summary/replicates.tsv",
+          "column": "method,replicate,family_tests"
+        },
+        {
+          "file": "full-summary/profile_trait_q.npz",
+          "column": "method,nominal_q,tested_replicates,called_replicates,q_p05,q_median,q_p95"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "scripts/adhoc/bootstrap263_full_summary.py",
+          "function": "summarize_full"
+        },
+        {
+          "path": "scripts/adhoc/bootstrap263_summary.py",
+          "function": "_replicates"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "Historical ORA restricted correction to observed-positive cells. Unobserved cells have no adjusted p-value and the rank prevalence denominator counts profiles positive for each trait. Bootstrap q spread describes sensitivity to observed taxa.",
+      "open_issue": [
+        263
+      ],
+      "anchors": [
+        {
+          "path": "scripts/adhoc/bootstrap263.py",
+          "function": "arm",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-historical-ora-bootstrap-taxon",
+      "area": "Historical ORA taxon-bootstrap sensitivity, binary taxon counts",
+      "hypotheses": "In one paired profile, are taxa annotated to one trait over-represented relative to the reweighted historical reference taxa?",
+      "family_definition": "One global upper-tail BH family for the taxon-count arm in the identity-weight fit and one separate family for this arm in each taxon resample.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Cross profiles containing at least one weighted taxon draw with traits present on at least one weighted reference taxon. Include eligible zero-count cells with p=1.",
+        "count_rule": "Multiply the number of nonempty reweighted profiles by the number of background-positive traits in this fit. The per-replicate value is family_tests for method=taxon."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "BH reproduces the source ORA procedure within each fit for a stability analysis.",
+      "threshold": "Upper-tail BH q <= 0.001 and enrichment fold >= 1.5. Ranking requires calls in at least two profiles after correction.",
+      "outputs": [
+        {
+          "file": "summary/replicates.tsv",
+          "column": "method,replicate,family_tests"
+        },
+        {
+          "file": "full-summary/profile_trait_q.npz",
+          "column": "method,nominal_q,tested_replicates,called_replicates,q_p05,q_median,q_p95"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "scripts/adhoc/bootstrap263_full_summary.py",
+          "function": "summarize_full"
+        },
+        {
+          "path": "scripts/adhoc/bootstrap263_summary.py",
+          "function": "_replicates"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "The binary taxon procedure retains eligible zero-count cells at q=1 and counts all eligible profiles in its rank prevalence denominator. Recurrence of a call across draws measures stability under reweighting the observed taxa.",
+      "open_issue": [
+        263
+      ],
+      "anchors": [
+        {
+          "path": "scripts/adhoc/bootstrap263.py",
+          "function": "arm",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-manuscript-548-bootstrap-assertion",
+      "area": "Manuscript 548-study ORA taxon-bootstrap sensitivity, annotation assertion counts",
+      "hypotheses": "In one paired profile, is the observed count of annotations for one trait enriched relative to the annotation counts pooled across the reweighted paired profiles?",
+      "family_definition": "One upper-tail BH family across the 548-study primary cohort for the assertion procedure per fit. Recalculate separately for the original data and each resample.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Multiply each taxon's complete annotation row by its replicate multiplicity across all paired profiles. Enter only profile-trait cells with a positive resulting annotation count before applying the q or fold cutoff.",
+        "count_rule": "Count the nonzero cells in the weighted profile-by-trait count matrix for this fit. The per-replicate value is family_tests for method=assertion.",
+        "unfiltered_count_rule": "Count all paired profile rows times all retained trait columns before removing zero-count cells. Their coordinates are in the full-cell archive."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "BH reproduces the source ORA procedure within each fit for a stability analysis.",
+      "threshold": "Upper-tail BH q <= 0.001 and enrichment fold >= 1.5. One called profile makes a feature ORA-active in Table 1. At least two called profiles are required for the secondary rank comparison.",
+      "outputs": [
+        {
+          "file": "summary/replicates.tsv",
+          "column": "method,replicate,family_tests"
+        },
+        {
+          "file": "full-summary/profile_trait_q.npz",
+          "column": "method,nominal_q,tested_replicates,called_replicates,q_p05,q_median,q_p95"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "scripts/adhoc/bootstrap263_full_summary.py",
+          "function": "summarize_full"
+        },
+        {
+          "path": "scripts/adhoc/bootstrap263_summary.py",
+          "function": "_replicates"
+        },
+        {
+          "path": "scripts/adhoc/bootstrap2773.py",
+          "function": "manuscript_activity"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "Historical ORA restricted correction to observed-positive cells. Unobserved cells have no adjusted p-value and the rank prevalence denominator counts profiles positive for each trait. Bootstrap q spread describes sensitivity to observed taxa.",
+      "open_issue": [
+        2773
+      ],
+      "anchors": [
+        {
+          "path": "scripts/adhoc/bootstrap263.py",
+          "function": "arm",
+          "procedures": [
+            "BH"
+          ]
+        },
+        {
+          "path": "scripts/adhoc/verify2773_manuscript_bootstrap.py",
+          "function": "_assertion_reference",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-manuscript-548-bootstrap-taxon",
+      "area": "Manuscript 548-study ORA taxon-bootstrap sensitivity, binary taxon counts",
+      "hypotheses": "In one paired profile, are taxa annotated to one trait over-represented relative to the reweighted release reference taxa?",
+      "family_definition": "One upper-tail BH family across the 548-study primary cohort for the taxon procedure per fit. Recalculate separately for the original data and each resample.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Cross profiles containing at least one weighted taxon draw with traits present on at least one weighted reference taxon. Include eligible zero-count cells with p=1.",
+        "count_rule": "Multiply the number of nonempty reweighted profiles by the number of background-positive traits in this fit. The per-replicate value is family_tests for method=taxon."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "BH reproduces the source ORA procedure within each fit for a stability analysis.",
+      "threshold": "Upper-tail BH q <= 0.001 and enrichment fold >= 1.5. One called profile makes a feature ORA-active in Table 1. At least two called profiles are required for the secondary rank comparison.",
+      "outputs": [
+        {
+          "file": "summary/replicates.tsv",
+          "column": "method,replicate,family_tests"
+        },
+        {
+          "file": "full-summary/profile_trait_q.npz",
+          "column": "method,nominal_q,tested_replicates,called_replicates,q_p05,q_median,q_p95"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "scripts/adhoc/bootstrap263_full_summary.py",
+          "function": "summarize_full"
+        },
+        {
+          "path": "scripts/adhoc/bootstrap263_summary.py",
+          "function": "_replicates"
+        },
+        {
+          "path": "scripts/adhoc/bootstrap2773.py",
+          "function": "manuscript_activity"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "The binary taxon procedure retains eligible zero-count cells at q=1 and counts all eligible profiles in its rank prevalence denominator. Recurrence of a call across draws measures stability under reweighting the observed taxa.",
+      "open_issue": [
+        2773
+      ],
+      "anchors": [
+        {
+          "path": "scripts/adhoc/bootstrap263.py",
+          "function": "arm",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
     }
   ],
   "infrastructure": [
@@ -5828,6 +6071,20 @@
     }
   ],
   "literal_procedure_counts": [
+    {
+      "path": "scripts/adhoc/verify2773_manuscript_bootstrap.py",
+      "function": "_assertion_reference",
+      "counts": {
+        "BH": 1
+      }
+    },
+    {
+      "path": "scripts/adhoc/bootstrap263.py",
+      "function": "arm",
+      "counts": {
+        "BH": 1
+      }
+    },
     {
       "path": "scripts/adhoc/verify_2636_published_partitions.py",
       "function": "verify",
