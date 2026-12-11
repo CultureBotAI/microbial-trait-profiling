@@ -17,6 +17,7 @@ from mtp.anatomical_15site_cooccurrence import (
     RegionSummary,
     TraitCall,
     arm_c_experiment_fraction_differences,
+    arm_c_regional_study_votes,
     assign_anatomical_regions,
     build_cooccurrence_matrix,
     classify_oxygen_axis,
@@ -388,6 +389,67 @@ def test_arm_c_excludes_pair_when_one_side_has_zero_retained_total() -> None:
     assert study_means.loc["S1", "t1"] == pytest.approx(0.5)
 
 
+@pytest.mark.parametrize("count_dtype", [None, "float64", "int64"])
+def test_arm_c_aligns_complete_positive_pairs_by_key(count_dtype: str | None) -> None:
+    profiles = pd.DataFrame(
+        [
+            ("paired", "a", "inc", 3, 1),
+            ("inc-only", "a", "inc", 3, 1),
+            ("paired", "b", "inc", 1, 3),
+            ("dec-only", "a", "dec", 4, 0),
+            ("paired", "b", "dec", 3, 1),
+            ("paired", "a", "dec", 1, 3),
+            ("zero", "both", "inc", 0, 0),
+            ("zero", "both", "dec", 0, 0),
+        ],
+        columns=["study_id", "experiment_id", "inc_dec", "t1", "t2"],
+    )
+    trait_cols = ["t1", "t2"]
+    counts = None if count_dtype is None else profiles[trait_cols].to_numpy(dtype=count_dtype)
+    actual = arm_c_experiment_fraction_differences(profiles, trait_cols, counts=counts)
+    expected = pd.DataFrame(
+        [("paired", "a", 0.5, -0.5), ("paired", "b", -0.5, 0.5)],
+        columns=["study_id", "experiment_id", *trait_cols],
+    )
+    pd.testing.assert_frame_equal(actual, expected)
+
+
+def test_arm_c_votes_use_each_eligible_study_once_within_its_region() -> None:
+    contrasts = pd.DataFrame(
+        [
+            ("S1", "a", "R1", "native"),
+            ("S1", "b", "R1", "native"),
+            ("S2", "excluded", "R1", "native"),
+            ("S2", "a", "R1", "reversed"),
+            ("S3", "a", "R1", "native"),
+            ("S3", "b", "R1", "reversed"),
+            ("S1", "other-site", "R2", "reversed"),
+            ("S4", "excluded", "R3", "native"),
+        ],
+        columns=["study_id", "experiment_id", "region", "c_orient"],
+    )
+    differences = pd.DataFrame(
+        [
+            ("S2", "a", 0.5, 1e-12),
+            ("S3", "b", 0.25, 0.0),
+            ("S1", "a", 0.25, 0.0),
+            ("S1", "other-site", 0.5, 0.0),
+            ("S3", "a", 0.25, 0.0),
+            ("S1", "b", 0.5, 0.0),
+        ],
+        columns=["study_id", "experiment_id", "t1", "t2"],
+    )
+    up, down = arm_c_regional_study_votes(contrasts, differences, ["t1", "t2"])
+    # S1 votes up once in R1 and down in R2. S2 votes down in R1, and S3 splits evenly.
+    assert up["t1"].to_dict() == {"R1": 1, "R2": 0, "R3": 0}
+    assert down["t1"].to_dict() == {"R1": 1, "R2": 1, "R3": 0}
+    assert up["t2"].sum() == down["t2"].sum() == 0
+    empty_up, empty_down = arm_c_regional_study_votes(contrasts, differences.iloc[:0], ["t1"])
+    assert empty_up["t1"].eq(0).all()
+    assert empty_down["t1"].eq(0).all()
+    assert list(empty_up.index) == list(empty_down.index) == ["R1", "R2", "R3"]
+
+
 def test_supplement_table_renderer_preserves_lf_and_matches_committed_methods(
     tmp_path: Path,
 ) -> None:
@@ -414,3 +476,7 @@ def test_supplement_table_renderer_preserves_lf_and_matches_committed_methods(
     written = methods_copy.read_bytes()
     assert b"\r" not in written
     assert mod.update_methods_table(methods_copy, tsv_path, check=True) is True
+    methods_copy.write_bytes(written.replace(b"\n", b"\r\n"))
+    assert mod.update_methods_table(methods_copy, tsv_path, check=True) is False
+    assert mod.update_methods_table(methods_copy, tsv_path, check=False) is True
+    assert methods_copy.read_bytes() == written
