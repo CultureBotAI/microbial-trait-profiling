@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -316,6 +318,37 @@ def test_strict_concordance_star_requires_raw_majority_and_labels_ties() -> None
     assert multi_a.strict_3arm_inc is True
     assert multi_b.strict_3arm_inc is False
 
+    for direction, sign in (("inc", 1), ("dec", -1)):
+        tied = replace(multi_a, trait_id="t_tie", study_dz=sign * 0.7, noel_up=2)
+        backed = replace(multi_a, study_dz=sign * 0.4, noel_up=3 if sign == 1 else 1)
+        single = replace(one_of_one, study_dz=sign * 0.95, noel_up=int(sign == 1))
+        other_single = replace(single, trait_id="t_other", study_dz=sign * 0.8)
+        second_backed = replace(backed, trait_id="t_second", study_dz=sign * 0.3)
+        for candidates, expected in (
+            ([single, other_single, backed], [backed, single]),
+            ([backed, second_backed, tied], [tied, backed]),
+        ):
+            by_id = {t.trait_id: t for t in candidates}
+            assert (
+                list(_select_directional_candidates(list(by_id), by_id, direction=direction))
+                == expected
+            )
+
+    opposing = replace(multi_a, noel_up=1, noel_active=5, ora_inc=4, ora_dec=1)
+    assert opposing.concordance_label("inc") == "2/3 (A+B)"
+    assert opposing.concordance_label("dec") == "1/3 (C)"
+    assert replace(opposing, noel_up=5).concordance_label("dec") == "0/3 (none)"
+    with pytest.raises(ValueError, match="direction"):
+        opposing.concordance_label("invalid")
+
+
+@pytest.mark.parametrize(("obligate_mean", "expected"), [(0.18, "mixed"), (0.20, "co_up")])
+def test_oxygen_coincrease_uses_existing_obligate_threshold(
+    obligate_mean: float, expected: str
+) -> None:
+    means = pd.DataFrame({"METPO:1000608": [0.27], "METPO:1000607": [obligate_mean]})
+    assert classify_oxygen_row2(12, means, means)[2] == expected
+
 
 def test_top7_site_selection_enforces_study_cutoff_and_effect_ranking() -> None:
     """Verify #2753: dynamic ranking over studies >= 12 by max |study_dz|."""
@@ -376,9 +409,13 @@ def test_top7_site_selection_enforces_study_cutoff_and_effect_ranking() -> None:
     ]
 
 
-def _build_synthetic_dataset(tmp_path: Path) -> tuple[dict[str, Path], list[str]]:
+def _build_synthetic_dataset(
+    tmp_path: Path, extra_trait: str | None = None
+) -> tuple[dict[str, Path], list[str]]:
     declared = load_trait_list(DEFAULT_TRAIT_LIST)
     all_traits = [*declared.trait_ids, AEROBIC_TRAIT_ID]
+    if extra_trait is not None:
+        all_traits.append(extra_trait)
     data_dir = tmp_path / "inputs"
     data_dir.mkdir(parents=True)
 
@@ -512,9 +549,10 @@ def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: 
         main(["--core-run", str(fake_core), "--output-dir", str(tmp_path / "unused")])
 
     out_dir = tmp_path / "out_synthesis"
-    out_dir.mkdir()
     sentinel = out_dir / "unrelated_notes.txt"
-    sentinel.write_text("keep this note\n", encoding="utf-8")
+    if sys.platform != "win32":
+        out_dir.mkdir()
+        sentinel.write_text("keep this note\n", encoding="utf-8")
 
     explicit_args = [
         "--profiles",
@@ -535,6 +573,8 @@ def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: 
         "commit_v1",
     ]
     assert main(explicit_args) == 0
+    if sys.platform == "win32":
+        sentinel.write_text("keep this note\n", encoding="utf-8")
     # #2760: unrelated sentinel survives initial publish
     assert sentinel.read_text(encoding="utf-8") == "keep this note\n"
 
@@ -570,6 +610,12 @@ def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: 
 
     # Save v1 snapshot of all 8 owned files
     v1_bytes = {fname: (out_dir / fname).read_bytes() for fname in OWNED_OUTPUT_FILES}
+    if sys.platform == "win32":
+        with pytest.raises(FileExistsError, match="new output directory"):
+            main([*explicit_args, "--overwrite", "--code-commit", "commit_v2"])
+        assert sentinel.read_text(encoding="utf-8") == "keep this note\n"
+        assert {name: (out_dir / name).read_bytes() for name in OWNED_OUTPUT_FILES} == v1_bytes
+        return
 
     # #2760: inject failure halfway through replacement -> v1 restored intact + sentinel preserved
     parsed_ns = resolve_inputs(
@@ -609,6 +655,8 @@ def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: 
     assert sentinel.read_text(encoding="utf-8") == "keep this note\n"
     for fname, expected_content in v1_bytes.items():
         assert (out_dir / fname).read_bytes() == expected_content
+        assert not (out_dir / fname).is_symlink()
+    assert not (out_dir / ".mtp-synthesis-publication").exists()
 
     # Successful --overwrite replaces owned files and still preserves sentinel
     assert main([*explicit_args, "--overwrite", "--code-commit", "commit_v2"]) == 0
@@ -619,7 +667,10 @@ def test_explicit_mode_unverified_labels_pvalues_and_safe_replacement(tmp_path: 
 
 def test_core_manifest_verification_detects_tampering(tmp_path: Path) -> None:
     """Verify #2757: valid run.json binds cohort semantics and rejects tampered artifacts."""
-    paths, _ = _build_synthetic_dataset(tmp_path)
+    custom_trait = "METPO:1000900"
+    paths, _ = _build_synthetic_dataset(tmp_path, extra_trait=custom_trait)
+    custom_list = tmp_path / "custom_traits.txt"
+    custom_list.write_text(f"{custom_trait}\n{AEROBIC_TRAIT_ID}\n", encoding="utf-8")
     core_dir = tmp_path / "verified_core"
     core_dir.mkdir()
     cs_path = core_dir / "contrast_selection.json"
@@ -677,23 +728,36 @@ def test_core_manifest_verification_detects_tampering(tmp_path: Path) -> None:
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     out_dir = tmp_path / "core_out"
-    assert (
-        main(
-            [
-                "--core-run",
-                str(core_dir),
-                "--body-site-rollups",
-                str(paths["body_site_rollups"]),
-                "--output-dir",
-                str(out_dir),
-            ]
-        )
-        == 0
-    )
+    args = [
+        "--core-run",
+        str(core_dir),
+        "--body-site-rollups",
+        str(paths["body_site_rollups"]),
+        "--output-dir",
+        str(out_dir),
+        "--trait-list",
+        str(custom_list),
+    ]
+    assert main(args) == 0
+    assert main([*args, "--exclude-within-patient"]) == 0
+    for directory in (out_dir, out_dir / "without-within-patient"):
+        readme = (directory / "README.md").read_text()
+        svg = (directory / "anatomy_15site_three_arm_synthesis.svg").read_text()
+        assert "42-study" in readme
+        assert "42 studies" in svg
+        assert "custom_traits.txt" in readme
+        assert "2 distinct traits" in readme
+        assert "Candidates: 2 traits" in svg
+        for release_text in ("Tier 1+2", "548-study", "547-study", "13-trait"):
+            assert release_text not in readme
+            assert release_text not in svg
+        columns = pd.read_csv(directory / "anatomy_top7_strong_dz_by_trait.tsv", sep="\t").columns
+        assert f"{custom_trait}_study_dz" in columns
     prov = json.loads((out_dir / "provenance.json").read_text(encoding="utf-8"))
     assert prov["verification_mode"] == "verified_core_manifest"
     assert prov["contrast_population"] == "custom_subset_controls"
     assert prov["strain_rollup"] == "off"
+    assert prov["extra_candidate_traits"] == []
 
     # Tamper artifact digest -> must fail
     manifest["artifacts"][0]["sha256"] = "0" * 64
@@ -731,6 +795,7 @@ def test_committed_synthesis_artifacts_integrity_and_pvalues() -> None:
     assert leg["text_overlap_count"] == 0
     assert leg["text_line_crossing_count"] == 0
 
+    assert set(prov["outputs"]) == set(OWNED_OUTPUT_FILES) - {"provenance.json"}
     for fname, expected_sha in prov["outputs"].items():
         fpath = DEFAULT_OUTPUT_DIR / fname
         assert fpath.is_file(), f"Missing committed artifact {fname}"

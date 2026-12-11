@@ -294,22 +294,22 @@ class RegionTraitStats:
 
     def concordance_label(self, direction: str) -> str:
         """Describe directional agreement across Arms A, C, and B without conflating ties."""
-        ora_agrees = (
-            self.ora_inc > self.ora_dec if direction == "inc" else self.ora_dec > self.ora_inc
-        )
+        if direction not in {"inc", "dec"}:
+            raise ValueError(f"Unknown concordance direction: {direction!r}")
+        sign = 1 if direction == "inc" else -1
+        supporting = []
+        if sign * self.study_dz > 0.0:
+            supporting.append("A")
+        if sign * (self.ora_inc - self.ora_dec) > 0:
+            supporting.append("B")
         if self.noel_active < MIN_SCORED_STUDIES_PRIMARY:
-            return (
-                f"low-n ({self.noel_up}/{self.noel_active}; A+B)"
-                if ora_agrees
-                else f"low-n ({self.noel_up}/{self.noel_active}; A)"
-            )
-        if self.arm_c_tied:
-            return "2/3 (A+B; C tied)" if ora_agrees else "1/3 (A; C tied)"
-        if (direction == "inc" and self.strict_3arm_inc) or (
-            direction == "dec" and self.strict_3arm_dec
-        ):
-            return "\u2605 (3/3)"
-        return "2/3 (A+C)"
+            return f"low-n ({self.noel_up}/{self.noel_active}; {'+'.join(supporting) or 'none'})"
+        if sign * (2 * self.noel_up - self.noel_active) > 0:
+            supporting.append("C")
+        if len(supporting) == 3:
+            return "★ (3/3)"
+        tie = "; C tied" if self.arm_c_tied else ""
+        return f"{len(supporting)}/3 ({'+'.join(supporting) or 'none'}{tie})"
 
 
 @dataclass(frozen=True)
@@ -542,8 +542,8 @@ def classify_oxygen_row2(
 
     Pair-level discordant quadrants count pairs with ``(Fac > 0, Obl < 0)`` versus
     ``(Fac < 0, Obl > 0)``. Regional study-mean badges require opposite study-mean signs
-    for both ``Fac ↑ / Obl ↓`` and ``Obl ↑ / Fac ↓ (Inverts)``; positive means on both
-    traits are labeled ``Co-increased (+)`` rather than an inversion.
+    for both ``Fac ↑ / Obl ↓`` and ``Obl ↑ / Fac ↓ (Inverts)``. The co-increased badge
+    requires a positive facultative mean and an obligately anaerobic mean of at least +0.20.
     """
     x_vec = dz_pairs[FACULTATIVE_TRAIT_ID]
     y_vec = dz_pairs[OBLIGATE_ANAEROBE_ID]
@@ -691,63 +691,22 @@ def _select_directional_candidates(
     *,
     direction: str,
 ) -> tuple[RegionTraitStats, ...]:
-    """Select up to 2 traits prioritizing >=2 scorable studies and strict majority (#2754)."""
-    if direction == "inc":
-        strict_pool = [
-            t_map[tid]
-            for tid in candidate_ids
-            if t_map[tid].study_dz > 0.0
-            and t_map[tid].noel_active >= MIN_SCORED_STUDIES_PRIMARY
-            and (2 * t_map[tid].noel_up > t_map[tid].noel_active)
-        ]
-        tied_pool = [
-            t_map[tid]
-            for tid in candidate_ids
-            if t_map[tid].study_dz > 0.0
-            and t_map[tid].noel_active >= MIN_SCORED_STUDIES_PRIMARY
-            and (2 * t_map[tid].noel_up >= t_map[tid].noel_active)
-        ]
-        low_n_pool = [
-            t_map[tid]
-            for tid in candidate_ids
-            if t_map[tid].study_dz > 0.0
-            and t_map[tid].noel_active >= 1
-            and (2 * t_map[tid].noel_up >= t_map[tid].noel_active)
-        ]
-        pool = (
-            tied_pool
-            if len(tied_pool) >= 2
-            else (strict_pool if len(strict_pool) >= 2 else low_n_pool)
-        )
-        pool.sort(key=lambda item: item.study_dz, reverse=True)
-        return tuple(pool[:2])
-
-    strict_dec = [
-        t_map[tid]
-        for tid in candidate_ids
-        if t_map[tid].study_dz < 0.0
-        and t_map[tid].noel_active >= MIN_SCORED_STUDIES_PRIMARY
-        and (2 * t_map[tid].noel_up < t_map[tid].noel_active)
+    """Rank non-opposing Arm C candidates by study support, then by |study Δz|."""
+    if direction not in {"inc", "dec"}:
+        raise ValueError(f"Unknown candidate direction: {direction!r}")
+    sign = 1 if direction == "inc" else -1
+    eligible = [
+        item
+        for item in (t_map[tid] for tid in candidate_ids)
+        if sign * item.study_dz > 0.0
+        and item.noel_active > 0
+        and sign * (2 * item.noel_up - item.noel_active) >= 0
     ]
-    tied_dec = [
-        t_map[tid]
-        for tid in candidate_ids
-        if t_map[tid].study_dz < 0.0
-        and t_map[tid].noel_active >= MIN_SCORED_STUDIES_PRIMARY
-        and (2 * t_map[tid].noel_up <= t_map[tid].noel_active)
-    ]
-    low_n_dec = [
-        t_map[tid]
-        for tid in candidate_ids
-        if t_map[tid].study_dz < 0.0
-        and t_map[tid].noel_active >= 1
-        and (2 * t_map[tid].noel_up <= t_map[tid].noel_active)
-    ]
-    pool_dec = (
-        tied_dec if len(tied_dec) >= 2 else (strict_dec if len(strict_dec) >= 2 else low_n_dec)
+    eligible.sort(
+        key=lambda item: (item.noel_active >= MIN_SCORED_STUDIES_PRIMARY, abs(item.study_dz)),
+        reverse=True,
     )
-    pool_dec.sort(key=lambda item: item.study_dz)
-    return tuple(pool_dec[:2])
+    return tuple(eligible[:2])
 
 
 def _compute_region_records(
@@ -1294,10 +1253,9 @@ def _build_synthesis_figure(
         )
         if inputs.verification_mode == "verified_core_manifest":
             cohort_note = (
-                "547-study sensitivity (40013792-1 excl.)"
-                if exclude_within_patient
-                else "Tier 1+2 cohort"
+                "Tier 1+2" if inputs.contrast_population == RELEASE_CONTRAST_POPULATION else "Core"
             )
+            cohort_note += " sensitivity" if exclude_within_patient else " cohort"
             scope_line = (
                 f"{cohort_note}: {totals['studies']} studies \u00b7 {totals['pairs']} pairs "
                 f"({totals['profiles']:,} prof.) \u00b7 {inputs.strain_rollup} \u00b7 "
@@ -1383,7 +1341,7 @@ def _build_synthesis_figure(
                 (
                     "Fac\u2191/Obl\u2193 (\u03bcf\u2265+.20,\u03bco\u2264\u2212.20,Qa>Qb) \u00b7 "
                     "Obl\u2191/Fac\u2193 Inv (\u03bco\u2265+.20,\u03bcf<0,Qb>Qa) \u00b7 "
-                    "Co-inc (both +)."
+                    "Co-inc (μf>0, μo≥+.20)."
                 ),
             ),
             (
@@ -1391,8 +1349,8 @@ def _build_synthesis_figure(
                 "#991b1b",
                 "bold",
                 (
-                    "\u2191 Top sub-row: disease-increased share  |  "
-                    "\u2193 Bottom sub-row: disease-decreased share"
+                    "\u2191 Top sub-row: increased-signature share  |  "
+                    "\u2193 Bottom sub-row: decreased-signature share"
                 ),
             ),
             (
@@ -1400,8 +1358,8 @@ def _build_synthesis_figure(
                 "#334155",
                 "normal",
                 (
-                    "Selection: |study \u0394z| with Arm C \u226550% (\u2191) or "
-                    "\u226450% (\u2193), \u22652 scored studies ([=] = 50/50 tie)."
+                    "Rank by |study \u0394z|: Arm C \u226550% (\u2191) or \u226450% (\u2193); "
+                    "\u22652 scored first, then 1. [=] = tie."
                 ),
             ),
             (
@@ -1759,9 +1717,9 @@ def _build_synthesis_figure(
             table_left,
             0.23,
             (
-                "Candidates: 13-trait list + Aerobic (METPO:1000602) across "
-                f"{totals['retained_traits']} retained {REQUIRED_POLICY} traits; "
-                "ORA: global BH q \u2264 0.001, fold \u2265 1.5."
+                f"Candidates: {totals['candidate_traits']} traits including Aerobic "
+                f"(METPO:1000602) across {totals['retained_traits']} retained "
+                f"{REQUIRED_POLICY} traits; ORA: global BH q \u2264 0.001, fold \u2265 1.5."
             ),
             ha="left",
             va="center",
@@ -1962,7 +1920,7 @@ def _write_tables_and_readme(
         }
         for tid in candidate_ids:
             ts = rec.traits[tid]
-            slug = COLUMN_SLUGS[tid]
+            slug = COLUMN_SLUGS.get(tid, tid)
             row_t7[f"{slug}_study_dz"] = round(ts.study_dz, 3)
             row_t7[f"{slug}_comp_dz"] = round(ts.comp_dz, 3)
             row_t7[f"{slug}_noel_pct_up"] = (
@@ -1980,18 +1938,13 @@ def _write_tables_and_readme(
     pd.DataFrame(detail_rows).to_csv(detail_path, sep="\t", index=False, lineterminator="\n")
 
     if inputs.verification_mode == "verified_core_manifest":
-        excl_clause = (
-            " (`without-within-patient` sensitivity excluding `bsdb:40013792-1`); "
-            if exclude_within_patient
-            else (
-                " (primary 548-study cohort retaining `bsdb:40013792-1`; pass "
-                "`--exclude-within-patient` for the 547-study exclusion sensitivity); "
-            )
+        analysis_label = (
+            "within-patient exclusion sensitivity" if exclude_within_patient else "primary"
         )
         pop_line = (
-            f"- **Contrast population:** `{inputs.contrast_population}`"
-            + excl_clause
-            + f"direction basis: `{inputs.direction_basis}` (#188)."
+            f"- **Contrast population:** `{inputs.contrast_population}` "
+            f"({totals['studies']}-study {analysis_label}). "
+            f"Direction basis: `{inputs.direction_basis}` (#188)."
         )
         rollup_line = (
             f"- **Upstream trait matrix scope:** `{inputs.strain_rollup}` strain rollup (#788); "
@@ -2031,9 +1984,9 @@ def _write_tables_and_readme(
             "`mtp.anatomical_15site_cooccurrence` (#2713, #2752)."
         ),
         (
-            "- **Candidate trait set:** declared 13-trait list "
-            "`methods/trait_lists/density_headline_table1_phenotype.txt` (#1045/#1123) plus "
-            "`METPO:1000602` (`aerobic`)."
+            f"- **Candidate trait set:** {totals['candidate_traits']} distinct traits from "
+            f"the declared list `{_display_path(inputs.trait_list)}` with "
+            "`METPO:1000602` (`aerobic`) included once."
         ),
         (
             f"- **Journal-width figure geometry (`#2761`):** "
@@ -2070,11 +2023,14 @@ def _write_tables_and_readme(
         (
             "4. **Row 2 oxygen classification (`#2755`):** compares only `METPO:1000608` "
             "(`Facultative`) and `METPO:1000607` (`Obligately anaerobic`). Pair-level discordant "
-            "quadrants (`Q a:b`) count `(Fac > 0, Obl < 0)` vs `(Fac < 0, Obl > 0)` pairs, while "
-            "regional badges additionally require opposite regional study-mean signs "
-            "(`Fac ↑ / Obl ↓` requires `μ_Fac >= +0.20`, `μ_Obl <= -0.20`, `Qa > Qb`; "
-            "`Obl ↑ / Fac ↓ (Inv)` requires `μ_Obl >= +0.20`, `μ_Fac < 0`, `Qb > Qa`; "
-            "positive means on both traits are labeled `Co-inc. (both +)`)."
+            "quadrants (`Q a:b`) count `(Fac > 0, Obl < 0)` and `(Fac < 0, Obl > 0)` pairs. "
+            "Regions with fewer than 10 studies receive the `Exploratory (<10s)` badge. "
+            "For regions with at least 10 studies, `Fac ↑ / Obl ↓` requires "
+            "`μ_Fac >= +0.20`, `μ_Obl <= -0.20` and `Qa > Qb`. "
+            "`Obl ↑ / Fac ↓ (Inv)` requires `μ_Obl >= +0.20`, `μ_Fac < 0` and `Qb > Qa`. "
+            "`Fac ↓ (Obl ≤ 0)` requires `μ_Fac <= -0.20` and `μ_Obl <= 0`. "
+            "`Co-inc. (both +)` requires `μ_Fac > 0` and `μ_Obl >= +0.20`. "
+            "The remaining regions receive the `Mixed / Neutral` badge."
         ),
         "",
         (
@@ -2140,19 +2096,9 @@ def _write_tables_and_readme(
             "",
             "## Regeneration",
             "",
-            (
-                "Regenerate the primary 548-study synthesis (and optional 547-study "
-                "`--exclude-within-patient` sensitivity) from a verified Tier 1+2 `phenotype` "
-                "core run (`facultative_union_v1`):"
-            ),
-            "",
-            "```sh",
-            "just anatomical-15site-tier1-2 <path-to-tier12-core-run> --overwrite",
-            (
-                "just anatomical-15site-tier1-2 <path-to-tier12-core-run> "
-                "--exclude-within-patient --overwrite"
-            ),
-            "```",
+            "Run `python -m mtp.anatomical_15site_synthesis` with the input files and "
+            "trait list recorded in `provenance.json`. Supply `--core-run` for a verified "
+            "core run. The `--exclude-within-patient` option omits `bsdb:40013792-1` when present.",
             "",
             "Input and output SHA-256 digests are recorded in `provenance.json`.",
             "",
@@ -2335,19 +2281,10 @@ def _finish_publication(output: Path, state: Path) -> None:
         or not marker.is_file()
         or marker.is_symlink()
         or marker.read_bytes() != _PUBLICATION_STAMP.encode()
+        or not current.is_symlink()
+        or current.readlink() not in (Path("old"), Path("new"))
     ):
         raise FileExistsError(f"Unrecognized publication directory: {state}")
-    if sys.platform == "win32":
-        if current.is_symlink() or not current.is_file():
-            raise FileExistsError(f"Unrecognized publication directory: {state}")
-        current_bytes = current.read_bytes()
-        if current_bytes not in (b"old\n", b"new\n"):
-            raise FileExistsError(f"Unrecognized publication directory: {state}")
-        selected_generation = "new" if current_bytes == b"new\n" else "old"
-    else:
-        if not current.is_symlink() or current.readlink() not in (Path("old"), Path("new")):
-            raise FileExistsError(f"Unrecognized publication directory: {state}")
-        selected_generation = current.readlink().name
     # Only our complete layout is eligible for recovery and retirement (#2779).
     directories = {"old", "new", "render"}
     names = {child.name for child in state.iterdir()}
@@ -2364,55 +2301,21 @@ def _finish_publication(output: Path, state: Path) -> None:
             )
         ):
             raise FileExistsError(f"Unrecognized generation contents: {child}")
-    if sys.platform == "win32":
-        if "next" in names:
-            optional_next = state / "next"
-            if (
-                optional_next.is_symlink()
-                or not optional_next.is_file()
-                or optional_next.read_bytes() != b"new\n"
-            ):
-                raise FileExistsError(
-                    f"Unrecognized item in publication directory: {optional_next}"
-                )
-        if "alias" in names:
-            optional_alias = state / "alias"
-            if optional_alias.is_symlink() or not optional_alias.is_file():
-                raise FileExistsError(
-                    f"Unrecognized item in publication directory: {optional_alias}"
-                )
-        selected_dir = state / selected_generation
-        if selected_generation == "new" and any(
-            not (selected_dir / name).is_file() for name in OWNED_OUTPUT_FILES
-        ):
-            raise FileExistsError(
-                f"Incomplete committed generation in publication directory: {selected_dir}"
-            )
-        alias = state / "alias"
-        for name in OWNED_OUTPUT_FILES:
-            target = output / name
-            selected = selected_dir / name
-            if selected.is_file():
-                shutil.copy2(selected, alias)
-                alias.replace(target)
-            elif target.is_file() and not target.is_symlink():
-                target.unlink()
-    else:
-        aliases = {Path(state.name) / "current" / name for name in OWNED_OUTPUT_FILES}
-        for name, targets in (("next", {Path("new")}), ("alias", aliases)):
-            optional = state / name
-            if name in names and (not optional.is_symlink() or optional.readlink() not in targets):
-                raise FileExistsError(f"Unrecognized item in publication directory: {optional}")
+    aliases = {Path(state.name) / "current" / name for name in OWNED_OUTPUT_FILES}
+    for name, targets in (("next", {Path("new")}), ("alias", aliases)):
+        optional = state / name
+        if name in names and (not optional.is_symlink() or optional.readlink() not in targets):
+            raise FileExistsError(f"Unrecognized item in publication directory: {optional}")
 
-        for name in OWNED_OUTPUT_FILES:
-            target = output / name
-            if target.is_symlink() and target.readlink() == Path(state.name) / "current" / name:
-                selected = current / name
-                if selected.is_file():
-                    selected.replace(target)
-                else:
-                    # Interrupted first publication, or an originally missing artifact.
-                    target.unlink()
+    for name in OWNED_OUTPUT_FILES:
+        target = output / name
+        if target.is_symlink() and target.readlink() == Path(state.name) / "current" / name:
+            selected = current / name
+            if selected.is_file():
+                selected.replace(target)
+            else:
+                # Interrupted first publication, or an originally missing artifact.
+                target.unlink()
 
     # Retire the entire journal before unlinking its marker or either generation.
     with tempfile.TemporaryDirectory(dir=output, prefix=".mtp-retire-") as retiring:
@@ -2421,19 +2324,14 @@ def _finish_publication(output: Path, state: Path) -> None:
 
 @contextmanager
 def _writer_lock(output: Path) -> Iterator[None]:
-    """Let the kernel release ownership even if the writer is terminated."""
+    """Hold the POSIX destination lock until publication or process exit."""
     if sys.platform == "win32":
-        # O_TEMPORARY deletes our exclusively created file on last close.
-        # O_EXCL leaves any competing writer or pre-existing user file intact.
-        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_TEMPORARY
-        descriptor = os.open(output / ".mtp-synthesis-writer.lock", flags, 0o600)
-    else:
-        import fcntl
+        raise RuntimeError("The in-place publication journal requires POSIX directory locking")
+    import fcntl
 
-        descriptor = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
+    descriptor = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        if sys.platform != "win32":
-            fcntl.flock(descriptor, fcntl.LOCK_EX)
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
         yield
     finally:
         os.close(descriptor)
@@ -2459,34 +2357,31 @@ def _publication_workspace(output: Path, *, overwrite: bool) -> Iterator[Path]:
                 raise ValueError(f"Cannot replace synthesis output that is not a file: {existing}")
 
         # Expose recovery metadata only once all of its fields are in place.
-        with tempfile.TemporaryDirectory(dir=output, prefix=".mtp-init-") as initial:
+        parent = output.resolve().parent
+        # Stage outside the destination when they share a writable filesystem.
+        # A mount root or shared directory may only grant writes inside the destination.
+        journal_parent = (
+            parent
+            if parent.stat().st_dev == output.stat().st_dev and os.access(parent, os.W_OK)
+            else output
+        )
+        with tempfile.TemporaryDirectory(dir=journal_parent, prefix=".mtp-init-") as initial:
             journal = Path(initial) / "publication"
             journal.mkdir(mode=0o700)
             (journal / "owner").write_bytes(_PUBLICATION_STAMP.encode())
             for subdir in ("old", "new", "render"):
                 (journal / subdir).mkdir()
-            if sys.platform == "win32":
-                # Native Windows requires elevated SeCreateSymbolicLinkPrivilege for
-                # symlinks and MoveFileExW refuses directory-symlink replacement.
-                # Snapshot existing owned files and record the active generation in a
-                # regular commit-pointer file replaced atomically via Path.replace (#2780).
-                for name in OWNED_OUTPUT_FILES:
-                    existing = output / name
-                    if existing.is_file():
-                        shutil.copy2(existing, journal / "old" / name)
-                (journal / "current").write_bytes(b"old\n")
-            else:
-                # Probe the same directory-link replacement the commit uses while
-                # all paths are private. Some filesystems lack this capability.
-                try:
-                    (journal / "current").symlink_to("new", target_is_directory=True)
-                    (journal / "next").symlink_to("old", target_is_directory=True)
-                    (journal / "next").replace(journal / "current")
-                except OSError as error:
-                    raise OSError(
-                        "Publishing into an existing directory requires atomic directory-symlink "
-                        "replacement. Use a filesystem with symlink support or a new output path."
-                    ) from error
+            # Probe the same directory-link replacement the commit uses while
+            # all paths are private. Some filesystems lack this capability.
+            try:
+                (journal / "current").symlink_to("new", target_is_directory=True)
+                (journal / "next").symlink_to("old", target_is_directory=True)
+                (journal / "next").replace(journal / "current")
+            except OSError as error:
+                raise OSError(
+                    "Publishing into an existing directory requires atomic directory-symlink "
+                    "replacement. Use a filesystem with symlink support."
+                ) from error
             journal.rename(state)
         try:
             yield state
@@ -2501,15 +2396,9 @@ def _install_generation(
     output = state.parent
     for name in OWNED_OUTPUT_FILES:
         replace_fn(staging_dir / name, state / "new" / name)
-        if sys.platform != "win32":
-            existing = output / name
-            if existing.is_file():
-                shutil.copy2(existing, state / "old" / name)
-    if sys.platform == "win32":
-        following = state / "next"
-        following.write_bytes(b"new\n")
-        following.replace(state / "current")
-        return
+        existing = output / name
+        if existing.is_file():
+            shutil.copy2(existing, state / "old" / name)
     # Each alias initially reads the same bytes as the flat file it replaces.
     # Unrelated names and directories stay in place throughout publication.
     for name in OWNED_OUTPUT_FILES:
@@ -2521,10 +2410,40 @@ def _install_generation(
     following.replace(state / "current")
 
 
+def _publish_fresh_directory(source: Path, output: Path) -> None:
+    """Rename a complete sibling into place without replacing even an empty raced directory."""
+    if sys.platform == "win32":
+        try:
+            source.rename(output)
+        except OSError as error:
+            if output.exists() or output.is_symlink():
+                raise FileExistsError(f"Output directory already exists: {output}") from error
+            raise
+        return
+
+    from mtp.three_test_table.stage import _publish_directory
+
+    _publish_directory(source, output)
+
+
 @contextmanager
 def _staged_synthesis(
     output: Path, *, overwrite: bool, replace_fn: Callable[[Path, Path], None]
 ) -> Iterator[Path]:
+    if not output.exists() and not output.is_symlink():
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".mtp-render-") as scratch:
+            staging = Path(scratch) / "render"
+            staging.mkdir()
+            yield staging
+            complete = Path(scratch) / "complete"
+            complete.mkdir()
+            for name in OWNED_OUTPUT_FILES:
+                replace_fn(staging / name, complete / name)
+            _publish_fresh_directory(complete, output)
+        return
+    if sys.platform == "win32":
+        raise FileExistsError(f"Native Windows publication needs a new output directory: {output}")
     with _publication_workspace(output, overwrite=overwrite) as state:
         staging = state / "render"
         yield staging
@@ -2542,6 +2461,10 @@ def build_anatomical_15site_synthesis(
 ) -> dict[str, Any]:
     """Execute the three-arm 15-site anatomical synthesis and write outputs safely."""
     target_dir = output_dir / "without-within-patient" if exclude_within_patient else output_dir
+    if sys.platform == "win32" and (target_dir.exists() or target_dir.is_symlink()):
+        raise FileExistsError(
+            f"Native Windows publication needs a new output directory: {target_dir}"
+        )
     if target_dir.exists() and not overwrite and not (target_dir / _PUBLICATION_DIR).exists():
         existing_owned = [f for f in OWNED_OUTPUT_FILES if (target_dir / f).exists()]
         if existing_owned:
@@ -2675,7 +2598,9 @@ def build_anatomical_15site_synthesis(
                 "text_line_crossing_count": legibility.text_line_crossing_count,
             },
             "trait_list": declared_list.provenance(),
-            "extra_candidate_traits": [AEROBIC_TRAIT_ID],
+            "extra_candidate_traits": (
+                [] if AEROBIC_TRAIT_ID in declared_list.trait_ids else [AEROBIC_TRAIT_ID]
+            ),
             "corpus_totals": totals,
             "inputs": input_records,
             "outputs": {f.name: _sha256_file(f) for f in produced_files},
@@ -2740,7 +2665,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--overwrite",
         action="store_true",
-        help="Replace existing synthesis outputs in the destination directory.",
+        help="Replace synthesis outputs on POSIX. Native Windows requires a new output path.",
     )
     return parser.parse_args(argv)
 
