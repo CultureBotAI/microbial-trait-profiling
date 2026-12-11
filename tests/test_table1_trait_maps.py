@@ -1134,6 +1134,9 @@ def test_cli_focus_note_uses_actual_pooling_state(
     def record_panel(*_args: object, **kwargs: object) -> Path:
         note = kwargs["note"]
         assert note is None or isinstance(note, str)
+        title = str(kwargs["title"])
+        assert "Colorectal cancer" in title
+        assert "Asthma" not in title
         notes.append(note)
         return tmp_path / "panel.png"
 
@@ -1356,10 +1359,14 @@ def test_cli_skipped_panel_still_reports_why(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    skipped = tmp_path / "output" / "table1_traits_focus_test.png"
+    skipped.parent.mkdir()
+    skipped.write_bytes(b"old focus plot")
     notes, out = _run_cli_with_panel(
         corpus, tmp_path, monkeypatch, capsys, ("Asthma", "Not a condition")
     )
     assert notes == []
+    assert not skipped.exists()
     assert "focus panel test: absent from the corpus: Not a condition" in out
     assert "focus panel test: assigned to Other, not drawn in this panel: Asthma" in out
     assert out.index("assigned to Other") < out.index("focus panel test: nothing drawn, skipped")
@@ -1457,6 +1464,11 @@ def test_cli_drop_other_body_sites_skips_panels_naming_other(
 ) -> None:
     # The shipped feces_other panel names Other; without Other in the matrix,
     # subset_matrix used to raise "body sites absent from the matrix" (#324).
+    skipped = tmp_path / "output" / "table1_traits_focus_feces_other.png"
+    skipped.parent.mkdir()
+    skipped.write_bytes(b"old focus plot")
+    unrelated = skipped.with_name("table1_traits_focus_custom.png")
+    unrelated.write_bytes(b"manually drawn figure")
     drawn = _run_cli_with_shipped_panels(
         corpus, tmp_path, monkeypatch, ["--min-site-conditions", "1", "--drop-other-body-sites"]
     )
@@ -1466,6 +1478,8 @@ def test_cli_drop_other_body_sites_skips_panels_naming_other(
         f"{OTHER_LABEL} (not in this figure's body sites)"
     ) in out
     assert not any("feces_other" in name for name in drawn)
+    assert not skipped.exists()
+    assert unrelated.read_bytes() == b"manually drawn figure"
     assert any(name.endswith("_focus_feces.png") for name in drawn)
 
 
@@ -1526,6 +1540,9 @@ def test_public_labels_call_this_a_matched_corpus_analog(corpus: tuple[Path, Pat
     assert figure.layout.title.text is not None
     assert ANALYSIS_LABEL in figure.layout.title.text
     assert ANALYSIS_NOTE in figure.layout.title.text
+    assert "paired profiles from human hosts" in figure.layout.title.text
+    assert "pinned" not in figure.layout.title.text
+    assert "KG-Microbe" not in figure.layout.title.text
 
 
 @pytest.mark.parametrize(

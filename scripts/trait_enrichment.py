@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
-import hashlib
 import math
 from collections import defaultdict
 from collections.abc import Sequence
@@ -25,6 +24,7 @@ from typing import Any, TextIO
 
 from scipy.stats import hypergeom as _scipy_hypergeom
 
+from mtp.count_input import parse_ora_count as _parse_count
 from mtp.enrichment_results import (
     META_RESULT_STATUS,
     META_SIGNIFICANT_HITS,
@@ -46,8 +46,8 @@ from mtp.enrichment_stats import (
 from mtp.enrichment_stats import (
     hypergeom_sf_many as _core_hypergeom_sf_many,
 )
+from mtp.ora_inputs import ora_trait_columns, read_corpus_taxa, read_ora_background
 from mtp.paths import file_sha256
-from mtp.trait_guilds import MEDIADIVE_MARKER
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -141,38 +141,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def _parse_count(value: Any, trait: str = "", row_idx: int = 0, source: str = "") -> int:
-    """Parse count strictly.
-
-    Accepts integer strings and integer-valued floats (e.g. '1.0').
-    Rejects malformed strings, non-integer floats (e.g. '1.5'), and negative numbers.
-    """
-    if value is None or value == "":
-        return 0
-    if isinstance(value, int):
-        if value < 0:
-            raise ValueError(f"Negative count {value} for trait '{trait}' in {source}:{row_idx}")
-        return value
-    val_str = str(value).strip()
-    if not val_str or val_str == "0":
-        return 0
-    try:
-        val_float = float(val_str)
-    except ValueError as err:
-        raise ValueError(
-            f"Invalid count value {value!r} for trait '{trait}' in {source}:{row_idx}"
-        ) from err
-    if not val_float.is_integer():
-        raise ValueError(
-            f"Count value must be an integer, got {value!r} for trait '{trait}' "
-            f"in {source}:{row_idx}"
-        )
-    count = int(val_float)
-    if count < 0:
-        raise ValueError(f"Negative count {count} for trait '{trait}' in {source}:{row_idx}")
-    return count
-
-
 def hypergeom_sf(x: int, population_size: int, population_successes: int, draws: int) -> float:
     """Return P[X >= x] using the required SciPy implementation."""
     return _core_hypergeom_sf(
@@ -239,29 +207,6 @@ def open_input_text(path: Path) -> TextIO:
     return path.open("r", encoding="utf-8", newline="")
 
 
-def read_corpus_taxa(path: Path | None) -> tuple[set[str], str]:
-    """Parse and hash one corpus buffer without inferring profile eligibility."""
-    if path is None:
-        raise ValueError("profile_corpus requires --corpus-taxa-file")
-    if not path.is_file():
-        raise ValueError("corpus taxon file is missing or is not a regular file")
-    content = path.read_bytes()
-    lines = [line for line in content.decode("utf-8").splitlines() if line.strip()]
-    if not lines:
-        raise ValueError("corpus taxon file is empty")
-    header = lines[0].split("\t")
-    if "taxon_id" in header:
-        records = csv.DictReader(lines, delimiter="\t")
-        taxa = {(row.get("taxon_id") or "").strip() for row in records}
-    elif any("\t" in line for line in lines):
-        raise ValueError("corpus TSV requires a taxon_id column")
-    else:
-        taxa = {line.strip() for line in lines}
-    if not taxa or "" in taxa:
-        raise ValueError("corpus taxon file has empty taxon_id values")
-    return taxa, hashlib.sha256(content).hexdigest()
-
-
 def main(argv: list[str] | None = None) -> None:
     from mtp.workflow.consumers import (
         open_core_bundle,
@@ -310,12 +255,7 @@ def main(argv: list[str] | None = None) -> None:
         if missing:
             raise ValueError(f"Input TSV missing required columns: {sorted(missing)}")
 
-        exclude_cols = {"study_id", "experiment_id", "inc_dec", "taxa_count"}
-        trait_columns = [
-            col
-            for col in fieldnames
-            if col not in exclude_cols and MEDIADIVE_MARKER not in col.lower()
-        ]
+        trait_columns = ora_trait_columns(fieldnames)
         if not trait_columns:
             raise ValueError("No trait columns found in input TSV")
 
@@ -419,41 +359,11 @@ def main(argv: list[str] | None = None) -> None:
     if not args.taxa_matrix.exists():
         raise FileNotFoundError(f"Specified taxa matrix file does not exist: {args.taxa_matrix}")
     taxa_matrix_sha256 = file_sha256(args.taxa_matrix)
-    background_counts: dict[str, int] = dict.fromkeys(trait_columns, 0)
-    matrix_taxa_total = 0
-    corpus_rows = 0
-    observed_taxa: set[str] = set()
-    with open_input_text(args.taxa_matrix) as m_fh:
-        m_reader = csv.DictReader(m_fh, delimiter="\t")
-        m_fieldnames = set(m_reader.fieldnames or [])
-        if corpus_taxa is not None and "taxon_id" not in m_fieldnames:
-            raise ValueError("corpus background requires matrix taxon_id column")
-        for row_idx, m_row in enumerate(m_reader, start=2):
-            matrix_taxa_total += 1
-            if corpus_taxa is not None:
-                taxon = m_row["taxon_id"]
-                if taxon not in corpus_taxa:
-                    continue
-                observed_taxa.add(taxon)
-                corpus_rows += 1
-            for t in trait_columns:
-                if t not in m_fieldnames:
-                    continue
-                val = m_row.get(t)
-                c = _parse_count(val, trait=t, row_idx=row_idx, source=str(args.taxa_matrix))
-                if c > 0:
-                    background_counts[t] += 1
-
-    if matrix_taxa_total == 0:
-        raise ValueError(f"Taxa matrix file {args.taxa_matrix} contains no taxon rows")
-
-    background_taxa_universe = matrix_taxa_total
+    background_taxa_universe, background_counts = read_ora_background(
+        args.taxa_matrix, trait_columns, corpus_taxa
+    )
     bg_mode = f"TaxaMatrix ({args.taxa_matrix.name})"
     if corpus_taxa is not None:
-        unknown = corpus_taxa - observed_taxa
-        if unknown:
-            raise ValueError(f"Unknown corpus taxon_id values: {sorted(unknown)}")
-        background_taxa_universe = corpus_rows
         bg_mode = (
             f"ProfileCorpusTaxaMatrix ({args.taxa_matrix.name}; "
             f"corpus={args.corpus_taxa_file.name})"

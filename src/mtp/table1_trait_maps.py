@@ -46,11 +46,19 @@ from mtp.guild_maps import (
     require_plotly,
     study_direction_means,
     subset_matrix,
+    visible_columns,
     write_body_site_panels,
     write_figure,
     write_matrix_outputs,
 )
-from mtp.paths import DERIVED_DATA_DIR
+from mtp.paths import DERIVED_DATA_DIR, file_sha256
+from mtp.table1_evidence import (
+    build_evidence,
+    cell_display_status,
+    evidence_marks,
+    report_lines,
+    write_evidence_tables,
+)
 from mtp.trait_guilds import (
     DEFAULT_EXPERIMENTS_PATH,
     DEFAULT_FULL_DUMP_PATH,
@@ -74,12 +82,18 @@ if TYPE_CHECKING:
     from plotly.graph_objects import Figure
 
 TRAIT_ORDER: tuple[str, ...] = tuple(TABLE1_TRAITS)
+#: Where ``just analyze`` writes the enrichment arm's unfiltered results.
+DEFAULT_ENRICHMENT_RESULTS = DERIVED_DATA_DIR / "trait_enrichment_all_results.tsv"
 OUTPUT_PREFIX = "table1_traits"
 CONFIDENCE_LEVEL = 0.95
 ANALYSIS_LABEL = "Matched-corpus Table 1-trait analog"
 ANALYSIS_NOTE = (
-    "Uses the pinned human paired KG-Microbe profile corpus; it is not a "
+    "Uses paired profiles from human hosts. This analysis is not a "
     "reproduction of the published Table 1 baseline."
+)
+_ALL_HOST_ANALYSIS_NOTE = (
+    "Uses paired profiles without a host restriction (--include-non-human). "
+    "This analysis is not a reproduction of the published Table 1 baseline."
 )
 
 
@@ -627,6 +641,7 @@ def build_shift_figure(
     trait_order: Sequence[str],
     *,
     column_metadata_path: Path | None = None,
+    human_only: bool = True,
 ) -> Figure:
     """Build all six traits' directional shifts and their correlations as one figure.
 
@@ -754,7 +769,7 @@ def build_shift_figure(
 
     n_spearman_tests = sum(1 for _, p_val, _ in result.spearman.values() if math.isfinite(p_val))
     subtitle_paragraphs = [
-        ANALYSIS_NOTE,
+        ANALYSIS_NOTE if human_only else _ALL_HOST_ANALYSIS_NOTE,
         "Each study contributes one value per trait: the mean increased annotation share minus "
         "the mean decreased annotation share over its paired experiments.",
         f"{result.studies} studies; ties "
@@ -804,10 +819,15 @@ def write_shift_figure(
     trait_order: Sequence[str],
     *,
     column_metadata_path: Path | None = None,
+    human_only: bool = True,
 ) -> Path:
     """Render the directional-shift figure to an image file."""
     figure = build_shift_figure(
-        result, vintage, trait_order, column_metadata_path=column_metadata_path
+        result,
+        vintage,
+        trait_order,
+        column_metadata_path=column_metadata_path,
+        human_only=human_only,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.write_image(str(output_path), scale=2)
@@ -896,6 +916,23 @@ def build_parser() -> argparse.ArgumentParser:
             "The state stays in the emitted cell-status table either way."
         ),
     )
+    parser.add_argument(
+        "--enrichment-results",
+        type=Path,
+        help=(
+            "The enrichment arm's unfiltered results (scripts/trait_enrichment.py "
+            "--all-results-output) for the aggregated profile-support marks. Defaults to "
+            f"{DEFAULT_ENRICHMENT_RESULTS.name} beside the profile table when that exists; "
+            "without it the figures draw composition evidence only and say so. Support requires "
+            "the matching study_trait_profiles_ora_wide.tsv and taxa_trait_matrix.tsv from the "
+            "core run or beside the profile table (plain TSV or gzip)."
+        ),
+    )
+    parser.add_argument(
+        "--corpus-taxa-file",
+        type=Path,
+        help="Original corpus taxon membership file used by a profile_corpus enrichment run.",
+    )
     parser.add_argument("--code-commit", help="Source revision, supplied by the Justfile recipe")
     return parser
 
@@ -923,29 +960,44 @@ def main() -> int:
     from mtp.workflow.consumers import (
         bind_count_arguments,
         core_corpus_identity,
+        open_core_bundle,
         preflight_consumer_outputs,
         write_consumer_record,
     )
 
     args = build_parser().parse_args()
     bundle = bind_count_arguments(args)
+    ora_record = args.output_dir / "table1_traits_ora_core_consumption.json"
+    ora_coverage = ora_record.with_suffix(".coverage.tsv")
+    if bundle is None and any(
+        path.exists() or path.is_symlink() for path in (ora_record, ora_coverage)
+    ):
+        raise ValueError(
+            "This destination contains Table 1 core ORA provenance. "
+            "Choose a fresh output directory for an explicit-input run."
+        )
+    ora_bundle = None
     if bundle is not None:
         preflight_consumer_outputs(
             bundle,
             args.output_dir / "core_consumption.json",
             output_directory=args.output_dir,
         )
+        preflight_consumer_outputs(bundle, ora_record, output_directory=args.output_dir)
+        if args.enrichment_results is not None:
+            ora_bundle = open_core_bundle(bundle.manifest, "ora_profiles")
     args.profile_input = args.profile_input or DEFAULT_PROFILE_PATH
     if args.column_labels is None:
         sibling_columns = args.profile_input.with_name("taxa_trait_matrix_columns.tsv")
         args.column_labels = sibling_columns if sibling_columns.exists() else None
     args.experiments_input = args.experiments_input or DEFAULT_EXPERIMENTS_PATH
     args.full_dump_input = args.full_dump_input or DEFAULT_FULL_DUMP_PATH
+    human_only = not args.include_non_human
     profiles, stats = load_profiles(
         args.profile_input,
         args.experiments_input,
         TABLE1_TRAITS,
-        human_only=not args.include_non_human,
+        human_only=human_only,
     )
     vintage = read_bugsigdb_vintage(args.full_dump_input)
     write_stats_report(stats, vintage)
@@ -961,6 +1013,7 @@ def main() -> int:
     # undefined, so it must not enter a map cell as a measured 0 (#811). The shift
     # drops it on its own too (#228).
     loaded_conditions = {profile.condition for profile in profiles if profile.condition}
+    map_keys_before_zero_exclusion = {(p.study_id, p.experiment_id, p.inc_dec) for p in profiles}
     exclusion = drop_zero_total_pairs(profiles)
     print(format_pair_exclusion(exclusion))
     profiles = exclusion.profiles
@@ -1007,12 +1060,88 @@ def main() -> int:
 
     result = compute_direction_shifts(profiles, TRAIT_ORDER)
 
+    # Evidence runs on the analysed corpus alone; the matrix only decides where it
+    # is drawn (#176).
+    enrichment_auto_discovered = False
+    if args.enrichment_results is None and bundle is None:
+        sibling = args.profile_input.with_name(DEFAULT_ENRICHMENT_RESULTS.name)
+        if sibling.exists():
+            args.enrichment_results = sibling
+            enrichment_auto_discovered = True
+    print(
+        "\nEnrichment results for profile support: "
+        + (str(args.enrichment_results) if args.enrichment_results else "none; not drawn")
+    )
+    ora_profiles_path: Path | None = None
+    taxa_matrix_path: Path | None = None
+    if bundle is not None:
+        taxa_matrix_path = bundle.path("taxa_matrix")
+        if args.enrichment_results is not None:
+            ora_profiles_path = bundle.path("ora_profiles")
+    evidence = build_evidence(
+        profiles,
+        args.profile_input,
+        TABLE1_TRAITS,
+        enrichment_results=args.enrichment_results,
+        ora_profiles_path=ora_profiles_path,
+        taxa_matrix_path=taxa_matrix_path,
+        corpus_taxa_file=args.corpus_taxa_file,
+        allow_sibling_ora_lookup=(bundle is None),
+        auto_discovered=enrichment_auto_discovered,
+        map_keys_before_zero_exclusion=map_keys_before_zero_exclusion,
+    )
+    if evidence.support_unavailable_reason:
+        print(f"Enrichment support unavailable: {evidence.support_unavailable_reason}")
+    marks = evidence_marks(evidence)
+    print("\n".join(report_lines(evidence, matrix)))
+
     written = write_matrix_outputs(matrix, args.output_dir, OUTPUT_PREFIX)
     # The figures name each trait by its display label from the recorded members, as the
     # shift figure does; the written tables keep the trait keys and raw labels (#1250,
     # #2300, #2618)
     member_ids = read_recorded_member_ids(args.column_labels)
     display_labels = {trait: heatmap_axis_label(trait, member_ids) for trait in TRAIT_ORDER}
+    input_sha256: dict[str, str] = {
+        "profile_input": file_sha256(args.profile_input),
+        "experiments_input": file_sha256(args.experiments_input),
+    }
+    if args.full_dump_input is not None and args.full_dump_input.is_file():
+        input_sha256["full_dump_input"] = file_sha256(args.full_dump_input)
+    if args.column_labels is not None and args.column_labels.is_file():
+        input_sha256["column_labels"] = file_sha256(args.column_labels)
+    if bundle is not None:
+        input_sha256["core_run_manifest"] = file_sha256(bundle.manifest)
+    if evidence.enrichment is not None:
+        input_sha256["enrichment_results"] = evidence.enrichment.sha256
+        resolved_ora = ora_profiles_path or (evidence.enrichment.metadata.get("Profiles-SHA256"))
+        if isinstance(resolved_ora, Path) and resolved_ora.is_file():
+            input_sha256["ora_profiles"] = file_sha256(resolved_ora)
+        elif isinstance(resolved_ora, str):
+            input_sha256["ora_profiles"] = resolved_ora
+        resolved_taxa = taxa_matrix_path or (evidence.enrichment.metadata.get("Taxa-Matrix-SHA256"))
+        if isinstance(resolved_taxa, Path) and resolved_taxa.is_file():
+            input_sha256["taxa_matrix"] = file_sha256(resolved_taxa)
+        elif isinstance(resolved_taxa, str):
+            input_sha256["taxa_matrix"] = resolved_taxa
+        if args.corpus_taxa_file is not None and args.corpus_taxa_file.is_file():
+            input_sha256["corpus_taxa_file"] = file_sha256(args.corpus_taxa_file)
+    written.extend(
+        write_evidence_tables(
+            evidence,
+            args.output_dir,
+            OUTPUT_PREFIX,
+            display_status=lambda cell: cell_display_status(matrix, cell),
+            site_drawn=lambda site: site in matrix.body_sites,
+            visible_columns=visible_columns(matrix, mark_no_signal=args.mark_no_signal),
+            provenance={
+                "code_commit": args.code_commit,
+                "bugsigdb_vintage": vintage,
+                "human_only": human_only,
+                "host_filter": "human_only" if human_only else "all_hosts",
+                "input_sha256": input_sha256,
+            },
+        )
+    )
     written.extend(
         write_shift_table(
             result,
@@ -1038,13 +1167,16 @@ def main() -> int:
             separate_body_sites=True,
             mark_no_signal=args.mark_no_signal,
             note=population_note,
+            evidence=marks,
         )
     )
     # The combined figure squeezes every body site in, which leaves each column
     # too narrow to label and the sparse blocks unreadable next to the gut. The
     # same matrix is cut into the four smaller heatmaps of FOCUS_PANELS, all on
     # the combined figure's colour ranges so a cell is the same colour in each.
+    skipped_focus_pngs = []
     for panel in FOCUS_PANELS:
+        focus_png = args.output_dir / f"{OUTPUT_PREFIX}_focus_{panel.slug}.png"
         # A panel naming a body site the figure does not draw (e.g. Other under
         # --drop-other-body-sites, or a site too few conditions reach) cannot be
         # cut; drawing the remaining sites would mislabel it, so skip it (#324).
@@ -1071,6 +1203,7 @@ def main() -> int:
                 f"focus panel {panel.slug}: names body sites this figure does not draw, "
                 f"skipped: {', '.join(reasons)}"
             )
+            skipped_focus_pngs.append(focus_png)
             continue
         cut = subset_matrix(matrix, conditions=panel.conditions, sites=panel.sites)
         missing = missing_conditions(
@@ -1130,20 +1263,27 @@ def main() -> int:
             )
         if not cut.conditions or not cut.body_sites:
             print(f"focus panel {panel.slug}: nothing drawn, skipped")
+            skipped_focus_pngs.append(focus_png)
             continue
         print(
             f"focus panel {panel.slug}: {len(cut.conditions)} conditions x "
             f"{len(cut.body_sites)} body sites ({', '.join(cut.body_sites)})"
         )
+        subtitle = panel.subtitle
+        if panel.conditions:
+            subtitle = ", ".join(cut.conditions)
+            if len(cut.body_sites) == 1:
+                site = cut.body_sites[0]
+                subtitle += f" ({'pooled Other sites' if site == OTHER_LABEL else site})"
         written.append(
             write_body_site_panels(
                 cut,
-                args.output_dir / f"{OUTPUT_PREFIX}_focus_{panel.slug}.png",
+                focus_png,
                 vintage,
                 sites=cut.body_sites,
                 guild_order=TRAIT_ORDER,
                 colorscales={trait: trait_colorscale(trait) for trait in TRAIT_ORDER},
-                title=f"{ANALYSIS_LABEL}: {panel.subtitle}",
+                title=f"{ANALYSIS_LABEL}: {subtitle}",
                 group_noun="trait",
                 value_phrase="trait fraction",
                 colorbar_labels=display_labels,
@@ -1153,6 +1293,7 @@ def main() -> int:
                 # A cut is shown on its own, so it states the population on a line
                 # of its own too.
                 note="<br>".join(line for line in (note, population_note) if line),
+                evidence=marks,
             )
         )
     written.append(
@@ -1162,6 +1303,7 @@ def main() -> int:
             vintage,
             TRAIT_ORDER,
             column_metadata_path=args.column_labels,
+            human_only=human_only,
         )
     )
 
@@ -1176,6 +1318,15 @@ def main() -> int:
             )
         )
     written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
+    if ora_bundle is not None:
+        written.append(
+            write_consumer_record(
+                ora_bundle,
+                ora_record,
+                consumer="mtp.table1_trait_maps.enrichment",
+                outputs=written,
+            )
+        )
     if bundle is not None:
         written.append(
             write_consumer_record(
@@ -1185,6 +1336,12 @@ def main() -> int:
                 outputs=written,
             )
         )
+    if bundle is not None and ora_bundle is None:
+        ora_record.unlink(missing_ok=True)
+        ora_coverage.unlink(missing_ok=True)
+    # An earlier run may have drawn a focus panel under different cuts (#2787).
+    for path in skipped_focus_pngs:
+        path.unlink(missing_ok=True)
     for path in written:
         print(path)
     return 0

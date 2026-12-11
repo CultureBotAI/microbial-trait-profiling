@@ -454,10 +454,214 @@ trait list is not six long; the production callers `table1_trait_maps.main`,
 `contrast_orientation.comparison_rows`, and `integrated_evidence.fraction_sign_records`
 all use the six Table 1 traits through `TRAIT_ORDER`, explicitly or by default.
 
+## Evidence marks on the maps (#172)
+
+The combined figure and the four cuts carry three kinds of evidence. Each has its
+own rule, its own mark and its own legend line, and none of them is a cell-level
+significance test. Produced by `src/mtp/table1_evidence.py` inside
+`just table1-trait-maps`; drawn by `src/mtp/guild_maps.py`.
+
+- **Aggregated profile-level support (solid outline).** The enrichment arm's own
+  per-profile calls are read from its unfiltered global-FDR results
+  (`scripts/trait_enrichment.py --all-results-output`, which `just analyze` writes to
+  `data/derived/trait_enrichment_all_results.tsv`), not recomputed. The reader verifies
+  upper-tail global Benjamini-Hochberg adjustment (`FDR-Scope: global` and global BH
+  q-values across the full profile-by-trait table, #2739) and binds the result file to
+  the plotted corpus and ORA profile eligibility (`#2740`). For support, supply the
+  original ORA profiles and full taxon matrix in the core run or as sibling tables
+  beside the profile input. Their SHA-256 hashes must match those in the results.
+  For a `profile_corpus` background, pass the original taxon membership file with
+  `--corpus-taxa-file`. Its bytes must match the recorded corpus hash, and only
+  those taxa contribute to background trait counts.
+  The expected family crosses every paired profile with a positive taxon draw and
+  every retained ORA trait carried by at least one background taxon, including traits
+  outside Table 1. Before drawing support, the reader verifies that the full family
+  is present and that every call agrees with the declared q and minimum-fold thresholds.
+  A study supports a
+  cell when at least one of its tested profiles there is called; the cell is outlined
+  when a strict majority of at least two eligible studies support it. That is a
+  descriptive rule. It has no cell-level p- or q-value, and
+  `table1_traits_cell_support.tsv` carries none. Matching the arm's profile calls says
+  nothing about the calibration of this rule (#177). The same table reports the
+  stricter alternative, where a study supports a cell only when most of its own tested
+  profiles there are called, so a study with many experiments gets no more chances
+  than a study with one. A corpus profile with no result row (for example, zero
+  matched background taxa in ORA) is counted as untested, never as a miss. Without the
+  enrichment results (or if an auto-discovered sibling
+  `trait_enrichment_all_results.tsv` fails validation and is skipped with a warning)
+  the figures say that support is not drawn, and rerunning without
+  enrichment removes any earlier `table1_traits_cell_support.tsv` so disk outputs match
+  provenance (#2741). Any Table 1 trait with zero rows in a valid ORA export (for
+  example, zero background carriers in a subset corpus) is flagged in the run report,
+  the figure legend and `table1_traits_evidence_provenance.json`. In `--core-run` mode,
+  enrichment support binds strictly to the core bundle's `ora_profiles` and
+  `taxa_matrix` products. The count and ORA profile types have different cohorts and
+  coverage rules. The core run records ORA consumption in
+  `table1_traits_ora_core_consumption.json` and binds that record in the count
+  `core_consumption.json`. Each record has its own coverage table. An explicit-input
+  run requires a different output directory when the destination contains the core
+  ORA record or its coverage table.
+- **Body-site composition contrast (triangle above a trait's two columns).** The
+  composition arm's study-level paired test, run per exact body-site label. A triangle
+  (`▲` higher share in increased signatures, `▼` higher share in decreased signatures)
+  is drawn once per trait when at least one cell in those two columns is visible. It is a
+  statement about the whole site and tests no single condition in the column. A site
+  clearing the pair floor where fewer than two traits pass selection is recorded as
+  `site_fewer_than_two_selected_traits` rather than aborting the run.
+- **Condition-by-body-site composition contrast (dotted inner outline).** The same
+  test inside one harmonized condition cohort of a tested site (merging HIV condition
+  aliases and restricting HIV to paired HIV-versus-control contrasts, matching the
+  plotted condition rows; #2605, #2675, #2738), drawn on the side it favours.
+
+Inference never reads the figure (#176). Site-level tests run on exact source
+body-site labels over the population the maps draw (human by default, or all hosts with
+`--include-non-human`, paired, zero-total pairs
+excluded; blank condition or body-site strings never form strata or cells), cell-level evidence uses the harmonized condition cohorts and paired HIV
+contrast policy of `mtp.condition_harmonization` (#2738), and the correction families
+are fixed before anything is drawn. Top-N cuts, masking and the pooled Other row and
+column only decide where a result lands; `display_status` in each table records that
+(`drawn`, `no_signal`, `below_min_studies`, `not_sampled`, `condition_not_drawn`,
+`trait_not_drawn` when the body site is drawn in the figure but the trait is outside
+the six displayed Table 1 columns, `site_not_drawn` when the body site itself is
+absent or pooled into Other, and `site_drawn` for displayed traits on drawn site-level
+rows; #2742). The pooled Other block is never marked, because it is not one label. A
+study enters a site's test once, as the mean of all its pairs in that site, however
+many conditions or experiments it has. The legend counts only the marks a figure draws
+and states the corpus-wide count beside it (#216).
+
+What the composition marks take from the arm unchanged:
+
+- denominator: the sum of every retained non-MediaDive trait column
+- trait selection, log1p(per-mille share) transform and z-scoring: mtp.native_composition
+- sampling unit: each pair's increased-minus-decreased z contrast, averaged to one value per unique study in the stratum, whatever its conditions
+- test: two-sided one-sample t-test of the study values against 0
+- site family: Benjamini-Hochberg over every trait the stratum selects, with untestable traits entering at p = 1
+
+Every way they differ, from `COMPOSITION_DEPARTURES`, which the figure legend also
+renders (#215):
+
+| aspect | composition arm (`scripts/create_trait_profile_infographic.py` on main) | these marks |
+| --- | --- | --- |
+| strata | body_site_group from the heatmap pair metadata: the top body sites plus a pooled Other, each kept at 50 or more pairs, plus Feces and Feces-excluded | exact source body-site labels with 50 or more eligible pairs; no pooled Other or Feces-excluded stratum, because those pools are defined by a display cut |
+| zero totals | zero-total profiles stay in, with every share 0, through selection, z-scoring and the test | a pair with a zero retained-annotation total on either side is left out first, as the maps leave it out, because its shares are undefined |
+| condition contrasts | none; conditions are only summarised descriptively | the site test repeated inside each harmonized condition cohort (with paired HIV-vs-control eligibility) having at least 2 studies, on the site's selection and z scale, in one Benjamini-Hochberg family over every such condition, site and trait |
+| cutoff | q-values published without a cutoff | q <= 0.05, chosen here for display |
+
+The six traits were selected on this corpus, so no mark confirms them independently.
+Each contrast row also carries the q-value in a six-trait family, labelled as a
+sensitivity column only.
+
+### The #215 departures table, re-read against `3afeecd`
+
+The table posted on #215 for the closed PR #173 compared that reimplementation with
+the arm at `3afeecd`. Re-reading `3afeecd`'s
+`scripts/create_trait_profile_infographic.py`:
+
+- **Correction family.** The arm computes `benjamini_hochberg(p_value.fillna(1.0))`, so
+  a selected trait it cannot test enters the family at p = 1. #173 corrected over
+  tested traits only, so "the same selection and family" was not exact. These marks
+  follow the arm.
+- **Strata.** `body_site_group` holds the heatmap's top body sites plus a pooled Other
+  (521 of 2,335 pairs in that commit's
+  `trait-visualization/study_trait_profile_paired_enrichment_metadata.tsv`), so the arm
+  itself tests a display-defined pool. The row was accurate about the floor
+  of 50 pairs but did not say this.
+- **Zero totals.** At `3afeecd` zero-total profiles enter selection and z-scoring as
+  well as the test, so excluding them changes the z scale, not only the test
+  population. The row named only the test.
+- **Test floor.** The arm refuses a column with fewer than 3 pairs; #173 required 3
+  unique studies. Not listed.
+- Sampling unit, denominator and cutoff were described correctly.
+
+Since then the arm on main has moved: it uses the non-MediaDive denominator and emits
+study-level `study_p_value` and `study_q_value` alongside the pair-level test. These
+marks use that study-level path through `mtp.native_composition`, so the denominator
+and sampling unit are no longer departures.
+
+### First run
+
+From `just table1-trait-maps` on the committed final-rerun `study_trait_profiles_wide.tsv.gz`
+(decompressed sha256 `dd20b920…`, `.gz` sha256 `c95d4776…`; 5,629 profile rows, 342 retained
+traits under `facultative_union_v1`; 923 studies after 43 zero-total pairs are excluded),
+without enrichment results, so no support outlines:
+
+- Only Feces (1,393 pairs) and Saliva (155 pairs) clear the 50-pair floor; the other
+  145 sites are recorded as below it. Feces selects 335 traits and Saliva 307.
+- In Feces, over 583 studies and 298 source conditions, all six traits are significant within
+  the site's family (`n = 335`): facultative (aerobe or anaerobe) +0.306 z (q 5.1e-08),
+  moderately halophilic +0.272 z (q 5.1e-08), arsenate reduction +0.241 z (q 1.5e-04),
+  coccus shaped +0.197 z (q 1.1e-03), sphere shaped +0.182 z (q 1.4e-03), and cellulose
+  catabolic process -0.197 z (q 1.7e-03). Across fecal studies, five traits contributed
+  a higher share of retained annotations to increased signatures, while cellulose
+  catabolism contributed a higher share to decreased signatures.
+- In Saliva (64 studies) none of the six reaches q <= 0.05; the smallest q is 0.97.
+- Of 28,866 tested harmonized condition-by-site contrasts (642 across the six Table 1
+  traits), none reaches q <= 0.05 (smallest q 0.32), so no dotted outline is drawn.
+
+### Manuscript cohort of 548 case–control studies
+
+The manuscript run starts with 935 pairs (1,870 profiles) and 342 retained traits.
+Fifteen pairs have zero retained annotations on at least one side, leaving 920
+pairs from 541 studies for the maps. The original enrichment arm tested 639,540
+profile–trait combinations and called 37,324 at global BH q ≤ 0.001 and fold ≥ 1.5.
+The maps use those calls, including their thresholds and complete testing family.
+
+| Aggregated profile-level support | Any called profile in a study | Majority of that study’s tested profiles called |
+| --- | ---: | ---: |
+| Supported direction-specific cells, across all exact sites and conditions | 17 | 11 |
+| Supported direction-specific cells visible on the combined map | 11 | 10 |
+| Visible condition–site–trait combinations with support in at least one direction | 9 | 8 |
+| Visible combinations with support in both directions | 2 | 2 |
+
+Each rule requires a strict majority of at least two eligible studies. Of
+4,044 condition–site–trait–direction records, 924 met that study floor. The two
+combinations with support in both directions were coccus-shaped and sphere-shaped
+annotations in fecal signatures from gastric cancer studies. For coccus shape,
+two of three studies supported each direction. For sphere shape, all three did.
+Both findings persisted under the stricter rule. These outlines describe how
+often the profile-level calls recur. None of the six traits passed the separate
+condition-by-site composition test at BH q ≤ 0.05.
+
+Feces (351 studies, 589 pairs) and Saliva (42 studies, 67 pairs) cleared the
+50-pair floor for pooled site contrasts. All six Table 1 traits met the site
+threshold in Feces. Five had higher standardized annotation shares in increased
+signatures, and cellulose catabolism had a higher share in decreased signatures.
+None of the six met the site threshold in Saliva. The global ORA correction
+retained the seven studies whose pairs lacked nonzero annotation totals for the maps.
+
+The cervical focus panel shows human papilloma virus infection in pooled Other
+sites. The oral focus panel shows rheumatoid arthritis in Feces. Gingivitis and
+periodontitis fall outside the top 60 conditions. Neither panel estimates a
+site-specific oral or cervical effect on this cohort.
+
+To reproduce the 548-study maps from the accepted run, set `arm` to its
+`P-358485d/runs/tier12-phenotype/arms/ilyas` directory, and use a fresh output
+directory. The count matrix SHA-256 begins `35cf3754`, the ORA profile matrix
+`16206b7f`, the taxa matrix `6638849b` and the full enrichment results `54d8a59d`.
+The output `table1_traits_evidence_provenance.json` records all four full hashes.
+[Accepted run record](../docs/reviews/2026-11-27-final-rerun-record.md)
+
+```sh
+uv run python scripts/create_table1_trait_maps.py \
+  --profile-input "$arm/inputs/study_trait_profiles_wide.tsv" \
+  --column-labels "$arm/inputs/taxa_trait_matrix_columns.tsv" \
+  --experiments-input "$arm/inputs/experiments.tsv" \
+  --full-dump-input "$arm/inputs/full_dump.csv" \
+  --enrichment-results "$arm/trait_enrichment_all_results.tsv" \
+  --output-dir "$out" --code-commit "$(git rev-parse HEAD)"
+```
+
+The `table1_traits_cell_support.tsv` columns `support_status`,
+`alternative_support_status` and `display_status` give the row-level evidence
+for the table above. The six PNGs in the same directory include the combined
+map, four focus panels and the paired directional shift.
+
 ## Reproducing
 
 All statistics use scipy (binomtest, false_discovery_control, spearmanr) rather
-than hand-rolled implementations. The six figures and their six backing tables
+than hand-rolled implementations. The six figures, their six map and directional-shift
+tables, the composition and optional cell-support evidence tables, and their provenance
+JSON sidecars (`corpus_identity.json` and `table1_traits_evidence_provenance.json`)
 are produced by `src/mtp/table1_trait_maps.py`, driven deterministically by
 `just table1-trait-maps`, which shares its zero-total pair exclusion, matrix
 construction, masking, row clustering, and table writing with

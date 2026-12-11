@@ -65,6 +65,34 @@ def open_input_text(path: Path) -> IO[str]:
     return path.open("r", encoding="utf-8", newline="")
 
 
+def parse_ora_count(value: object, trait: str = "", row_idx: int = 0, source: str = "") -> int:
+    """Read a production ORA count, accepting empty cells and integer-valued floats."""
+    if value is None or value == "":
+        return 0
+    if isinstance(value, int):
+        if value < 0:
+            raise ValueError(f"Negative count {value} for trait '{trait}' in {source}:{row_idx}")
+        return value
+    val_str = str(value).strip()
+    if not val_str or val_str == "0":
+        return 0
+    try:
+        val_float = float(val_str)
+    except ValueError as err:
+        raise ValueError(
+            f"Invalid count value {value!r} for trait '{trait}' in {source}:{row_idx}"
+        ) from err
+    if not val_float.is_integer():
+        raise ValueError(
+            f"Count value must be an integer, got {value!r} for trait '{trait}' "
+            f"in {source}:{row_idx}"
+        )
+    count = int(val_float)
+    if count < 0:
+        raise ValueError(f"Negative count {count} for trait '{trait}' in {source}:{row_idx}")
+    return count
+
+
 def parse_nonnegative_integer(
     value: str,
     *,
