@@ -951,6 +951,7 @@ class EvidenceMarks:
     columns: Mapping[tuple[str, str], str]
     column_legend: str
     notes: tuple[str, ...] = ()
+    column_corpus_total: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1018,9 +1019,18 @@ def _evidence_overlay(
         pair = [positions.get(f"{site}|{group}_{side}") for side in DIRECTIONS]
         if None in pair:
             continue
+        col_xs = [x for x in pair if x is not None]
+        has_visible_cell = any(
+            row_values[r][column_indices[x]] is not None
+            or (matrix.mark_no_signal and matrix.sampled_no_signal[r][column_indices[x]])
+            for r in rows.values()
+            for x in col_xs
+        )
+        if not has_visible_cell:
+            continue
         glyphs.append(
             {
-                "x": sum(x for x in pair if x is not None) / 2.0,
+                "x": sum(col_xs) / 2.0,
                 "y": 1.0,
                 "xref": xref,
                 "yref": f"{yref} domain",
@@ -1044,7 +1054,15 @@ def _evidence_lines(evidence: EvidenceMarks, drawn: Counter[str], glyphs: int) -
         "marked."
         for kind, text in evidence.legend.items()
     ]
-    entries.append(f"{evidence.column_legend} Drawn here: {glyphs} triangles.")
+    column_total = (
+        len(evidence.columns)
+        if evidence.column_corpus_total is None
+        else evidence.column_corpus_total
+    )
+    entries.append(
+        f"{evidence.column_legend} Drawn here: {glyphs} triangles. Across the corpus "
+        f"{column_total} site-trait contrasts meet the rule."
+    )
     entries.extend(evidence.notes)
     return [
         "<br>".join(textwrap.wrap(entry, EVIDENCE_WRAP_WIDTH, break_on_hyphens=False))

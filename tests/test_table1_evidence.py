@@ -46,8 +46,10 @@ from mtp.table1_evidence import (
     INSUFFICIENT_STUDIES,
     MAJORITY_SUPPORT,
     NO_MAJORITY,
+    NOT_SELECTED,
     SITE_COMPOSITION,
     SITE_DRAWN,
+    SITE_FEWER_THAN_TWO_TRAITS,
     SITE_NOT_DRAWN,
     SUPPORT,
     SUPPORT_COLUMNS,
@@ -64,9 +66,10 @@ from mtp.table1_evidence import (
     evidence_marks,
     pair_metadata,
     read_enrichment_calls,
+    report_lines,
     write_evidence_tables,
 )
-from mtp.table1_trait_maps import TRAIT_ORDER, trait_colorscale
+from mtp.table1_trait_maps import TRAIT_ORDER, build_shift_figure, trait_colorscale
 from mtp.trait_guilds import TABLE1_TRAITS, Profile
 
 if TYPE_CHECKING:
@@ -1300,3 +1303,277 @@ def test_cell_display_status_distinguishes_hidden_traits_from_undrawn_sites(
     assert by_key[(SITE_COMPOSITION, "Feces", "METPO:9000000")] == TRAIT_NOT_DRAWN
     assert by_key[(SITE_COMPOSITION, "Saliva", "coccus_shaped")] == SITE_NOT_DRAWN
     assert by_key[(CELL_COMPOSITION, "Feces", "METPO:9000000")] == TRAIT_NOT_DRAWN
+
+
+def test_auto_discovered_invalid_enrichment_falls_back_while_explicit_raises(
+    corpus: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad_sibling = corpus[0].with_name("trait_enrichment_all_results.tsv")
+    bad_sibling.write_text("# Tail: lower\n# FDR: False\nstudy_id\ttrait\n", encoding="utf-8")
+
+    output, marks = _run_main(corpus, tmp_path, monkeypatch)
+    assert not (output / "table1_traits_cell_support.tsv").exists()
+    assert (output / "table1_traits_composition_contrasts.tsv").is_file()
+    prov = json.loads(
+        (output / "table1_traits_evidence_provenance.json").read_text(encoding="utf-8")
+    )
+    assert prov["evidence_types"][SUPPORT] is None
+    assert "auto-discovered trait_enrichment_all_results.tsv skipped" in str(
+        prov["support_unavailable_reason"]
+    )
+    assert any("auto-discovered" in note for note in marks[0].notes)
+
+    with pytest.raises(ValueError, match="missing required columns"):
+        _run_main(corpus, tmp_path, monkeypatch, "--enrichment-results", str(bad_sibling))
+
+
+def test_zero_row_table1_trait_and_pipe_suffix_matching_are_reported(tmp_path: Path) -> None:
+    path = _enrichment_file(tmp_path / "pipe.tsv", [("s1", "e1", "inc", "GO:0030245", True)])
+    calls = read_enrichment_calls(path, TABLE1_COLUMNS)
+    assert calls.called[("s1", "e1", "inc", "cellulose_catabolic_process")] is True
+    assert "cellulose_catabolic_process" not in calls.untested_table1_traits
+    assert len(calls.untested_table1_traits) == 5
+
+    pairs: list[Pair] = [("s1", "e1", "Asthma", "Feces"), ("s2", "e1", "Asthma", "Feces")]
+    evidence = Table1Evidence(
+        traits=TRAIT_ORDER,
+        composition=[],
+        support=aggregate_support(_profiles(pairs), calls, list(TRAIT_ORDER)),
+        enrichment=calls,
+        min_site_pairs=7,
+    )
+    marks = evidence_marks(evidence)
+    assert any("zero ORA result rows" in note for note in marks.notes)
+    assert any(
+        "warning: Table 1 traits with zero ORA result rows" in ln
+        for ln in report_lines(evidence, _matrix())
+    )
+
+    write_evidence_tables(
+        evidence,
+        tmp_path,
+        "table1_traits",
+        display_status=lambda cell: cell_display_status(_matrix(), cell),
+        site_drawn=lambda site: site in _matrix().body_sites,
+        provenance={"code_commit": "test"},
+    )
+    prov = json.loads(
+        (tmp_path / "table1_traits_evidence_provenance.json").read_text(encoding="utf-8")
+    )
+    assert prov["evidence_types"][SITE_COMPOSITION]["min_site_pairs"] == 7
+    assert prov["evidence_types"][SUPPORT]["untested_table1_traits"] == list(
+        calls.untested_table1_traits
+    )
+
+    dup = _enrichment_file(
+        tmp_path / "dup.tsv",
+        [
+            ("s1", "e1", "inc", "GO:0030245", True),
+            ("s1", "e1", "inc", "METPO:2000103|GO:0030245", False),
+        ],
+    )
+    with pytest.raises(ValueError, match="multiple columns"):
+        read_enrichment_calls(dup, TABLE1_COLUMNS)
+
+
+def test_degenerate_site_and_six_trait_sensitivity_with_unselected_trait() -> None:
+    pairs = [
+        *_site_corpus(),
+        *((f"d{i}", f"d{i}-1", "Asthma", "DegenerateSite") for i in range(6)),
+    ]
+    counts = _counts(pairs, seed=19, shift={"s0": 20})
+    feces_ids = [idx for idx in counts.index if idx.startswith("s")]
+    counts.loc[feces_ids, TABLE1_COLUMNS["moderately_halophilic"]] = 0.0
+    deg_ids = [idx for idx in counts.index if idx.startswith("d")]
+    counts.loc[deg_ids, :] = 0.0
+    counts.loc[deg_ids, FAC] = 5.0
+
+    results = composition_contrasts(
+        pair_metadata(_profiles(pairs)), counts, TABLE1_COLUMNS, min_site_pairs=5
+    )
+    deg_rows = [r for r in results if r.body_site == "DegenerateSite"]
+    assert len(deg_rows) == 6
+    assert {r.status for r in deg_rows} == {SITE_FEWER_THAN_TWO_TRAITS}
+    assert all(r.q_value is None and r.table1_q_value is None for r in deg_rows)
+
+    feces_site = [
+        r
+        for r in results
+        if r.evidence_type == SITE_COMPOSITION
+        and r.body_site == "Feces"
+        and r.trait in TABLE1_COLUMNS
+    ]
+    assert len(feces_site) == 6
+    by_trait = {r.trait: r for r in feces_site}
+    assert by_trait["moderately_halophilic"].status == NOT_SELECTED
+    assert by_trait["moderately_halophilic"].family_size == 0
+    assert by_trait["moderately_halophilic"].table1_q_value is None
+    assert {r.table1_family_size for r in feces_site} == {6}
+
+    feces_cells = [
+        r
+        for r in results
+        if r.evidence_type == CELL_COMPOSITION
+        and r.body_site == "Feces"
+        and r.trait in TABLE1_COLUMNS
+        and r.condition in {"A", "B"}
+    ]
+    assert len(feces_cells) == 12
+    assert {r.table1_family_size for r in feces_cells} == {12}
+
+
+def test_blank_labels_zero_mean_direction_and_directionless_display_status(
+    tmp_path: Path,
+) -> None:
+    pairs = [
+        *_site_corpus(),
+        ("b1", "b1-1", "   ", "Feces"),
+        ("b2", "b2-1", "   ", "Feces"),
+        ("b3", "b3-1", "Asthma", "  "),
+        ("b4", "b4-1", "Asthma", ""),
+    ]
+    profiles = _profiles(pairs)
+    counts = _counts(pairs, seed=23)
+    comp = composition_contrasts(pair_metadata(profiles), counts, TABLE1_COLUMNS, min_site_pairs=2)
+    assert all(r.body_site.strip() != "" for r in comp)
+    assert all(r.condition is None or r.condition.strip() != "" for r in comp)
+
+    calls = _calls(tmp_path, [("b1", "b1-1", "inc", FAC, True), ("b3", "b3-1", "inc", FAC, True)])
+    support = aggregate_support(profiles, calls, list(TRAIT_ORDER))
+    assert all(cond.strip() != "" and site.strip() != "" for cond, site, _, _ in support)
+
+    zero_mean = CompositionResult(
+        CELL_COMPOSITION,
+        "Feces",
+        "Colorectal cancer",
+        "coccus_shaped",
+        FAC,
+        "all_tied",
+        3,
+        3,
+        1,
+        0.0,
+    )
+    assert zero_mean.direction is None
+
+    base_matrix = _matrix()
+    inc_idx = base_matrix.columns.index("Feces|coccus_shaped_inc")
+    vals = [list(row) for row in base_matrix.values]
+    no_sig = [list(row) for row in base_matrix.sampled_no_signal]
+    vals[0][inc_idx] = None
+    no_sig[0][inc_idx] = True
+    asym_matrix = replace(base_matrix, values=vals, sampled_no_signal=no_sig)
+
+    evidence = Table1Evidence(
+        traits=TRAIT_ORDER, composition=[zero_mean], support=None, enrichment=None
+    )
+    write_evidence_tables(
+        evidence,
+        tmp_path,
+        "table1_traits",
+        display_status=lambda cell: cell_display_status(asym_matrix, cell),
+        site_drawn=lambda site: site in asym_matrix.body_sites,
+        provenance={"code_commit": "test"},
+    )
+    with (tmp_path / "table1_traits_composition_contrasts.tsv").open(
+        encoding="utf-8", newline=""
+    ) as handle:
+        exported = list(csv.DictReader(handle, delimiter="\t"))
+    assert exported[0]["display_status"] == "drawn"
+
+
+def test_triangle_legend_corpus_total_glyph_key_and_masked_columns() -> None:
+    site_hit_feces = CompositionResult(
+        SITE_COMPOSITION,
+        "Feces",
+        None,
+        "facultatively_aerobic",
+        FAC,
+        TESTED,
+        10,
+        10,
+        2,
+        mean_contrast_z=0.3,
+        p_value=0.001,
+        q_value=0.002,
+    )
+    site_hit_saliva = replace(site_hit_feces, body_site="Saliva")
+    evidence = Table1Evidence(
+        traits=TRAIT_ORDER,
+        composition=[site_hit_feces, site_hit_saliva],
+        support=None,
+        enrichment=None,
+    )
+    marks = evidence_marks(evidence)
+    assert "\u25b2 higher share in increased signatures" in marks.column_legend
+    assert "\u25bc higher share in decreased signatures" in marks.column_legend
+
+    base = _matrix()
+    masked_vals = [[None, None, *row[2:]] for row in base.values]
+    masked_matrix = replace(base, values=masked_vals)
+    fig = build_figure(
+        masked_matrix, None, guild_order=TRAIT_ORDER, colorscales=SCALES, evidence=marks
+    )
+    glyphs = [a for a in fig.layout.annotations if a.text in COLUMN_MARK_GLYPH.values()]
+    assert glyphs == []
+    subtitle = str(fig.layout.title.text).replace("<br>", " ")
+    assert (
+        "Drawn here: 0 triangles. Across the corpus 2 site-trait contrasts meet the rule."
+        in subtitle
+    )
+
+
+def test_include_non_human_updates_provenance_and_shift_subtitle(
+    corpus: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _profiles_tsv, experiments_tsv = corpus
+    exp_lines = experiments_tsv.read_text(encoding="utf-8").splitlines()
+    exp_lines[-1] = exp_lines[-1].replace("Homo sapiens", "Mus musculus")
+    experiments_tsv.write_text("\n".join(exp_lines) + "\n", encoding="utf-8")
+
+    output, _ = _run_main(corpus, tmp_path, monkeypatch, "--include-non-human")
+    prov = json.loads(
+        (output / "table1_traits_evidence_provenance.json").read_text(encoding="utf-8")
+    )
+    assert prov["human_only"] is False
+    assert prov["host_filter"] == "all_hosts"
+    assert set(prov["input_sha256"]) >= {"profile_input", "experiments_input"}
+
+    shift_profiles = [
+        replace(p, guild_counts=dict.fromkeys(TRAIT_ORDER, 1), total=6)
+        for p in _profiles([("s1", "e1", "Asthma", "Feces"), ("s2", "e1", "Asthma", "Feces")])
+    ]
+    shifts = table1_trait_maps.compute_direction_shifts(shift_profiles, TRAIT_ORDER)
+    all_host_fig = build_shift_figure(shifts, "2026-04-24_00:41_UTC", TRAIT_ORDER, human_only=False)
+    subtitle = str(all_host_fig.layout.title.text).replace("<br>", " ")
+    assert "all-host paired KG-Microbe profile corpus (--include-non-human)" in subtitle
+
+
+def test_core_run_mode_disables_sibling_lookup_and_records_ora_profiles(
+    tmp_path: Path,
+) -> None:
+    pairs: list[Pair] = [
+        ("s1", "e1", "Asthma", "Feces"),
+        ("s2", "e1", "Asthma", "Feces"),
+    ]
+    profiles = _profiles(pairs)
+    keys = [(p.study_id, p.experiment_id, p.inc_dec) for p in profiles]
+    profiles_tsv = tmp_path / "study_trait_profiles_wide.tsv"
+    header = ["study_id", "experiment_id", "inc_dec", *COLUMNS]
+    lines = ["\t".join(header)]
+    for key in keys:
+        lines.append("\t".join([*key, *(["2"] * len(COLUMNS))]))
+    profiles_tsv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _write_ora_inputs(tmp_path, keys)
+    matched = _write_matched_enrichment(
+        tmp_path / "matched.tsv", keys, total_profiles_input=len(keys)
+    )
+    # With allow_sibling_ora_lookup=False (core-run mode) and no bound ora_profiles_path, raises!
+    with pytest.raises(ValueError, match=r"study_trait_profiles_ora_wide\.tsv"):
+        build_evidence(
+            profiles,
+            profiles_tsv,
+            TABLE1_TRAITS,
+            enrichment_results=matched,
+            allow_sibling_ora_lookup=False,
+        )

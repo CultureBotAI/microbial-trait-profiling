@@ -107,6 +107,7 @@ INSUFFICIENT_STUDIES = "insufficient_studies"
 TESTED = "tested"
 NOT_SELECTED = "trait_not_selected_in_site"
 SITE_BELOW_MIN_PAIRS = "site_below_min_pairs"
+SITE_FEWER_THAN_TWO_TRAITS = "site_fewer_than_two_selected_traits"
 CELL_BELOW_MIN_STUDIES = "condition_below_min_studies"
 
 #: Display audit states linking corpus-wide evidence rows to a drawn figure (#2742).
@@ -305,13 +306,26 @@ class CompositionResult:
 
     @property
     def direction(self) -> str | None:
-        if self.mean_contrast_z is None:
+        if self.mean_contrast_z is None or self.mean_contrast_z == 0:
             return None
-        return "increased" if self.mean_contrast_z >= 0 else "decreased"
+        return "increased" if self.mean_contrast_z > 0 else "decreased"
 
     @property
     def in_family(self) -> bool:
-        return self.status not in {NOT_SELECTED, SITE_BELOW_MIN_PAIRS, CELL_BELOW_MIN_STUDIES}
+        return self.status not in {
+            NOT_SELECTED,
+            SITE_BELOW_MIN_PAIRS,
+            SITE_FEWER_THAN_TWO_TRAITS,
+            CELL_BELOW_MIN_STUDIES,
+        }
+
+    @property
+    def in_table1_family(self) -> bool:
+        return self.status not in {
+            SITE_BELOW_MIN_PAIRS,
+            SITE_FEWER_THAN_TWO_TRAITS,
+            CELL_BELOW_MIN_STUDIES,
+        }
 
 
 def _study_test(template: CompositionResult, values: np.ndarray) -> CompositionResult:
@@ -343,7 +357,8 @@ def _correct(
     families: defaultdict[str, list[int]] = defaultdict(list)
     for index, result in enumerate(results):
         family = family_of(result)
-        if family is not None and result.in_family:
+        eligible = result.in_table1_family if sensitivity else result.in_family
+        if family is not None and eligible:
             families[family].append(index)
     adjusted = list(results)
     for family, indices in families.items():
@@ -399,7 +414,8 @@ def composition_contrasts(
     names = {column: name for name, column in table1_columns.items()}
     labels = _trait_labels(list(counts.columns))
     results: list[CompositionResult] = []
-    for site, group in pairs.groupby("body_site", sort=True):
+    valid_pairs = pairs[pairs["body_site"].astype(str).str.strip().ne("")]
+    for site, group in valid_pairs.groupby("body_site", sort=True):
         site_name = str(site)
         if len(group) < min_site_pairs:
             results.extend(
@@ -409,16 +425,25 @@ def composition_contrasts(
             continue
         profile_ids = [*group["increased_profile_ids"], *group["decreased_profile_ids"]]
         stratum = counts.loc[profile_ids]
-        selected = select_stratum_traits(stratum, labels).index
+        try:
+            selected = select_stratum_traits(stratum, labels).index
+        except ValueError as exc:
+            if "Fewer than two traits passed the stratum selection filters" not in str(exc):
+                raise
+            results.extend(
+                _template(site_name, column, names, SITE_FEWER_THAN_TWO_TRAITS, group)
+                for column in sorted(names)
+            )
+            continue
         pair_matrix = build_pair_matrix_from_profiles(build_zscore_matrix(stratum, selected), group)
         studies = group.loc[pair_matrix.index, "study_id"]
+        unselected_table1 = [column for column in sorted(names) if column not in selected]
         results.extend(
-            _template(site_name, column, names, NOT_SELECTED, group)
-            for column in sorted(names)
-            if column not in selected
+            _template(site_name, column, names, NOT_SELECTED, group) for column in unselected_table1
         )
         site_values = study_contrasts(pair_matrix, studies)
         condition_rows = condition_strata(group, unit="paired")
+        condition_rows = condition_rows[condition_rows["condition"].astype(str).str.strip().ne("")]
         by_condition = [
             (
                 _template(site_name, "", names, TESTED, rows, condition=str(condition)),
@@ -426,6 +451,13 @@ def composition_contrasts(
             )
             for condition, rows in condition_rows.groupby("condition", sort=True)
         ]
+        for column in unselected_table1:
+            trait = names[column]
+            for base, _ in by_condition:
+                unselected_status = (
+                    CELL_BELOW_MIN_STUDIES if base.studies < MIN_CELL_STUDIES else NOT_SELECTED
+                )
+                results.append(replace(base, trait=trait, column=column, status=unselected_status))
         site_base = _template(site_name, "", names, TESTED, group)
         for column in selected:
             trait = names.get(column, column)
@@ -465,6 +497,7 @@ class EnrichmentCalls:
     called: dict[tuple[str, str, str, str], bool]
     tested_profiles: frozenset[ProfileKey] = frozenset()
     tested_traits: frozenset[str] = frozenset()
+    untested_table1_traits: tuple[str, ...] = ()
 
 
 def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> EnrichmentCalls:
@@ -537,13 +570,27 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
         # With no K > 0 traits, even positive-draw profiles produce no rows.
         if n_profiles < 0 or (tested_traits and n_profiles != len(tested_profiles)):
             raise ValueError(f"{path} Testable-Profiles disagrees with its result rows")
-    names = {column: name for name, column in table1_columns.items()}
+    matched_columns: dict[str, str] = {}
+    matched_by_name: dict[str, str] = {}
+    for raw_col in sorted(tested_traits):
+        raw_term = column_term_id(raw_col)
+        for name, expected_col in table1_columns.items():
+            if raw_col == expected_col or raw_term == column_term_id(expected_col):
+                if name in matched_by_name:
+                    raise ValueError(
+                        f"{path} matches Table 1 trait {name!r} to multiple columns: "
+                        f"{matched_by_name[name]!r} and {raw_col!r}"
+                    )
+                matched_by_name[name] = raw_col
+                matched_columns[raw_col] = name
     called: dict[tuple[str, str, str, str], bool] = {}
-    frame = table.frame[table.frame["trait"].isin(names)]
+    frame = table.frame[table.frame["trait"].isin(matched_columns)]
     for study, experiment, direction, trait, flag in frame[
         ["study_id", "experiment_id", "inc_dec", "trait", "is_significant"]
     ].itertuples(index=False, name=None):
-        called[(study, experiment, direction, names[trait])] = flag == "True"
+        called[(study, experiment, direction, matched_columns[trait])] = flag == "True"
+    present_names = set(matched_by_name) if tested_profiles else set()
+    untested_table1 = tuple(name for name in table1_columns if name not in present_names)
     return EnrichmentCalls(
         path=path,
         sha256=file_sha256(path),
@@ -552,6 +599,7 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
         called=called,
         tested_profiles=tested_profiles,
         tested_traits=tested_traits,
+        untested_table1_traits=untested_table1,
     )
 
 
@@ -593,16 +641,16 @@ class SupportRecord:
 
 def _condition_profiles(profiles: Sequence[Profile]) -> list[Profile]:
     """Condition-cell cohort under harmonized aliases and paired HIV eligibility (#2605, #2675)."""
-    if not profiles:
+    eligible = [
+        (index, profile.experiment_id, profile.condition)
+        for index, profile in enumerate(profiles)
+        if profile.body_site.strip() and profile.condition.strip()
+    ]
+    if not eligible:
         return []
-    labels = pd.DataFrame(
-        [
-            (index, profile.experiment_id, profile.condition)
-            for index, profile in enumerate(profiles)
-        ],
-        columns=["position", "experiment_id", "condition"],
-    )
+    labels = pd.DataFrame(eligible, columns=["position", "experiment_id", "condition"])
     strata = condition_strata(labels, unit="paired")
+    strata = strata[strata["condition"].astype(str).str.strip().ne("")]
     return [
         replace(profiles[int(index)], condition=str(name))
         for index, name in zip(strata["position"], strata["condition"], strict=True)
@@ -664,6 +712,8 @@ class Table1Evidence:
     composition: list[CompositionResult]
     support: dict[CellKey, SupportRecord] | None
     enrichment: EnrichmentCalls | None
+    min_site_pairs: int = MIN_SITE_PAIRS
+    support_unavailable_reason: str | None = None
 
     def table1_composition(self) -> list[CompositionResult]:
         return [r for r in self.composition if r.trait in self.traits]
@@ -684,6 +734,7 @@ class Table1Evidence:
                 result.evidence_type == CELL_COMPOSITION
                 and result.significant
                 and result.condition is not None
+                and result.direction is not None
             ):
                 side = "inc" if result.direction == "increased" else "dec"
                 marks[(result.condition, result.body_site, result.trait, side)].add(
@@ -694,9 +745,11 @@ class Table1Evidence:
     def site_marks(self) -> dict[tuple[str, str], str]:
         """(exact body site, trait) -> the direction a significant site contrast favours."""
         return {
-            (result.body_site, result.trait): str(result.direction)
+            (result.body_site, result.trait): result.direction
             for result in self.table1_composition()
-            if result.evidence_type == SITE_COMPOSITION and result.significant
+            if result.evidence_type == SITE_COMPOSITION
+            and result.significant
+            and result.direction is not None
         }
 
 
@@ -851,11 +904,13 @@ def build_evidence(
     taxa_matrix_path: Path | None = None,
     corpus_taxa_file: Path | None = None,
     min_site_pairs: int = MIN_SITE_PAIRS,
+    allow_sibling_ora_lookup: bool = True,
+    support_unavailable_reason: str | None = None,
 ) -> Table1Evidence:
     """Compute every evidence type over ``profiles`` with no reference to a figure.
 
-    ``profiles`` must already be the analysed population: human, paired, and
-    without zero-total pairs, as the maps draw it.
+    ``profiles`` must already be the analysed population: paired, host-filtered as
+    configured, and without zero-total pairs, as the maps draw it.
     """
     if corpus_taxa_file is not None and enrichment_results is None:
         raise ValueError("--corpus-taxa-file requires enrichment results")
@@ -873,11 +928,15 @@ def build_evidence(
         else read_enrichment_calls(enrichment_results, table1_columns)
     )
     if calls is not None:
-        resolved_ora = ora_profiles_path or _sibling_artifact(
-            profile_path.parent, "study_trait_profiles_ora_wide.tsv"
+        resolved_ora = ora_profiles_path or (
+            _sibling_artifact(profile_path.parent, "study_trait_profiles_ora_wide.tsv")
+            if allow_sibling_ora_lookup
+            else None
         )
-        resolved_taxa = taxa_matrix_path or _sibling_artifact(
-            profile_path.parent, "taxa_trait_matrix.tsv"
+        resolved_taxa = taxa_matrix_path or (
+            _sibling_artifact(profile_path.parent, "taxa_trait_matrix.tsv")
+            if allow_sibling_ora_lookup
+            else None
         )
         _verify_enrichment_binding(
             calls,
@@ -896,6 +955,8 @@ def build_evidence(
         ),
         support=None if calls is None else aggregate_support(profiles, calls, list(traits)),
         enrichment=calls,
+        min_site_pairs=min_site_pairs,
+        support_unavailable_reason=support_unavailable_reason if calls is None else None,
     )
 
 
@@ -933,21 +994,28 @@ def evidence_marks(evidence: Table1Evidence) -> EvidenceMarks:
         + ". The six traits were selected on this corpus, so no mark confirms them.",
     ]
     if evidence.enrichment is None:
+        reason = evidence.support_unavailable_reason or "no enrichment results were supplied."
+        notes.append(f"Aggregated profile-level support is not drawn: {reason}")
+    elif evidence.enrichment.untested_table1_traits:
         notes.append(
-            "Aggregated profile-level support is not drawn: no enrichment results were supplied."
+            "Table 1 traits with zero ORA result rows (untested in enrichment; no support "
+            f"possible): {', '.join(evidence.enrichment.untested_table1_traits)}."
         )
+    site_marks = evidence.site_marks()
     return EvidenceMarks(
         cells=cells,
         styles={kind: MARK_STYLES[kind] for kind in legend},
         legend=legend,
         corpus_totals={kind: totals[kind] for kind in legend},
-        columns=evidence.site_marks(),
+        columns=site_marks,
         column_legend=(
             "Triangle above a trait's two columns - body-site composition contrast pooled over "
             f"every condition in that exact body site, q <= {COMPOSITION_Q} within the site's "
-            "family, pointing to the side with the higher share. It tests no single condition."
+            "family (\u25b2 higher share in increased signatures, \u25bc higher share in "
+            "decreased signatures). It tests no single condition."
         ),
         notes=tuple(notes),
+        column_corpus_total=len(site_marks),
     )
 
 
@@ -1063,8 +1131,25 @@ def write_evidence_tables(
             else:
                 shown = SITE_DRAWN
         else:
-            side = "inc" if result.direction != "decreased" else "dec"
-            shown = display_status((result.condition, result.body_site, result.trait, side))
+            if result.direction == "increased":
+                shown = display_status((result.condition, result.body_site, result.trait, "inc"))
+            elif result.direction == "decreased":
+                shown = display_status((result.condition, result.body_site, result.trait, "dec"))
+            else:
+                inc_shown = display_status(
+                    (result.condition, result.body_site, result.trait, "inc")
+                )
+                dec_shown = display_status(
+                    (result.condition, result.body_site, result.trait, "dec")
+                )
+                if inc_shown == dec_shown:
+                    shown = inc_shown
+                elif CELL_DRAWN in (inc_shown, dec_shown):
+                    shown = CELL_DRAWN
+                elif NO_SIGNAL in (inc_shown, dec_shown):
+                    shown = NO_SIGNAL
+                else:
+                    shown = inc_shown
         return [
             result.evidence_type,
             result.body_site,
@@ -1110,11 +1195,12 @@ def write_evidence_tables(
             "results_sha256": evidence.enrichment.sha256,
             "results_metadata": evidence.enrichment.metadata,
             "tests_performed": evidence.enrichment.tests_performed,
+            "untested_table1_traits": list(evidence.enrichment.untested_table1_traits),
             "rule": SUPPORT_RULE,
             "alternative_rule": ALTERNATIVE_SUPPORT_RULE,
             "cell_p_or_q": None,
         }
-    provenance_record = {
+    provenance_record: dict[str, object] = {
         **provenance,
         "evidence_types": {
             SUPPORT: support_record,
@@ -1122,7 +1208,7 @@ def write_evidence_tables(
                 "source": ARM_SCRIPT,
                 "shared_with_arm": list(COMPOSITION_SHARED),
                 "family": "Benjamini-Hochberg per exact body site over the traits selected there",
-                "min_site_pairs": MIN_SITE_PAIRS,
+                "min_site_pairs": evidence.min_site_pairs,
                 "display_q": COMPOSITION_Q,
             },
             CELL_COMPOSITION: {
@@ -1143,6 +1229,8 @@ def write_evidence_tables(
         "selection_note": "the six Table 1 traits were selected on this corpus; no result "
         "here is independent confirmation of them",
     }
+    if evidence.enrichment is None and evidence.support_unavailable_reason is not None:
+        provenance_record["support_unavailable_reason"] = evidence.support_unavailable_reason
     path = output_dir / f"{prefix}_evidence_provenance.json"
     path.write_text(
         json.dumps(provenance_record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -1192,13 +1280,19 @@ def report_lines(evidence: Table1Evidence, matrix: GuildMatrix) -> list[str]:
     marks = evidence.cell_marks()
     drawn = {cell for cell in marks if cell_display_status(matrix, cell) == "drawn"}
     if evidence.support is None or evidence.enrichment is None:
-        lines.append("Aggregated profile support: not computed (no enrichment results).")
+        reason = evidence.support_unavailable_reason or "no enrichment results"
+        lines.append(f"Aggregated profile support: not computed ({reason}).")
     else:
         summary = support_summary(evidence.support.values())
         lines.append(
             f"Aggregated profile support over {len(evidence.support)} exact cells, from "
             f"{evidence.enrichment.tests_performed} profile-trait tests: {summary}"
         )
+        if evidence.enrichment.untested_table1_traits:
+            lines.append(
+                "  warning: Table 1 traits with zero ORA result rows (untested; no support "
+                f"possible): {', '.join(evidence.enrichment.untested_table1_traits)}"
+            )
         supported = {cell for cell, kinds in marks.items() if SUPPORT in kinds}
         lines.append(
             f"  cells meeting the support rule: {len(supported)}; drawn in the combined "

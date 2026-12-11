@@ -487,21 +487,31 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
   profiles there are called, so a study with many experiments gets no more chances
   than a study with one. A corpus profile with no result row (for example, zero
   matched background taxa in ORA) is counted as untested, never as a miss. Without the
-  enrichment results the figures say that support is not drawn, and rerunning without
+  enrichment results (or if an auto-discovered sibling
+  `trait_enrichment_all_results.tsv` fails validation and is skipped with a warning)
+  the figures say that support is not drawn, and rerunning without
   enrichment removes any earlier `table1_traits_cell_support.tsv` so disk outputs match
-  provenance (#2741).
+  provenance (#2741). Any Table 1 trait with zero rows in a valid ORA export (for
+  example, zero background carriers in a subset corpus) is flagged in the run report,
+  the figure legend and `table1_traits_evidence_provenance.json`. In `--core-run` mode,
+  enrichment support binds strictly to the core bundle's `ora_profiles` and
+  `taxa_matrix` products and records `ora_profiles` in `core_consumption.json`.
 - **Body-site composition contrast (triangle above a trait's two columns).** The
   composition arm's study-level paired test, run per exact body-site label. A triangle
-  points to the side with the higher share and is drawn once per trait. It is a
-  statement about the whole site and tests no single condition in the column.
+  (`▲` higher share in increased signatures, `▼` higher share in decreased signatures)
+  is drawn once per trait when at least one cell in those two columns is visible. It is a
+  statement about the whole site and tests no single condition in the column. A site
+  clearing the pair floor where fewer than two traits pass selection is recorded as
+  `site_fewer_than_two_selected_traits` rather than aborting the run.
 - **Condition-by-body-site composition contrast (dotted inner outline).** The same
   test inside one harmonized condition cohort of a tested site (merging HIV condition
   aliases and restricting HIV to paired HIV-versus-control contrasts, matching the
   plotted condition rows; #2605, #2675, #2738), drawn on the side it favours.
 
 Inference never reads the figure (#176). Site-level tests run on exact source
-body-site labels over the population the maps draw (human, paired, zero-total pairs
-excluded), cell-level evidence uses the harmonized condition cohorts and paired HIV
+body-site labels over the population the maps draw (human by default, or all hosts with
+`--include-non-human`, paired, zero-total pairs
+excluded; blank condition or body-site strings never form strata or cells), cell-level evidence uses the harmonized condition cohorts and paired HIV
 contrast policy of `mtp.condition_harmonization` (#2738), and the correction families
 are fixed before anything is drawn. Top-N cuts, masking and the pooled Other row and
 column only decide where a result lands; `display_status` in each table records that
@@ -565,27 +575,30 @@ and sampling unit are no longer departures.
 
 ### First run
 
-From `just table1-trait-maps` code on the committed `study_trait_profiles_wide.tsv.gz`
-(`43b2e230…`, 5,629 profile rows; 923 studies after 43 zero-total pairs are excluded),
+From `just table1-trait-maps` on the committed final-rerun `study_trait_profiles_wide.tsv.gz`
+(decompressed sha256 `dd20b920…`, `.gz` sha256 `c95d4776…`; 5,629 profile rows, 342 retained
+traits under `facultative_union_v1`; 923 studies after 43 zero-total pairs are excluded),
 without enrichment results, so no support outlines:
 
 - Only Feces (1,393 pairs) and Saliva (155 pairs) clear the 50-pair floor; the other
-  145 sites are recorded as below it. Feces selects 337 traits and Saliva 309.
-- In Feces, over 583 studies and 298 conditions, all six traits are significant within
-  the site's family: moderately halophilic +0.271 z (q 5.3e-08), facultatively aerobic
-  +0.282 (q 7.0e-07), arsenate reduction +0.241 (q 1.3e-04), coccus shaped +0.197
-  (q 1.0e-03), sphere shaped +0.182 (q 1.3e-03), and cellulose catabolic process
-  -0.197 (q 1.6e-03). These are pooled site contrasts: taxa annotated with five of the
-  traits were more often reported increased than decreased, and cellulose-annotated
-  taxa more often decreased. None of this applies to a single condition.
+  145 sites are recorded as below it. Feces selects 335 traits and Saliva 307.
+- In Feces, over 583 studies and 298 source conditions, all six traits are significant within
+  the site's family (`n = 335`): facultative (aerobe or anaerobe) +0.306 z (q 5.1e-08),
+  moderately halophilic +0.272 z (q 5.1e-08), arsenate reduction +0.241 z (q 1.5e-04),
+  coccus shaped +0.197 z (q 1.1e-03), sphere shaped +0.182 z (q 1.4e-03), and cellulose
+  catabolic process -0.197 z (q 1.7e-03). These are pooled site contrasts: taxa annotated
+  with five of the traits were more often reported increased than decreased, and
+  cellulose-annotated taxa more often decreased. None of this applies to a single condition.
 - In Saliva (64 studies) none of the six reaches q <= 0.05; the smallest q is 0.97.
-- Of 29,342 condition-by-site contrasts, none reaches q <= 0.05 (smallest q 0.32), so
-  no dotted outline is drawn.
+- Of 28,866 tested harmonized condition-by-site contrasts (642 across the six Table 1
+  traits), none reaches q <= 0.05 (smallest q 0.32), so no dotted outline is drawn.
 
 ## Reproducing
 
 All statistics use scipy (binomtest, false_discovery_control, spearmanr) rather
-than hand-rolled implementations. The six figures and their six backing tables
+than hand-rolled implementations. The six figures, their six map and directional-shift
+tables, the composition and optional cell-support evidence tables, and their provenance
+JSON sidecars (`corpus_identity.json` and `table1_traits_evidence_provenance.json`)
 are produced by `src/mtp/table1_trait_maps.py`, driven deterministically by
 `just table1-trait-maps`, which shares its zero-total pair exclusion, matrix
 construction, masking, row clustering, and table writing with

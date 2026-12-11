@@ -50,7 +50,7 @@ from mtp.guild_maps import (
     write_figure,
     write_matrix_outputs,
 )
-from mtp.paths import DERIVED_DATA_DIR
+from mtp.paths import DERIVED_DATA_DIR, file_sha256
 from mtp.table1_evidence import (
     build_evidence,
     cell_display_status,
@@ -89,6 +89,10 @@ ANALYSIS_LABEL = "Matched-corpus Table 1-trait analog"
 ANALYSIS_NOTE = (
     "Uses the pinned human paired KG-Microbe profile corpus; it is not a "
     "reproduction of the published Table 1 baseline."
+)
+_ALL_HOST_ANALYSIS_NOTE = (
+    "Uses the pinned all-host paired KG-Microbe profile corpus (--include-non-human); "
+    "it is not a reproduction of the published Table 1 baseline."
 )
 
 
@@ -636,6 +640,7 @@ def build_shift_figure(
     trait_order: Sequence[str],
     *,
     column_metadata_path: Path | None = None,
+    human_only: bool = True,
 ) -> Figure:
     """Build all six traits' directional shifts and their correlations as one figure.
 
@@ -763,7 +768,7 @@ def build_shift_figure(
 
     n_spearman_tests = sum(1 for _, p_val, _ in result.spearman.values() if math.isfinite(p_val))
     subtitle_paragraphs = [
-        ANALYSIS_NOTE,
+        ANALYSIS_NOTE if human_only else _ALL_HOST_ANALYSIS_NOTE,
         "Each study contributes one value per trait: the mean increased annotation share minus "
         "the mean decreased annotation share over its paired experiments.",
         f"{result.studies} studies; ties "
@@ -813,10 +818,15 @@ def write_shift_figure(
     trait_order: Sequence[str],
     *,
     column_metadata_path: Path | None = None,
+    human_only: bool = True,
 ) -> Path:
     """Render the directional-shift figure to an image file."""
     figure = build_shift_figure(
-        result, vintage, trait_order, column_metadata_path=column_metadata_path
+        result,
+        vintage,
+        trait_order,
+        column_metadata_path=column_metadata_path,
+        human_only=human_only,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.write_image(str(output_path), scale=2)
@@ -967,11 +977,12 @@ def main() -> int:
         args.column_labels = sibling_columns if sibling_columns.exists() else None
     args.experiments_input = args.experiments_input or DEFAULT_EXPERIMENTS_PATH
     args.full_dump_input = args.full_dump_input or DEFAULT_FULL_DUMP_PATH
+    human_only = not args.include_non_human
     profiles, stats = load_profiles(
         args.profile_input,
         args.experiments_input,
         TABLE1_TRAITS,
-        human_only=not args.include_non_human,
+        human_only=human_only,
     )
     vintage = read_bugsigdb_vintage(args.full_dump_input)
     write_stats_report(stats, vintage)
@@ -1035,9 +1046,12 @@ def main() -> int:
 
     # Evidence runs on the analysed corpus alone; the matrix only decides where it
     # is drawn (#176).
-    if args.enrichment_results is None:
+    enrichment_auto_discovered = False
+    if args.enrichment_results is None and bundle is None:
         sibling = args.profile_input.with_name(DEFAULT_ENRICHMENT_RESULTS.name)
-        args.enrichment_results = sibling if sibling.exists() else None
+        if sibling.exists():
+            args.enrichment_results = sibling
+            enrichment_auto_discovered = True
     print(
         "\nEnrichment results for profile support: "
         + (str(args.enrichment_results) if args.enrichment_results else "none; not drawn")
@@ -1046,17 +1060,39 @@ def main() -> int:
     taxa_matrix_path: Path | None = None
     if bundle is not None:
         taxa_matrix_path = bundle.path("taxa_matrix")
-        if any(a.product_id == "ora_profiles" for a in bundle.run.artifacts or ()):
+        if args.enrichment_results is not None:
             ora_profiles_path = bundle.path("ora_profiles")
-    evidence = build_evidence(
-        profiles,
-        args.profile_input,
-        TABLE1_TRAITS,
-        enrichment_results=args.enrichment_results,
-        ora_profiles_path=ora_profiles_path,
-        taxa_matrix_path=taxa_matrix_path,
-        corpus_taxa_file=args.corpus_taxa_file,
-    )
+    try:
+        evidence = build_evidence(
+            profiles,
+            args.profile_input,
+            TABLE1_TRAITS,
+            enrichment_results=args.enrichment_results,
+            ora_profiles_path=ora_profiles_path,
+            taxa_matrix_path=taxa_matrix_path,
+            corpus_taxa_file=args.corpus_taxa_file,
+            allow_sibling_ora_lookup=(bundle is None),
+        )
+    except (ValueError, OSError) as exc:
+        if (
+            not enrichment_auto_discovered
+            or args.corpus_taxa_file is not None
+            or args.enrichment_results is None
+        ):
+            raise
+        skipped_path = args.enrichment_results
+        print(
+            f"Auto-discovered enrichment results {skipped_path} skipped ({exc}); "
+            "falling back to composition evidence only."
+        )
+        args.enrichment_results = None
+        evidence = build_evidence(
+            profiles,
+            args.profile_input,
+            TABLE1_TRAITS,
+            enrichment_results=None,
+            support_unavailable_reason=f"auto-discovered {skipped_path.name} skipped ({exc}).",
+        )
     marks = evidence_marks(evidence)
     print("\n".join(report_lines(evidence, matrix)))
 
@@ -1066,6 +1102,30 @@ def main() -> int:
     # #2300, #2618)
     member_ids = read_recorded_member_ids(args.column_labels)
     display_labels = {trait: heatmap_axis_label(trait, member_ids) for trait in TRAIT_ORDER}
+    input_sha256: dict[str, str] = {
+        "profile_input": file_sha256(args.profile_input),
+        "experiments_input": file_sha256(args.experiments_input),
+    }
+    if args.full_dump_input is not None and args.full_dump_input.is_file():
+        input_sha256["full_dump_input"] = file_sha256(args.full_dump_input)
+    if args.column_labels is not None and args.column_labels.is_file():
+        input_sha256["column_labels"] = file_sha256(args.column_labels)
+    if bundle is not None:
+        input_sha256["core_run_manifest"] = file_sha256(bundle.manifest)
+    if evidence.enrichment is not None:
+        input_sha256["enrichment_results"] = evidence.enrichment.sha256
+        resolved_ora = ora_profiles_path or (evidence.enrichment.metadata.get("Profiles-SHA256"))
+        if isinstance(resolved_ora, Path) and resolved_ora.is_file():
+            input_sha256["ora_profiles"] = file_sha256(resolved_ora)
+        elif isinstance(resolved_ora, str):
+            input_sha256["ora_profiles"] = resolved_ora
+        resolved_taxa = taxa_matrix_path or (evidence.enrichment.metadata.get("Taxa-Matrix-SHA256"))
+        if isinstance(resolved_taxa, Path) and resolved_taxa.is_file():
+            input_sha256["taxa_matrix"] = file_sha256(resolved_taxa)
+        elif isinstance(resolved_taxa, str):
+            input_sha256["taxa_matrix"] = resolved_taxa
+        if args.corpus_taxa_file is not None and args.corpus_taxa_file.is_file():
+            input_sha256["corpus_taxa_file"] = file_sha256(args.corpus_taxa_file)
     written.extend(
         write_evidence_tables(
             evidence,
@@ -1073,7 +1133,13 @@ def main() -> int:
             OUTPUT_PREFIX,
             display_status=lambda cell: cell_display_status(matrix, cell),
             site_drawn=lambda site: site in matrix.body_sites,
-            provenance={"code_commit": args.code_commit, "bugsigdb_vintage": vintage},
+            provenance={
+                "code_commit": args.code_commit,
+                "bugsigdb_vintage": vintage,
+                "human_only": human_only,
+                "host_filter": "human_only" if human_only else "all_hosts",
+                "input_sha256": input_sha256,
+            },
         )
     )
     written.extend(
@@ -1227,6 +1293,7 @@ def main() -> int:
             vintage,
             TRAIT_ORDER,
             column_metadata_path=args.column_labels,
+            human_only=human_only,
         )
     )
 
@@ -1242,12 +1309,14 @@ def main() -> int:
         )
     written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
     if bundle is not None:
+        extra_products = ("ora_profiles",) if evidence.enrichment is not None else ()
         written.append(
             write_consumer_record(
                 bundle,
                 args.output_dir / "core_consumption.json",
                 consumer="mtp.table1_trait_maps",
                 outputs=written,
+                additional_products=extra_products,
             )
         )
     for path in written:
