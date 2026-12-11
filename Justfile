@@ -388,6 +388,16 @@ typecheck:
 test:
 	uv run pytest
 
+# Empirical whole-taxon bootstrap of the historical 959-study ORA comparison (#263).
+[positional-arguments]
+observed-taxon-bootstrap *ARGS:
+    uv run python scripts/adhoc/bootstrap263.py "$@"
+
+# Reproduce the approved 548-study manuscript enrichment sensitivity (#2773).
+[positional-arguments]
+manuscript-taxon-bootstrap *ARGS:
+    uv run python scripts/adhoc/bootstrap2773.py "$@"
+
 # Canonical exports and legacy import-star contracts (#937); no scientific inputs.
 test-shim-exports:
 	uv run pytest tests/test_mtp_imports.py

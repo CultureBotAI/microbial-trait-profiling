@@ -1,0 +1,169 @@
+{
+  "protocol": "observed-reported-taxon-global-bootstrap-v2",
+  "seed": 26320261209,
+  "replicates": 200,
+  "focal_traits": [
+    "METPO:1000608",
+    "METPO:1000623",
+    "METPO:1000668",
+    "METPO:1000683",
+    "METPO:2000103|GO:0030245",
+    "METPO:2000103|pathways:arsenate_reduction"
+  ],
+  "arms": {
+    "assertion": {
+      "nominal_family": 556516,
+      "nominal_profile_trait_calls": 64063,
+      "nominal_ranked_traits": 267,
+      "bootstrap_family": {
+        "p05": 402136.35,
+        "median": 454130.0,
+        "p95": 494990.05
+      },
+      "bootstrap_profile_trait_calls": {
+        "p05": 51240.65,
+        "median": 61890.5,
+        "p95": 70637.6
+      },
+      "bootstrap_ranked_traits": {
+        "p05": 267.95,
+        "median": 280.0,
+        "p95": 290.0
+      },
+      "nominal_focal_calls": 3428,
+      "retention_fraction_across_nominal_focal_calls": {
+        "p05": 0.42,
+        "median": 0.655,
+        "p95": 0.945
+      },
+      "mean_retention_across_nominal_focal_calls": 0.6674081096849475,
+      "nominal_focal_calls_retained_every_replicate": 11,
+      "nominal_focal_calls_lost_every_replicate": 0
+    },
+    "taxon": {
+      "nominal_family": 1480390,
+      "nominal_profile_trait_calls": 66240,
+      "nominal_ranked_traits": 298,
+      "bootstrap_family": {
+        "p05": 1316012.15,
+        "median": 1350063.5,
+        "p95": 1384022.0
+      },
+      "bootstrap_profile_trait_calls": {
+        "p05": 61624.6,
+        "median": 92782.5,
+        "p95": 135115.89999999994
+      },
+      "bootstrap_ranked_traits": {
+        "p05": 285.0,
+        "median": 300.0,
+        "p95": 313.0
+      },
+      "nominal_focal_calls": 2167,
+      "retention_fraction_across_nominal_focal_calls": {
+        "p05": 0.515,
+        "median": 0.745,
+        "p95": 0.995
+      },
+      "mean_retention_across_nominal_focal_calls": 0.7541762805722197,
+      "nominal_focal_calls_retained_every_replicate": 108,
+      "nominal_focal_calls_lost_every_replicate": 0
+    }
+  },
+  "cohort": {
+    "studies": 959,
+    "paired_experiments": 2335,
+    "directional_profiles": 4670,
+    "tested_traits": 317,
+    "reference_taxa": 5829,
+    "methods": "methods/observed_taxon_bootstrap.md",
+    "input_binding": "scripts/adhoc/bootstrap263_inputs.py"
+  },
+  "definitions": {
+    "cell_call": "BH q <= 0.001 and enrichment fold >= 1.5",
+    "q_percentiles": "Computed over draws with a defined test for that cell.",
+    "call_retention": "Fraction of all draws in which an original profile-trait call recurs.",
+    "rank_eligibility": "At least two called profiles.",
+    "cell_archive": "full-summary/profile_trait_q.npz"
+  },
+  "cross_procedure": {
+    "nominal": {
+      "assertion_ranked": 267,
+      "taxon_ranked": 298,
+      "shared_ranked": 253,
+      "fraction_assertion_ranking_retained": 0.947565543071161,
+      "spearman_between_procedures_on_shared_ranks": -0.011115952403182805,
+      "shared_top_ten": 0
+    },
+    "bootstrap": {
+      "assertion_ranked": {
+        "p05": 267.95,
+        "median": 280.0,
+        "p95": 290.0
+      },
+      "taxon_ranked": {
+        "p05": 285.0,
+        "median": 300.0,
+        "p95": 313.0
+      },
+      "shared_ranked": {
+        "p05": 260.0,
+        "median": 273.0,
+        "p95": 286.04999999999995
+      },
+      "fraction_assertion_ranking_retained": {
+        "p05": 0.9494308150412395,
+        "median": 0.9789473684210527,
+        "p95": 1.0
+      },
+      "spearman_between_procedures_on_shared_ranks": {
+        "p05": -0.32848571927545384,
+        "median": -0.15328670871639355,
+        "p95": 0.01054523316562938
+      },
+      "shared_top_ten": {
+        "p05": 0.0,
+        "median": 0.0,
+        "p95": 0.0
+      }
+    }
+  },
+  "full_family_q": {
+    "assertion": {
+      "nominal_tested_cells": 556516,
+      "nominal_called_cells": 64063,
+      "cells_tested_in_any_replicate": 556516,
+      "cells_tested_in_all_replicates": 84547,
+      "nominal_tested_cells_with_boot_q": 556516,
+      "nominal_q_below_boot_p05": 0,
+      "nominal_q_above_boot_p95": 507,
+      "nominal_calls_with_boot_q": 64063,
+      "nominal_calls_boot_p95_above_0_001": 44935,
+      "nominal_calls_boot_median_above_0_001": 1316,
+      "retained_nominal_calls_over_all_replicates": 8247797,
+      "mean_unconditional_retention_of_nominal_calls": 0.6437254733621591,
+      "median_nominal_q_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p05_across_evaluable_cells": 0.10892126065235827,
+      "median_cellwise_boot_median_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p95_across_evaluable_cells": 1.0
+    },
+    "taxon": {
+      "nominal_tested_cells": 1480390,
+      "nominal_called_cells": 66240,
+      "cells_tested_in_any_replicate": 1480390,
+      "cells_tested_in_all_replicates": 603680,
+      "nominal_tested_cells_with_boot_q": 1480390,
+      "nominal_q_below_boot_p05": 0,
+      "nominal_q_above_boot_p95": 310,
+      "nominal_calls_with_boot_q": 66240,
+      "nominal_calls_boot_p95_above_0_001": 54500,
+      "nominal_calls_boot_median_above_0_001": 2204,
+      "retained_nominal_calls_over_all_replicates": 9937178,
+      "mean_unconditional_retention_of_nominal_calls": 0.7500889190821256,
+      "median_nominal_q_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p05_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_median_across_evaluable_cells": 1.0,
+      "median_cellwise_boot_p95_across_evaluable_cells": 1.0
+    }
+  }
+}
