@@ -12,6 +12,7 @@ import multiprocessing
 import os
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,9 @@ OLD = "c75744aa3c43eec90bd63858c2b77ebaf6a40236"  # pragma: allowlist secret
 PRODUCTION_SHA256 = (
     "7cf70813d488dd1a993b7598c2ed0f6f8c9d29f11832ddce91d50252653ed2de"  # pragma: allowlist secret
 )
+POOLED_RANK_SHA256 = (
+    "9b89d59ea736fd467dbb5be33d34506ca5ce0925754ac4cbe555fdc8a6ce6da5"  # pragma: allowlist secret
+)
 SEED = 26320261209
 PROTOCOL = "observed-reported-taxon-global-bootstrap-v2"
 FOCAL = {
@@ -39,6 +43,14 @@ FOCAL = {
 
 
 def arm(count, draws, background, population, assertion):
+    if population == 0:
+        return (
+            np.full(count.shape, np.nan),
+            np.zeros_like(count, dtype=bool),
+            np.zeros(count.shape[1], dtype=np.int32),
+            np.zeros(count.shape[1], dtype=np.int64),
+            0,
+        )
     rows, cols = np.nonzero(count)
     positives = np.bincount(cols, minlength=count.shape[1])
     testable = (draws[:, None] > 0) & (background[None, :] > 0)
@@ -92,13 +104,18 @@ def analyze(inputs, weights, return_full=False):
 
 
 def store_npz(path, data):
-    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".npz", delete=False) as handle:
-        staging = Path(handle.name)
-    try:
-        np.savez_compressed(staging, **data)
-        os.replace(staging, path)
-    finally:
-        staging.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as staging:
+        temporary = Path(staging) / path.name
+        with temporary.open("wb") as handle:
+            np.savez_compressed(handle, **data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
 
 def write_checkpoint(path, data, q, called):
@@ -111,6 +128,18 @@ def write_checkpoint(path, data, q, called):
     with full.open("rb") as handle:
         data["full_sha256"] = hashlib.file_digest(handle, "sha256").hexdigest()
     store_npz(path, data)
+
+
+def publish_nominal(out, data, q, called, receipt):
+    """Claim the validated run and publish its receipt by atomic replacement."""
+    verify_output_cohort(out, data["protocol"], data["seed"], initialize=True)
+    write_checkpoint(out / "nominal.npz", data, q, called)
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        temporary = Path(staging) / "nominal-check.json"
+        temporary.write_text(
+            json.dumps(receipt, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+        temporary.replace(out / temporary.name)
 
 
 def git_table(name):
@@ -128,6 +157,10 @@ def check_nominal(inputs, profiles, traits, archive, out):
     ranked = "trait_enrichment_traits_overall_ranked"
     source = archive / "strata"
     prod = archive / "enrichment/all_results.tsv"
+    pooled_ranks = source / f"{ranked}_pooled.tsv"
+    with pooled_ranks.open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != POOLED_RANK_SHA256:
+            raise ValueError("Production pooled ranking differs from the deposited table")
     with prod.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != PRODUCTION_SHA256:
             raise ValueError("Production full export SHA-256 differs from #722")
@@ -137,10 +170,12 @@ def check_nominal(inputs, profiles, traits, archive, out):
     for i, (rank_input, table) in enumerate(
         [
             (git_table(f"{ranked}.tsv"), git_table("trait_enrichment_results.tsv")),
-            (source / f"{ranked}_pooled.tsv", prod),
+            (pooled_ranks, prod),
         ]
     ):
         ranks = pd.read_csv(rank_input, comment="#", sep="\t").set_index("trait")
+        if not ranks.index.is_unique or not ranks.index.isin(traits).all():
+            raise ValueError("Unexpected or duplicate archived ranked trait")
         expected = ranks["rank"].reindex(traits, fill_value=0).to_numpy()
         np.testing.assert_array_equal(data["rank"][i], expected)
         seen = np.zeros(called[i].shape, dtype=bool)
@@ -164,6 +199,8 @@ def check_nominal(inputs, profiles, traits, archive, out):
                 dtype=int,
             )
             col = frame.trait.map(trait_index).to_numpy()
+            if seen[pos, col].any() or np.unique(pos * len(traits) + col).size != len(frame):
+                raise ValueError("Duplicate profile-trait row in the archived results")
             actual = q[i][pos, col]
             expect = frame.fdr_q.to_numpy()
             np.testing.assert_allclose(actual, expect, rtol=2e-7, atol=2e-300)
@@ -182,37 +219,107 @@ def check_nominal(inputs, profiles, traits, archive, out):
             }
         )
     data.update(protocol=PROTOCOL, seed=SEED, replicate=-1)
-    write_checkpoint(out / "nominal.npz", data, q, called)
-    (out / "nominal-check.json").write_text(json.dumps(records, indent=2) + "\n")
+    publish_nominal(out, data, q, called, records)
     return records
 
 
-def worker_init(inputs, out):
-    global worker_inputs, worker_out
+def worker_init(inputs, out, protocol=PROTOCOL, seed=SEED):
+    global worker_inputs, worker_out, worker_protocol, worker_seed
     worker_inputs, worker_out = inputs, out
+    worker_protocol, worker_seed = protocol, seed
 
 
 def run_rep(index):
     out = worker_out / f"rep-{index:04d}.npz"
     if out.exists():
-        with np.load(out) as f:
-            if (str(f["protocol"]), int(f["seed"]), int(f["replicate"])) != (PROTOCOL, SEED, index):
-                raise ValueError(f"Incompatible checkpoint {out}")
-            if not np.array_equal(f["hits"].sum(axis=1), f["calls"]):
-                raise ValueError(f"Corrupt checkpoint {out}")
-            with (worker_out / "full" / out.name).open("rb") as payload:
-                if hashlib.file_digest(payload, "sha256").hexdigest() != str(f["full_sha256"]):
-                    raise ValueError(f"Corrupt full-family checkpoint {out}")
+        from bootstrap263_full_summary import _read_full
+        from bootstrap263_summary import _load
+
+        incidence, annotation, _, focal = worker_inputs
+        profiles, traits = incidence.shape[0], annotation.shape[1]
+        record = _load(out, profiles, traits, focal, index)
+        if (record["protocol"], record["seed"]) != (worker_protocol, worker_seed):
+            raise ValueError(f"Incompatible checkpoint {out}")
+        if not 1 <= record["distinct_taxa"] <= annotation.shape[0]:
+            raise ValueError(f"Invalid distinct-taxon count in {out}")
+        _read_full(worker_out / "full" / out.name, (2, profiles, traits), focal, record)
         return index
     ntaxa = worker_inputs[1].shape[0]
-    rng = np.random.default_rng(np.random.SeedSequence([SEED, index]))
+    rng = np.random.default_rng(np.random.SeedSequence([worker_seed, index]))
     weights = np.bincount(rng.integers(ntaxa, size=ntaxa), minlength=ntaxa)
     data, q, called = analyze(worker_inputs, weights, return_full=True)
     data.update(
-        protocol=PROTOCOL, seed=SEED, replicate=index, distinct_taxa=np.count_nonzero(weights)
+        protocol=worker_protocol,
+        seed=worker_seed,
+        replicate=index,
+        distinct_taxa=np.count_nonzero(weights),
     )
     write_checkpoint(out, data, q, called)
     return index
+
+
+def run_replicates(inputs, out, start, stop, workers, protocol, seed):
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=multiprocessing.get_context("spawn"),
+        initializer=worker_init,
+        initargs=(inputs, out, protocol, seed),
+    ) as pool:
+        for index in pool.map(run_rep, range(start, stop)):
+            print(f"Verified checkpoint {index}", flush=True)
+
+
+def verify_output_cohort(out, protocol, seed, *, initialize=False):
+    """Claim a new directory atomically, or verify the identity of an existing run."""
+    expected = {"protocol": protocol, "seed": seed}
+    binding = out / "bootstrap-cohort.json"
+    nominal = out / "nominal.npz"
+    payload = out / "full" / nominal.name
+    mismatch = "Output directory is bound to another cohort or protocol"
+    # A legacy initialization could stop after writing the full nominal payload.
+    # Validate both available checkpoints before adopting that directory.
+    for path in (nominal, payload):
+        if path.exists():
+            with np.load(path, allow_pickle=False) as record:
+                if str(record["protocol"]) != protocol or int(record["seed"]) != seed:
+                    raise ValueError(mismatch)
+    if not initialize:
+        for required in (nominal, payload):
+            if not required.is_file():
+                raise FileNotFoundError(f"Run the nominal check first: {required}")
+    if not binding.exists():
+        if (
+            not nominal.exists()
+            and not payload.exists()
+            and (
+                any(os.path.lexists(out / name) for name in ("summary", "full-summary"))
+                or next(out.glob("rep-*.npz"), None) is not None
+                or next(out.glob("full/rep-*.npz"), None) is not None
+            )
+        ):
+            raise ValueError(
+                "Prior bootstrap outputs have no nominal identity; use a fresh directory"
+            )
+        # link() publishes the complete identity and never replaces another claimant.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=out) as candidate:
+            json.dump(expected, candidate)
+            candidate.flush()
+            with suppress(FileExistsError):
+                os.link(candidate.name, binding)
+    if json.loads(binding.read_text(encoding="utf-8")) != expected:
+        raise ValueError(mismatch)
+
+
+def validate_phase_options(parser, args, default_workers):
+    if args.phase != "run" and (args.start is not None or args.workers is not None):
+        parser.error("--start and --workers apply only to run")
+    if args.phase == "check" and args.stop is not None:
+        parser.error("--stop applies only to run or summarize")
+    args.start = 0 if args.start is None else args.start
+    args.stop = 1 if args.stop is None else args.stop
+    args.workers = default_workers if args.workers is None else args.workers
+    if not 0 <= args.start < args.stop or args.workers < 1:
+        parser.error("Require 0 <= start < stop and at least one worker")
 
 
 def main():
@@ -221,13 +328,14 @@ def main():
     p.add_argument("steps", type=Path, help="Historical core's steps directory")
     p.add_argument("archive", type=Path, help="issue720 ORA production refresh directory")
     p.add_argument("out", type=Path)
-    p.add_argument("--start", type=int, default=0)
-    p.add_argument("--stop", type=int, default=1, help="Exclusive replicate index")
-    p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--start", type=int)
+    p.add_argument("--stop", type=int, help="Exclusive replicate index")
+    p.add_argument("--workers", type=int)
     args = p.parse_args()
-    if not 0 <= args.start < args.stop or args.workers < 1:
-        p.error("Require 0 <= start < stop, and at least one worker")
+    validate_phase_options(p, args, 3)
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.phase != "check":
+        verify_output_cohort(args.out, PROTOCOL, SEED)
     incidence, annotation, profiles, traits = load_inputs(args.steps)
     focal = np.isin(traits, list(FOCAL))
     if focal.sum() != 6 or traits != sorted(traits):
@@ -236,22 +344,21 @@ def main():
     if args.phase == "check":
         print(check_nominal(inputs, profiles, traits, args.archive, args.out), flush=True)
         return
-    with np.load(args.out / "nominal.npz") as f:
-        if str(f["protocol"]) != PROTOCOL or int(f["seed"]) != SEED:
-            raise ValueError("Run check for this protocol first")
     if args.phase == "summarize":
         from bootstrap263_summary import summarize
 
-        summarize(args.out, profiles, traits, focal, args.stop)
+        summarize(
+            args.out,
+            profiles,
+            traits,
+            focal,
+            args.stop,
+            reference_taxa=len(annotation),
+            method_file="methods/observed_taxon_bootstrap.md",
+            input_binding="scripts/adhoc/bootstrap263_inputs.py",
+        )
         return
-    with ProcessPoolExecutor(
-        max_workers=args.workers,
-        mp_context=multiprocessing.get_context("spawn"),
-        initializer=worker_init,
-        initargs=(inputs, args.out),
-    ) as pool:
-        for index in pool.map(run_rep, range(args.start, args.stop)):
-            print(f"Verified checkpoint {index}", flush=True)
+    run_replicates(inputs, args.out, args.start, args.stop, args.workers, PROTOCOL, SEED)
 
 
 if __name__ == "__main__":

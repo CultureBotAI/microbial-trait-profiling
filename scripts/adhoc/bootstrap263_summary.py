@@ -5,9 +5,11 @@ condition on a test or a published rank being available, respectively.
 """
 
 import csv
+import fcntl
 import gzip
 import io
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
@@ -270,7 +272,7 @@ def _check_destinations(out):
             len(target.parts) == 2
             and target.parts[0].startswith(GENERATION_PREFIX)
             and target.name == "export"
-            and current.is_dir()
+            and (current.is_dir() or not current.exists())
         ):
             return
     elif not current.exists():
@@ -281,22 +283,48 @@ def _check_destinations(out):
 def _publish_summary(out, stage):
     # Keep complete generations for readers that pinned the previous export.
     # Only the summary pointer changes; full-summary always resolves through it.
-    _check_destinations(out)
-    alias = out / "full-summary"
+    # Serialize the small pointer update so a failed first publisher cannot
+    # remove the alias installed for a concurrent successful publisher.
+    lock = os.open(out, os.O_RDONLY)
     try:
-        alias.symlink_to(FULL_ALIAS, target_is_directory=True)
-    except FileExistsError:
-        if not alias.is_symlink() or alias.readlink() != FULL_ALIAS:
-            raise
-    generation = Path(mkdtemp(dir=out, prefix=GENERATION_PREFIX))
-    pointer = stage.parent / "next"
-    pointer.symlink_to(Path(generation.name) / "export", target_is_directory=True)
-    stage.rename(generation / "export")
-    pointer.replace(out / "summary")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _check_destinations(out)
+        alias = out / "full-summary"
+        current = out / "summary"
+        generation = Path(mkdtemp(dir=out, prefix=GENERATION_PREFIX))
+        target = Path(generation.name) / "export"
+        pointer = stage.parent / "next"
+        created_alias = False
+        try:
+            pointer.symlink_to(target, target_is_directory=True)
+            stage.rename(generation / "export")
+            if not alias.is_symlink():
+                alias.symlink_to(FULL_ALIAS, target_is_directory=True)
+                created_alias = True
+            pointer.replace(current)
+            os.fsync(lock)
+        finally:
+            if not current.is_symlink() or current.readlink() != target:
+                if created_alias:
+                    alias.unlink()
+                if (generation / "export").exists():
+                    (generation / "export").rename(stage)
+                generation.rmdir()
+    finally:
+        os.close(lock)
 
 
 def summarize(
-    out: Path, profiles: list[tuple[str, str, str]], traits: list[str], focal: np.ndarray, reps: int
+    out: Path,
+    profiles: list[tuple[str, str, str]],
+    traits: list[str],
+    focal: np.ndarray,
+    reps: int,
+    *,
+    write_supplement=None,
+    reference_taxa=None,
+    method_file=None,
+    input_binding=None,
 ) -> None:
     if reps < 1 or not profiles or not traits or len(set(profiles)) != len(profiles):
         raise ValueError("Positive replicate count and unique profile keys are required")
@@ -321,6 +349,23 @@ def summarize(
         "replicates": reps,
         "focal_traits": focal_traits,
         "arms": {},
+    }
+    if method_file is not None:
+        report["cohort"] = {
+            "studies": len({s for s, _, _ in profiles}),
+            "paired_experiments": len({(s, e) for s, e, _ in profiles}),
+            "directional_profiles": len(profiles),
+            "tested_traits": len(traits),
+            "reference_taxa": reference_taxa,
+            "methods": method_file,
+            "input_binding": input_binding,
+        }
+    report["definitions"] = {
+        "cell_call": "BH q <= 0.001 and enrichment fold >= 1.5",
+        "q_percentiles": "Computed over draws with a defined test for that cell.",
+        "call_retention": "Fraction of all draws in which an original profile-trait call recurs.",
+        "rank_eligibility": "At least two called profiles.",
+        "cell_archive": "full-summary/profile_trait_q.npz",
     }
     for m, method in enumerate(METHODS):
         mask = nominal["cell_call"][m]
@@ -353,6 +398,8 @@ def summarize(
         report["full_family_q"] = summarize_full(
             out, staging, profiles, traits, focal, nominal, records
         )
+        if write_supplement is not None:
+            report["cohort_results"] = write_supplement(staging, traits, nominal, records)
         (staging / "summary.json").write_text(
             json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )

@@ -1,4 +1,5 @@
 {
+  "archive_member": "full-summary/profile_trait_q.npz",
   "archive_sha256": "4dfacdb57a63ef97b2d5dfab8f5923c92c152dea049bb991468092670e6ed57c",
   "protocol": "observed-reported-taxon-global-bootstrap-v2",
   "seed": 26320261209,

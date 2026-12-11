@@ -114,6 +114,7 @@ def audit(out, expected_reps):
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     return {
+        "archive_member": "full-summary/profile_trait_q.npz",
         "archive_sha256": digest,
         "protocol": protocol,
         "seed": seed,
