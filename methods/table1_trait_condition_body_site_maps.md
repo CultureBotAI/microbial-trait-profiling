@@ -495,7 +495,12 @@ significance test. Produced by `src/mtp/table1_evidence.py` inside
   example, zero background carriers in a subset corpus) is flagged in the run report,
   the figure legend and `table1_traits_evidence_provenance.json`. In `--core-run` mode,
   enrichment support binds strictly to the core bundle's `ora_profiles` and
-  `taxa_matrix` products and records `ora_profiles` in `core_consumption.json`.
+  `taxa_matrix` products. The count and ORA profile types have different cohorts and
+  coverage rules. The core run records ORA consumption in
+  `table1_traits_ora_core_consumption.json` and binds that record in the count
+  `core_consumption.json`. Each record has its own coverage table. An explicit-input
+  run requires a different output directory when the destination contains the core
+  ORA record or its coverage table.
 - **Body-site composition contrast (triangle above a trait's two columns).** The
   composition arm's study-level paired test, run per exact body-site label. A triangle
   (`▲` higher share in increased signatures, `▼` higher share in decreased signatures)
@@ -586,12 +591,70 @@ without enrichment results, so no support outlines:
   the site's family (`n = 335`): facultative (aerobe or anaerobe) +0.306 z (q 5.1e-08),
   moderately halophilic +0.272 z (q 5.1e-08), arsenate reduction +0.241 z (q 1.5e-04),
   coccus shaped +0.197 z (q 1.1e-03), sphere shaped +0.182 z (q 1.4e-03), and cellulose
-  catabolic process -0.197 z (q 1.7e-03). These are pooled site contrasts: taxa annotated
-  with five of the traits were more often reported increased than decreased, and
-  cellulose-annotated taxa more often decreased. None of this applies to a single condition.
+  catabolic process -0.197 z (q 1.7e-03). Across fecal studies, five traits contributed
+  a higher share of retained annotations to increased signatures, while cellulose
+  catabolism contributed a higher share to decreased signatures.
 - In Saliva (64 studies) none of the six reaches q <= 0.05; the smallest q is 0.97.
 - Of 28,866 tested harmonized condition-by-site contrasts (642 across the six Table 1
   traits), none reaches q <= 0.05 (smallest q 0.32), so no dotted outline is drawn.
+
+### Manuscript cohort of 548 case–control studies
+
+The manuscript run starts with 935 pairs (1,870 profiles) and 342 retained traits.
+Fifteen pairs have zero retained annotations on at least one side, leaving 920
+pairs from 541 studies for the maps. The original enrichment arm tested 639,540
+profile–trait combinations and called 37,324 at global BH q ≤ 0.001 and fold ≥ 1.5.
+The maps use those calls, including their thresholds and complete testing family.
+
+| Aggregated profile-level support | Any called profile in a study | Majority of that study’s tested profiles called |
+| --- | ---: | ---: |
+| Supported direction-specific cells, across all exact sites and conditions | 17 | 11 |
+| Supported direction-specific cells visible on the combined map | 11 | 10 |
+| Visible condition–site–trait combinations with support in at least one direction | 9 | 8 |
+| Visible combinations with support in both directions | 2 | 2 |
+
+Each rule requires a strict majority of at least two eligible studies. Of
+4,044 condition–site–trait–direction records, 924 met that study floor. The two
+combinations with support in both directions were coccus-shaped and sphere-shaped
+annotations in fecal signatures from gastric cancer studies. For coccus shape,
+two of three studies supported each direction. For sphere shape, all three did.
+Both findings persisted under the stricter rule. These outlines describe how
+often the profile-level calls recur. None of the six traits passed the separate
+condition-by-site composition test at BH q ≤ 0.05.
+
+Feces (351 studies, 589 pairs) and Saliva (42 studies, 67 pairs) cleared the
+50-pair floor for pooled site contrasts. All six Table 1 traits met the site
+threshold in Feces. Five had higher standardized annotation shares in increased
+signatures, and cellulose catabolism had a higher share in decreased signatures.
+None of the six met the site threshold in Saliva. The global ORA correction
+retained the seven studies whose pairs lacked nonzero annotation totals for the maps.
+
+The cervical focus panel shows human papilloma virus infection in pooled Other
+sites. The oral focus panel shows rheumatoid arthritis in Feces. Gingivitis and
+periodontitis fall outside the top 60 conditions. Neither panel estimates a
+site-specific oral or cervical effect on this cohort.
+
+To reproduce the 548-study maps from the accepted run, set `arm` to its
+`P-358485d/runs/tier12-phenotype/arms/ilyas` directory, and use a fresh output
+directory. The count matrix SHA-256 begins `35cf3754`, the ORA profile matrix
+`16206b7f`, the taxa matrix `6638849b` and the full enrichment results `54d8a59d`.
+The output `table1_traits_evidence_provenance.json` records all four full hashes.
+[Accepted run record](../docs/reviews/2026-11-27-final-rerun-record.md)
+
+```sh
+uv run python scripts/create_table1_trait_maps.py \
+  --profile-input "$arm/inputs/study_trait_profiles_wide.tsv" \
+  --column-labels "$arm/inputs/taxa_trait_matrix_columns.tsv" \
+  --experiments-input "$arm/inputs/experiments.tsv" \
+  --full-dump-input "$arm/inputs/full_dump.csv" \
+  --enrichment-results "$arm/trait_enrichment_all_results.tsv" \
+  --output-dir "$out" --code-commit "$(git rev-parse HEAD)"
+```
+
+The `table1_traits_cell_support.tsv` columns `support_status`,
+`alternative_support_status` and `display_status` give the row-level evidence
+for the table above. The six PNGs in the same directory include the combined
+map, four focus panels and the paired directional shift.
 
 ## Reproducing
 

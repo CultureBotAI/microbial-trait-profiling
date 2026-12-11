@@ -963,6 +963,18 @@ class DrawnEvidence:
     cells: Counter[str]
 
 
+def visible_columns(matrix: GuildMatrix, *, mark_no_signal: bool) -> set[str]:
+    """Matrix columns with a measured cell or a no-signal cell shaded by the renderer."""
+    return {
+        column
+        for i, column in enumerate(matrix.columns)
+        if any(
+            values[i] is not None or (mark_no_signal and blanks[i])
+            for values, blanks in zip(matrix.values, matrix.sampled_no_signal, strict=True)
+        )
+    }
+
+
 def _evidence_overlay(
     evidence: EvidenceMarks,
     matrix: GuildMatrix,
@@ -970,6 +982,7 @@ def _evidence_overlay(
     row_values: Sequence[Sequence[float | None]],
     column_indices: Sequence[int],
     *,
+    visible: set[str],
     xref: str,
     yref: str,
 ) -> DrawnEvidence:
@@ -1020,13 +1033,7 @@ def _evidence_overlay(
         if None in pair:
             continue
         col_xs = [x for x in pair if x is not None]
-        has_visible_cell = any(
-            row_values[r][column_indices[x]] is not None
-            or (matrix.mark_no_signal and matrix.sampled_no_signal[r][column_indices[x]])
-            for r in rows.values()
-            for x in col_xs
-        )
-        if not has_visible_cell:
+        if not any(matrix.columns[column_indices[x]] in visible for x in col_xs):
             continue
         glyphs.append(
             {
@@ -1048,7 +1055,7 @@ def _evidence_overlay(
 def _evidence_lines(evidence: EvidenceMarks, drawn: Counter[str], glyphs: int) -> list[str]:
     """Legend lines for every evidence type, drawn or not, with drawn and corpus counts."""
     entries = [
-        f"{text} Drawn here: {drawn[kind]} cells. Across the corpus "
+        f"{text} Drawn here: {drawn[kind]} cells. Across the corpus, among the displayed traits, "
         f"{evidence.corpus_totals.get(kind, 0)} cells meet the rule; the rest are masked, "
         "outside this figure's rows and columns, or in a pooled Other block, which is never "
         "marked."
@@ -1060,7 +1067,8 @@ def _evidence_lines(evidence: EvidenceMarks, drawn: Counter[str], glyphs: int) -
         else evidence.column_corpus_total
     )
     entries.append(
-        f"{evidence.column_legend} Drawn here: {glyphs} triangles. Across the corpus "
+        f"{evidence.column_legend} Drawn here: {glyphs} triangles. "
+        "Across the corpus, among the displayed traits, "
         f"{column_total} site-trait contrasts meet the rule."
     )
     entries.extend(evidence.notes)
@@ -1393,6 +1401,7 @@ def build_figure(
             row_labels,
             row_values,
             range(len(matrix.columns)),
+            visible=visible_columns(matrix, mark_no_signal=mark_no_signal),
             xref="x",
             yref="y",
         )
@@ -1490,6 +1499,11 @@ def build_figure(
         top += SITE_HEADER_HEIGHT
     height = ROW_HEIGHT * len(row_labels) + 300 + top
     title_layout.update({"yref": "container", "yanchor": "top", "y": 1 - 20 / height})
+    width = max(900, 26 * len(matrix.columns))
+    if evidence is not None:
+        # Leave room for the condition labels and six colour bars outside the grid.
+        # Narrow cuts must also fit the evidence key above it (#2784).
+        width = max(1600, 600 + 26 * len(matrix.columns))
     figure.update_layout(
         title=title_layout,
         xaxis={
@@ -1510,7 +1524,7 @@ def build_figure(
         yaxis={"title": "condition", "autorange": "reversed"},
         shapes=shapes,
         annotations=annotations,
-        width=max(900, 26 * len(matrix.columns)),
+        width=width,
         height=height,
         margin={"l": 300, "b": 300, "t": top},
     )
@@ -1713,6 +1727,7 @@ def build_body_site_panels(
         site: [i for i, column in enumerate(matrix.columns) if _site_of_column(column) == site]
         for site in sites
     }
+    visible = visible_columns(matrix, mark_no_signal=mark_no_signal) if evidence else set()
     overlays = (
         []
         if evidence is None
@@ -1723,6 +1738,7 @@ def build_body_site_panels(
                 row_labels,
                 row_values,
                 site_indices[site],
+                visible=visible,
                 xref="x" if panel == 1 else f"x{panel}",
                 yref="y" if panel == 1 else f"y{panel}",
             )

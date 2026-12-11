@@ -11,6 +11,7 @@ figure and in the methods text.
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import json
 import re
@@ -23,6 +24,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 from scipy.stats import false_discovery_control
 
 from mtp import table1_trait_maps
@@ -37,6 +39,7 @@ from mtp.guild_maps import (
     build_body_site_panels,
     build_figure,
     build_figure_matrix,
+    visible_columns,
     write_body_site_panels,
 )
 from mtp.paths import REPO_ROOT
@@ -59,6 +62,8 @@ from mtp.table1_evidence import (
     EnrichmentCalls,
     Table1Evidence,
     _correct,
+    _read_ora_profile_eligibility,
+    _sibling_artifact,
     aggregate_support,
     build_evidence,
     cell_display_status,
@@ -69,8 +74,11 @@ from mtp.table1_evidence import (
     report_lines,
     write_evidence_tables,
 )
-from mtp.table1_trait_maps import TRAIT_ORDER, build_shift_figure, trait_colorscale
+from mtp.table1_trait_maps import TRAIT_ORDER, trait_colorscale
 from mtp.trait_guilds import TABLE1_TRAITS, Profile
+from mtp.workflow.consumers import open_core_bundle, verify_consumer_record
+from mtp.workflow.operations import OPERATIONS, validate_execution_product
+from mtp.workflow.runtime import execute_workflow
 
 if TYPE_CHECKING:
     from plotly.graph_objects import Figure
@@ -249,6 +257,38 @@ def _enrichment_file(path: Path, rows: list[tuple[str, str, str, str, bool]]) ->
 FAC = TABLE1_COLUMNS["facultatively_aerobic"]
 
 
+def test_ora_threshold_preserves_distinct_exported_floats(tmp_path: Path) -> None:
+    path = _enrichment_file(tmp_path / "boundary.tsv", [("s", "e", "inc", FAC, False)])
+    original = path.read_text()
+    above = str(float(np.nextafter(0.001, 1.0)))
+    path.write_text(original.replace("\t0.5\t0.5\t2.0\t", f"\t{above}\t{above}\t2.0\t"))
+    assert not any(read_enrichment_calls(path, TABLE1_COLUMNS).called.values())
+    for fold in ("-2", "inf"):
+        path.write_text(original.replace("\t2.0\t", f"\t{fold}\t"))
+        with pytest.raises(ValueError, match="finite, nonnegative folds"):
+            read_enrichment_calls(path, TABLE1_COLUMNS)
+
+
+def test_digest_matched_sibling_and_ignored_unpaired_draw(tmp_path: Path) -> None:
+    plain = tmp_path / "study_trait_profiles_ora_wide.tsv"
+    plain.write_text("stale source")
+    compressed = tmp_path / f"{plain.name}.gz"
+    keys = {("s", "e", side) for side in ("inc", "dec")}
+    content = (
+        "study_id\texperiment_id\tinc_dec\ttaxa_count\ttrait\n"
+        "s\te\tinc\t1\t1\ns\te\tdec\t0\t0\ns\tu\tinc\t\t0\n"
+    )
+    compressed.write_bytes(gzip.compress(content.encode()))
+    source = _sibling_artifact(
+        tmp_path, plain.name, hashlib.sha256(compressed.read_bytes()).hexdigest()
+    )
+    assert source == compressed
+    assert _read_ora_profile_eligibility(source) == (keys, {("s", "e", "inc")}, {"trait"})
+    plain.write_text(content.replace("s\te\tinc\t1\t1", "s\te\tinc\t\t1"))
+    with pytest.raises(ValueError, match="invalid taxa_count"):
+        _read_ora_profile_eligibility(plain)
+
+
 def _calls(tmp_path: Path, rows: list[tuple[str, str, str, str, bool]]) -> EnrichmentCalls:
     return read_enrichment_calls(_enrichment_file(tmp_path / "all.tsv", rows), TABLE1_COLUMNS)
 
@@ -400,7 +440,22 @@ def test_legend_counts_only_the_marks_a_figure_draws() -> None:
     figure = build_figure(matrix, None, guild_order=TRAIT_ORDER, colorscales=SCALES, evidence=marks)
     assert len(_outlines(figure)) == 1
     subtitle = str(figure.layout.title.text).replace("<br>", " ")
-    assert f"<{SUPPORT}> Drawn here: 1 cells. Across the corpus 2 cells meet the rule" in subtitle
+    assert (
+        f"<{SUPPORT}> Drawn here: 1 cells. Across the corpus, among the displayed traits, "
+        "2 cells meet the rule" in subtitle
+    )
+
+
+def test_narrow_combined_map_keeps_title_text_inside_the_png(tmp_path: Path) -> None:
+    figure = build_figure(
+        _matrix(), None, guild_order=TRAIT_ORDER, colorscales=SCALES, evidence=_marks({})
+    )
+    path = tmp_path / "combined.png"
+    figure.write_image(str(path))
+    with Image.open(path) as image:
+        title = np.asarray(image.convert("L"))[: int(figure.layout.margin.t)]
+    assert np.any(title < 170)
+    assert np.all(title[:, -12:] > 220), "Title ink reaches the right edge of the combined map"
 
 
 def test_every_mark_type_is_explained_even_when_none_is_drawn() -> None:
@@ -1046,6 +1101,38 @@ def test_enrichment_binding_rejects_unrelated_ids_and_accepts_matched_zero_taxa_
     asthma_inc = evidence.support[("Asthma", "Feces", "facultatively_aerobic", "inc")]
     assert asthma_inc.eligible_studies == 5
     assert asthma_inc.supporting_studies == 5
+
+    host_filtered = [p for p in profiles if p.study_id != "bsdb:a1"]
+    host_keys = {(p.study_id, p.experiment_id, p.inc_dec) for p in host_filtered}
+    subset = build_evidence(
+        host_filtered,
+        profiles_tsv,
+        TABLE1_TRAITS,
+        enrichment_results=matched_path,
+        map_keys_before_zero_exclusion=host_keys,
+    )
+    assert subset.ora_profiles_outside_map_population == 2
+    assert any("2 tested profiles outside" in note for note in evidence_marks(subset).notes)
+    singleton = replace(subset, ora_profiles_outside_map_population=1)
+    assert any("1 tested profile outside" in note for note in evidence_marks(singleton).notes)
+    # A count-only pair leaves room for either incorrect total inside the broader cohort.
+    extra_count_rows = [
+        "\t".join(["other-study", "other-experiment", side, *(["1"] * len(COLUMNS))])
+        for side in ("inc", "dec")
+    ]
+    broader_counts = tmp_path / "broader-counts.tsv"
+    broader_counts.write_text(profiles_tsv.read_text() + "\n".join(extra_count_rows) + "\n")
+    wrong_total = tmp_path / "wrong-total.tsv"
+    for declared in (n_total - 1, n_total + 1):
+        wrong_total.write_text(
+            matched_path.read_text().replace(
+                f"# Total-Profiles-Input: {n_total}", f"# Total-Profiles-Input: {declared}"
+            )
+        )
+        with pytest.raises(ValueError, match="differs from its paired ORA inputs"):
+            build_evidence(
+                host_filtered, broader_counts, TABLE1_TRAITS, enrichment_results=wrong_total
+            )
     assert asthma_inc.status == MAJORITY_SUPPORT
 
     # All profile keys, both companion hashes, the declared test count and the BH
@@ -1321,10 +1408,23 @@ def test_auto_discovered_invalid_enrichment_falls_back_while_explicit_raises(
     assert "auto-discovered trait_enrichment_all_results.tsv skipped" in str(
         prov["support_unavailable_reason"]
     )
+    assert "enrichment_results" not in prov["input_sha256"]
     assert any("auto-discovered" in note for note in marks[0].notes)
 
     with pytest.raises(ValueError, match="missing required columns"):
         _run_main(corpus, tmp_path, monkeypatch, "--enrichment-results", str(bad_sibling))
+
+    count_attempts = 0
+
+    def fail_count_read(*_args: object) -> None:
+        nonlocal count_attempts
+        count_attempts += 1
+        raise ValueError("invalid count matrix")
+
+    monkeypatch.setattr("mtp.table1_evidence._read_count_matrix_with_population", fail_count_read)
+    with pytest.raises(ValueError, match="invalid count matrix"):
+        _run_main(corpus, tmp_path, monkeypatch)
+    assert count_attempts == 1
 
 
 def test_zero_row_table1_trait_and_pipe_suffix_matching_are_reported(tmp_path: Path) -> None:
@@ -1437,6 +1537,12 @@ def test_blank_labels_zero_mean_direction_and_directionless_display_status(
     comp = composition_contrasts(pair_metadata(profiles), counts, TABLE1_COLUMNS, min_site_pairs=2)
     assert all(r.body_site.strip() != "" for r in comp)
     assert all(r.condition is None or r.condition.strip() != "" for r in comp)
+    named_conditions = {
+        condition for _, _, condition, site in pairs if site == "Feces" and condition.strip()
+    }
+    assert {r.conditions for r in comp if r.body_site == "Feces" and r.condition is None} == {
+        len(named_conditions)
+    }
 
     calls = _calls(tmp_path, [("b1", "b1-1", "inc", FAC, True), ("b3", "b3-1", "inc", FAC, True)])
     support = aggregate_support(profiles, calls, list(TRAIT_ORDER))
@@ -1482,7 +1588,7 @@ def test_blank_labels_zero_mean_direction_and_directionless_display_status(
     assert exported[0]["display_status"] == "drawn"
 
 
-def test_triangle_legend_corpus_total_glyph_key_and_masked_columns() -> None:
+def test_triangle_legend_corpus_total_glyph_key_and_masked_columns(tmp_path: Path) -> None:
     site_hit_feces = CompositionResult(
         SITE_COMPOSITION,
         "Feces",
@@ -1510,46 +1616,110 @@ def test_triangle_legend_corpus_total_glyph_key_and_masked_columns() -> None:
 
     base = _matrix()
     masked_vals = [[None, None, *row[2:]] for row in base.values]
-    masked_matrix = replace(base, values=masked_vals)
+    masked_matrix = replace(base, values=masked_vals, row_clusters=[1, 2], mark_no_signal=True)
     fig = build_figure(
         masked_matrix, None, guild_order=TRAIT_ORDER, colorscales=SCALES, evidence=marks
     )
     glyphs = [a for a in fig.layout.annotations if a.text in COLUMN_MARK_GLYPH.values()]
     assert glyphs == []
+    grey_flags = [list(row) for row in masked_matrix.sampled_no_signal]
+    grey_flags[-1][0] = True
+    grey_matrix = replace(masked_matrix, sampled_no_signal=grey_flags)
+    for show_grey in (True, False):
+        write_evidence_tables(
+            evidence,
+            tmp_path,
+            "visibility",
+            display_status=lambda cell: cell_display_status(grey_matrix, cell),
+            site_drawn=lambda site: site in grey_matrix.body_sites,
+            visible_columns=visible_columns(grey_matrix, mark_no_signal=show_grey),
+            provenance={},
+        )
+        with (tmp_path / "visibility_composition_contrasts.tsv").open() as handle:
+            feces = next(
+                row for row in csv.DictReader(handle, delimiter="\t") if row["body_site"] == "Feces"
+            )
+        assert feces["display_status"] == (SITE_DRAWN if show_grey else TRAIT_NOT_DRAWN)
+        grey_fig = build_figure(
+            grey_matrix,
+            None,
+            guild_order=TRAIT_ORDER,
+            colorscales=SCALES,
+            evidence=marks,
+            mark_no_signal=show_grey,
+        )
+        assert len(
+            [a for a in grey_fig.layout.annotations if a.text in COLUMN_MARK_GLYPH.values()]
+        ) == int(show_grey)
     subtitle = str(fig.layout.title.text).replace("<br>", " ")
     assert (
-        "Drawn here: 0 triangles. Across the corpus 2 site-trait contrasts meet the rule."
-        in subtitle
+        "Drawn here: 0 triangles. Across the corpus, among the displayed traits, "
+        "2 site-trait contrasts meet the rule." in subtitle
     )
 
 
-def test_include_non_human_updates_provenance_and_shift_subtitle(
-    corpus: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("flags", "host_filter", "host_note"),
+    [
+        ([], "human_only", "paired profiles from human hosts"),
+        (
+            ["--include-non-human"],
+            "all_hosts",
+            "paired profiles without a host restriction (--include-non-human)",
+        ),
+    ],
+)
+def test_cli_host_filter_matches_provenance_and_shift_subtitle(
+    corpus: tuple[Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    flags: list[str],
+    host_filter: str,
+    host_note: str,
 ) -> None:
-    _profiles_tsv, experiments_tsv = corpus
+    from plotly import graph_objects as go
+
+    profiles_tsv, experiments_tsv = corpus
     exp_lines = experiments_tsv.read_text(encoding="utf-8").splitlines()
     exp_lines[-1] = exp_lines[-1].replace("Homo sapiens", "Mus musculus")
     experiments_tsv.write_text("\n".join(exp_lines) + "\n", encoding="utf-8")
 
-    output, _ = _run_main(corpus, tmp_path, monkeypatch, "--include-non-human")
+    titles: dict[str, str] = {}
+
+    def capture_title(figure: Figure, path: str, **_kwargs: object) -> None:
+        titles[Path(path).name] = str(figure.layout.title.text).replace("<br>", " ")
+
+    monkeypatch.setattr(go.Figure, "write_image", capture_title)
+    output = tmp_path / "maps"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "table1-trait-maps",
+            "--profile-input",
+            str(profiles_tsv),
+            "--experiments-input",
+            str(experiments_tsv),
+            "--full-dump-input",
+            str(tmp_path / "no_dump.csv"),
+            "--output-dir",
+            str(output),
+            *flags,
+        ],
+    )
+    assert table1_trait_maps.main() == 0
     prov = json.loads(
         (output / "table1_traits_evidence_provenance.json").read_text(encoding="utf-8")
     )
-    assert prov["human_only"] is False
-    assert prov["host_filter"] == "all_hosts"
+    assert prov["human_only"] is (host_filter == "human_only")
+    assert prov["host_filter"] == host_filter
     assert set(prov["input_sha256"]) >= {"profile_input", "experiments_input"}
-
-    shift_profiles = [
-        replace(p, guild_counts=dict.fromkeys(TRAIT_ORDER, 1), total=6)
-        for p in _profiles([("s1", "e1", "Asthma", "Feces"), ("s2", "e1", "Asthma", "Feces")])
-    ]
-    shifts = table1_trait_maps.compute_direction_shifts(shift_profiles, TRAIT_ORDER)
-    all_host_fig = build_shift_figure(shifts, "2026-04-24_00:41_UTC", TRAIT_ORDER, human_only=False)
-    subtitle = str(all_host_fig.layout.title.text).replace("<br>", " ")
-    assert "all-host paired KG-Microbe profile corpus (--include-non-human)" in subtitle
+    subtitle = titles["table1_traits_direction_shift.png"]
+    assert host_note in subtitle
+    assert "pinned" not in subtitle
+    assert "KG-Microbe" not in subtitle
 
 
-def test_core_run_mode_disables_sibling_lookup_and_records_ora_profiles(
+def test_core_run_without_bound_ora_profiles_rejects_sibling_lookup(
     tmp_path: Path,
 ) -> None:
     pairs: list[Pair] = [
@@ -1577,3 +1747,120 @@ def test_core_run_mode_disables_sibling_lookup_and_records_ora_profiles(
             enrichment_results=matched,
             allow_sibling_ora_lookup=False,
         )
+
+
+def test_core_run_cli_records_both_profile_cohorts_with_enrichment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = REPO_ROOT / "tests/fixtures/workflow"
+    nodes = (fixture / "merged-kg_nodes.tsv").read_text()
+    edges = (fixture / "merged-kg_edges.tsv").read_text()
+    for name, column in TABLE1_COLUMNS.items():
+        if column == FAC:
+            continue  # The unmodified fixture already supplies this trait.
+        predicate, separator, term = column.partition("|")
+        if not separator:
+            predicate, term = "biolink:has_phenotype", column
+        nodes += f"{term}\tbiolink:PhenotypicQuality\t{name}\n"
+        edges += f"{name}\tNCBITaxon:300\t{predicate}\t{term}\tfixture:annotation\n"
+    kg_nodes, kg_edges = tmp_path / "nodes.tsv", tmp_path / "edges.tsv"
+    kg_nodes.write_text(nodes)
+    kg_edges.write_text(edges)
+    run = execute_workflow(
+        REPO_ROOT / "workflows/bugsigdb_core.yaml",
+        {"raw_dump": fixture / "full_dump.csv", "kg_nodes": kg_nodes, "kg_edges": kg_edges},
+        tmp_path / "core",
+        OPERATIONS,
+        validator=validate_execution_product,
+        repository_root=REPO_ROOT,
+    )
+    results = tmp_path / "all.tsv"
+    producer = runpy.run_path(str(REPO_ROOT / "scripts/trait_enrichment.py"))["main"]
+    producer(
+        [
+            "--core-run",
+            str(run.manifest_path),
+            "--output",
+            str(tmp_path / "enrichment.txt"),
+            "--all-results-output",
+            str(results),
+            "--fdr",
+            "--fdr-scope",
+            "global",
+        ]
+    )
+
+    def render(_data: object, path: Path, *_args: object, **_kwargs: object) -> Path:
+        path.write_bytes(b"rendered fixture")
+        return path
+
+    for renderer in ("write_figure", "write_body_site_panels", "write_shift_figure"):
+        monkeypatch.setattr(table1_trait_maps, renderer, render)
+    out = tmp_path / "maps"
+    args = [
+        "table1-trait-maps",
+        "--core-run",
+        str(run.manifest_path),
+        "--output-dir",
+        str(out),
+        "--min-studies",
+        "1",
+        "--min-site-conditions",
+        "1",
+    ]
+    monkeypatch.setattr("sys.argv", [*args, "--enrichment-results", str(results)])
+    assert table1_trait_maps.main() == 0
+    ora_path = out / "table1_traits_ora_core_consumption.json"
+    ora = verify_consumer_record(ora_path)
+    count_path = out / "core_consumption.json"
+    count = verify_consumer_record(count_path)
+    assert ora.cohort == "Homo sapiens"
+    assert "ora_profiles" in ora.product_ids
+    assert count.cohort == "all"
+    assert "count_profiles" in count.product_ids
+    assert str(ora_path.resolve()) in {item.path for item in count.outputs}
+    bundle = open_core_bundle(Path(run.manifest_path))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "table1-trait-maps",
+            "--profile-input",
+            str(bundle.path("count_profiles")),
+            "--experiments-input",
+            str(bundle.path("experiments")),
+            "--output-dir",
+            str(out),
+        ],
+    )
+
+    def assert_raw_run_preserves_outputs() -> None:
+        before = {path.name: path.read_bytes() for path in out.iterdir()}
+        with pytest.raises(ValueError, match="fresh output directory"):
+            table1_trait_maps.main()
+        assert {path.name: path.read_bytes() for path in out.iterdir()} == before
+
+    assert_raw_run_preserves_outputs()
+    for sidecar in (ora_path, ora_path.with_suffix(".coverage.tsv")):
+        backup = sidecar.rename(tmp_path / sidecar.name)
+        assert_raw_run_preserves_outputs()
+        backup.rename(sidecar)
+    original_count = count_path.read_bytes()
+    saved_ora = ora_path.rename(tmp_path / "saved-ora.json")
+    monkeypatch.setattr("sys.argv", args)
+    ora_path.mkdir()
+    with pytest.raises(ValueError, match="regular file"):
+        table1_trait_maps.main()
+    assert count_path.read_bytes() == original_count
+    ora_path.rmdir()
+    ora_path.symlink_to(saved_ora)
+    with pytest.raises(ValueError, match="symlink"):
+        table1_trait_maps.main()
+    assert count_path.read_bytes() == original_count
+    ora_path.unlink()
+    saved_ora.rename(ora_path)
+    assert table1_trait_maps.main() == 0
+    assert not ora_path.exists()
+    assert not ora_path.with_suffix(".coverage.tsv").exists()
+    assert str(ora_path.resolve()) not in {
+        item.path for item in verify_consumer_record(count_path).outputs
+    }

@@ -388,6 +388,16 @@ typecheck:
 test:
 	uv run pytest
 
+# Empirical whole-taxon bootstrap of the historical 959-study ORA comparison (#263).
+[positional-arguments]
+observed-taxon-bootstrap *ARGS:
+    uv run python scripts/adhoc/bootstrap263.py "$@"
+
+# Reproduce the approved 548-study manuscript enrichment sensitivity (#2773).
+[positional-arguments]
+manuscript-taxon-bootstrap *ARGS:
+    uv run python scripts/adhoc/bootstrap2773.py "$@"
+
 # Canonical exports and legacy import-star contracts (#937); no scientific inputs.
 test-shim-exports:
 	uv run pytest tests/test_mtp_imports.py
@@ -782,6 +792,14 @@ taxa-coverage *ARGS:
 [positional-arguments]
 taxa-coverage-548 *ARGS:
 	uv run python scripts/create_taxa_coverage_histogram.py --strain-rollup phenotype --contrast-population disease_vs_healthy_tier1_2_subject_controls --raw-dump data/raw/full_dump.csv --output-dir trait-visualization/trait-profile-investigation/taxa-coverage-tier1-2-subject-controls "$@"
+
+# 15-site anatomical three-arm synthesis figure and Top-7 trait table (#2592) for a verified
+# disease_vs_healthy_tier1_2_subject_controls phenotype core run under facultative_union_v1.
+# On native Windows, append --output-dir <new-directory> to publish a complete
+# generation with one rename. Existing directories can contain unrelated files.
+[positional-arguments]
+anatomical-15site-tier1-2 core_run *ARGS:
+	just timed anatomical-15site-tier1-2 "uv run python -m mtp.anatomical_15site_synthesis --code-commit \"$(git rev-parse HEAD)$(git diff --quiet HEAD -- {{code_paths}} && git diff --cached --quiet -- {{code_paths}} || echo +dirty)\" --core-run \"$1\" --output-dir trait-visualization/trait-profile-investigation/anatomical-15site-tier1-2-subject-controls ${*:2}"
 
 # Isolate one synthetic population-guard mutation; canonical source stays untouched (#1176).
 [positional-arguments]

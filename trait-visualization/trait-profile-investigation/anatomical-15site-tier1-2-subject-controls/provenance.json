@@ -1,0 +1,114 @@
+{
+  "code_commit": "d40e9061bc658fa8755ab09ad92ea4bb767ed59b",
+  "contrast_population": "disease_vs_healthy_tier1_2_subject_controls",
+  "core_run_id": "run-45e0c71a8fe14187b887a50644283250",
+  "corpus_totals": {
+    "candidate_traits": 14,
+    "diseases": 211,
+    "pairs": 935,
+    "profiles": 1870,
+    "retained_traits": 342,
+    "studies": 548
+  },
+  "direction_basis": "disease_vs_comparison",
+  "exclude_within_patient": false,
+  "extra_candidate_traits": [
+    "METPO:1000602"
+  ],
+  "figure_legibility": {
+    "height_in": 9.6,
+    "max_font_pt": 9.4,
+    "min_font_pt": 6.1,
+    "min_stroke_pt": 0.55,
+    "text_line_crossing_count": 0,
+    "text_overlap_count": 0,
+    "width_in": 7.2
+  },
+  "inputs": {
+    "body_site_rollups": {
+      "path": "trait-visualization/trait-profile-investigation/all-bugsigdb-condition-body-site-maps/all_bugsigdb_decreased_profile_condition_body_site_map_v3_grouped_body_site_rollups.tsv",
+      "sha256": "c51c55ff794e6700cb1f93b952464de3de7c834087a7cc85968e6b3d2261f26c"
+    },
+    "column_metadata": {
+      "path": "taxa_trait_matrix_columns.tsv",
+      "sha256": "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae"
+    },
+    "core_manifest": {
+      "path": "run.json",
+      "sha256": "5a445c05f6614e7b4042e8aee407d10c2a7dee3b68f2a4752150c41aad921c98"
+    },
+    "experiments": {
+      "path": "experiments.tsv",
+      "sha256": "7ecd33b39eb1f7239ecb3213d395a170e25d92ebc68176d153d5a761a08eb9d6"
+    },
+    "ora_profiles": {
+      "path": "study_trait_profiles_ora_wide.tsv",
+      "sha256": "16206b7f85e20988342a377d3255a86ce895b228a5bee75ae1795da9971ece4b"
+    },
+    "profiles": {
+      "path": "study_trait_profiles_wide.tsv",
+      "sha256": "35cf3754bad880cd25d72fa5ffa4b50376050781e0bb92de93a553804dc09e24"
+    },
+    "taxa_matrix": {
+      "path": "taxa_trait_matrix.tsv",
+      "sha256": "6638849b04137de73cad556446a1de024765b2a64301f841386fd9ed7bf389af"
+    },
+    "trait_list": {
+      "path": "methods/trait_lists/density_headline_table1_phenotype.txt",
+      "sha256": "011a637cebc6fd933b1757ccc96f457c194bf2975efa75d6cf75aea543b5b357"
+    }
+  },
+  "low_support_study_cutoff": 10,
+  "ora_specification": {
+    "family": "mt-core-ora-upper-global",
+    "min_fold": 1.5,
+    "q_threshold": 0.001
+  },
+  "outputs": {
+    "README.md": "8d3f291cf3fde13e1c61613338739b9e6bccd9ec3acd1e510531f6dcc48f4ce8",
+    "anatomy_15site_all_traits_detail.tsv": "57d25d363f6a73e407552364d312a98178734acd51edb6477ab6e8f871a56bad",
+    "anatomy_15site_three_arm_summary.tsv": "a79e461635f7c92ac771924ac751fed54c9fe7b7b2026016e01eaf6233deca74",
+    "anatomy_15site_three_arm_synthesis.pdf": "06d3bc5e99a975237bb615325753462da5690f7bba59c8e2310369951b372906",
+    "anatomy_15site_three_arm_synthesis.png": "48a9c5b567c7050a42c35200d58ef6d974233a7aa3933aa447314c0bc5dba239",
+    "anatomy_15site_three_arm_synthesis.svg": "d99166c18adbd8e8e153a5cfebb6789dcaf8f291ed252179731198192d64b4dd",
+    "anatomy_top7_strong_dz_by_trait.tsv": "b93bf50cd31026d4d2e52ffed790f44d96d45438e4c413fbda8ef4b10b957c1a"
+  },
+  "schema_version": "anatomical-15site-three-arm-v2",
+  "strain_rollup": "phenotype",
+  "top7_selection": {
+    "min_studies": 12,
+    "ranking_statistic": "max_abs_study_dz",
+    "selected_regions": [
+      "Ocular surface & conjunctiva",
+      "Dental plaque & gingiva",
+      "Vagina & reproductive tract",
+      "Uterine cervix & uterus",
+      "Oral mucosa & tongue",
+      "Feces (stool)",
+      "Upper airway, nasal & pharynx"
+    ],
+    "top_k": 7
+  },
+  "trait_key_policy": "facultative_union_v1",
+  "trait_list": {
+    "trait_count": 13,
+    "trait_ids": [
+      "METPO:1000608",
+      "METPO:2000103|pathways:arsenate_reduction",
+      "METPO:2000103|GO:0046274",
+      "METPO:2000103|pathways:thiosulfate_oxidation",
+      "METPO:1000447",
+      "METPO:1000845",
+      "METPO:1000603",
+      "METPO:2000103|GO:0030245",
+      "METPO:2000103|GO:0045493",
+      "METPO:1000668",
+      "METPO:1000683",
+      "METPO:1000623",
+      "METPO:1000607"
+    ],
+    "trait_list_file": "density_headline_table1_phenotype.txt",
+    "trait_list_sha256": "011a637cebc6fd933b1757ccc96f457c194bf2975efa75d6cf75aea543b5b357"
+  },
+  "verification_mode": "verified_core_manifest"
+}

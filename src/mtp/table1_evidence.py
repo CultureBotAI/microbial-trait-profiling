@@ -394,7 +394,9 @@ def _template(
         status=status,
         studies=int(rows["study_id"].nunique()),
         paired_experiments=len(rows),
-        conditions=int(rows["condition"].nunique()),
+        conditions=int(
+            rows.loc[rows["condition"].astype(str).str.strip().ne(""), "condition"].nunique()
+        ),
     )
 
 
@@ -548,6 +550,8 @@ def read_enrichment_calls(path: Path, table1_columns: Mapping[str, str]) -> Enri
                 f"across all {len(table.frame)} tests"
             )
         folds = table.frame["fold"].to_numpy(dtype=float)
+        if not np.isfinite(folds).all() or (folds < 0).any():
+            raise ValueError(f"{path} requires finite, nonnegative folds for testable ORA rows")
         expected_sig = (q_values <= p_threshold) & (folds >= min_fold)
         actual_sig = flags.eq("True").to_numpy(dtype=bool)
         if not np.array_equal(actual_sig, expected_sig):
@@ -714,6 +718,7 @@ class Table1Evidence:
     enrichment: EnrichmentCalls | None
     min_site_pairs: int = MIN_SITE_PAIRS
     support_unavailable_reason: str | None = None
+    ora_profiles_outside_map_population: int | None = None
 
     def table1_composition(self) -> list[CompositionResult]:
         return [r for r in self.composition if r.trait in self.traits]
@@ -753,19 +758,21 @@ class Table1Evidence:
         }
 
 
-def _sibling_artifact(directory: Path, stem_filename: str) -> Path | None:
-    """Locate an uncompressed or gzipped sibling table in ``directory``, if present."""
-    for candidate in (directory / stem_filename, directory / f"{stem_filename}.gz"):
-        if candidate.is_file():
-            return candidate
-    return None
+def _sibling_artifact(directory: Path, stem_filename: str, digest: str | None) -> Path | None:
+    """Prefer the source file the ORA producer hashed when both siblings exist."""
+    plain, compressed = directory / stem_filename, directory / f"{stem_filename}.gz"
+    if plain.is_file():
+        if compressed.is_file() and file_sha256(plain) != digest:
+            return compressed
+        return plain
+    return compressed if compressed.is_file() else None
 
 
 def _read_ora_profile_eligibility(
     ora_profiles_path: Path,
 ) -> tuple[set[ProfileKey], set[ProfileKey], set[str]]:
     """Return paired keys, positive-draw keys and retained ORA trait columns."""
-    draws: dict[ProfileKey, int] = {}
+    draws: dict[ProfileKey, tuple[int, str]] = {}
     directions: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
     with open_input_text(ora_profiles_path) as handle:
         reader = csv.reader(handle, delimiter="\t")
@@ -790,22 +797,23 @@ def _read_ora_profile_eligibility(
                 raise ValueError(f"{ora_profiles_path}:{line_no} has invalid profile key {key!r}")
             if key in draws:
                 raise ValueError(f"{ora_profiles_path}:{line_no} duplicates profile {key!r}")
-            raw_taxa = row[taxa_idx].strip()
-            try:
-                taxa_float = float(raw_taxa)
-            except ValueError as err:
-                raise ValueError(
-                    f"{ora_profiles_path}:{line_no} has invalid taxa_count {raw_taxa!r}"
-                ) from err
-            if not taxa_float.is_integer() or int(taxa_float) < 0:
-                raise ValueError(
-                    f"{ora_profiles_path}:{line_no} has invalid taxa_count {raw_taxa!r}"
-                )
-            draws[key] = int(taxa_float)
+            draws[key] = (line_no, row[taxa_idx].strip())
             directions[(key[0], key[1])].add(key[2])
     paired = {exp for exp, sides in directions.items() if sides == set(DIRECTIONS)}
     paired_keys = {key for key in draws if (key[0], key[1]) in paired}
-    testable_keys = {key for key in paired_keys if draws[key] > 0}
+    testable_keys = set()
+    for key in paired_keys:
+        line_no, raw_taxa = draws[key]
+        try:
+            count = float(raw_taxa)
+        except ValueError as err:
+            raise ValueError(
+                f"{ora_profiles_path}:{line_no} has invalid taxa_count {raw_taxa!r}"
+            ) from err
+        if not count.is_integer() or count < 0:
+            raise ValueError(f"{ora_profiles_path}:{line_no} has invalid taxa_count {raw_taxa!r}")
+        if count > 0:
+            testable_keys.add(key)
     return paired_keys, testable_keys, candidate_traits
 
 
@@ -873,6 +881,8 @@ def _verify_enrichment_binding(
             raise ValueError(f"{calls.path} {key} is missing or does not match {source}")
     corpus_taxa = _bound_corpus_taxa(calls, corpus_taxa_file)
     ora_paired_keys, positive_keys, candidates = _read_ora_profile_eligibility(ora_profiles_path)
+    if "Total-Profiles-Input" in calls.metadata and total_input != len(ora_paired_keys):
+        raise ValueError(f"{calls.path} Total-Profiles-Input differs from its paired ORA inputs")
     if not (plotted_keys <= ora_paired_keys <= all_profile_keys):
         raise ValueError(f"{ora_profiles_path} profile population does not match {profile_path}")
     declared_profiles = calls.metadata.get("Testable-Profiles")
@@ -906,6 +916,8 @@ def build_evidence(
     min_site_pairs: int = MIN_SITE_PAIRS,
     allow_sibling_ora_lookup: bool = True,
     support_unavailable_reason: str | None = None,
+    auto_discovered: bool = False,
+    map_keys_before_zero_exclusion: set[ProfileKey] | None = None,
 ) -> Table1Evidence:
     """Compute every evidence type over ``profiles`` with no reference to a figure.
 
@@ -922,32 +934,38 @@ def build_evidence(
     absent = sorted(set(traits) - set(table1_columns))
     if absent:
         raise ValueError(f"traits with no retained column: {', '.join(absent)}")
-    calls = (
-        None
-        if enrichment_results is None
-        else read_enrichment_calls(enrichment_results, table1_columns)
-    )
-    if calls is not None:
-        resolved_ora = ora_profiles_path or (
-            _sibling_artifact(profile_path.parent, "study_trait_profiles_ora_wide.tsv")
-            if allow_sibling_ora_lookup
-            else None
-        )
-        resolved_taxa = taxa_matrix_path or (
-            _sibling_artifact(profile_path.parent, "taxa_trait_matrix.tsv")
-            if allow_sibling_ora_lookup
-            else None
-        )
-        _verify_enrichment_binding(
-            calls,
-            plotted_keys=set(keys),
-            profile_path=profile_path,
-            all_profile_keys=all_profile_keys,
-            paired_profile_keys=paired_profile_keys,
-            ora_profiles_path=resolved_ora,
-            taxa_matrix_path=resolved_taxa,
-            corpus_taxa_file=corpus_taxa_file,
-        )
+    calls = None
+    if enrichment_results is not None:
+        try:
+            calls = read_enrichment_calls(enrichment_results, table1_columns)
+            if allow_sibling_ora_lookup:
+                ora_profiles_path = ora_profiles_path or _sibling_artifact(
+                    profile_path.parent,
+                    "study_trait_profiles_ora_wide.tsv",
+                    calls.metadata.get("Profiles-SHA256"),
+                )
+                taxa_matrix_path = taxa_matrix_path or _sibling_artifact(
+                    profile_path.parent,
+                    "taxa_trait_matrix.tsv",
+                    calls.metadata.get("Taxa-Matrix-SHA256"),
+                )
+            _verify_enrichment_binding(
+                calls,
+                plotted_keys=set(keys),
+                profile_path=profile_path,
+                all_profile_keys=all_profile_keys,
+                paired_profile_keys=paired_profile_keys,
+                ora_profiles_path=ora_profiles_path,
+                taxa_matrix_path=taxa_matrix_path,
+                corpus_taxa_file=corpus_taxa_file,
+            )
+        except (ValueError, OSError) as exc:
+            if not auto_discovered or corpus_taxa_file is not None:
+                raise
+            support_unavailable_reason = (
+                f"auto-discovered {enrichment_results.name} skipped ({exc})."
+            )
+            calls = None
     return Table1Evidence(
         traits=tuple(traits),
         composition=composition_contrasts(
@@ -957,6 +975,11 @@ def build_evidence(
         enrichment=calls,
         min_site_pairs=min_site_pairs,
         support_unavailable_reason=support_unavailable_reason if calls is None else None,
+        ora_profiles_outside_map_population=(
+            len(calls.tested_profiles - map_keys_before_zero_exclusion)
+            if calls is not None and map_keys_before_zero_exclusion is not None
+            else None
+        ),
     )
 
 
@@ -1000,6 +1023,14 @@ def evidence_marks(evidence: Table1Evidence) -> EvidenceMarks:
         notes.append(
             "Table 1 traits with zero ORA result rows (untested in enrichment; no support "
             f"possible): {', '.join(evidence.enrichment.untested_table1_traits)}."
+        )
+    if evidence.ora_profiles_outside_map_population:
+        count = evidence.ora_profiles_outside_map_population
+        noun = "profile" if count == 1 else "profiles"
+        notes.append(
+            f"The source ORA correction includes {count} tested {noun} "
+            "outside the map's host and metadata filters, "
+            "before the zero-total exclusion."
         )
     site_marks = evidence.site_marks()
     return EvidenceMarks(
@@ -1076,6 +1107,7 @@ def write_evidence_tables(
     *,
     display_status: Callable[[CellKey], str],
     site_drawn: Callable[[str], bool],
+    visible_columns: set[str] | None = None,
     provenance: Mapping[str, object],
 ) -> list[Path]:
     """Write support, the six traits' contrasts, the full screen and provenance.
@@ -1126,6 +1158,13 @@ def write_evidence_tables(
                 result.trait not in evidence.traits
                 or display_status((OTHER_LABEL, result.body_site, result.trait, "inc"))
                 == TRAIT_NOT_DRAWN
+                or (
+                    visible_columns is not None
+                    and not any(
+                        f"{result.body_site}|{result.trait}_{side}" in visible_columns
+                        for side in DIRECTIONS
+                    )
+                )
             ):
                 shown = TRAIT_NOT_DRAWN
             else:
@@ -1195,6 +1234,9 @@ def write_evidence_tables(
             "results_sha256": evidence.enrichment.sha256,
             "results_metadata": evidence.enrichment.metadata,
             "tests_performed": evidence.enrichment.tests_performed,
+            "tested_profiles_outside_map_host_and_metadata_filters": (
+                evidence.ora_profiles_outside_map_population
+            ),
             "untested_table1_traits": list(evidence.enrichment.untested_table1_traits),
             "rule": SUPPORT_RULE,
             "alternative_rule": ALTERNATIVE_SUPPORT_RULE,

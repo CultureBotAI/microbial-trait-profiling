@@ -169,7 +169,13 @@ def _validate_numeric(
                 f"{path}, line {first_data_line + position}: invalid value "
                 f"{frame[column].iloc[position]!r} in column '{column}'. {_REGENERATE_HINT}"
             )
-        frame[column] = converted.astype("int64") if column in COUNT_COLUMNS else converted
+        if column in COUNT_COLUMNS:
+            frame[column] = converted.astype("int64")
+        elif column == "fdr_q" and nominal_blank_q:
+            frame[column] = converted
+        else:
+            # Preserve the producer's round-trip float representation at decision cutoffs.
+            frame[column] = frame[column].astype(float)
     for column in ID_COLUMNS:
         empty = frame[column].map(lambda v: not str(v).strip())
         if bool(empty.any()):
