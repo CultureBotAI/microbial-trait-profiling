@@ -277,7 +277,7 @@ def test_one_stratum_can_contain_q_p_and_unavailable_values(tmp_path: Path) -> N
     }
     assert rows.loc["trait-a", "pooled_best_stat"] == 0.4
     assert rows.loc["fallback", "pooled_best_stat"] == 0.1
-    assert pd.isna(rows.loc["missing", "pooled_best_stat"])
+    assert rows["pooled_best_stat"].isna().loc["missing"]
 
 
 @pytest.mark.parametrize("scope", ["global", "profile"])

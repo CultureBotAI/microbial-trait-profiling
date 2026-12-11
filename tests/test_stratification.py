@@ -668,7 +668,7 @@ def test_complete_test_universe_reaches_density_diagnostic(tmp_path: Path) -> No
         assert tested.loc[trait, "hit_rows"] == 0
     assert tested.loc["Unsupported", "test_status"] == "zero_eligible_tests"
     assert tested.loc["Unsupported", "n_profiles_tested"] == 0
-    assert pd.isna(tested.loc["Unsupported", "prevalence"])
+    assert tested["prevalence"].isna().loc["Unsupported"]
     assert pooled.all_results_tsv is not None
     all_results = pd.read_csv(pooled.all_results_tsv, sep="\t", comment="#")
     assert len(all_results) == tested["n_profiles_tested"].sum() == 32
@@ -681,7 +681,7 @@ def test_complete_test_universe_reaches_density_diagnostic(tmp_path: Path) -> No
     sensitivity = pd.read_csv(summary_path, sep="\t", comment="#").set_index("trait")
     assert sensitivity.loc["Null", "support_status"] == "neither_significant"
     assert sensitivity.loc["Unsupported", "support_status"] == "insufficient_support"
-    assert pd.isna(sensitivity.loc["Unsupported", "feces_significant"])
+    assert sensitivity["feces_significant"].isna().loc["Unsupported"]
 
     # Missing analysis must not become evidence of a tested negative result.
     missing_path = outputs["feces_excluded"].tested_traits_tsv
