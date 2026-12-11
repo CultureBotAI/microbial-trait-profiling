@@ -501,6 +501,52 @@ def compute_tier12_ora_upper_global(
     return pd.concat([keys, pd.DataFrame(sig_mask, columns=cols)], axis=1)
 
 
+def arm_c_experiment_fraction_differences(
+    wide_t12: pd.DataFrame,
+    trait_cols: Sequence[str],
+    *,
+    counts: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """Compute paired Arm C fractions, optionally reusing the validated profile counts."""
+    trait_list = list(trait_cols)
+    count_mat = counts if counts is not None else composition_counts(wide_t12, trait_list)
+    row_sums = count_mat.sum(axis=1, keepdims=True, dtype=float)
+    fracs = np.divide(
+        count_mat,
+        row_sums,
+        out=np.full(count_mat.shape, np.nan, dtype=float),
+        where=row_sums > 0,
+    )
+    f_df = pd.DataFrame(fracs, columns=trait_list)
+    f_df["study_id"] = wide_t12["study_id"].to_numpy()
+    f_df["experiment_id"] = wide_t12["experiment_id"].to_numpy()
+    f_df["inc_dec"] = wide_t12["inc_dec"].to_numpy()
+    positive: pd.DataFrame = f_df.loc[row_sums[:, 0] > 0].set_index(["study_id", "experiment_id"])
+    inc = positive[positive["inc_dec"] == "inc"][trait_list]
+    dec = positive[positive["inc_dec"] == "dec"][trait_list]
+    paired = inc.index.intersection(dec.index, sort=False)
+    return (inc.reindex(paired) - dec.reindex(paired)).reset_index()
+
+
+def arm_c_regional_study_votes(
+    contrasts: pd.DataFrame, differences: pd.DataFrame, traits: Sequence[str]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Count one signed vote per study and trait within each anatomical region."""
+    keys = ["study_id", "experiment_id"]
+    trait_cols = list(traits)
+    eligible = contrasts[[*keys, "region", "c_orient"]].merge(
+        differences[[*keys, *trait_cols]], on=keys, how="inner", validate="one_to_one"
+    )
+    eligible = eligible.set_index(["region", "study_id"])
+    signs = np.where(eligible["c_orient"] == orientation.REVERSED, -1.0, 1.0)
+    oriented = eligible[trait_cols].mul(signs, axis="index")
+    means = oriented.groupby(level=["region", "study_id"]).mean()
+    regions = contrasts["region"].drop_duplicates()
+    up = (means > 1e-12).groupby(level="region").sum().reindex(regions, fill_value=0)
+    down = (means < -1e-12).groupby(level="region").sum().reindex(regions, fill_value=0)
+    return up, down
+
+
 def compute_15site_summaries(
     repo_root: Path,
     *,
@@ -583,25 +629,16 @@ def compute_15site_summaries(
     z_df["experiment_id"] = wide_t12["experiment_id"].to_numpy()
     z_df["inc_dec"] = wide_t12["inc_dec"].to_numpy()
 
-    f_df = pd.DataFrame(fracs, columns=trait_cols)
-    f_df["study_id"] = wide_t12["study_id"].to_numpy()
-    f_df["experiment_id"] = wide_t12["experiment_id"].to_numpy()
-    f_df["inc_dec"] = wide_t12["inc_dec"].to_numpy()
-
     inc_z = z_df[z_df["inc_dec"] == "inc"].set_index(["study_id", "experiment_id"])[trait_cols]
     dec_z = z_df[z_df["inc_dec"] == "dec"].set_index(["study_id", "experiment_id"])[trait_cols]
     dz_df = (inc_z - dec_z).reset_index()
-
-    inc_f = f_df[f_df["inc_dec"] == "inc"].set_index(["study_id", "experiment_id"])[trait_cols]
-    dec_f = f_df[f_df["inc_dec"] == "dec"].set_index(["study_id", "experiment_id"])[trait_cols]
-    df_df = (inc_f - dec_f).reset_index()
+    df_df = arm_c_experiment_fraction_differences(wide_t12, trait_cols, counts=counts)
 
     dz_m = t12.merge(dz_df, on=["study_id", "experiment_id"], validate="one_to_one")
-    df_m = t12.merge(df_df, on=["study_id", "experiment_id"], validate="one_to_one")
-    sign_mult = np.where(dz_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
+    dz_sign_mult = np.where(dz_m["c_orient"] == orientation.REVERSED, -1.0, 1.0)
     for col in trait_cols:
-        dz_m[col] = dz_m[col] * sign_mult
-        df_m[col] = df_m[col] * sign_mult
+        dz_m[col] = dz_m[col] * dz_sign_mult
+    up_votes, down_votes = arm_c_regional_study_votes(t12, df_df, list(SHARED_14_TRAITS))
 
     default_ora_tsv = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv"
     default_ora_gz = repo_root / "data/derived/study_trait_profiles_ora_wide.tsv.gz"
@@ -637,12 +674,11 @@ def compute_15site_summaries(
     )
 
     summaries: list[RegionSummary] = []
-    shared_keys = list(SHARED_14_TRAITS)
     for reg, sys_name in REGION_ORDER:
         sub_z = dz_m[dz_m["region"] == reg]
-        sub_f = df_m[df_m["region"] == reg]
         sub_ora = ora_t12[ora_t12["region"] == reg]
-        study_f = sub_f.groupby("study_id")[shared_keys].mean()
+        regional_up = up_votes.loc[reg].to_dict()
+        regional_down = down_votes.loc[reg].to_dict()
 
         inc_cands: list[TraitCall] = []
         dec_cands: list[TraitCall] = []
@@ -651,9 +687,8 @@ def compute_15site_summaries(
         for trait_id, label in SHARED_14_TRAITS.items():
             mean_dz = float(sub_z[trait_id].mean())
             means_by_id[trait_id] = mean_dz
-            s_vals = study_f[trait_id].to_numpy(dtype=float)
-            n_up = int(np.sum(s_vals > 1e-12))
-            n_dn = int(np.sum(s_vals < -1e-12))
+            n_up = int(regional_up[trait_id])
+            n_dn = int(regional_down[trait_id])
             n_scored = n_up + n_dn
             pct_up = (100.0 * n_up / n_scored) if n_scored > 0 else 50.0
             ora_inc = int(sub_ora.loc[sub_ora["oriented_dir"] == "inc", trait_id].sum())
