@@ -28,9 +28,12 @@ import hashlib
 import io
 import json
 import math
+import os
 import shutil
+import sys
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -84,6 +87,7 @@ __all__ = [
     "main",
     "map_anatomical_region",
     "parse_args",
+    "resolve_inputs",
     "select_top_regions",
 ]
 
@@ -2315,49 +2319,175 @@ def _default_replace_file(src: Path, dst: Path) -> None:
     src.replace(dst)
 
 
-def _publish_staged_outputs(
-    staging_dir: Path,
-    output_dir: Path,
-    *,
-    replace_fn: Callable[[Path, Path], None] = _default_replace_file,
-) -> None:
-    """Install only generator-owned files and restore previous complete set on error (#2760)."""
-    output_dir.mkdir(parents=True, exist_ok=True)
-    backup_dir = Path(
-        tempfile.mkdtemp(
-            prefix=f".{output_dir.name}.",
-            suffix=".backup",
-            dir=output_dir.parent,
-        )
-    )
-    backed_up: list[str] = []
-    installed: list[str] = []
-    try:
-        for fname in OWNED_OUTPUT_FILES:
-            existing = output_dir / fname
-            if existing.is_file() or existing.is_symlink():
-                shutil.copy2(existing, backup_dir / fname)
-                backed_up.append(fname)
+_PUBLICATION_DIR = ".mtp-synthesis-publication"
+_PUBLICATION_STAMP = "mtp anatomical 15-site publication v1\n"
 
-        install_order = [f for f in OWNED_OUTPUT_FILES if f != "provenance.json"] + [
-            "provenance.json"
-        ]
-        for fname in install_order:
-            src_path = staging_dir / fname
-            dst_path = output_dir / fname
-            replace_fn(src_path, dst_path)
-            installed.append(fname)
-    except Exception:
-        for fname in OWNED_OUTPUT_FILES:
-            target = output_dir / fname
-            backup_copy = backup_dir / fname
-            if fname in backed_up and backup_copy.exists():
-                backup_copy.replace(target)
-            elif fname in installed and fname not in backed_up:
-                target.unlink(missing_ok=True)
-        raise
+
+def _finish_publication(output: Path, state: Path) -> None:
+    """Restore flat files from the selected generation; safe to resume after interruption."""
+    if not state.exists() and not state.is_symlink():
+        return
+    marker = state / "owner"
+    current = state / "current"
+    if (
+        state.is_symlink()
+        or not marker.is_file()
+        or marker.is_symlink()
+        or marker.read_bytes() != _PUBLICATION_STAMP.encode()
+        or not current.is_symlink()
+        or current.readlink() not in (Path("old"), Path("new"))
+    ):
+        raise FileExistsError(f"Unrecognized publication directory: {state}")
+    # Only our complete layout is eligible for recovery and retirement (#2779).
+    directories = {"old", "new", "render"}
+    names = {child.name for child in state.iterdir()}
+    if not directories <= names or names - directories - {"owner", "current", "next", "alias"}:
+        raise FileExistsError(f"Unrecognized publication directory layout: {state}")
+    for directory in directories:
+        child = state / directory
+        if (
+            child.is_symlink()
+            or not child.is_dir()
+            or any(
+                p.name not in OWNED_OUTPUT_FILES or p.is_symlink() or not p.is_file()
+                for p in child.iterdir()
+            )
+        ):
+            raise FileExistsError(f"Unrecognized generation contents: {child}")
+    aliases = {Path(state.name) / "current" / name for name in OWNED_OUTPUT_FILES}
+    for name, targets in (("next", {Path("new")}), ("alias", aliases)):
+        optional = state / name
+        if name in names and (not optional.is_symlink() or optional.readlink() not in targets):
+            raise FileExistsError(f"Unrecognized item in publication directory: {optional}")
+
+    for name in OWNED_OUTPUT_FILES:
+        target = output / name
+        if target.is_symlink() and target.readlink() == Path(state.name) / "current" / name:
+            selected = current / name
+            if selected.is_file():
+                selected.replace(target)
+            else:
+                # Interrupted first publication, or an originally missing artifact.
+                target.unlink()
+
+    # Retire the entire journal before unlinking its marker or either generation.
+    with tempfile.TemporaryDirectory(dir=output, prefix=".mtp-retire-") as retiring:
+        state.rename(Path(retiring) / "publication")
+
+
+@contextmanager
+def _writer_lock(output: Path) -> Iterator[None]:
+    """Let the kernel release ownership even if the writer is terminated."""
+    if sys.platform == "win32":
+        # O_TEMPORARY deletes our exclusively created file on last close.
+        # O_EXCL leaves any competing writer or pre-existing user file intact.
+        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_TEMPORARY
+        descriptor = os.open(output / ".mtp-synthesis-writer.lock", flags, 0o600)
+    else:
+        import fcntl
+
+        descriptor = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        if sys.platform != "win32":
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
     finally:
-        shutil.rmtree(backup_dir, ignore_errors=True)
+        os.close(descriptor)
+
+
+@contextmanager
+def _publication_workspace(output: Path, *, overwrite: bool) -> Iterator[Path]:
+    """Exclude competing publishers on the actual destination, including through aliases."""
+    output.mkdir(parents=True, exist_ok=True)
+    with _writer_lock(output):
+        state = output / _PUBLICATION_DIR
+        _finish_publication(output, state)
+        for name in OWNED_OUTPUT_FILES:
+            existing = output / name
+            if not existing.exists() and not existing.is_symlink():
+                continue
+            if not overwrite:
+                raise FileExistsError(
+                    f"Output directory {output} already contains synthesis outputs "
+                    f"({name}); pass --overwrite to replace them"
+                )
+            if not existing.is_file():
+                raise ValueError(f"Cannot replace synthesis output that is not a file: {existing}")
+
+        # Expose recovery metadata only once all of its fields are in place.
+        with tempfile.TemporaryDirectory(dir=output, prefix=".mtp-init-") as initial:
+            journal = Path(initial) / "publication"
+            journal.mkdir(mode=0o700)
+            (journal / "owner").write_text(_PUBLICATION_STAMP, encoding="utf-8")
+            for subdir in ("old", "new", "render"):
+                (journal / subdir).mkdir()
+            # Probe the same directory-link replacement the commit uses while
+            # all paths are private. Some filesystems lack this capability.
+            try:
+                (journal / "current").symlink_to("new", target_is_directory=True)
+                (journal / "next").symlink_to("old", target_is_directory=True)
+                (journal / "next").replace(journal / "current")
+            except OSError as error:
+                raise OSError(
+                    "Publishing into an existing directory requires atomic directory-symlink "
+                    "replacement. On Windows, enable symlink creation or use a new output path."
+                ) from error
+            journal.rename(state)
+        try:
+            yield state
+        finally:
+            _finish_publication(output, state)
+
+
+def _install_generation(
+    staging_dir: Path, state: Path, replace_fn: Callable[[Path, Path], None]
+) -> None:
+    """Switch every owned output from the old bytes to the new bytes in one rename."""
+    output = state.parent
+    for name in OWNED_OUTPUT_FILES:
+        replace_fn(staging_dir / name, state / "new" / name)
+        existing = output / name
+        if existing.is_file():
+            shutil.copy2(existing, state / "old" / name)
+    # Each alias initially reads the same bytes as the flat file it replaces.
+    # Unrelated names and directories stay in place throughout publication.
+    for name in OWNED_OUTPUT_FILES:
+        alias = state / "alias"
+        alias.symlink_to(Path(state.name) / "current" / name)
+        alias.replace(output / name)
+    following = state / "next"
+    following.symlink_to("new", target_is_directory=True)
+    following.replace(state / "current")
+
+
+@contextmanager
+def _staged_synthesis(
+    output: Path, *, overwrite: bool, replace_fn: Callable[[Path, Path], None]
+) -> Iterator[Path]:
+    if sys.platform == "win32" and not output.exists():
+        # Windows rename refuses an existing destination. A fresh directory can
+        # therefore publish in one operation even without permission to create links.
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".mtp-render-") as scratch:
+            staging = Path(scratch) / "render"
+            staging.mkdir()
+            yield staging
+            complete = Path(scratch) / "complete"
+            complete.mkdir()
+            for name in OWNED_OUTPUT_FILES:
+                replace_fn(staging / name, complete / name)
+            try:
+                complete.rename(output)
+                return
+            except FileExistsError:
+                # Another writer or caller created this directory during rendering.
+                with _publication_workspace(output, overwrite=overwrite) as state:
+                    _install_generation(complete, state, _default_replace_file)
+        return
+    with _publication_workspace(output, overwrite=overwrite) as state:
+        staging = state / "render"
+        yield staging
+        _install_generation(staging, state, replace_fn)
 
 
 def build_anatomical_15site_synthesis(
@@ -2371,7 +2501,7 @@ def build_anatomical_15site_synthesis(
 ) -> dict[str, Any]:
     """Execute the three-arm 15-site anatomical synthesis and write outputs safely."""
     target_dir = output_dir / "without-within-patient" if exclude_within_patient else output_dir
-    if target_dir.exists() and not overwrite:
+    if target_dir.exists() and not overwrite and not (target_dir / _PUBLICATION_DIR).exists():
         existing_owned = [f for f in OWNED_OUTPUT_FILES if (target_dir / f).exists()]
         if existing_owned:
             raise FileExistsError(
@@ -2407,15 +2537,7 @@ def build_anatomical_15site_synthesis(
     )
     top7_records = select_top_regions(records)
 
-    target_dir.parent.mkdir(parents=True, exist_ok=True)
-    staging_dir = Path(
-        tempfile.mkdtemp(
-            prefix=f".{target_dir.name}.",
-            suffix=".partial",
-            dir=target_dir.parent,
-        )
-    )
-    try:
+    with _staged_synthesis(target_dir, overwrite=overwrite, replace_fn=replace_fn) as staging_dir:
         png_path, svg_path, pdf_path, legibility = _render_synthesis_figure(
             records,
             top7_records,
@@ -2523,9 +2645,6 @@ def build_anatomical_15site_synthesis(
             encoding="utf-8",
             newline="\n",
         )
-        _publish_staged_outputs(staging_dir, target_dir, replace_fn=replace_fn)
-    finally:
-        shutil.rmtree(staging_dir, ignore_errors=True)
     return provenance
 
 
