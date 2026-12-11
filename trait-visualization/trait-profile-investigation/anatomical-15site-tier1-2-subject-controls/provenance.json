@@ -1,7 +1,7 @@
 {
-  "code_commit": "4c823f1676871d143afa82d585d2852dcf217448",
+  "code_commit": "d40e9061bc658fa8755ab09ad92ea4bb767ed59b",
   "contrast_population": "disease_vs_healthy_tier1_2_subject_controls",
-  "core_run_id": "run-9acecb01285b4e518467ce2f8e5a2e18",
+  "core_run_id": "run-45e0c71a8fe14187b887a50644283250",
   "corpus_totals": {
     "candidate_traits": 14,
     "diseases": 211,
@@ -35,7 +35,7 @@
     },
     "core_manifest": {
       "path": "run.json",
-      "sha256": "be5c2acc4c95354ffa05ddc7583043180843d514a67d47fb9f85c94ba683829b"
+      "sha256": "5a445c05f6614e7b4042e8aee407d10c2a7dee3b68f2a4752150c41aad921c98"
     },
     "experiments": {
       "path": "experiments.tsv",
@@ -65,12 +65,12 @@
     "q_threshold": 0.001
   },
   "outputs": {
-    "README.md": "a4609b6f1a0969e090588cca53970745b3611d9fd48842a39fe331a782efe026",
-    "anatomy_15site_all_traits_detail.tsv": "72e8d761ca6d32c82ecc8c2fab536982d1548c7b8fc27275988799e8f85fe0c6",
+    "README.md": "8d3f291cf3fde13e1c61613338739b9e6bccd9ec3acd1e510531f6dcc48f4ce8",
+    "anatomy_15site_all_traits_detail.tsv": "57d25d363f6a73e407552364d312a98178734acd51edb6477ab6e8f871a56bad",
     "anatomy_15site_three_arm_summary.tsv": "a79e461635f7c92ac771924ac751fed54c9fe7b7b2026016e01eaf6233deca74",
-    "anatomy_15site_three_arm_synthesis.pdf": "0c85a3126e4c650fbfe8e840d24b9a1da6863ca881946cb8791cb249ef5b981b",
-    "anatomy_15site_three_arm_synthesis.png": "1b79f3293b9c86077033274172818f459b8e92849b62848867175aae7e2bbc21",
-    "anatomy_15site_three_arm_synthesis.svg": "4145c62138ab2b546cb2f5622a2aa0c666e3e89d572333f4f0334085f15c9188",
+    "anatomy_15site_three_arm_synthesis.pdf": "06d3bc5e99a975237bb615325753462da5690f7bba59c8e2310369951b372906",
+    "anatomy_15site_three_arm_synthesis.png": "48a9c5b567c7050a42c35200d58ef6d974233a7aa3933aa447314c0bc5dba239",
+    "anatomy_15site_three_arm_synthesis.svg": "d99166c18adbd8e8e153a5cfebb6789dcaf8f291ed252179731198192d64b4dd",
     "anatomy_top7_strong_dz_by_trait.tsv": "b93bf50cd31026d4d2e52ffed790f44d96d45438e4c413fbda8ef4b10b957c1a"
   },
   "schema_version": "anatomical-15site-three-arm-v2",

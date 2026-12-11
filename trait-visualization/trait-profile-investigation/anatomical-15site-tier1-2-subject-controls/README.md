@@ -1,10 +1,10 @@
 # 15-Site Human Anatomical Three-Arm Trait-Annotation Synthesis
 
 - **Host / sequencing scope:** `Homo sapiens`; `16S`, `WMS`.
-- **Contrast population:** `disease_vs_healthy_tier1_2_subject_controls` (primary 548-study cohort retaining `bsdb:40013792-1`; pass `--exclude-within-patient` for the 547-study exclusion sensitivity); direction basis: `disease_vs_comparison` (#188).
+- **Contrast population:** `disease_vs_healthy_tier1_2_subject_controls` (548-study primary). Direction basis: `disease_vs_comparison` (#188).
 - **Upstream trait matrix scope:** `phenotype` strain rollup (#788); `facultative_union_v1` trait-key policy (`342` retained non-MediaDive traits, merging `METPO:1000605`, `METPO:1000608`, and `METPO:1000612` into `METPO:1000608` displayed as `facultative (aerobe or anaerobe)`, #1129/#1138).
 - **Corpus totals:** `548` unique studies, `211` recorded condition labels, `935` paired comparisons (`1870` profiles). Exact unmodified literal `body_site == "Feces"` defines stool (#1093, #1157, #2759), and the six source-verified experiment overrides match `mtp.anatomical_15site_cooccurrence` (#2713, #2752).
-- **Candidate trait set:** declared 13-trait list `methods/trait_lists/density_headline_table1_phenotype.txt` (#1045/#1123) plus `METPO:1000602` (`aerobic`).
+- **Candidate trait set:** 14 distinct traits from the declared list `methods/trait_lists/density_headline_table1_phenotype.txt` with `METPO:1000602` (`aerobic`) included once.
 - **Journal-width figure geometry (`#2761`):** `7.2 x 9.6` in (1:1 double-column width), minimum font `6.10` pt, minimum stroke `0.55` pt, `0` text overlaps, `0` text/line crossings.
 
 ## Three-Arm Quantities & Concordance Rules
@@ -12,7 +12,7 @@
 1. **Arm A (Trait shift, `study_dz`):** equal-weight study-mean paired transformed annotation-share contrast (`log1p(1000 * fraction)` standardized across paired input profiles with `ddof=0`; `comp_dz` and full-precision nominal `study_t_p` are persisted in `anatomy_15site_all_traits_detail.tsv`, #2756).
 2. **Arm C (Noel `% up`):** percentage of non-tied studies (`|mean share diff| > 1e-12`) with higher untransformed trait-annotation share in increased than decreased lists, excluding complete experiment pairs where either direction has zero retained annotations (`methods/three_arm_statistics.md`). Candidate selection requires `>= 2` scorable studies when available; `50/50` study-vote splits are labeled `[C tied]` and never earn a strict three-arm concordance star (`★`, #2754).
 3. **Arm B (ORA `inc/dec`):** profile counts enriched in the global upper-tail hypergeometric family (`mt-core-ora-upper-global`, Benjamini-Hochberg `q <= 0.001`, `fold >= 1.5`, validated against unique background `taxon_id` and hypergeometric support, #2758).
-4. **Row 2 oxygen classification (`#2755`):** compares only `METPO:1000608` (`Facultative`) and `METPO:1000607` (`Obligately anaerobic`). Pair-level discordant quadrants (`Q a:b`) count `(Fac > 0, Obl < 0)` vs `(Fac < 0, Obl > 0)` pairs, while regional badges additionally require opposite regional study-mean signs (`Fac ↑ / Obl ↓` requires `μ_Fac >= +0.20`, `μ_Obl <= -0.20`, `Qa > Qb`; `Obl ↑ / Fac ↓ (Inv)` requires `μ_Obl >= +0.20`, `μ_Fac < 0`, `Qb > Qa`; positive means on both traits are labeled `Co-inc. (both +)`).
+4. **Row 2 oxygen classification (`#2755`):** compares only `METPO:1000608` (`Facultative`) and `METPO:1000607` (`Obligately anaerobic`). Pair-level discordant quadrants (`Q a:b`) count `(Fac > 0, Obl < 0)` and `(Fac < 0, Obl > 0)` pairs. Regions with fewer than 10 studies receive the `Exploratory (<10s)` badge. For regions with at least 10 studies, `Fac ↑ / Obl ↓` requires `μ_Fac >= +0.20`, `μ_Obl <= -0.20` and `Qa > Qb`. `Obl ↑ / Fac ↓ (Inv)` requires `μ_Obl >= +0.20`, `μ_Fac < 0` and `Qb > Qa`. `Fac ↓ (Obl ≤ 0)` requires `μ_Fac <= -0.20` and `μ_Obl <= 0`. `Co-inc. (both +)` requires `μ_Fac > 0` and `μ_Obl >= +0.20`. The remaining regions receive the `Mixed / Neutral` badge.
 
 ## Top-7 Well-Powered Anatomical Regions (`studies >= 12`, Ranked by `max |study_dz|`, `#2753`)
 
@@ -34,11 +34,6 @@
 
 ## Regeneration
 
-Regenerate the primary 548-study synthesis (and optional 547-study `--exclude-within-patient` sensitivity) from a verified Tier 1+2 `phenotype` core run (`facultative_union_v1`):
-
-```sh
-just anatomical-15site-tier1-2 <path-to-tier12-core-run> --overwrite
-just anatomical-15site-tier1-2 <path-to-tier12-core-run> --exclude-within-patient --overwrite
-```
+Run `python -m mtp.anatomical_15site_synthesis` with the input files and trait list recorded in `provenance.json`. Supply `--core-run` for a verified core run. The `--exclude-within-patient` option omits `bsdb:40013792-1` when present.
 
 Input and output SHA-256 digests are recorded in `provenance.json`.
