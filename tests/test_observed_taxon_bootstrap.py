@@ -163,6 +163,7 @@ def test_summary_publication_and_retry(
         with pytest.raises(OSError, match="interrupted"):
             summarize(tmp_path, profiles, traits, focal, 2)
     assert public.resolve() == first
+    assert list(tmp_path.glob(".bootstrap263-generation-*")) == [first.parent]
     check_generation(1)
     summarize(tmp_path, profiles, traits, focal, 2)
     check_generation(2)
@@ -184,6 +185,40 @@ def test_summary_preserves_existing_directories(
         summarize(tmp_path, profiles, ["a", "b", "c"], focal, 1)
     assert unrelated.read_text() == "original"
     assert not existing.is_symlink()
+
+
+def test_first_publication_failure_and_managed_broken_link_recover(
+    bootstrap: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profiles, focal = _write_summary_inputs(bootstrap, tmp_path)
+    summarize = importlib.import_module("bootstrap263_summary").summarize
+    with monkeypatch.context() as patch:
+
+        def interrupt(pointer: Path, target: Path) -> Path:
+            assert pointer.is_symlink()
+            assert target == tmp_path / "summary"
+            raise OSError("interrupt first publication")
+
+        patch.setattr(Path, "replace", interrupt)
+        with pytest.raises(OSError, match="interrupt first"):
+            summarize(tmp_path, profiles, ["a", "b", "c"], focal, 1)
+    assert not (tmp_path / "full-summary").is_symlink()
+    assert not list(tmp_path.glob(".bootstrap263-generation-*"))
+    (tmp_path / "summary").symlink_to(".bootstrap263-generation-missing/export")
+    summarize(tmp_path, profiles, ["a", "b", "c"], focal, 1)
+    assert (tmp_path / "full-summary/profile_trait_q.npz").is_file()
+
+
+def test_empty_assertion_background_has_no_tests(bootstrap: ModuleType) -> None:
+    counts = np.zeros((2, 3), dtype=int)
+    q, called, rank, hits, family = bootstrap.arm(
+        counts, counts.sum(axis=1), counts.sum(axis=0), 0, True
+    )
+    assert np.isnan(q).all()
+    assert not called.any()
+    assert not rank.any()
+    assert not hits.any()
+    assert family == 0
 
 
 def test_replicate_seed_independent_of_run_order(bootstrap: ModuleType, tmp_path: Path) -> None:

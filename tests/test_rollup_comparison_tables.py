@@ -126,8 +126,8 @@ def test_catalog_uses_qualified_identity_and_retains_scope_labels(inputs: Inputs
     assert bool(catalog.loc[FA, "in_off"])
     assert bool(catalog.loc[FA, "in_phenotype"])
     assert not bool(catalog.loc[PHENOTYPE_ONLY, "in_off"])
-    assert catalog.loc[FA, "off_trait_label"] != catalog.loc[FA, "phenotype_trait_label"]
-    assert pd.isna(catalog.loc[PHENOTYPE_ONLY, "off_trait_label"])
+    assert catalog["off_trait_label"].loc[FA] != catalog["phenotype_trait_label"].loc[FA]
+    assert catalog["off_trait_label"].isna().loc[PHENOTYPE_ONLY]
 
 
 def test_side_by_side_preserves_all_parent_values_and_native_full_family_ranks(
@@ -172,7 +172,7 @@ def test_eligibility_records_direction_support_testability_and_absent_scope(inpu
     assert bool(active.loc[FA, "off_eligible"])
     assert not bool(active.loc["TEST:p1", "off_eligible"])
     assert not bool(active.loc["TEST:n1", "off_eligible"])
-    assert pd.isna(active.loc[PHENOTYPE_ONLY, "off_eligible"])
+    assert active["off_eligible"].isna().loc[PHENOTYPE_ONLY]
     noel = transition(inputs, "noel_by_0_05")
     assert bool(noel.loc[FA, "off_eligible"])
     assert not bool(noel.loc["TEST:zero", "off_eligible"])
@@ -181,7 +181,8 @@ def test_eligibility_records_direction_support_testability_and_absent_scope(inpu
 def test_full_scope_competition_ties_cross_the_top_five_cutoff(inputs: Inputs) -> None:
     view = transition(inputs, "comparison_mean_positive_top5_all")
     assert view.off_selected.fillna(False).sum() == 6
-    assert view.loc[FA, "off_view_rank"] == view.loc["TEST:tie", "off_view_rank"] == 5
+    assert view.loc[FA, "off_view_rank"] == 5
+    assert view.loc["TEST:tie", "off_view_rank"] == 5
     assert view.loc[FA, "phenotype_view_rank"] == 7
     assert view.loc[FA, "membership_state"] == "left"
     assert view.loc["TEST:tie", "membership_state"] == "left"
@@ -223,7 +224,8 @@ def test_activity_uses_strict_epsilon_and_preserves_native_votes(inputs: Inputs)
     studies[FA] = [2e-12, -2e-12, 1e-12, -1e-12] + [0.0] * 56
     off.loc[off.trait == FA, "study_mean_delta_z"] = float(studies[FA].mean())
     result = build_tables(off, phenotype, studies, other_studies).shared_traits.set_index("trait")
-    assert result.loc[FA, "off_sdz_up"] == result.loc[FA, "off_sdz_down"] == 1
+    assert result.loc[FA, "off_sdz_up"] == 1
+    assert result.loc[FA, "off_sdz_down"] == 1
     assert result.loc[FA, "off_sdz_active_studies"] == 2
     assert result.loc[FA, "off_sdz_tied"] == 58
     assert result.loc[FA, "off_noel_studies_down"] == 27
@@ -240,7 +242,7 @@ def test_by_views_remain_separate_inclusive_and_preserve_untestable_rows(inputs:
     assert t_test.loc["TEST:p3", "membership_state"] == "retained"
     assert noel.loc["TEST:zero", "off_status"] == "untestable"
     assert t_test.loc["TEST:zero", "off_status"] == "untestable"
-    assert pd.isna(noel.loc[FA, "off_view_rank"])
+    assert noel["off_view_rank"].isna().loc[FA]
     assert "ora" not in " ".join(build_tables(*inputs).rank_transitions.view.unique())
 
 

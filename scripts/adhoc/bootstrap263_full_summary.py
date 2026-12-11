@@ -183,31 +183,31 @@ def summarize_full(out: Path, stage: Path, profiles, traits, focal, nominal, rec
             called += hit
             zero += q == 0
         store.flush()
-        # Keep each in-memory quantile sort under about 32 MiB of input.
+        # Each sort gets about 32 MiB of input. The OS also caches mapped pages.
         chunk = max(1, (32 * 1024**2) // (8 * reps * len(traits)))
         for m in range(len(METHODS)):
             for start in range(0, len(profiles), chunk):
                 block = slice(start, start + chunk)
                 quantiles[:, m, block, :] = conditional_quantiles(store[:, m, block, :])
         del store
-        summary = stage / "full-summary"
-        summary.mkdir()
-        np.savez_compressed(
-            summary / "profile_trait_q.npz",
-            method=np.array(METHODS),
-            profile=np.array(profiles),
-            trait=np.array(traits),
-            replicates=reps,
-            seed=nominal["seed"],
-            protocol=nominal["protocol"],
-            nominal_q=old_q,
-            nominal_call=old_call,
-            tested_replicates=tested,
-            called_replicates=called,
-            numeric_zero_q_replicates=zero,
-            q_p05=quantiles[0],
-            q_median=quantiles[1],
-            q_p95=quantiles[2],
-        )
-        (summary / "README.md").write_text(README, encoding="utf-8")
+    summary = stage / "full-summary"
+    summary.mkdir()
+    np.savez_compressed(
+        summary / "profile_trait_q.npz",
+        method=np.array(METHODS),
+        profile=np.array(profiles),
+        trait=np.array(traits),
+        replicates=reps,
+        seed=nominal["seed"],
+        protocol=nominal["protocol"],
+        nominal_q=old_q,
+        nominal_call=old_call,
+        tested_replicates=tested,
+        called_replicates=called,
+        numeric_zero_q_replicates=zero,
+        q_p05=quantiles[0],
+        q_median=quantiles[1],
+        q_p95=quantiles[2],
+    )
+    (summary / "README.md").write_text(README, encoding="utf-8")
     return _group_tables(stage, profiles, traits, old_q, old_call, quantiles, tested, called, reps)

@@ -76,6 +76,22 @@
       "nominal_focal_calls_lost_every_replicate": 0
     }
   },
+  "cohort": {
+    "studies": 548,
+    "paired_experiments": 935,
+    "directional_profiles": 1870,
+    "tested_traits": 342,
+    "reference_taxa": 5829,
+    "methods": "methods/manuscript_taxon_bootstrap.md",
+    "input_binding": "scripts/adhoc/bootstrap2773_inputs.py"
+  },
+  "definitions": {
+    "cell_call": "BH q <= 0.001 and enrichment fold >= 1.5",
+    "q_percentiles": "Computed over draws with a defined test for that cell.",
+    "call_retention": "Fraction of all draws in which an original profile-trait call recurs.",
+    "rank_eligibility": "At least two called profiles.",
+    "cell_archive": "full-summary/profile_trait_q.npz"
+  },
   "cross_procedure": {
     "nominal": {
       "assertion_ranked": 263,
@@ -163,10 +179,12 @@
       "groups": {
         "convergent": {
           "n_features": 9,
+          "nominal_active_features": 8,
           "replicates_with_every_feature_active": 58
         },
         "reference": {
           "n_features": 6,
+          "nominal_active_features": 6,
           "replicates_with_every_feature_active": 200
         }
       }
@@ -177,10 +195,12 @@
       "groups": {
         "convergent": {
           "n_features": 9,
+          "nominal_active_features": 9,
           "replicates_with_every_feature_active": 188
         },
         "reference": {
           "n_features": 6,
+          "nominal_active_features": 6,
           "replicates_with_every_feature_active": 200
         }
       }

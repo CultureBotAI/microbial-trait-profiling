@@ -70,6 +70,22 @@
       "nominal_focal_calls_lost_every_replicate": 0
     }
   },
+  "cohort": {
+    "studies": 959,
+    "paired_experiments": 2335,
+    "directional_profiles": 4670,
+    "tested_traits": 317,
+    "reference_taxa": 5829,
+    "methods": "methods/observed_taxon_bootstrap.md",
+    "input_binding": "scripts/adhoc/bootstrap263_inputs.py"
+  },
+  "definitions": {
+    "cell_call": "BH q <= 0.001 and enrichment fold >= 1.5",
+    "q_percentiles": "Computed over draws with a defined test for that cell.",
+    "call_retention": "Fraction of all draws in which an original profile-trait call recurs.",
+    "rank_eligibility": "At least two called profiles.",
+    "cell_archive": "full-summary/profile_trait_q.npz"
+  },
   "cross_procedure": {
     "nominal": {
       "assertion_ranked": 267,

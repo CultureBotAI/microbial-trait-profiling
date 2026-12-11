@@ -23,6 +23,8 @@ from bootstrap263_inputs import (
 from scipy.sparse import csr_matrix
 
 CORE_ID = "run-45e0c71a8fe14187b887a50644283250"
+PROTOCOL = "manuscript-tier12-548-phenotype-facultative-union-v1-global-taxon-bootstrap-v1"
+SEED = 277320261209
 POPULATION = "disease_vs_healthy_tier1_2_subject_controls"
 # SHA-256 of the prepared-input inventory and the source-to-cohort selection.
 # pragma: allowlist nextline secret

@@ -10,13 +10,16 @@ import json
 from pathlib import Path
 
 import numpy as np
-from bootstrap263 import analyze, run_replicates, verify_output_cohort, write_checkpoint
+from bootstrap263 import (
+    analyze,
+    publish_nominal,
+    run_replicates,
+    validate_phase_options,
+    verify_output_cohort,
+)
 from bootstrap263_summary import summarize
-from bootstrap2773_inputs import CONVERGENT, REFERENCE, load_inputs
+from bootstrap2773_inputs import CONVERGENT, PROTOCOL, REFERENCE, SEED, load_inputs
 from verify2773_manuscript_bootstrap import verify_nominal
-
-PROTOCOL = "manuscript-tier12-548-phenotype-facultative-union-v1-global-taxon-bootstrap-v1"
-SEED = 277320261209
 
 
 def manuscript_activity(stage, traits, nominal, records):
@@ -51,9 +54,10 @@ def manuscript_activity(stage, traits, nominal, records):
             for name, feature_ids in groups.items():
                 mask = np.isin(traits, list(feature_ids))
                 if int(mask.sum()) != len(feature_ids):
-                    raise ValueError(f"Missing {name} Table 1 features")
+                    raise ValueError(f"Missing features from the {name} manuscript group")
                 results[method]["groups"][name] = {
                     "n_features": len(feature_ids),
+                    "nominal_active_features": int(original[mask].sum()),
                     "replicates_with_every_feature_active": int(
                         active[:, m, mask].all(axis=1).sum()
                     ),
@@ -81,16 +85,18 @@ def main():
     parser.add_argument(
         "--steps", type=Path, help="Retained tier12-phenotype core steps (check only)"
     )
-    parser.add_argument("--start", type=int, default=0)
-    parser.add_argument("--stop", type=int, default=1, help="Exclusive replicate index")
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--start", type=int)
+    parser.add_argument("--stop", type=int, help="Exclusive replicate index")
+    parser.add_argument("--workers", type=int)
     args = parser.parse_args()
-    if not 0 <= args.start < args.stop or args.workers < 1:
-        parser.error("Require 0 <= start < stop, and at least one worker")
+    validate_phase_options(parser, args, 4)
     if args.phase == "check" and args.steps is None:
         parser.error("check requires --steps for the independent nominal comparison")
+    if args.phase != "check" and args.steps is not None:
+        parser.error("--steps applies only to check")
     args.out.mkdir(parents=True, exist_ok=True)
-    verify_output_cohort(args.out, PROTOCOL, SEED, initialize=args.phase == "check")
+    if args.phase != "check":
+        verify_output_cohort(args.out, PROTOCOL, SEED)
     incidence, annotation, profiles, traits = load_inputs(args.arm)
     focal = np.isin(traits, list(CONVERGENT | REFERENCE))
     if int(focal.sum()) != 12 or traits != sorted(traits):
@@ -101,16 +107,21 @@ def main():
         data, q, called = analyze(inputs, weights, return_full=True)
         receipt = verify_nominal(args.steps, args.arm, profiles, traits, q, called, data["rank"])
         data.update(protocol=PROTOCOL, seed=SEED, replicate=-1)
-        write_checkpoint(args.out / "nominal.npz", data, q, called)
-        (args.out / "nominal-check.json").write_text(
-            json.dumps(receipt, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-        )
+        publish_nominal(args.out, data, q, called, receipt)
         print(json.dumps(receipt), flush=True)
     elif args.phase == "run":
         run_replicates(inputs, args.out, args.start, args.stop, args.workers, PROTOCOL, SEED)
     else:
         summarize(
-            args.out, profiles, traits, focal, args.stop, write_supplement=manuscript_activity
+            args.out,
+            profiles,
+            traits,
+            focal,
+            args.stop,
+            write_supplement=manuscript_activity,
+            reference_taxa=len(annotation),
+            method_file="methods/manuscript_taxon_bootstrap.md",
+            input_binding="scripts/adhoc/bootstrap2773_inputs.py",
         )
 
 

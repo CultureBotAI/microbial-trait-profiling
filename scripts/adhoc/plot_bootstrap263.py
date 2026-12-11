@@ -20,7 +20,7 @@ METHODS = {
 }
 
 
-def retention_counts(root: Path):
+def _retention_counts_with_studies(root: Path):
     summary = (root / "summary").resolve(strict=True)
     full = summary / "full-summary"
     if not full.is_dir():  # Older exports stored the two real directories side by side.
@@ -60,6 +60,12 @@ def retention_counts(root: Path):
     return reps, calls, ranked, study_count
 
 
+def retention_counts(root: Path):
+    """Return replicate count and retention counts for calls and ranked traits."""
+    reps, calls, ranked, _ = _retention_counts_with_studies(root)
+    return reps, calls, ranked
+
+
 def survival(counts, reps: int):
     """Percentage of original items retained in at least k replicates, for k=0,...,B.
 
@@ -76,7 +82,7 @@ def survival(counts, reps: int):
 
 
 def plot(root: Path, destination: Path, show_studies: bool = False) -> None:
-    reps, cells, ranked, study_count = retention_counts(root)
+    reps, cells, ranked, study_count = _retention_counts_with_studies(root)
     cutoffs = 100 * np.arange(reps + 1) / reps
     style = {"pdf.fonttype": 42, "font.family": "DejaVu Sans", "font.size": 8.5}
     with matplotlib.rc_context(style):
@@ -95,6 +101,8 @@ def plot(root: Path, destination: Path, show_studies: bool = False) -> None:
                 color="#3E4446",
             )
             for method, (name, color, line, marker) in METHODS.items():
+                if method == "assertion" and study_count == 548:
+                    name = "Annotation counts"
                 curve = survival(groups[method], reps)
                 axis.step(
                     cutoffs,

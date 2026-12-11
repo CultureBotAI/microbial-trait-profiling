@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from bootstrap2773_inputs import PROTOCOL, SEED
 from scipy.stats import false_discovery_control, hypergeom
 
 KEY = ["study_id", "experiment_id", "inc_dec"]
@@ -145,11 +146,28 @@ def main():
     parser.add_argument("arm_dir", type=Path, help="Tier 1+2 native enrichment output directory")
     parser.add_argument("output", type=Path, help="Completed bootstrap output directory")
     args = parser.parse_args()
-    archive = (args.output / "full-summary" / "profile_trait_q.npz").resolve(strict=True)
+    generation = (args.output / "summary").resolve()
+    full = generation / "full-summary"
+    if not full.is_dir():  # Historical flat exports keep this next to summary/.
+        full = args.output / "full-summary"
+    archive = (full / "profile_trait_q.npz").resolve(strict=True)
     with np.load(archive) as summary, np.load(args.output / "nominal.npz") as nominal:
         np.testing.assert_array_equal(summary["method"], ["assertion", "taxon"])
         for key in ("protocol", "seed"):
             np.testing.assert_array_equal(summary[key], nominal[key])
+        np.testing.assert_array_equal(summary["protocol"], PROTOCOL)
+        np.testing.assert_array_equal(summary["seed"], SEED)
+        traits = summary["trait"].tolist()
+        rows = pd.read_csv(generation / "trait_ranks.tsv", sep="\t")
+        if len(rows) != 2 * len(traits):
+            raise ValueError("Published nominal ranks have an incomplete coordinate inventory")
+        rank_table = rows.pivot(index="method", columns="trait", values="nominal_rank")
+        if set(rank_table.index) != {"assertion", "taxon"} or set(rank_table.columns) != set(
+            traits
+        ):
+            raise ValueError("Published nominal ranks have different method or trait coordinates")
+        published_ranks = rank_table.loc[["assertion", "taxon"], traits].fillna(0).to_numpy()
+        np.testing.assert_array_equal(published_ranks, nominal["rank"])
         receipt = verify_nominal(
             args.steps,
             args.arm_dir,

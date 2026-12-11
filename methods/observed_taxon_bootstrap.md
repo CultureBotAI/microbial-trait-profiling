@@ -13,6 +13,7 @@ The historical facultative feature used the single annotation term `METPO:100060
 | Result on the 959-study cohort | Historical annotation assertions | Production taxon counts |
 |---|---:|---:|
 | Original profile–trait calls | 64,063 | 66,240 |
+| Total calls per resample, median (5th–95th percentile, rounded) | 61,891 (51,241–70,638) | 92,783 (61,625–135,116) |
 | Original calls with a bootstrap 95th-percentile q above 0.001 | 44,935 (70.1%) | 54,500 (82.3%) |
 | Original calls with a bootstrap median q above 0.001 | 1,316 (2.1%) | 2,204 (3.3%) |
 | Ranked traits per resample, median (5th–95th percentile, rounded) | 280 (268–290) | 300 (285–313) |
@@ -64,6 +65,8 @@ uv run python scripts/adhoc/plot_bootstrap263.py "$output" "$figure_dir"
 ```
 
 The run writes checksummed replicate files under the supplied output directory and supports resuming by replicate index. Use the same archive and output directory for the nominal check, the first replicate and the rest of the run. The nominal check reproduced all 64,063 archived assertion calls (largest absolute q difference 2.17 × 10⁻¹⁸), all 1,480,390 production q-values exactly, and all published ranks. [Nominal verification](observed-taxon-bootstrap/nominal-check.json)
+
+Choose an output filesystem that supports hard links, symbolic links and advisory directory locks. To recover a damaged replicate, initialize a fresh run with the same inputs, copy the verified small and full checkpoint pairs there, and rerun the range that includes the missing index. The original directory remains available for diagnosis.
 
 Each successful summary publishes its tables and full-cell archive together. An interrupted update preserves the last published generation. To use a directory containing older, flat summary exports, copy `nominal.npz`, `rep-*.npz`, and `full/` into a fresh output directory and rerun the summary there. The verified checkpoints support this without repeating the resampling.
 

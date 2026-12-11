@@ -1,4 +1,5 @@
 {
+  "archive_member": "full-summary/profile_trait_q.npz",
   "archive_sha256": "f720bd8d304cb6799bf45683f5a6d9a19a88af69da7b45f57accf47876866ad6",
   "protocol": "manuscript-tier12-548-phenotype-facultative-union-v1-global-taxon-bootstrap-v1",
   "seed": 277320261209,
