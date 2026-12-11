@@ -2331,13 +2331,23 @@ def _finish_publication(output: Path, state: Path) -> None:
     current = state / "current"
     if (
         state.is_symlink()
+        or not state.is_dir()
         or not marker.is_file()
         or marker.is_symlink()
         or marker.read_bytes() != _PUBLICATION_STAMP.encode()
-        or not current.is_symlink()
-        or current.readlink() not in (Path("old"), Path("new"))
     ):
         raise FileExistsError(f"Unrecognized publication directory: {state}")
+    if sys.platform == "win32":
+        if current.is_symlink() or not current.is_file():
+            raise FileExistsError(f"Unrecognized publication directory: {state}")
+        current_bytes = current.read_bytes()
+        if current_bytes not in (b"old\n", b"new\n"):
+            raise FileExistsError(f"Unrecognized publication directory: {state}")
+        selected_generation = "new" if current_bytes == b"new\n" else "old"
+    else:
+        if not current.is_symlink() or current.readlink() not in (Path("old"), Path("new")):
+            raise FileExistsError(f"Unrecognized publication directory: {state}")
+        selected_generation = current.readlink().name
     # Only our complete layout is eligible for recovery and retirement (#2779).
     directories = {"old", "new", "render"}
     names = {child.name for child in state.iterdir()}
@@ -2354,21 +2364,55 @@ def _finish_publication(output: Path, state: Path) -> None:
             )
         ):
             raise FileExistsError(f"Unrecognized generation contents: {child}")
-    aliases = {Path(state.name) / "current" / name for name in OWNED_OUTPUT_FILES}
-    for name, targets in (("next", {Path("new")}), ("alias", aliases)):
-        optional = state / name
-        if name in names and (not optional.is_symlink() or optional.readlink() not in targets):
-            raise FileExistsError(f"Unrecognized item in publication directory: {optional}")
-
-    for name in OWNED_OUTPUT_FILES:
-        target = output / name
-        if target.is_symlink() and target.readlink() == Path(state.name) / "current" / name:
-            selected = current / name
+    if sys.platform == "win32":
+        if "next" in names:
+            optional_next = state / "next"
+            if (
+                optional_next.is_symlink()
+                or not optional_next.is_file()
+                or optional_next.read_bytes() != b"new\n"
+            ):
+                raise FileExistsError(
+                    f"Unrecognized item in publication directory: {optional_next}"
+                )
+        if "alias" in names:
+            optional_alias = state / "alias"
+            if optional_alias.is_symlink() or not optional_alias.is_file():
+                raise FileExistsError(
+                    f"Unrecognized item in publication directory: {optional_alias}"
+                )
+        selected_dir = state / selected_generation
+        if selected_generation == "new" and any(
+            not (selected_dir / name).is_file() for name in OWNED_OUTPUT_FILES
+        ):
+            raise FileExistsError(
+                f"Incomplete committed generation in publication directory: {selected_dir}"
+            )
+        alias = state / "alias"
+        for name in OWNED_OUTPUT_FILES:
+            target = output / name
+            selected = selected_dir / name
             if selected.is_file():
-                selected.replace(target)
-            else:
-                # Interrupted first publication, or an originally missing artifact.
+                shutil.copy2(selected, alias)
+                alias.replace(target)
+            elif target.is_file() and not target.is_symlink():
                 target.unlink()
+    else:
+        aliases = {Path(state.name) / "current" / name for name in OWNED_OUTPUT_FILES}
+        for name, targets in (("next", {Path("new")}), ("alias", aliases)):
+            optional = state / name
+            if name in names and (not optional.is_symlink() or optional.readlink() not in targets):
+                raise FileExistsError(f"Unrecognized item in publication directory: {optional}")
+
+        for name in OWNED_OUTPUT_FILES:
+            target = output / name
+            if target.is_symlink() and target.readlink() == Path(state.name) / "current" / name:
+                selected = current / name
+                if selected.is_file():
+                    selected.replace(target)
+                else:
+                    # Interrupted first publication, or an originally missing artifact.
+                    target.unlink()
 
     # Retire the entire journal before unlinking its marker or either generation.
     with tempfile.TemporaryDirectory(dir=output, prefix=".mtp-retire-") as retiring:
@@ -2418,20 +2462,31 @@ def _publication_workspace(output: Path, *, overwrite: bool) -> Iterator[Path]:
         with tempfile.TemporaryDirectory(dir=output, prefix=".mtp-init-") as initial:
             journal = Path(initial) / "publication"
             journal.mkdir(mode=0o700)
-            (journal / "owner").write_text(_PUBLICATION_STAMP, encoding="utf-8")
+            (journal / "owner").write_bytes(_PUBLICATION_STAMP.encode())
             for subdir in ("old", "new", "render"):
                 (journal / subdir).mkdir()
-            # Probe the same directory-link replacement the commit uses while
-            # all paths are private. Some filesystems lack this capability.
-            try:
-                (journal / "current").symlink_to("new", target_is_directory=True)
-                (journal / "next").symlink_to("old", target_is_directory=True)
-                (journal / "next").replace(journal / "current")
-            except OSError as error:
-                raise OSError(
-                    "Publishing into an existing directory requires atomic directory-symlink "
-                    "replacement. On Windows, enable symlink creation or use a new output path."
-                ) from error
+            if sys.platform == "win32":
+                # Native Windows requires elevated SeCreateSymbolicLinkPrivilege for
+                # symlinks and MoveFileExW refuses directory-symlink replacement.
+                # Snapshot existing owned files and record the active generation in a
+                # regular commit-pointer file replaced atomically via Path.replace (#2780).
+                for name in OWNED_OUTPUT_FILES:
+                    existing = output / name
+                    if existing.is_file():
+                        shutil.copy2(existing, journal / "old" / name)
+                (journal / "current").write_bytes(b"old\n")
+            else:
+                # Probe the same directory-link replacement the commit uses while
+                # all paths are private. Some filesystems lack this capability.
+                try:
+                    (journal / "current").symlink_to("new", target_is_directory=True)
+                    (journal / "next").symlink_to("old", target_is_directory=True)
+                    (journal / "next").replace(journal / "current")
+                except OSError as error:
+                    raise OSError(
+                        "Publishing into an existing directory requires atomic directory-symlink "
+                        "replacement. Use a filesystem with symlink support or a new output path."
+                    ) from error
             journal.rename(state)
         try:
             yield state
@@ -2446,9 +2501,15 @@ def _install_generation(
     output = state.parent
     for name in OWNED_OUTPUT_FILES:
         replace_fn(staging_dir / name, state / "new" / name)
-        existing = output / name
-        if existing.is_file():
-            shutil.copy2(existing, state / "old" / name)
+        if sys.platform != "win32":
+            existing = output / name
+            if existing.is_file():
+                shutil.copy2(existing, state / "old" / name)
+    if sys.platform == "win32":
+        following = state / "next"
+        following.write_bytes(b"new\n")
+        following.replace(state / "current")
+        return
     # Each alias initially reads the same bytes as the flat file it replaces.
     # Unrelated names and directories stay in place throughout publication.
     for name in OWNED_OUTPUT_FILES:
@@ -2464,26 +2525,6 @@ def _install_generation(
 def _staged_synthesis(
     output: Path, *, overwrite: bool, replace_fn: Callable[[Path, Path], None]
 ) -> Iterator[Path]:
-    if sys.platform == "win32" and not output.exists():
-        # Windows rename refuses an existing destination. A fresh directory can
-        # therefore publish in one operation even without permission to create links.
-        output.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".mtp-render-") as scratch:
-            staging = Path(scratch) / "render"
-            staging.mkdir()
-            yield staging
-            complete = Path(scratch) / "complete"
-            complete.mkdir()
-            for name in OWNED_OUTPUT_FILES:
-                replace_fn(staging / name, complete / name)
-            try:
-                complete.rename(output)
-                return
-            except FileExistsError:
-                # Another writer or caller created this directory during rendering.
-                with _publication_workspace(output, overwrite=overwrite) as state:
-                    _install_generation(complete, state, _default_replace_file)
-        return
     with _publication_workspace(output, overwrite=overwrite) as state:
         staging = state / "render"
         yield staging

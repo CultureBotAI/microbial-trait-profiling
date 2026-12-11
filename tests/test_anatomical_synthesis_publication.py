@@ -1,15 +1,25 @@
-"""Exercise interrupted and competing synthesis publishers (#2760, #2766)."""
+"""Exercise interrupted and competing synthesis publishers (#2760, #2766, #2779, #2780).
+
+Validated on Linux (POSIX directory-symlink switch and POSIX signal audit) and on native
+Windows (win32 exclusive temporary writer lock and journaled commit-pointer recovery
+without elevated symlink permissions); macOS uses the POSIX path.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import multiprocessing
-from multiprocessing.connection import Connection
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+
+if sys.platform == "win32":
+    from multiprocessing.connection import PipeConnection as _PipeEndpoint
+else:
+    from multiprocessing.connection import Connection as _PipeEndpoint
 
 from mtp.anatomical_15site_synthesis import (
     OWNED_OUTPUT_FILES,
@@ -39,12 +49,17 @@ def _assert_generation(directory: Path, version: str) -> None:
 
 
 def _writer(
-    directory: Path, version: str, overwrite: bool, phase: str, connection: Connection
+    directory: Path, version: str, overwrite: bool, phase: str, connection: _PipeEndpoint
 ) -> None:
     original_replace = Path.replace
+    flattened = 0
 
     def replace(source: Path, target: Path) -> Path:
+        nonlocal flattened
         switch = source.name == "next" and source.parent == directory / ".mtp-synthesis-publication"
+        flattening = target.parent == directory and (
+            source.parent.name == "current" or (sys.platform == "win32" and source.name == "alias")
+        )
         if switch and phase == "before":
             connection.send("paused")
             connection.recv()
@@ -52,6 +67,11 @@ def _writer(
         if switch and phase == "after":
             connection.send("paused")
             connection.recv()
+        if flattening and phase == "flatten":
+            flattened += 1
+            if flattened == 3:
+                connection.send("paused")
+                connection.recv()
         return result
 
     connection.send("started")
@@ -71,12 +91,15 @@ def _writer(
         connection.close()
 
 
-def _receive(connection: Connection) -> str:
+def _receive(connection: _PipeEndpoint) -> str:
     assert connection.poll(30), "publisher did not reach the expected operation"
     return str(connection.recv())
 
 
-@pytest.mark.parametrize(("phase", "visible"), [("before", "old"), ("after", "new")])
+@pytest.mark.parametrize(
+    ("phase", "visible"),
+    [("before", "old"), ("after", "new"), ("flatten", "new")],
+)
 def test_hard_termination_keeps_one_generation(tmp_path: Path, phase: str, visible: str) -> None:
     output = tmp_path / "output"
     output.mkdir()
@@ -96,7 +119,13 @@ def test_hard_termination_keeps_one_generation(tmp_path: Path, phase: str, visib
         writer.kill()
         writer.join(30)
         assert writer.exitcode not in (None, 0)
-        _assert_generation(output, visible)
+        if sys.platform != "win32":
+            _assert_generation(output, visible)
+        elif phase in ("before", "after"):
+            # On Windows without symlinks, flat files remain at "old" until journal recovery runs.
+            _assert_generation(output, "old")
+        else:
+            assert (output / ".mtp-synthesis-publication").is_dir()
         with (
             pytest.raises(FileExistsError, match="overwrite"),
             _publication_workspace(output, overwrite=False),
