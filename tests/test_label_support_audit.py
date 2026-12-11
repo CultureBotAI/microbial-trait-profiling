@@ -299,12 +299,11 @@ def test_optional_madin_is_unknown_not_negative(inputs: dict[str, Path], tmp_pat
     assert metadata_source_status({MADIN_SOURCE}, {"faprotax"}, 0) == "includes_other_sources"
     sensitivity = pd.read_csv(tmp_path / "audit" / "support_threshold_sensitivity.tsv", sep="\t")
     cell = sensitivity.loc[sensitivity["trait_key"] == CELL].set_index("rule_id")
-    assert cell.loc[
-        "exclude_known_gold_patric_only", "study_mean_increased_minus_decreased"
-    ] == pytest.approx(0.75)
+    difference = cell["study_mean_increased_minus_decreased"]
+    assert difference.loc["exclude_known_gold_patric_only"] == pytest.approx(0.75)
     assert (
-        cell.loc["exclude_known_gold_patric_only", "study_mean_increased_minus_decreased"]
-        == (cell.loc["carriers_per_reported_taxon", "study_mean_increased_minus_decreased"])
+        difference.loc["exclude_known_gold_patric_only"]
+        == difference.loc["carriers_per_reported_taxon"]
     )
 
 

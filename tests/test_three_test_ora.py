@@ -273,9 +273,9 @@ def test_ora_full_family_holds_untestable_slots_and_reports_exact_interval(tmp_p
     assert indexed.loc["trait-empty", "ora_direction_status"] == "no_background_taxa"
     for feature in ("trait-b", "trait-empty"):
         for column in ("ora_direction_p", "ora_direction_bh_q", "ora_direction_by_q"):
-            assert pd.isna(indexed.loc[feature, column])
-    assert pd.isna(indexed.loc["trait-empty", "ora_enriched_inc"])
-    assert pd.isna(indexed.loc["trait-empty", "ora_enriched_dec"])
+            assert indexed[column].isna().loc[feature]
+    assert indexed["ora_enriched_inc"].isna().loc["trait-empty"]
+    assert indexed["ora_enriched_dec"].isna().loc["trait-empty"]
     assert indexed.loc["trait-empty", "ora_background_k"] == 0
 
 

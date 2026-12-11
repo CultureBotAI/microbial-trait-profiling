@@ -4,8 +4,9 @@ Generates manuscript companion outputs for 15 human anatomical regions. The prim
 analysis uses the released Tier 1+2 cohort. A sensitivity excludes one comparison
 of tumor and normal tissue from the same patients.
   1. Streamlined main-text figure (`anatomy_15site_main_figure.{png,pdf}`) showing the
-     15-region homunculus, region names with pair/study counts, and black/white/half-filled
-     oxygen-axis circle symbols grounded in METPO terms (`METPO:1000608`/`612` vs `603`/`607`).
+     15-region homunculus (bubble size = profiles, border width = recorded condition labels),
+     region names, body systems, and black/white/half-filled oxygen-axis circle symbols
+     grounded in METPO terms (`METPO:1000608`/`612` vs `603`/`607`).
   2. Cross-anatomy Top-2 directional trait co-occurrence heatmap
      (`anatomy_15site_trait_cooccurrence_heatmap.{png,pdf}` and backing matrix TSV).
   3. Split-off Supplementary Table S-4 (`Table_S_anatomy_15site_three_arm.tsv`) reporting each
@@ -19,6 +20,10 @@ import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure
 
 import numpy as np
 import pandas as pd
@@ -163,7 +168,7 @@ REGION_OVERRIDES = {
     ("bsdb:33879972", "bsdb:33879972-2"): ("Mucus", "Intestinal & colorectal mucosa"),
     WITHIN_PATIENT_CONTRAST: ("Mucosa", "Intestinal & colorectal mucosa"),
 }
-# Indexed by exclude_within_patient. Totals are unique studies, contrasts and conditions.
+# Indexed by exclude_within_patient. Totals are unique studies, contrasts and condition labels.
 COHORT_TOTALS = {False: (548, 935, 211), True: (547, 934, 210)}
 REGION_TARGETS: dict[str, tuple[int, int, int]] = {
     "Saliva": (136, 43, 39),
@@ -757,13 +762,27 @@ def _cohort_caption(
     return f"{studies:,} studies · {caption} · {diseases:,} condition labels"
 
 
-def render_main_oxygen_figure(
-    summaries: list[RegionSummary],
-    out_dir: Path,
+MAIN_FIG_SIZE_IN: tuple[float, float] = (7.2, 7.8)
+MAIN_AX_XLIM: tuple[float, float] = (0.0, 540.0)
+MAIN_AX_YLIM: tuple[float, float] = (585.0, 0.0)
+
+
+def map_bubble_radius(n_profiles: int, max_profiles: int) -> float:
+    """Map regional profile count to homunculus circle radius in axis data units."""
+    return float(3.8 + 8.6 * ((n_profiles / max_profiles) ** 0.45))
+
+
+def map_border_width(n_condition_labels: int, max_condition_labels: int) -> float:
+    """Map regional recorded condition-label count to circle stroke width in points."""
+    return float(0.65 + 3.85 * ((n_condition_labels / max_condition_labels) ** 0.5))
+
+
+def _build_main_oxygen_figure(
+    summaries: Sequence[RegionSummary],
     *,
     cohort_totals: tuple[int, int, int] | None = None,
-) -> None:
-    """Render streamlined main-text 15-region figure with oxygen-axis circle symbols."""
+) -> Figure:
+    """Construct the main-text 15-region figure with calibrated legend and routed leaders."""
     import matplotlib.patches as mpatches
     import matplotlib.pyplot as plt
     from matplotlib.axes import Axes
@@ -826,10 +845,10 @@ def render_main_oxygen_figure(
                 )
             )
 
-    fig = plt.figure(figsize=(7.2, 7.6), dpi=320, facecolor="#FFFFFF")
+    fig: Figure = plt.figure(figsize=MAIN_FIG_SIZE_IN, dpi=320, facecolor="#FFFFFF")
     ax = fig.add_axes((0.0, 0.0, 1.0, 1.0), facecolor="#FFFFFF")
-    ax.set_xlim(0, 540)
-    ax.set_ylim(560, 0)
+    ax.set_xlim(*MAIN_AX_XLIM)
+    ax.set_ylim(*MAIN_AX_YLIM)
     ax.axis("off")
 
     ax.text(
@@ -846,7 +865,7 @@ def render_main_oxygen_figure(
     ax.text(
         16,
         40,
-        _cohort_caption(summaries, cohort_totals),
+        _cohort_caption(list(summaries), cohort_totals),
         fontsize=7.7,
         fontfamily="DejaVu Sans",
         color=INK_MID,
@@ -928,15 +947,15 @@ def render_main_oxygen_figure(
         ax.add_patch(patch)
 
     body_parts = [
-        ("ELLIPSE", cx - 23, 108, 46, 54),
-        ("ROUND", cx - 9, 158, 18, 20),
+        ("ELLIPSE", cx - 24, 108, 48, 56),
+        ("ROUND", cx - 9, 160, 18, 18),
         ("TERM", cx - 56, 174, 112, 28),
         ("ROUND", cx - 38, 178, 76, 98),
-        ("ROUND", cx - 35, 264, 70, 110),
+        ("ROUND", cx - 36, 264, 72, 114),
         ("TERM", cx - 58, 181, 18, 166),
         ("TERM", cx + 40, 181, 18, 166),
-        ("TERM", cx - 31, 360, 26, 158),
-        ("TERM", cx + 5, 360, 26, 158),
+        ("TERM", cx - 31, 366, 26, 152),
+        ("TERM", cx + 5, 366, 26, 152),
     ]
     for stype, x, y, w, h in body_parts:
         add_sil_part(stype, x, y, w, h, pad=1.5, color=SIL_EDGE, z=2)
@@ -968,29 +987,35 @@ def render_main_oxygen_figure(
         zorder=4,
     )
 
-    anchors = [
-        (cx + 21, 120),
-        (cx - 10, 124),
-        (cx - 1, 136),
-        (cx + 10, 149),
-        (cx - 17, 161),
-        (cx + 17, 218),
-        (cx - 19, 230),
-        (cx + 18, 262),
-        (cx + 49, 296),
-        (cx - 1, 306),
-        (cx + 1, 352),
-        (cx + 17, 384),
-        (cx - 16, 408),
-        (cx + 4, 438),
-        (43, 481),
+    # Anatomically positioned anchors and intermediate leader waypoints in exact REGION_ORDER:
+    # Head/face (0..4), chest/arm/abdomen (5..10), pelvis (11..13), systemic box (14).
+    # Waypoints route every leader polyline clear of all neighboring markers and strokes.
+    anchor_routes: list[tuple[tuple[float, float], tuple[tuple[float, float], ...]]] = [
+        ((cx + 14.0, 129.0), ()),  # Saliva (right parotid / cheek)
+        ((cx - 11.0, 121.0), ((cx + 22.0, 113.0),)),  # Ocular surface & conjunctiva (eye)
+        ((cx - 5.0, 136.0), ((cx + 26.0, 147.0),)),  # Upper airway, nasal & pharynx
+        ((cx + 7.0, 154.0), ()),  # Oral mucosa & tongue (oral cavity)
+        ((cx - 12.0, 152.0), ((cx + 4.0, 168.0),)),  # Dental plaque & gingiva (jaw / gingiva)
+        ((cx + 15.0, 208.0), ()),  # Lower airway, bronchus & lung (right lung)
+        ((cx - 17.0, 224.0), ((cx + 22.0, 238.0),)),  # Breast & human milk (left breast)
+        ((cx + 8.0, 250.0), ((cx + 58.0, 272.0),)),  # Stomach & esophagus (epigastrium)
+        ((cx + 49.0, 294.0), ()),  # Skin (forearm)
+        ((cx - 12.0, 286.0), ((cx + 30.0, 305.0),)),  # Intestinal & colorectal mucosa
+        ((cx + 2.0, 318.0), ((cx + 30.0, 336.0),)),  # Feces (stool) (lower bowel)
+        ((cx + 16.0, 345.0), ((cx + 32.0, 353.0),)),  # Uterine cervix & uterus (right pelvis)
+        ((cx - 15.0, 352.0), ((cx + 30.0, 363.0),)),  # Urinary tract (left pelvis / bladder)
+        ((cx + 0.0, 368.0), ()),  # Vagina & reproductive tract (lower central pelvis)
+        ((43.0, 481.0), ()),  # Blood, neonatal & multi-site (systemic box)
     ]
     max_prof = max(s.profiles for s in summaries)
+    max_dis = max(s.diseases for s in summaries)
+    min_prof = min(s.profiles for s in summaries)
+    min_dis = min(s.diseases for s in summaries)
     x_elbow = 194.0
     x_row_left = 210.0
 
-    for idx, (res, (ax_x, ax_y), ry) in enumerate(
-        zip(summaries, anchors, row_centers, strict=True)
+    for idx, (res, ((ax_x, ax_y), waypoints), ry) in enumerate(
+        zip(summaries, anchor_routes[: len(summaries)], row_centers, strict=True)
     ):
         y_top = y_start + idx * row_h
         is_feces = res.region == "Feces (stool)"
@@ -1009,56 +1034,144 @@ def render_main_oxygen_figure(
         ax.plot([212, 524], [y_top + row_h, y_top + row_h], color="#E4E4E4", lw=0.6, zorder=1)
 
         col = SYSTEM_COLORS[res.system]
-        rad = 4.4 + 8.8 * ((res.profiles / max_prof) ** 0.42)
-        ax.plot([ax_x, x_elbow, x_row_left], [ax_y, ry, ry], color="#777777", lw=0.85, zorder=4)
+        rad = map_bubble_radius(res.profiles, max_prof)
+        edge_lw = map_border_width(res.diseases, max_dis)
+        leader_pts = [(ax_x, ax_y), *waypoints, (x_elbow, ry), (x_row_left, ry)]
+        ax.plot(
+            [pt[0] for pt in leader_pts],
+            [pt[1] for pt in leader_pts],
+            color="#777777",
+            lw=0.85,
+            zorder=4,
+            gid=f"anatomy-leader-{idx}",
+        )
         ax.add_patch(
             mpatches.Circle(
-                (ax_x, ax_y), radius=rad, facecolor=col, edgecolor="#FFFFFF", lw=1.0, zorder=6
+                (ax_x, ax_y),
+                radius=rad,
+                facecolor=col,
+                edgecolor="#151515",
+                lw=edge_lw,
+                zorder=6,
+                gid=f"anatomy-marker-{idx}",
             )
         )
 
         ax.text(
             x_reg,
-            ry - 1.5,
+            ry,
             res.region,
             fontsize=8.1,
             fontweight="bold" if is_feces else "normal",
             fontfamily="DejaVu Sans",
             color=INK_DARK,
-            va="baseline",
+            va="center",
             ha="left",
         )
-        ax.text(
-            x_reg,
-            ry + 8.6,
-            f"{res.comparisons} pairs · {res.profiles:,} profiles · {res.studies} studies",
-            fontsize=6.6,
-            fontfamily="DejaVu Sans",
-            color=INK_MID,
-            va="baseline",
-            ha="left",
-        )
-        ax.text(x_system, ry, res.system, fontsize=6.7, va="center", color=INK_DARK)
+        ax.text(x_system, ry, res.system, fontsize=6.8, va="center", color=INK_DARK)
         draw_oxygen_circle(ax, x_sym, ry, radius=6.4, kind=res.oxygen_symbol)
 
     y_bot = y_start + len(summaries) * row_h
     ax.plot([212, 524], [y_bot + 4, y_bot + 4], color="#555555", lw=1.0)
-    ax.text(
-        16,
-        535,
-        "Bubble sizes use a compressed profile-count scale. Rows give exact counts.",
-        fontsize=6.8,
-        color=INK_MID,
-    )
-    ax.text(
-        16,
-        547,
-        "Open: facultative Δz ≥ 0.10 and anaerobe Δz ≤ -0.10. "
-        "Filled: anaerobe Δz ≥ 0.10 and facultative Δz < 0. Half-filled: other shifts.",
-        fontsize=6.8,
-        color=INK_MID,
-    )
 
+    # Calibrated encoding key drawn at exact map body radius and stroke width scales
+    y_key = y_bot + 28.0
+    sorted_profs = sorted(s.profiles for s in summaries)
+    sorted_dis = sorted(s.diseases for s in summaries)
+    mid_prof = sorted_profs[-2] if len(sorted_profs) >= 2 else min_prof
+    mid_dis = sorted_dis[-2] if len(sorted_dis) >= 2 else min_dis
+    pt_to_data = (MAIN_AX_XLIM[1] - MAIN_AX_XLIM[0]) / (MAIN_FIG_SIZE_IN[0] * 72.0)
+
+    ax.text(
+        16,
+        y_key,
+        "Size = # profiles:",
+        fontsize=6.5,
+        fontweight="bold",
+        color=INK_DARK,
+        va="center",
+        gid="legend-size-title",
+    )
+    for idx_p, (px, n_p) in enumerate(((105.0, min_prof), (143.0, mid_prof), (192.0, max_prof))):
+        r_ex = map_bubble_radius(n_p, max_prof)
+        ax.add_patch(
+            mpatches.Circle(
+                (px, y_key),
+                radius=r_ex,
+                facecolor="#D6DCE5",
+                edgecolor="#151515",
+                lw=1.0,
+                zorder=5,
+                gid=f"legend-size-{idx_p}",
+            )
+        )
+        ax.text(
+            px + r_ex + 3.6,
+            y_key,
+            f"{n_p:,}",
+            fontsize=6.3,
+            color=INK_MID,
+            va="center",
+            gid=f"legend-size-label-{idx_p}",
+        )
+
+    ax.text(
+        262,
+        y_key,
+        "Border = # condition labels:",
+        fontsize=6.5,
+        fontweight="bold",
+        color=INK_DARK,
+        va="center",
+        gid="legend-border-title",
+    )
+    border_ref_radius = 6.2
+    for idx_d, (bx, n_d) in enumerate(((402.0, min_dis), (441.0, mid_dis), (485.0, max_dis))):
+        lw_ex = map_border_width(n_d, max_dis)
+        ax.add_patch(
+            mpatches.Circle(
+                (bx, y_key),
+                radius=border_ref_radius,
+                facecolor="#E8ECEF",
+                edgecolor="#151515",
+                lw=lw_ex,
+                zorder=5,
+                gid=f"legend-border-{idx_d}",
+            )
+        )
+        ax.text(
+            bx + border_ref_radius + 0.5 * lw_ex * pt_to_data + 3.2,
+            y_key,
+            f"{n_d:,}",
+            fontsize=6.3,
+            color=INK_MID,
+            va="center",
+            gid=f"legend-border-label-{idx_d}",
+        )
+
+    ax.text(
+        16,
+        y_bot + 58.0,
+        "Open: facultative Δz ≥ 0.10 and anaerobe Δz ≤ -0.10. "
+        "Filled: anaerobe Δz ≥ 0.10 and facultative Δz < 0. Half-filled: other shifts. "
+        "Full counts in Table S-4.",
+        fontsize=6.5,
+        color=INK_MID,
+        gid="legend-oxygen-note",
+    )
+    return fig
+
+
+def render_main_oxygen_figure(
+    summaries: list[RegionSummary],
+    out_dir: Path,
+    *,
+    cohort_totals: tuple[int, int, int] | None = None,
+) -> None:
+    """Render streamlined main-text 15-region figure with oxygen-axis circle symbols."""
+    import matplotlib.pyplot as plt
+
+    fig = _build_main_oxygen_figure(summaries, cohort_totals=cohort_totals)
     out_dir.mkdir(parents=True, exist_ok=True)
     png_path = out_dir / "anatomy_15site_main_figure.png"
     pdf_path = out_dir / "anatomy_15site_main_figure.pdf"
@@ -1090,13 +1203,10 @@ def render_cooccurrence_heatmap(
     )
 
     k = len(traits_ord)
-    width, height = 7.2, 6.22
+    width, height = 6.65, 6.22
     bottom, side = 0.62, 4.63
     fig = plt.figure(figsize=(width, height), facecolor="white")
-    ax_hm = fig.add_axes((1.77 / width, bottom / height, side / width, side / height))
-    ax_bar = fig.add_axes(
-        (6.54 / width, bottom / height, 0.50 / width, side / height), sharey=ax_hm
-    )
+    ax_hm = fig.add_axes((1.82 / width, bottom / height, side / width, side / height))
     fig.text(
         0.025,
         0.965,
@@ -1115,8 +1225,8 @@ def render_cooccurrence_heatmap(
     fig.text(
         0.025,
         0.897,
-        "Cells count regions sharing a pair of Top-2 calls. "
-        "Bars count regions per trait. Blank cells indicate zero.",
+        "Cells count regions sharing a pair of Top-2 calls "
+        "(outlined diagonal = regions per trait). Blank cells indicate zero.",
         fontsize=6.9,
         color=INK_DARK,
     )
@@ -1162,25 +1272,6 @@ def render_cooccurrence_heatmap(
         color=INK_DARK,
         labelpad=5,
     )
-
-    counts = np.diag(cooc_ord)
-    ax_bar.barh(range(k), counts, height=0.48, color=colors)
-    for i, count in enumerate(counts):
-        ax_bar.text(
-            float(count) + 0.18,
-            i,
-            str(int(count)),
-            va="center",
-            ha="left",
-            fontsize=6.6,
-            color=INK_DARK,
-        )
-    ax_bar.set_xlim(0, vmax + 1.35)
-    ax_bar.set_xticks([])
-    ax_bar.tick_params(axis="y", length=0, labelleft=False)
-    ax_bar.set_title("Regions", fontsize=6.9, fontweight="bold", pad=3)
-    for spine in ax_bar.spines.values():
-        spine.set_visible(False)
 
     png_path = out_dir / "anatomy_15site_trait_cooccurrence_heatmap.png"
     pdf_path = out_dir / "anatomy_15site_trait_cooccurrence_heatmap.pdf"

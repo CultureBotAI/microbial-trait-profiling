@@ -182,10 +182,10 @@ def test_reproduces_legacy_then_corrects_entire_family_without_source_writes(
     assert table.loc["METPO:tiny", "archived_status"] == "tested"
     assert table.loc["METPO:tiny", "new_status"] == "untestable"
     assert table.loc["METPO:tiny", "new_nonzero_studies"] == 0
-    assert pd.isna(table.loc["METPO:tiny", "new_p"])
-    assert pd.isna(table.loc["METPO:zero", "new_q_by"])
+    assert table["new_p"].isna().loc["METPO:tiny"]
+    assert table["new_q_by"].isna().loc["METPO:zero"]
     new_p = [
-        float(table.loc[trait, "new_p"]) if table.loc[trait, "new_status"] == "tested" else 1.0
+        float(table["new_p"].loc[trait]) if table["new_status"].loc[trait] == "tested" else 1.0
         for trait in parent.values
     ]
     for correction in ("by", "bh"):
@@ -202,7 +202,7 @@ def test_reproduces_legacy_then_corrects_entire_family_without_source_writes(
     assert result.summary["status_changes"] == 1
     assert result.summary["changes"]["p"]["comparable_tested"] == 3
     assert not table.loc["METPO:tiny", "p_changed_exact"]
-    assert pd.isna(table.loc["METPO:tiny", "p_absolute_delta"])
+    assert table["p_absolute_delta"].isna().loc["METPO:tiny"]
     assert not table.loc["METPO:zero", "p_changed_exact"]
     assert (
         result.summary["verification_scope"] == "pinned_parent_outputs_and_legacy_reproduction_only"
@@ -236,8 +236,8 @@ def test_delta_counts_compare_new_to_reproduced_not_archived_rounding(tmp_path: 
     _tsv(parent.root / OUTPUTS[2], rows)
     result = parent.audit()
     table = result.table.set_index("trait")
-    assert table.loc["METPO:positive", "archived_p"] != table.loc["METPO:positive", "reproduced_p"]
-    assert table.loc["METPO:positive", "new_p"] == table.loc["METPO:positive", "reproduced_p"]
+    assert table["archived_p"].loc["METPO:positive"] != table["reproduced_p"].loc["METPO:positive"]
+    assert table["new_p"].loc["METPO:positive"] == table["reproduced_p"].loc["METPO:positive"]
     assert not table.loc["METPO:positive", "p_changed_exact"]
     for metric in ("p", "q_by", "q_bh"):
         assert result.summary["changes"][metric]["exact"] == 0
