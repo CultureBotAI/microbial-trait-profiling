@@ -386,3 +386,31 @@ def test_arm_c_excludes_pair_when_one_side_has_zero_retained_total() -> None:
     study_means = diffs.groupby("study_id")[["t1", "t2"]].mean()
     assert list(study_means.index) == ["S1"]
     assert study_means.loc["S1", "t1"] == pytest.approx(0.5)
+
+
+def test_supplement_table_renderer_preserves_lf_and_matches_committed_methods(
+    tmp_path: Path,
+) -> None:
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[1]
+    script_path = repo_root / "scripts" / "adhoc" / "render_2636_supplement_table.py"
+    spec = importlib.util.spec_from_file_location("render_2636_supplement_table", script_path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    assert b"\r" not in mod.METHODS.read_bytes()
+    assert mod.update_methods_table(mod.METHODS, mod.SOURCE, check=True) is True
+
+    tsv_path = export_supp_table_tsv(_sample_summaries(), tmp_path)
+    methods_copy = tmp_path / "methods.md"
+    methods_copy.write_bytes(
+        b"# Heading\r\n\r\n<!-- table-s4:start -->\r\nstale\r\n<!-- table-s4:end -->\r\n"
+    )
+    assert mod.update_methods_table(methods_copy, tsv_path, check=True) is False
+    assert mod.update_methods_table(methods_copy, tsv_path, check=False) is True
+    written = methods_copy.read_bytes()
+    assert b"\r" not in written
+    assert mod.update_methods_table(methods_copy, tsv_path, check=True) is True

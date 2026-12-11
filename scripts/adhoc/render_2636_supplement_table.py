@@ -44,24 +44,35 @@ def rendered_table(source: Path) -> str:
     return "\n".join(lines)
 
 
+def update_methods_table(methods_path: Path, source_path: Path, *, check: bool = False) -> bool:
+    raw = methods_path.read_bytes().decode("utf-8")
+    normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
+    if (
+        normalized.count(START) != 1
+        or normalized.count(END) != 1
+        or normalized.index(START) > normalized.index(END)
+    ):
+        raise ValueError("The Methods must contain one ordered pair of Table S-4 markers")
+    before, section = normalized.split(START)
+    _, after = section.split(END)
+    updated = f"{before}{START}\n\n{rendered_table(source_path)}\n\n{END}{after}"
+    if raw != updated:
+        if check:
+            return False
+        methods_path.write_text(updated, encoding="utf-8", newline="\n")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify the table without editing")
     args = parser.parse_args()
-    original = METHODS.read_text(encoding="utf-8")
-    if (
-        original.count(START) != 1
-        or original.count(END) != 1
-        or original.index(START) > original.index(END)
-    ):
-        parser.error("The Methods must contain one ordered pair of Table S-4 markers")
-    before, section = original.split(START)
-    _, after = section.split(END)
-    updated = f"{before}{START}\n\n{rendered_table(SOURCE)}\n\n{END}{after}"
-    if original != updated:
-        if args.check:
-            parser.exit(1, "The Table S-4 Markdown differs from the primary TSV.\n")
-        METHODS.write_text(updated, encoding="utf-8")
+    try:
+        ok = update_methods_table(METHODS, SOURCE, check=args.check)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if not ok:
+        parser.exit(1, "The Table S-4 Markdown or line endings differ from the primary TSV.\n")
     return 0
 
 
