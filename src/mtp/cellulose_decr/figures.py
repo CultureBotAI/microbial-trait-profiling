@@ -827,11 +827,10 @@ def graphical_core(results: Results) -> Figure:
         ax.text(x, n_rows - 0.3, short, ha="center", fontsize=10, fontweight="bold")
     ax.text(3.25, n_rows - 0.3, "net ↓ in all 3", ha="center", fontsize=8.5, fontweight="bold")
     y = n_rows - 1.2
-    previous_group = None
-    for row in rows:
-        if previous_group is not None and row.group != previous_group:
+    low_rank_count = int(core["group"].eq(0).sum())
+    for position, row in enumerate(rows):
+        if position > 0 and position == low_rank_count:
             ax.axhline(y + 0.55, xmin=0.0, xmax=1.0, color=GRID, linewidth=1)
-        previous_group = row.group
         rank = str(row.taxonomic_rank)
         ax.text(
             -0.5,
