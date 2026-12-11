@@ -424,6 +424,10 @@
         {
           "file": "trait-visualization/trait-profile-investigation/anatomical-15site-cooccurrence/without-within-patient/Table_S_anatomy_15site_three_arm.tsv",
           "column": "arm_b_ora_inc,arm_b_ora_dec"
+        },
+        {
+          "file": "trait-visualization/trait-profile-investigation/anatomical-15site-tier1-2-subject-controls/anatomy_15site_all_traits_detail.tsv",
+          "column": "ora_inc,ora_dec"
         }
       ],
       "consumers": [
@@ -482,6 +486,10 @@
         {
           "path": "src/mtp/anatomical_15site_cooccurrence.py",
           "function": "compute_15site_summaries"
+        },
+        {
+          "path": "src/mtp/anatomical_15site_synthesis.py",
+          "function": "_compute_region_records"
         }
       ],
       "policy_rule": [

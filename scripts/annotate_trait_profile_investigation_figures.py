@@ -16,6 +16,7 @@ TOP_LABEL_FOLDERS: set[str] = set()
 UNLABELED_FOLDERS = {
     "PD-cellulose",
     "anatomical-15site-cooccurrence",
+    "anatomical-15site-tier1-2-subject-controls",
     "six-shared-traits",
     "taxa-coverage",
     "taxa-coverage-tier1-2-subject-controls",
