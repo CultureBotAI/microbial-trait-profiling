@@ -1003,7 +1003,9 @@ def test_oral_and_full_contrast_nominal_p_versus_bh_border_regression() -> None:
     # Values from the table regenerated in #2397 (d38e4bad); the previous pins were 3064 rows,
     # 29 nominal, 614 displayed, oral 2/80, export 518 rows, CRC q 0.577677224736 (#2433).
     # HIV infection became one HIV-vs-control stratum: 3060 rows, 645, 616 before (#2605).
-    assert len(individual) == 3046
+    # Source-verified body sites moved Acne out of the oral group and merged two Crohn's disease
+    # rows: 3046 rows, oral export 516 rows and 117 pairs, CRC q 0.552330047094 before (#2713).
+    assert len(individual) == 3044
     assert individual["passes_support"].sum() == 643
     assert individual["nominal_p_value_selected"].sum() == 32
     assert individual["significant_in_heatmap"].sum() == 32
@@ -1021,8 +1023,8 @@ def test_oral_and_full_contrast_nominal_p_versus_bh_border_regression() -> None:
 
     # Oral export subset via select_oral_contrast_cells
     oral_export = heatmaps.select_oral_contrast_cells(contrasts)
-    assert len(oral_export) == 516
-    assert oral_export["condition_body_site_pair"].nunique() == 117
+    assert len(oral_export) == 512
+    assert oral_export["condition_body_site_pair"].nunique() == 116
     assert oral_export["passes_support"].sum() == 86
     assert oral_export["nominal_p_value_selected"].sum() == 3
     assert oral_export["significant_in_heatmap"].sum() == 3
@@ -1051,7 +1053,7 @@ def test_oral_and_full_contrast_nominal_p_versus_bh_border_regression() -> None:
     assert math.isclose(cell["increased_minus_decreased_positive_fraction"], 5 / 7, rel_tol=1e-9)
     assert math.isclose(cell["fisher_p_value"], 0.00339366515837, rel_tol=1e-6)
     assert cell["fisher_p_value"] < heatmaps.P_VALUE_CUTOFF
-    assert math.isclose(cell["fisher_q_value"], 0.552330047094, rel_tol=1e-6)
+    assert math.isclose(cell["fisher_q_value"], 0.551967387838, rel_tol=1e-6)
     assert cell["fisher_q_value"] > heatmaps.Q_VALUE_CUTOFF
     assert bool(cell["passes_support"]) is True
     assert bool(cell["nominal_p_value_selected"]) is True
