@@ -1,0 +1,27 @@
+{
+  "producer": "deab0d02a0b213a7440277daae5a8ab515795d47",
+  "scenario": "corrected",
+  "input_sha256": {
+    "paired_metadata.tsv": "4959cf1ff991db1fc7db31fe98486602279cb2df9820a8836dccf5fcb8b42317",
+    "profile_metadata.tsv": "78288ca937a231ae367f409f204ce47697b43b7e76537746ef8cc1cee2f8dab4",
+    "study_trait_profiles_wide.tsv": "35cf3754bad880cd25d72fa5ffa4b50376050781e0bb92de93a553804dc09e24",
+    "taxa_trait_matrix_columns.tsv": "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae"
+  },
+  "input_studies": 548,
+  "input_paired_comparisons": 935,
+  "input_directional_lists": 1870,
+  "output_sha256": {
+    "fig2a_display_edges.tsv": "2d01353e4988beabd2deea73b8adffff9326a8fb62b2d54bee341bf390e1a4dc",
+    "fig2a_selected_pairs.tsv": "657b34a82d877ebdda01d4a49824666f06f0cfb95a334f72a7c46114a1c682ec",
+    "figS3_cells.tsv": "442885ce83252475df71cea957347c4e15d1286973634537350c9978357e5bbe",
+    "figS3_leaves.tsv": "709abf4f6a8a82b35614be700f43cf305c2cdef853b390e31cac32e3d31f901b"
+  },
+  "fig2a_display_edges": 141,
+  "fig2a_selected_directional_pairs": 24,
+  "figS3_candidate_cells": 468,
+  "figS3_finite_fisher_p": 468,
+  "figS3_colored": 174,
+  "figS3_selected_after_bh": 4,
+  "figS3_rows": 45,
+  "figS3_clustered": 33
+}

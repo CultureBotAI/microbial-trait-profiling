@@ -1,0 +1,169 @@
+{
+  "archived_inputs_sha256": {
+    "fig2a_sankey_548_20261204/six_shared_traits_combined_shared_high_support_profile_sankey_display_edges.tsv": "40dfca03f78ea54836d525d8e6f22662cd0730f36170a165dce580e8081c2d14",
+    "fig2a_sankey_548_20261204/six_shared_traits_combined_shared_high_support_profile_sankey_selected_pairs.tsv": "6e5c3b0f790bd48ef9602345ed71e972f5afc91a98aa145455f775a36afc2a08",
+    "figS3_548_20261204/six_shared_trait_condition_body_site_direction_contrasts.tsv": "43762e104fc3c56884656f6155b3919f4e5def738960c5d5605bdf04f8105aa0",
+    "figS3_548_20261204/six_shared_trait_signed_direction_cluster_tree_leaves.tsv": "eb064b63d10fa35676411d2543fa3ff64a37bc54343c503d0e1f2c1fdf283b60"
+  },
+  "replays": {
+    "manuscript": {
+      "producer": "4a3c6d0c9a00e38d14fd4c04130a8a225f3b7a7e",
+      "scenario": "manuscript",
+      "input_sha256": {
+        "paired_metadata.tsv": "4959cf1ff991db1fc7db31fe98486602279cb2df9820a8836dccf5fcb8b42317",
+        "profile_metadata.tsv": "78288ca937a231ae367f409f204ce47697b43b7e76537746ef8cc1cee2f8dab4",
+        "study_trait_profiles_wide.tsv": "35cf3754bad880cd25d72fa5ffa4b50376050781e0bb92de93a553804dc09e24",
+        "taxa_trait_matrix_columns.tsv": "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae"
+      },
+      "input_studies": 548,
+      "input_paired_comparisons": 935,
+      "input_directional_lists": 1870,
+      "output_sha256": {
+        "fig2a_display_edges.tsv": "2d01353e4988beabd2deea73b8adffff9326a8fb62b2d54bee341bf390e1a4dc",
+        "fig2a_selected_pairs.tsv": "657b34a82d877ebdda01d4a49824666f06f0cfb95a334f72a7c46114a1c682ec",
+        "figS3_cells.tsv": "e0295055b5567c858faa13471b72423a2a2ce868e942483dcaa941b65f5c80b3",
+        "figS3_leaves.tsv": "fdf30e90c85e9d0ff83e9e4604c2f27b836e57918e901e6df952f729865b14bf"
+      },
+      "fig2a_display_edges": 141,
+      "fig2a_selected_directional_pairs": 24,
+      "figS3_candidate_cells": 476,
+      "figS3_finite_fisher_p": 476,
+      "figS3_colored": 173,
+      "figS3_selected_after_bh": 4,
+      "figS3_rows": 44,
+      "figS3_clustered": 33
+    },
+    "main": {
+      "producer": "5e35719d46428ec90a2521f961c593fa9a7a1bc8",
+      "scenario": "main",
+      "input_sha256": {
+        "paired_metadata.tsv": "4959cf1ff991db1fc7db31fe98486602279cb2df9820a8836dccf5fcb8b42317",
+        "profile_metadata.tsv": "78288ca937a231ae367f409f204ce47697b43b7e76537746ef8cc1cee2f8dab4",
+        "study_trait_profiles_wide.tsv": "35cf3754bad880cd25d72fa5ffa4b50376050781e0bb92de93a553804dc09e24",
+        "taxa_trait_matrix_columns.tsv": "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae"
+      },
+      "input_studies": 548,
+      "input_paired_comparisons": 935,
+      "input_directional_lists": 1870,
+      "output_sha256": {
+        "fig2a_display_edges.tsv": "2d01353e4988beabd2deea73b8adffff9326a8fb62b2d54bee341bf390e1a4dc",
+        "fig2a_selected_pairs.tsv": "657b34a82d877ebdda01d4a49824666f06f0cfb95a334f72a7c46114a1c682ec",
+        "figS3_cells.tsv": "e0295055b5567c858faa13471b72423a2a2ce868e942483dcaa941b65f5c80b3",
+        "figS3_leaves.tsv": "fdf30e90c85e9d0ff83e9e4604c2f27b836e57918e901e6df952f729865b14bf"
+      },
+      "fig2a_display_edges": 141,
+      "fig2a_selected_directional_pairs": 24,
+      "figS3_candidate_cells": 476,
+      "figS3_finite_fisher_p": 476,
+      "figS3_colored": 173,
+      "figS3_selected_after_bh": 4,
+      "figS3_rows": 44,
+      "figS3_clustered": 33
+    },
+    "corrected": {
+      "producer": "deab0d02a0b213a7440277daae5a8ab515795d47",
+      "scenario": "corrected",
+      "input_sha256": {
+        "paired_metadata.tsv": "4959cf1ff991db1fc7db31fe98486602279cb2df9820a8836dccf5fcb8b42317",
+        "profile_metadata.tsv": "78288ca937a231ae367f409f204ce47697b43b7e76537746ef8cc1cee2f8dab4",
+        "study_trait_profiles_wide.tsv": "35cf3754bad880cd25d72fa5ffa4b50376050781e0bb92de93a553804dc09e24",
+        "taxa_trait_matrix_columns.tsv": "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae"
+      },
+      "input_studies": 548,
+      "input_paired_comparisons": 935,
+      "input_directional_lists": 1870,
+      "output_sha256": {
+        "fig2a_display_edges.tsv": "2d01353e4988beabd2deea73b8adffff9326a8fb62b2d54bee341bf390e1a4dc",
+        "fig2a_selected_pairs.tsv": "657b34a82d877ebdda01d4a49824666f06f0cfb95a334f72a7c46114a1c682ec",
+        "figS3_cells.tsv": "442885ce83252475df71cea957347c4e15d1286973634537350c9978357e5bbe",
+        "figS3_leaves.tsv": "709abf4f6a8a82b35614be700f43cf305c2cdef853b390e31cac32e3d31f901b"
+      },
+      "fig2a_display_edges": 141,
+      "fig2a_selected_directional_pairs": 24,
+      "figS3_candidate_cells": 468,
+      "figS3_finite_fisher_p": 468,
+      "figS3_colored": 174,
+      "figS3_selected_after_bh": 4,
+      "figS3_rows": 45,
+      "figS3_clustered": 33
+    }
+  },
+  "matched_cells": 465,
+  "removed_cells": 11,
+  "added_cells": 3,
+  "changed_values_among_matched_cells": {
+    "study_count": 11,
+    "increased_profile_count": 17,
+    "increased_positive_profile_count": 6,
+    "decreased_profile_count": 17,
+    "decreased_positive_profile_count": 5,
+    "increased_minus_decreased_positive_fraction": 15,
+    "fisher_p_value": 4,
+    "fisher_q_value": 20,
+    "passes_support": 2,
+    "displayed_in_heatmap": 3,
+    "selected_after_bh": 0
+  },
+  "corrected_selected": [
+    {
+      "condition_body_site_pair": "Cancer / neoplasia | Feces",
+      "trait_id": "METPO:2000103|GO:0030245",
+      "study_count": 27,
+      "increased_profile_count": 42,
+      "increased_positive_profile_count": 8,
+      "decreased_profile_count": 42,
+      "decreased_positive_profile_count": 25,
+      "increased_minus_decreased_positive_fraction": -0.404761904762,
+      "fisher_p_value": 0.000285414357481,
+      "fisher_q_value": 0.0333934798253,
+      "passes_support": true,
+      "displayed_in_heatmap": true,
+      "selected_after_bh": true
+    },
+    {
+      "condition_body_site_pair": "GI / digestive disease | Feces",
+      "trait_id": "METPO:2000103|pathways:arsenate_reduction",
+      "study_count": 33,
+      "increased_profile_count": 62,
+      "increased_positive_profile_count": 31,
+      "decreased_profile_count": 62,
+      "decreased_positive_profile_count": 10,
+      "increased_minus_decreased_positive_fraction": 0.338709677419,
+      "fisher_p_value": 0.000106501675092,
+      "fisher_q_value": 0.0166142613143,
+      "passes_support": true,
+      "displayed_in_heatmap": true,
+      "selected_after_bh": true
+    },
+    {
+      "condition_body_site_pair": "Infectious disease | Feces",
+      "trait_id": "METPO:2000103|GO:0030245",
+      "study_count": 33,
+      "increased_profile_count": 47,
+      "increased_positive_profile_count": 13,
+      "decreased_profile_count": 47,
+      "decreased_positive_profile_count": 34,
+      "increased_minus_decreased_positive_fraction": -0.446808510638,
+      "fisher_p_value": 2.8113793735e-05,
+      "fisher_q_value": 0.006578627734,
+      "passes_support": true,
+      "displayed_in_heatmap": true,
+      "selected_after_bh": true
+    },
+    {
+      "condition_body_site_pair": "Neurologic / cognitive disease | Feces",
+      "trait_id": "METPO:2000103|GO:0030245",
+      "study_count": 66,
+      "increased_profile_count": 110,
+      "increased_positive_profile_count": 37,
+      "decreased_profile_count": 110,
+      "decreased_positive_profile_count": 69,
+      "increased_minus_decreased_positive_fraction": -0.290909090909,
+      "fisher_p_value": 2.55564155924e-05,
+      "fisher_q_value": 0.006578627734,
+      "passes_support": true,
+      "displayed_in_heatmap": true,
+      "selected_after_bh": true
+    }
+  ]
+}

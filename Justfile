@@ -275,6 +275,16 @@ trait-profile-pooled-stats *ARGS:
 six-shared-trait-heatmaps:
 	uv run python scripts/create_six_shared_trait_cytoscape_heatmaps.py
 
+# Replay the archived 548-study manuscript's two grouped panels at one pinned producer.
+[positional-arguments]
+manuscript-grouped-sites producer cohort fresh_output:
+	uv run --extra viz python scripts/adhoc/replay_manuscript_grouped_sites.py "$1" "$2" "$3"
+
+# Check the original panel sources and compare both controls against the corrected replay.
+[positional-arguments]
+compare-manuscript-grouped-sites original main_run corrected manuscript_figures fresh_output:
+	uv run python scripts/adhoc/compare_manuscript_grouped_sites.py "$1" "$2" "$3" "$4" "$5"
+
 # Signed increased-vs-decreased contrasts, as in the six-trait heatmaps, for a declared
 # TRAIT_LIST on one run's PROFILES, profile METADATA (its total_trait_signal must match the
 # profiles) and trait COLUMNS, into OUTPUT. Writes edge tables, the contrast table and
