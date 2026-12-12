@@ -13,7 +13,7 @@ import pandas as pd
 
 from create_condition_body_site_guild_maps import (
     FACULTATIVE_CONFIG,
-    v3_body_site_display_label,
+    v3_body_site_display_labels,
     v3_fully_grouped_condition_display_label,
 )
 from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata, condition_taxon_profiles
@@ -233,10 +233,7 @@ def load_profile_metadata() -> pd.DataFrame:
     metadata["condition_display"] = [label for label, _rule in condition_pairs]
     metadata["condition_rollup_rule"] = [rule for _label, rule in condition_pairs]
 
-    body_pairs = [
-        v3_body_site_display_label(row.body_site, row.body_site_group, FACULTATIVE_CONFIG)
-        for row in metadata[["body_site", "body_site_group"]].itertuples(index=False)
-    ]
+    body_pairs = v3_body_site_display_labels(metadata, FACULTATIVE_CONFIG)
     metadata["body_site_display"] = [label for label, _rule in body_pairs]
     metadata["body_site_rollup_rule"] = [rule for _label, rule in body_pairs]
     return metadata

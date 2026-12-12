@@ -20,6 +20,7 @@ from matplotlib.path import Path as MplPath
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
+from mtp.anatomical_15site_cooccurrence import REGION_OVERRIDES
 from mtp.composition_denominators import (
     DENOMINATOR_DEFINITION,
     load_retained_profiles,
@@ -1185,6 +1186,40 @@ def v3_condition_display_label(value: object, config: MapConfig) -> tuple[str, s
     return condition_display_label(value)
 
 
+#: A specific source label for each region a #2713 correction assigns, so a corrected
+#: sample goes through the same grouping rules, and gets the same group names, as any other.
+REGION_SITE_LABELS = {
+    "Stomach & esophagus": "Stomach",
+    "Skin": "Skin of body",
+    "Intestinal & colorectal mucosa": "Colonic mucosa",
+}
+#: The sampled site verified from the source papers (#2713), by study and source label. The
+#: label means the same sample throughout each of these papers, so a study's unpaired
+#: experiments are corrected too. Other studies' generic labels are left alone.
+VERIFIED_BODY_SITES = {
+    (study_id, source_label): REGION_SITE_LABELS[region]
+    for (study_id, _experiment_id), (source_label, region) in REGION_OVERRIDES.items()
+}
+
+
+def v3_body_site_display_labels(profiles: pd.DataFrame, config: MapConfig) -> list[tuple[str, str]]:
+    """Return each profile's grouped v3 body-site label and rule, with #2713 corrections.
+
+    ``profiles`` needs ``study_id``, ``body_site`` and ``body_site_group``.
+    """
+    labels: list[tuple[str, str]] = []
+    for study_id, body_site, body_site_group in zip(
+        profiles["study_id"], profiles["body_site"], profiles["body_site_group"], strict=True
+    ):
+        verified = VERIFIED_BODY_SITES.get((clean_text(study_id), clean_text(body_site)))
+        if verified is None:
+            labels.append(v3_body_site_display_label(body_site, body_site_group, config))
+        else:
+            label, rule = v3_body_site_display_label(verified, "Other", config)
+            labels.append((label, f"source-verified sampled site (#2713); {rule}"))
+    return labels
+
+
 def v3_body_site_display_label(
     body_site: object,
     body_site_group: object,
@@ -1313,10 +1348,7 @@ def add_v3_display_rollups(
     source["raw_body_site"] = source["body_site"]
     source["raw_body_site_group"] = source["body_site_group"]
     if display_mode == V3_GROUPED_MODE:
-        body_pairs = [
-            v3_body_site_display_label(row.body_site, row.body_site_group, config)
-            for row in source.itertuples()
-        ]
+        body_pairs = v3_body_site_display_labels(source, config)
         source["body_site_group"] = [label for label, _rule in body_pairs]
         source["body_site_rollup_rule"] = [rule for _label, rule in body_pairs]
     else:
