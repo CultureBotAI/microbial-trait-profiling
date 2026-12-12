@@ -6170,6 +6170,14 @@
   ],
   "infrastructure": [
     {
+      "path": "scripts/adhoc/check_manuscript_grouped_panels_2860.py",
+      "function": "s3_evidence",
+      "procedures": [
+        "BH"
+      ],
+      "reason": "Recomputes and compares the grouped manuscript subset of mt-script-heatmap-direction-fisher from the two directional profile counts in each cell. The producer defines the family before support or display selection."
+    },
+    {
       "path": "scripts/adhoc/verify_2636_published_partitions.py",
       "function": "verify",
       "procedures": [
@@ -6323,6 +6331,13 @@
     }
   ],
   "literal_procedure_counts": [
+    {
+      "path": "scripts/adhoc/check_manuscript_grouped_panels_2860.py",
+      "function": "s3_evidence",
+      "counts": {
+        "BH": 1
+      }
+    },
     {
       "path": "scripts/adhoc/issue1047_manuscript_analysis_results.py",
       "function": "selection",

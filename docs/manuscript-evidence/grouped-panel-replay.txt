@@ -1,0 +1,15 @@
+fig2a_display_edges.tsv	sha256=2d01353e4988beabd2deea73b8adffff9326a8fb62b2d54bee341bf390e1a4dc
+figS3_cells.tsv	sha256=442885ce83252475df71cea957347c4e15d1286973634537350c9978357e5bbe
+Directional lists in displayed strata	988 fecal / 1204 total
+Positive-z list-trait links	2586 fecal / 3197 total
+Displayed edges	141
+Grouped candidate cells	468
+Finite Fisher tests	468
+Support-eligible cells	201
+Coloured cells	174
+BH-selected cells	4
+Visible outlined cells	4
+Cancer / neoplasia | Feces | cellulose catabolic process	delta=-0.404762 q=0.0333935
+GI / digestive disease | Feces | arsenate reduction	delta=0.33871 q=0.0166143
+Infectious disease | Feces | cellulose catabolic process	delta=-0.446809 q=0.00657863
+Neurologic / cognitive disease | Feces | cellulose catabolic process	delta=-0.290909 q=0.00657863
