@@ -58,7 +58,7 @@ sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decrea
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	2	2	5
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Skin of penis	Other	Skin	skin rollup	7	2	4	7
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Tear film	Other	Ocular / eye	ocular/eye body-site group	7	2	3	6
-sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Cheek,Forehead	Other	Oral cavity / dental	oral/dental body-site group	7	1	4	1
+sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Cheek,Forehead	Other	Skin	source-verified sampled site (#2713); skin rollup	7	1	4	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Endothelium of trachea	Other	Bronchial / tracheal	bronchial/tracheal body-site group	7	1	4	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	External ear	Other	Ear	ear body-site group	7	1	3	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of body of stomach	Other	Stomach / esophagus	stomach/esophagus body-site group	7	1	2	5
@@ -95,7 +95,7 @@ sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decrea
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Endometrium	Other	Vaginal / reproductive	vaginal/reproductive rollup	3	1	1	3
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Feces,Saliva,Anterior naris,Posterior fornix of vagina,Epithelium of elbow	Other	Feces	feces/stool rollup	3	1	2	2
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Lower part of vagina	Other	Vaginal / reproductive	vaginal/reproductive rollup	3	1	1	1
-sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucus	Other	Unlocalized mucosal samples	unlocalized-mucosal body-site group	3	1	1	2
+sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucus	Other	Lower GI tract	source-verified sampled site (#2713); lower-gi rollup	3	1	1	2
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Saliva,Gastric juice,Stomach,Feces,Esophagus	Other	Feces	feces/stool rollup	3	1	0	3
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Saliva,Stomach,Gastric juice,Feces,Esophagus	Other	Feces	feces/stool rollup	3	1	0	0
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Skin of cheek,Nose	Other	Skin	skin rollup	3	1	2	0
@@ -127,10 +127,10 @@ sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decrea
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mesenteric lymph node	Other	Intestinal / GI mucosa	intestinal/gi-mucosa body-site group	2	1	1	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Middle ear	Other	Ear	ear body-site group	2	1	1	0
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mouth,Nose	Other	Oral cavity / dental	oral/dental rollup	2	1	1	1
-sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa	Other	Unlocalized mucosal samples	unlocalized-mucosal body-site group	2	1	1	0
+sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa	Other	Lower GI tract	source-verified sampled site (#2713); lower-gi rollup	2	1	1	0
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of ascending colon	Other	Lower GI tract	lower-gi rollup	2	1	1	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of oral region	Other	Oral cavity / dental	oral/dental rollup	2	1	1	2
-sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of pyloric antrum	Other	Unlocalized mucosal samples	unlocalized-mucosal body-site group	2	1	1	1
+sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of pyloric antrum	Other	Stomach / esophagus	source-verified sampled site (#2713); stomach/esophagus body-site group	2	1	1	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of pyloric antrum,Duodenum,Esophagus	Other	Stomach / esophagus	stomach/esophagus body-site group	2	1	1	1
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of sigmoid colon	Other	Lower GI tract	lower-gi rollup	2	1	1	0
 sphere_shaped_decreased	METPO:1000683	sphere shaped	sphere_shaped	#cc79a7	decreased	Mucosa of small intestine	Other	Lower GI tract	lower-gi rollup	2	1	1	1

@@ -70,8 +70,8 @@ Cancer / neoplasia	Cervical glandular intraepithelial neoplasia,Cervical cancer	
 Cancer / neoplasia	Cervical glandular intraepithelial neoplasia,Cervical cancer	Vaginal / reproductive	anaerobic_only	4	1	4	4	0	1	0	Uterine cervix	1.0
 Cancer / neoplasia	Cervical squamous cell carcinoma	Vaginal / reproductive	aerobic_only	3	1	3	0	3	0	1	Uterine cervix	-1.0
 Cancer / neoplasia	Cervical squamous cell carcinoma	Vaginal / reproductive	anaerobic_only	16	1	12	16	0	1	0	Uterine cervix	1.0
-Cancer / neoplasia	Colon carcinoma	Unlocalized mucosal samples	aerobic_only	6	1	6	6	0	1	0	Mucosa	1.0
-Cancer / neoplasia	Colon carcinoma	Unlocalized mucosal samples	anaerobic_only	3	1	3	0	3	0	1	Mucosa	-1.0
+Cancer / neoplasia	Colon carcinoma	Lower GI tract	aerobic_only	6	1	6	6	0	1	0	Mucosa	1.0
+Cancer / neoplasia	Colon carcinoma	Lower GI tract	anaerobic_only	3	1	3	0	3	0	1	Mucosa	-1.0
 Cancer / neoplasia	Colorectal Gastrointestinal Stromal Tumor	Feces	anaerobic_only	2	1	2	1	1	1	1	Feces	0.0
 Cancer / neoplasia	Colorectal adenocarcinoma	Feces	aerobic_only	2	1	2	2	0	1	0	Feces	1.0
 Cancer / neoplasia	Colorectal adenocarcinoma	Feces	anaerobic_only	29	1	28	21	8	1	1	Feces	0.4482758620689655
@@ -209,8 +209,8 @@ GI / digestive disease	Biliary atresia	Feces	aerobic_only	6	1	6	4	2	1	1	Feces	0.
 GI / digestive disease	Biliary atresia	Feces	anaerobic_only	2	1	2	0	2	0	1	Feces	-1.0
 GI / digestive disease	Chronic constipation	Feces	aerobic_only	27	3	17	7	20	2	3	Feces	-0.48148148148148145
 GI / digestive disease	Chronic constipation	Feces	anaerobic_only	432	14	217	222	210	12	13	Feces	0.027777777777777776
-GI / digestive disease	Chronic constipation	Unlocalized mucosal samples	aerobic_only	1	1	1	1	0	1	0	Mucus	1.0
-GI / digestive disease	Chronic constipation	Unlocalized mucosal samples	anaerobic_only	4	1	4	2	2	1	1	Mucus	0.0
+GI / digestive disease	Chronic constipation	Lower GI tract	aerobic_only	1	1	1	1	0	1	0	Mucus	1.0
+GI / digestive disease	Chronic constipation	Lower GI tract	anaerobic_only	4	1	4	2	2	1	1	Mucus	0.0
 GI / digestive disease	Chronic pancreatitis	Feces	anaerobic_only	4	1	4	0	4	0	1	Feces	-1.0
 GI / digestive disease	Constipation	Feces	aerobic_only	10	3	7	7	3	2	2	Feces	0.4
 GI / digestive disease	Constipation	Feces	anaerobic_only	54	7	40	32	22	7	6	Feces	0.18518518518518517
@@ -368,7 +368,7 @@ Inflammatory bowel disease	Crohn's disease	Feces	facultative_only	4	2	4	3	1	1	1	
 Inflammatory bowel disease	Crohn's disease	Intestinal / GI mucosa	aerobic_only	3	1	3	2	1	1	1	Duodenum	0.3333333333333333
 Inflammatory bowel disease	Crohn's disease	Lower GI tract	anaerobic_only	48	3	28	28	20	2	3	Cecum mucosa,Colonic mucosa,Mucosa of rectum,Ileal mucosa; Ileum; Ileum,Right colon,Rectum; Rectum; Right colon	0.16666666666666666
 Inflammatory bowel disease	Crohn's disease	Stomach / esophagus	aerobic_only	1	1	1	1	0	1	0	Esophagus	1.0
-Inflammatory bowel disease	Crohn's disease	Unlocalized mucosal samples	anaerobic_only	1	1	1	1	0	1	0	Mucosa of pyloric antrum	1.0
+Inflammatory bowel disease	Crohn's disease	Stomach / esophagus	anaerobic_only	1	1	1	1	0	1	0	Mucosa of pyloric antrum	1.0
 Inflammatory bowel disease	Inflammatory bowel disease	Feces	aerobic_only	7	1	7	5	2	1	1	Feces	0.42857142857142855
 Inflammatory bowel disease	Inflammatory bowel disease	Feces	anaerobic_only	16	2	10	14	2	1	1	Feces	0.75
 Inflammatory bowel disease	Inflammatory bowel disease	Feces	facultative_only	1	1	1	1	0	1	0	Feces	1.0
@@ -740,8 +740,8 @@ Respiratory / airway disease	Lung cancer	Oral cavity / dental	aerobic_only	6	2	6
 Respiratory / airway disease	Lung cancer	Oral cavity / dental	anaerobic_only	2	1	2	0	2	0	1	Saliva	-1.0
 Skin / hair disease	Acne	Feces	aerobic_only	2	1	2	0	2	0	1	Feces	-1.0
 Skin / hair disease	Acne	Feces	anaerobic_only	10	2	10	0	10	0	2	Feces	-1.0
-Skin / hair disease	Acne	Oral cavity / dental	aerobic_only	3	1	3	1	2	1	1	Cheek,Forehead	-0.3333333333333333
-Skin / hair disease	Acne	Oral cavity / dental	anaerobic_only	3	1	3	0	3	0	1	Cheek,Forehead	-1.0
+Skin / hair disease	Acne	Skin	aerobic_only	3	1	3	1	2	1	1	Cheek,Forehead	-0.3333333333333333
+Skin / hair disease	Acne	Skin	anaerobic_only	3	1	3	0	3	0	1	Cheek,Forehead	-1.0
 Skin / hair disease	Atopic eczema	Feces	aerobic_only	7	2	5	0	7	0	2	Feces	-1.0
 Skin / hair disease	Atopic eczema	Feces	anaerobic_only	30	2	21	21	9	2	2	Feces	0.4
 Skin / hair disease	Atopic eczema	Skin	aerobic_only	18	4	17	10	8	3	3	Skin of body	0.1111111111111111

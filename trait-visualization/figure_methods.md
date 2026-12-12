@@ -821,8 +821,7 @@ papers report (#2713): `Cheek,Forehead` in bsdb:33565055 as `Skin`, `Mucosa of p
 antrum` in bsdb:39469457 as `Stomach / esophagus`, and `Mucus` in bsdb:33879972 and
 `Mucosa` in bsdb:40013792 as `Lower GI tract`. The same labels in other studies are not
 changed, and the rollup audit files name the correction as the rule. The evidence is in
-`methods/anatomical_15site_cooccurrence_and_supp.md`. The committed v3 outputs predate
-this correction.
+`methods/anatomical_15site_cooccurrence_and_supp.md`.
 Colored v3 edges count focus-direction profiles with at least one selected
 guild trait above zero. Parallel grey v3 edges count profiles in the same
 display condition/body-site pair, or the same exact condition/body-site pair in
