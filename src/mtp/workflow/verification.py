@@ -30,6 +30,16 @@ def verify_core_run(
         else None
     )
     parameters = {item.name: item.value for item in run.parameters or []}
+    # The audit identifies the producing classifier. All decisions, directions,
+    # version, selected records and file inventories are rederived at verification.
+    producer_classifier_sha256 = next(
+        (
+            entry.sha256
+            for entry in run.code_inventory
+            if entry.path == "src/mtp/contrast_orientation.py"
+        ),
+        None,
+    )
     for product in run.definition.products:
         effective = product.model_copy(update={"cohort": artifacts[product.id].cohort})
         validate_core_product(
@@ -40,5 +50,6 @@ def verify_core_run(
             parameters=parameters,
             trait_key_policy=trait_policy.policy,
             include_policy_metadata=trait_policy.include_policy_metadata,
+            producer_classifier_sha256=producer_classifier_sha256,
         )
     return run

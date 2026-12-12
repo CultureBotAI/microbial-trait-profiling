@@ -3,6 +3,8 @@
 Issue [#771](https://github.com/CultureBotAI/microbial-trait-profiling/issues/771).
 The executable rule is
 [`table1_influence_extension_protocol.json`](table1_influence_extension_protocol.json).
+The [Figure 7 stool cellulose result](figure7_stool_cellulose.md) includes
+the whole-family exclusion estimates on the 548-study manuscript core.
 This rule was written after inspecting historical results and the omissions of
 the original panel. It defines an exploratory sensitivity analysis. It is not a
 preregistered discovery test or independent replication.

@@ -153,7 +153,11 @@ def _direction_map(
 
 
 def _plan(
-    source: Mapping[str, dict[str, Any]], raw_dump: Path, population: str
+    source: Mapping[str, dict[str, Any]],
+    raw_dump: Path,
+    population: str,
+    *,
+    producer_classifier_sha256: str | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, object]]:
     if population not in POPULATIONS:
         raise ValueError(f"Unknown contrast population: {population!r}")
@@ -227,7 +231,11 @@ def _plan(
         "classifier": {
             "applied": population != ALL_PAIRED,
             "version": orientation.CLASSIFIER_VERSION,
-            "source_sha256": file_sha256(Path(orientation.__file__)),
+            "source_sha256": (
+                producer_classifier_sha256
+                if producer_classifier_sha256 is not None
+                else file_sha256(Path(orientation.__file__))
+            ),
         },
         "raw_dump_sha256": file_sha256(raw_dump),
         "source_experiments": _ids(source_keys),
@@ -321,9 +329,16 @@ def validate_population(
     source_studies: Path,
     raw_dump: Path,
     population: str,
+    *,
+    producer_classifier_sha256: str | None = None,
 ) -> dict[str, object]:
     """Reject any unrecorded selection, metadata/taxon change, or direction transformation."""
-    expected, audit = _plan(_records(source_studies), raw_dump, population)
+    expected, audit = _plan(
+        _records(source_studies),
+        raw_dump,
+        population,
+        producer_classifier_sha256=producer_classifier_sha256,
+    )
     actual = _records(studies)
     if json.dumps(actual, sort_keys=True, allow_nan=False) != json.dumps(
         expected, sort_keys=True, allow_nan=False

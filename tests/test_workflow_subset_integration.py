@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from mtp import contrast_orientation
 from mtp.datamodel.workflow_pydantic import ArmRun, WorkflowRun
 from mtp.paths import REPO_ROOT, file_sha256
 from mtp.workflow.__main__ import build_parser, main
@@ -71,6 +72,21 @@ def cores(tmp_path_factory: pytest.TempPathFactory) -> dict[str, WorkflowRun]:
             ("subset", "bugsigdb_core_subset.yaml", POPULATION),
         )
     }
+
+
+def test_historical_selection_uses_producer_hash_and_replays_current_decisions(
+    cores: dict[str, WorkflowRun], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    selected = cores["subset"]
+    original = Path(contrast_orientation.__file__)
+    updated = tmp_path / original.name
+    updated.write_bytes(original.read_bytes() + b"\n# Later reporting change.\n")
+    monkeypatch.setattr(contrast_orientation, "__file__", str(updated))
+    assert verify_core_run(Path(selected.manifest_path)) == selected
+
+    monkeypatch.setattr(contrast_orientation, "CLASSIFIER_VERSION", "different-classifier")
+    with pytest.raises(ValueError, match="audit differs"):
+        verify_core_run(Path(selected.manifest_path))
 
 
 def test_subset_retains_source_background_and_exact_oriented_profile_values(
