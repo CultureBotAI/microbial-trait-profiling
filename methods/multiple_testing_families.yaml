@@ -6116,6 +6116,56 @@
           ]
         }
       ]
+    },
+    {
+      "family_id": "mt-manuscript-548-stool-triple-mean-distance",
+      "area": "Exploratory manuscript correction for the primary-cohort stool condition-triple scan",
+      "hypotheses": "For one trait and one triple of stool conditions, is the mean pairwise Jaccard distance among the three sets of trait-bearing decreased taxa unusually small under the U6 whole-study-signature null?",
+      "family_definition": "One BH adjustment across tested trait-by-condition-triple cells in the primary tier 1/2 phenotype scan. Use only the lower-tail mean-distance p-value. The three-way core overlap is a separate endpoint and contributes no p-values to this family.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Read selection_scan_triples.tsv.gz from the C2 phenotype scan. Keep test_status equal to tested and finite u6_p_mean_distance across all its traits and triples before applying the q cutoff.",
+        "count_rule": "Count eligible rows in that table. The manuscript release contains 59,820 tested cells. The 20 all_sets_empty rows have no mean-distance p-value.",
+        "unfiltered_count_rule": "Count every trait and unordered condition-triple combination before eligibility filtering. The deposited run has 10 traits and 5,984 triples from 34 stool conditions, giving 59,840 rows."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Retrospective exploratory manuscript sensitivity. The selection-scan protocol reports nominal U6 p-values.",
+      "threshold": "Count tested trait-triple cells with BH q <= 0.05.",
+      "outputs": [
+        {
+          "file": "docs/manuscript-evidence/claims.tsv",
+          "column": "value for scan-test-family and scan-bh-discoveries"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "scripts/adhoc/issue1047_manuscript_analysis_results.py",
+          "function": "collect"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The ten decreasing traits were selected on this corpus. Triples and traits share studies and null draws. This adjustment describes the selected mean-distance scan and does not adjust for the earlier choice of traits or conditions.",
+      "open_issue": [
+        2857
+      ],
+      "anchors": [
+        {
+          "path": "scripts/adhoc/issue1047_manuscript_analysis_results.py",
+          "function": "selection",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
     }
   ],
   "infrastructure": [
@@ -6273,6 +6323,13 @@
     }
   ],
   "literal_procedure_counts": [
+    {
+      "path": "scripts/adhoc/issue1047_manuscript_analysis_results.py",
+      "function": "selection",
+      "counts": {
+        "BH": 1
+      }
+    },
     {
       "path": "scripts/adhoc/verify2773_manuscript_bootstrap.py",
       "function": "_assertion_reference",
