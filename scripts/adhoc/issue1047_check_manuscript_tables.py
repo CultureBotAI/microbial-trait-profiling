@@ -1,0 +1,182 @@
+"""Check the six exported manuscript tables against the 548-study inputs (#1047, 2026-12-11).
+
+Read a DOCX, the tier12 phenotype trait summary, ORA discoveries and regional S-4
+TSV. Write a machine-readable inventory to stdout. Preserve the draft privately.
+"""
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import sys
+from collections import defaultdict
+from decimal import Decimal
+from pathlib import Path
+from statistics import median
+from zipfile import ZipFile
+
+from defusedxml import ElementTree
+
+from mtp.trait_guilds import TABLE1_TRAITS
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+MINUS = "\N{MINUS SIGN}"
+LABEL = re.compile(r"^Table (S-[1-4]|[12])[:.]")
+AGREEMENT = {
+    "★ (3/3)": "★ A+B+C",
+    "2/3 (A+C)": "A+C",
+    "1/3 (A; C tied)": "A (C tied)",
+    "2/3 (A+B; C tied)": "A+B (C tied)",
+}
+
+
+def content(element):
+    return "".join(t.text or "" for t in element.iter(W + "t")).strip()
+
+
+def tables(docx):
+    with ZipFile(docx) as doc:
+        body = ElementTree.fromstring(doc.read("word/document.xml")).find(W + "body")
+    result = {}
+    pending = None
+    for node in body:
+        if node.tag == W + "p" and (match := LABEL.match(content(node))):
+            if pending or match[1] in result:
+                raise ValueError("Duplicate or unused table caption")
+            pending = match[1]
+        if node.tag == W + "tbl":
+            if not pending:
+                raise ValueError("Uncaptioned manuscript table")
+            result[pending] = [
+                [content(c) for c in r.findall(W + "tc")] for r in node.findall(W + "tr")
+            ]
+            pending = None
+    if pending or list(result) != ["1", "2", "S-1", "S-2", "S-3", "S-4"]:
+        raise ValueError(f"Unexpected table inventory: {list(result)}")
+    return result
+
+
+def read_tsv(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(
+            csv.DictReader((line for line in stream if not line.startswith("#")), delimiter="\t")
+        )
+
+
+def numbers(cell):
+    return re.findall(r"[+-]?\d+(?:\.\d+)?", cell.replace(MINUS, "-"))
+
+
+def validate_cell(table, key, shown, expected):
+    values = [Decimal(v) for v in numbers(shown)]
+    if len(values) != len(expected):
+        raise ValueError(f"Unrecognized {table} cell for {key}: {shown}")
+    for value, source in zip(values, expected, strict=True):
+        reference = Decimal(str(source))
+        if reference.quantize(Decimal(1).scaleb(value.as_tuple().exponent)) != value:
+            raise ValueError(f"{table} {key}: displayed {value}, source {source}")
+
+
+def check_main(rows, traits, ora, ranked):
+    summary = {r["trait"]: r for r in traits}
+    folds = defaultdict(list)
+    for r in ora:
+        folds[r["trait"]].append(float(r["fold"]))
+    discoveries = {k for k, r in summary.items() if k in folds and float(r["study_t_q_by"]) <= 0.05}
+    ref_terms = {term for terms in TABLE1_TRAITS.values() for term in terms}
+    reference = {k for k in summary if k.rsplit("|", 1)[-1] in ref_terms}
+    ora_only = [r["trait"] for r in ranked if float(summary[r["trait"]]["study_t_q_bh"]) > 0.05]
+    expected_members = [discoveries, reference - discoveries, set(ora_only[:10])]
+    sections = []
+    labels = {
+        "METPO:1000608": "facultative (aerobe or anaerobe)",
+        "METPO:2000006|CHEBI:17814": "D-salicin (carbon source)",
+    }
+    for row in rows[1:]:
+        if len(row) == 1:
+            headings = ("Convergent", "Other reference traits", "ORA-only")
+            if len(sections) >= len(headings) or not row[0].startswith(headings[len(sections)]):
+                raise ValueError(f"Unexpected Table 1 section: {row[0]}")
+            sections.append([])
+            continue
+        key, label, total, fold, inc_dec, dz_q, votes_q = row
+        r = summary[key]
+        if not sections or key in sections[-1]:
+            raise ValueError(f"Ungrouped or duplicate Table 1 trait: {key}")
+        sections[-1].append(key)
+        if label != labels.get(key, r["trait_label"].replace("_", " ")):
+            raise ValueError(f"Table 1 trait name disagrees with {key}: {label}")
+        inc, dec = int(r["ora_enriched_inc"]), int(r["ora_enriched_dec"])
+        for actual, expected in (
+            (total, [inc + dec]),
+            (fold, [median(folds[key])]),
+            (inc_dec, [inc, dec]),
+            (dz_q, [r["study_mean_delta_z"], r["study_t_q_by"]]),
+            (votes_q, [r["noel_studies_up"], r["noel_studies_down"], r["noel_q_by_nominal"]]),
+        ):
+            validate_cell("Table 1", key, actual, expected)
+    if [set(keys) for keys in sections] != expected_members:
+        raise ValueError("Table 1 membership differs from release selections")
+    return "section membership, trait labels and all numeric cells checked"
+
+
+def check_regional(rows, source, traits):
+    names = {r["trait"]: r["trait_label"].lower().replace("_", " ") for r in traits}
+    names["METPO:1000608"] = "facultative (aerobe or anaerobe)"
+    previous = None
+    for actual, r in zip(rows[1:], source, strict=True):
+        site = r["anatomical_region"]
+        expected = [
+            site if site != previous else "",
+            f"{r['comparisons']} ({r['studies']})" if site != previous else "",
+            r["oxygen_symbol"].split()[0] if site != previous else "",
+            " ".join([r["direction_rank"].split()[0], r["direction_rank"].split("#")[1]]),
+            names[r["trait_id"]],
+            format(float(r["arm_a_mean_dz"]), "+.2f").replace("-", MINUS),
+            f"{float(r['arm_c_study_pct_up']):.1f} ({r['arm_c_n_up']}/{r['arm_c_n_scored']})",
+            f"{r['arm_b_ora_inc']}/{r['arm_b_ora_dec']}",
+            AGREEMENT[r["concordance"]],
+        ]
+        if actual != expected:
+            raise ValueError(
+                f"Table S-4 discrepancy for {site}, {r['direction_rank']}: {actual} / {expected}"
+            )
+        previous = site
+    return f"all nine fields checked against the primary regional table ({len(source)} rows)"
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for key in ("docx", "trait_summary", "ora", "regional"):
+        p.add_argument(key, type=Path)
+    args = p.parse_args()
+    data = tables(args.docx)
+    traits = read_tsv(args.trait_summary)
+    checked = {
+        "1": check_main(
+            data["1"],
+            traits,
+            read_tsv(args.ora),
+            read_tsv(args.ora.with_name("trait_enrichment_traits_overall_ranked.tsv")),
+        ),
+        "S-4": check_regional(data["S-4"], read_tsv(args.regional), traits),
+    }
+    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    writer.writerow(
+        ("table", "rows_including_header", "normalized_cell_text_sha256", "verification")
+    )
+    for key, matrix in data.items():
+        encoded = json.dumps(matrix, ensure_ascii=False, separators=(",", ":")).encode()
+        writer.writerow(
+            (
+                key,
+                len(matrix),
+                hashlib.sha256(encoded).hexdigest(),
+                checked.get(key, "exported cells inventoried"),
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()
