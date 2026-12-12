@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import json
 import sys
 import zlib
@@ -2629,7 +2630,7 @@ def test_coverage_sidecar_reaches_every_row_and_keeps_zero_exclusion_apart(
         (output / "integrated_evidence_provenance.json").read_text(encoding="utf-8")
     )
     source = provenance["assessment_status"]["coverage_status"]["source"]
-    assert source["binding"] == "matched"
+    assert source["binding"] == "profile_keys_and_vocabulary_only"
     assert source["feature_filter_id"] == [RETAINED_FILTER_ID]
     assert source["input_origin"] == "supplied"
     # The analytical exclusion is still reported by its own rule, unchanged.
@@ -2684,6 +2685,36 @@ def test_malformed_coverage_sidecar_is_unreadable_without_a_machine_path(
         "unreadable #184: Coverage status mismatch in core_consumption.coverage.tsv:2"
     )
     assert str(tmp_path) not in status.default
+    assert status.source["binding"] == "rejected_by_reader"
+    assert status.source["format"] == "profile coverage sidecar (count-input-v1)"
+    assert status.source["sha256"] == hashlib.sha256(sidecar.read_bytes()).hexdigest()
+
+
+def test_empty_coverage_sidecar_is_rejected_for_having_no_rows(tmp_path: Path) -> None:
+    profile_path, experiments_path = _corpus(tmp_path)
+    sidecar = _corpus_coverage(tmp_path, profile_path)
+    header = sidecar.read_text(encoding="utf-8").splitlines()[0]
+    sidecar.write_text(header + "\n", encoding="utf-8")
+    status = read_status(
+        sidecar,
+        "coverage_status",
+        "#184",
+        coverage=_corpus_binding(profile_path, experiments_path),
+    )
+    assert status.default == "unreadable #184: coverage sidecar has no profile rows"
+
+
+def test_coverage_sidecar_suffix_is_case_insensitive(tmp_path: Path) -> None:
+    profile_path, experiments_path = _corpus(tmp_path)
+    upper = tmp_path / "COVERAGE.TSV.GZ"
+    upper.write_bytes(gzip.compress(_corpus_coverage(tmp_path, profile_path).read_bytes()))
+    status = read_status(
+        upper,
+        "coverage_status",
+        "#184",
+        coverage=_corpus_binding(profile_path, experiments_path),
+    )
+    assert status.source["binding"] == "profile_keys_and_vocabulary_only"
 
 
 @pytest.mark.parametrize(

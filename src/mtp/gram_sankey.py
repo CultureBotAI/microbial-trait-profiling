@@ -88,6 +88,7 @@ OUTPUT_DIR = DERIVED_DATA_DIR / "gram_sankey"
 EDGES_FILENAME = "gram_sankey_edges.tsv"
 SUMMARY_FILENAME = "gram_sankey_summary.json"
 IDENTITY_FILENAME = "corpus_identity.json"
+CONSUMER_FILENAME = "core_consumption.json"
 FIGURE_STEMS = frozenset(
     f"{gram_class.replace(' ', '_')}_{direction}_sankey"
     for gram_class in GRAM_CLASSES
@@ -184,10 +185,11 @@ def site_contrasts(
     Within one flow a study contributes one contrast, so a sign test's n counts
     distinct studies. Averaging goes through the guild figure's paired helper,
     which raises when a study's increased and decreased profile counts differ.
-    Zero-total pairs must already be excluded (``drop_zero_total_pairs``).
+    Zero-total pairs are excluded first (``drop_zero_total_pairs``).
     """
+    paired = drop_zero_total_pairs(profiles).profiles
     return _contrasts_from_strata(
-        _filter_condition_profiles(profiles, methods_dir=methods_dir).profiles
+        _filter_condition_profiles(paired, methods_dir=methods_dir).profiles
     )
 
 
@@ -405,6 +407,8 @@ EDGE_HEADER = (
     "q_threshold",
     "min_studies",
     "excluded_experiment_pairs",
+    "excluded_unplaced_experiments",
+    "excluded_ineligible_hiv_experiments",
     "bugsigdb_vintage",
 )
 
@@ -420,10 +424,14 @@ def write_edge_table(
     vintage: str | None,
     min_studies: int,
     exclusion: PairExclusion,
+    unplaced_experiments: int,
+    ineligible_hiv_experiments: int,
 ) -> Path:
     """Write every flow and its statistics, drawn or not.
 
     An untested flow or site has blank p and q cells and is outside its family.
+    The ``mcnemar_*`` columns describe the condition and body site, so both gram
+    rows of a site carry the same values.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
@@ -461,6 +469,8 @@ def write_edge_table(
                     Q_THRESHOLD,
                     min_studies,
                     exclusion.zero_total_experiments,
+                    unplaced_experiments,
+                    ineligible_hiv_experiments,
                     vintage or "",
                 ]
             )
@@ -732,6 +742,14 @@ def _replace_outputs(staging: Path, output_dir: Path, staged_order: Sequence[str
     return written
 
 
+def _positive_int(text: str) -> int:
+    """Parse a command-line integer of at least 1."""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -739,13 +757,14 @@ def build_parser() -> argparse.ArgumentParser:
             "increased and decreased paired contrasts across conditions and body sites."
         )
     )
-    parser.add_argument("--profile-input", type=Path, default=DEFAULT_PROFILE_PATH)
-    parser.add_argument("--experiments-input", type=Path, default=DEFAULT_EXPERIMENTS_PATH)
-    parser.add_argument("--full-dump-input", type=Path, default=DEFAULT_FULL_DUMP_PATH)
+    parser.add_argument("--core-run", type=Path, help="Verified core workflow run manifest")
+    parser.add_argument("--profile-input", type=Path)
+    parser.add_argument("--experiments-input", type=Path)
+    parser.add_argument("--full-dump-input", type=Path)
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     parser.add_argument(
         "--min-studies",
-        type=int,
+        type=_positive_int,
         default=DEFAULT_MIN_STUDIES,
         help="Tests need at least this many non-tied (sign) or discordant (McNemar) studies.",
     )
@@ -759,11 +778,38 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    from mtp.workflow.consumers import (
+        bind_count_arguments,
+        core_corpus_identity,
+        preflight_consumer_outputs,
+        write_consumer_record,
+    )
+
     args = build_parser().parse_args(argv)
+    consumer_record: Path = args.output_dir / CONSUMER_FILENAME
+    bundle = bind_count_arguments(args)
+    if bundle is not None:
+        preflight_consumer_outputs(bundle, consumer_record, output_directory=args.output_dir)
+    elif consumer_record.exists():
+        raise ValueError(
+            f"{args.output_dir} holds the record of a --core-run result. "
+            "Choose a fresh output directory for an explicit-input run."
+        )
+    args.profile_input = args.profile_input or DEFAULT_PROFILE_PATH
+    args.experiments_input = args.experiments_input or DEFAULT_EXPERIMENTS_PATH
+    args.full_dump_input = args.full_dump_input or DEFAULT_FULL_DUMP_PATH
     profiles, stats = load_profiles(args.profile_input, args.experiments_input, GRAM_GUILDS)
     vintage = read_bugsigdb_vintage(args.full_dump_input)
     write_stats_report(stats, vintage)
-    identity = corpus_identity(args.profile_input, bugsigdb_vintage=vintage)
+    identity = (
+        core_corpus_identity(bundle, bugsigdb_vintage=vintage)
+        if bundle is not None
+        else corpus_identity(args.profile_input, bugsigdb_vintage=vintage)
+    )
+    experiments = {
+        "path": str(args.experiments_input),
+        "sha256": file_sha256(args.experiments_input),
+    }
     print("\n".join(summary_lines(identity)))
 
     exclusion = drop_zero_total_pairs(profiles)
@@ -785,6 +831,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary["excluded_ineligible_hiv_experiments"] = condition_filter.excluded_hiv_experiments
     summary["figures_enabled"] = not args.no_figures
     summary["bugsigdb_vintage"] = vintage
+    summary["experiments_sha256"] = experiments["sha256"]
 
     output_dir: Path = args.output_dir
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -818,6 +865,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             vintage=vintage,
             min_studies=args.min_studies,
             exclusion=exclusion,
+            unplaced_experiments=placed.missing_site_experiments,
+            ineligible_hiv_experiments=condition_filter.excluded_hiv_experiments,
         )
         summary_path = staging / SUMMARY_FILENAME
         summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -827,6 +876,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             identity, staging, filename=IDENTITY_FILENAME, code_commit=args.code_commit
         )
         identity_record = json.loads(identity_path.read_text(encoding="utf-8"))
+        identity_record["experiments"] = experiments
         identity_record["figures_enabled"] = not args.no_figures
         identity_record["figures"] = figure_names
         identity_record["outputs"] = {path.name: file_sha256(path) for path in non_identity}
@@ -836,6 +886,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         written = _replace_outputs(staging, output_dir, staged_order)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+    if bundle is not None:
+        written.append(
+            write_consumer_record(
+                bundle, consumer_record, consumer="mtp.gram_sankey", outputs=written
+            )
+        )
 
     print(json.dumps(summary, indent=2))
     for path in written:
