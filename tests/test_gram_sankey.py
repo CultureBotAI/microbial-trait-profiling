@@ -2,6 +2,7 @@
 
 import csv
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -28,8 +29,15 @@ from mtp.gram_sankey import (
     sign_family_id,
     site_contrasts,
 )
-from mtp.guild_maps import exact_mcnemar_p
-from mtp.trait_guilds import DEFAULT_PROFILE_PATH, GRAM_GUILDS, Profile
+from mtp.guild_maps import SIGN_TOLERANCE, contrast_sign, exact_mcnemar_p
+from mtp.paths import file_sha256
+from mtp.table1_trait_maps import tally_direction_signs
+from mtp.trait_guilds import (
+    DEFAULT_EXPERIMENTS_PATH,
+    DEFAULT_PROFILE_PATH,
+    GRAM_GUILDS,
+    Profile,
+)
 
 POSITIVE_TERM, NEGATIVE_TERM = "METPO:1000698", "METPO:1000699"
 OTHER_TERM = "METPO:1000615"
@@ -98,9 +106,54 @@ def test_gram_classes_read_the_two_gram_stain_terms() -> None:
     assert GRAM_GUILDS == {GRAM_POSITIVE: (POSITIVE_TERM,), GRAM_NEGATIVE: (NEGATIVE_TERM,)}
 
 
-def test_default_input_is_the_shared_human_16s_shotgun_profile_table() -> None:
-    args = build_parser().parse_args([])
-    assert args.profile_input == DEFAULT_PROFILE_PATH
+def test_default_input_is_the_shared_human_16s_shotgun_profile_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Loading(Exception):
+        pass
+
+    def stop_at_loading(profile_path: Path, experiments_path: Path, _guilds: object) -> None:
+        assert (profile_path, experiments_path) == (DEFAULT_PROFILE_PATH, DEFAULT_EXPERIMENTS_PATH)
+        raise Loading
+
+    monkeypatch.setattr(gram_sankey, "load_profiles", stop_at_loading)
+    with pytest.raises(Loading):
+        main(["--output-dir", str(tmp_path / "out")])
+
+
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_a_support_floor_below_one_is_a_usage_error(
+    value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        build_parser().parse_args([f"--min-studies={value}"])
+    assert stopped.value.code == 2
+    assert "must be at least 1" in capsys.readouterr().err
+
+
+def test_sign_and_mcnemar_tests_agree_that_the_tolerance_itself_is_a_tie() -> None:
+    contrasts = {"bsdb:1": {GRAM_POSITIVE: SIGN_TOLERANCE, GRAM_NEGATIVE: -SIGN_TOLERANCE}}
+    assert tally_direction_signs(contrasts, (GRAM_POSITIVE,))[GRAM_POSITIVE] == (0, 0, 1)
+    assert contrast_sign(SIGN_TOLERANCE) == contrast_sign(-SIGN_TOLERANCE) == 0
+    assert contrast_sign(2 * SIGN_TOLERANCE) == 1
+    with pytest.raises(ValueError, match="NaN"):
+        contrast_sign(float("nan"))
+
+
+def test_site_contrasts_excludes_zero_total_pairs_for_direct_callers() -> None:
+    profiles = _profiles()
+    empty = [
+        replace(p, study_id="bsdb:empty", experiment_id="bsdb:empty-1")
+        for p in profiles
+        if p.study_id == "bsdb:0"
+    ]
+    empty = [
+        replace(p, guild_counts={GRAM_POSITIVE: 0, GRAM_NEGATIVE: 0}, total=0)
+        if p.inc_dec == "dec"
+        else p
+        for p in empty
+    ]
+    assert site_contrasts([*profiles, *empty]) == site_contrasts(profiles)
 
 
 def test_exact_mcnemar_matches_the_binomial_on_discordant_pairs() -> None:
@@ -444,6 +497,11 @@ def test_main_writes_the_statistics_into_the_edge_table(tmp_path: Path) -> None:
     summary = json.loads((output_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
     assert summary["sign_test"][GRAM_POSITIVE]["bh_q_passing"] == 1
     assert summary["complementarity"]["opposite"] == len(STUDIES)
+    assert {r["excluded_unplaced_experiments"] for r in rows} == {"0"}
+    assert {r["excluded_ineligible_hiv_experiments"] for r in rows} == {"0"}
+    identity = json.loads((output_dir / IDENTITY_FILENAME).read_text(encoding="utf-8"))
+    assert identity["experiments"]["sha256"] == file_sha256(experiments_path)
+    assert summary["experiments_sha256"] == file_sha256(experiments_path)
     assert summary["figures_enabled"] is False
     assert summary["figures"] == []
 

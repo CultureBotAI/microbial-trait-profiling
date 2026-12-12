@@ -568,8 +568,14 @@ def study_direction_means(
 
 
 def contrast_sign(value: float) -> int:
-    """Return the sign of a paired contrast, 0 within ``SIGN_TOLERANCE`` of zero."""
-    if abs(value) < SIGN_TOLERANCE:
+    """Return the sign of a paired contrast, 0 within ``SIGN_TOLERANCE`` of zero.
+
+    The bound itself is a tie, as in ``table1_trait_maps.tally_direction_signs``.
+    A NaN contrast has no sign and raises.
+    """
+    if math.isnan(value):
+        raise ValueError("A paired contrast is NaN and has no sign")
+    if abs(value) <= SIGN_TOLERANCE:
         return 0
     return 1 if value > 0 else -1
 

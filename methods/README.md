@@ -11,7 +11,7 @@ BugSigDB vintage the numbers came from.
 | `table1_traits_condition_body_site_heatmap.png`, with evidence marks from `src/mtp/table1_evidence.py` (tables `table1_traits_cell_support.tsv`, `table1_traits_composition_contrasts.tsv`, `table1_traits_composition_screen.tsv`, `table1_traits_evidence_provenance.json`) | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_first_last_body_site_panels.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
 | `table1_traits_direction_shift.png` | `src/mtp/table1_trait_maps.py` | `just table1-trait-maps` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md) |
-| `gram_{positive,negative}_{inc,dec}_sankey.png`, `gram_sankey_edges.tsv` | `src/mtp/gram_sankey.py` | `just gram-sankey` | [`gram_stain_sankey.md`](gram_stain_sankey.md) |
+| `gram_{positive,negative}_{inc,dec}_sankey.png`, `gram_sankey_edges.tsv`, `gram_sankey_summary.json`, `corpus_identity.json` | `src/mtp/gram_sankey.py` | `just gram-sankey` | [`gram_stain_sankey.md`](gram_stain_sankey.md) |
 | `table1_map_<name>.png`, `.svg` (the review deck's slide versions) | `src/mtp/table1_map_slides.py` | `just table1-map-slides` | [`table1_trait_condition_body_site_maps.md`](table1_trait_condition_body_site_maps.md#slide-versions-of-the-maps) |
 | Matched-corpus Table 1-trait analog source contributions and genus/family influence TSVs | `src/mtp/taxon_contributions.py` | `just table1-taxon-influence` | [`table1_taxon_influence.md`](table1_taxon_influence.md); [measured results and cross-scale interpretation flags](table1_taxon_influence_results.md) |
 | Additional lineage exclusions, removed annotation mass and study omissions (no figure) | `src/mtp/influence_extension.py` | `just table1-influence-extension` | [`table1_influence_extension.md`](table1_influence_extension.md) |
@@ -214,7 +214,3 @@ node and strain co-assertion census, the generated count-bearing methods table,
 and the proposed oxygen-guild carrier-exclusion sensitivity. It distinguishes
 annotation unions from physiological contradiction; final counts and the
 resolution decision remain pending under #846.
-
-The gram-stain directional Sankey diagrams live on the
-`147-add-gram-stain-directional-sankey-gram-positive-gram-negative-x-increased-decreased`
-branch together with their own methods file; they are not part of this branch.

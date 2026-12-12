@@ -1518,6 +1518,11 @@ class AssessmentStatus:
         return _coverage_status_for_record(record, self._coverage_context, self)
 
 
+#: A coverage sidecar's binding. It records no input hashes, so nothing here claims the
+#: byte-level ``matched`` a JSON status earns. ``--require-complete-sources`` accepts it:
+#: the profile keys, retained count totals and feature vocabulary all agree.
+SIDECAR_BINDING = "profile_keys_and_vocabulary_only"
+
 #: Bindings that mean a status belongs to other input bytes or names no producer.
 UNBOUND_STATUSES = frozenset(
     {
@@ -1849,7 +1854,7 @@ def coverage_binding(
 
 def _is_coverage_sidecar(path: Path) -> bool:
     """A TSV is a count-input-v1 profile coverage sidecar; anything else is a JSON status."""
-    return path.name.endswith((".tsv", ".tsv.gz"))
+    return path.name.lower().endswith((".tsv", ".tsv.gz"))
 
 
 def _sidecar_error_reason(path: Path, error: Exception) -> str:
@@ -2043,18 +2048,21 @@ def _coverage_sidecar_status(
     procedure and row names its own profile denominator alongside the paired
     source cohort before zero-total exclusion (#2747).
     """
-    try:
-        coverage = read_profile_coverage(path)
-    except (ValueError, EOFError, zlib.error, csv.Error, gzip.BadGzipFile) as error:
-        return _unreadable(issue, _sidecar_error_reason(path, error))
-    filter_ids = sorted({record.trait_filter_id for record in coverage.values()})
     source: dict[str, object] = {
         "path": str(path.resolve()),
         "sha256": _sha256(path),
         "format": "profile coverage sidecar (count-input-v1)",
+    }
+    try:
+        coverage = read_profile_coverage(path)
+    except (ValueError, EOFError, zlib.error, csv.Error, gzip.BadGzipFile) as error:
+        source["binding"] = "rejected_by_reader"
+        return replace(_unreadable(issue, _sidecar_error_reason(path, error)), source=source)
+    filter_ids = sorted({record.trait_filter_id for record in coverage.values()})
+    source |= {
         "feature_filter_id": filter_ids,
         "expected_feature_filter_id": binding.feature_filter_id if binding else None,
-        "binding": "not_checked" if binding is None else "matched",
+        "binding": "not_checked" if binding is None else SIDECAR_BINDING,
         "validation_scope": (
             "Profile keys, retained annotation count compatibility and the retained feature "
             "vocabulary checked against this table's inputs; the sidecar records no input "
@@ -2070,7 +2078,7 @@ def _coverage_sidecar_status(
         inc_sidecar, n_sidecar = _incomplete_pair(sidecar_rows)
         unbound_detail = (
             *_coverage_counts("sidecar_profiles", sidecar_rows),
-            ("note", "trait_filter_id", "feature_filter_id", filter_ids[0] if filter_ids else ""),
+            *(("note", "trait_filter_id", "feature_filter_id", item) for item in filter_ids),
             ("note", "lineage_resolution", "lineage", "unresolved"),
         )
         return AssessmentStatus(
@@ -2085,7 +2093,9 @@ def _coverage_sidecar_status(
     analysed = binding.analysed_profiles
     missing = analysed.difference(coverage)
     why = ""
-    if filter_ids != [binding.feature_filter_id]:
+    if not coverage:
+        why = "coverage sidecar has no profile rows"
+    elif filter_ids != [binding.feature_filter_id]:
         why = "coverage sidecar describes another retained feature vocabulary"
     elif missing:
         why = f"coverage sidecar lacks {len(missing)} of {len(analysed)} paired source profiles"
@@ -2161,7 +2171,7 @@ def _coverage_sidecar_status(
             "profiles",
             str(len(coverage) - len(analysed)),
         ),
-        ("note", "trait_filter_id", "feature_filter_id", filter_ids[0] if filter_ids else ""),
+        ("note", "trait_filter_id", "feature_filter_id", binding.feature_filter_id),
         ("note", "lineage_resolution", "lineage", "unresolved"),
     ]
 
