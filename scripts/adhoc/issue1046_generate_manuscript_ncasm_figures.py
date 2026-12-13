@@ -1,0 +1,1002 @@
+"""Generate manuscript Figures 3, 5, and S4 and backing TSV tables (#1046).
+
+Produces the m5 / P2 refresh panels on the 548-study Tier 1+2 case-control
+corpus (M = 342 facultative_union_v1 / Policy v1 catalog, pinned 9-trait
+headline list, equal-weight study_mean_delta_z primary in Fig. 3 and Fig. 5A/5B,
+and comparison-weighted delta_z sensitivity in Fig. S4A/B/C).
+
+All values come directly from verified BugSigDB + KG-Microbe repository tables.
+Wording follows methods/biological_interpretation.md (#179).
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import shutil
+import sys
+from pathlib import Path
+
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.lines import Line2D
+
+from mtp.composition_calibration.adapters.jed_composition import compute_composition_contrasts
+from mtp.delta_z_derived.tables import _wilcoxon, is_stool_body_site
+from mtp.trait_guilds import MEDIADIVE_MARKER
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ARCHIVE_DIR = REPO_ROOT / "trait-visualization" / "archive" / "manuscript-figs-3-5-s5"
+
+# Palette harmonized between NCASM Slides 40/43/44 and publication_figures/plots.py
+RED_MAIN = "#B24D3C"
+RED_DARK = "#8C3D2E"
+BLUE_MAIN = "#375E88"
+BLUE_DARK = "#244363"
+INK = "#212529"
+SUBINK = "#495057"
+MUTED = "#6C757D"
+DOT_GREY = "#AEB6BF"
+GRID_GREY = "#E9ECEF"
+
+STYLE = {
+    "font.family": "DejaVu Sans",
+    "font.size": 8.5,
+    "axes.labelsize": 9.0,
+    "axes.titlesize": 10.0,
+    "xtick.labelsize": 8.0,
+    "ytick.labelsize": 8.0,
+    "axes.linewidth": 0.7,
+    "pdf.fonttype": 42,
+    "svg.fonttype": "none",
+    "figure.facecolor": "white",
+    "savefig.facecolor": "white",
+}
+
+DIV_CMAP = LinearSegmentedColormap.from_list(
+    "ncasm_div",
+    ["#2B5078", "#6C92B8", "#C4D4E4", "#F8F9FA", "#EBC7BF", "#CD7667", "#9E3B2B"],
+    N=256,
+)
+
+# Pinned 9-trait list in exact declared order (methods/trait_lists/headline_ten_phenotype.txt)
+PINNED_9_TRAITS = [
+    "METPO:1000608",
+    "METPO:2000103|pathways:arsenate_reduction",
+    "METPO:2000103|GO:0046274",
+    "METPO:2000103|pathways:thiosulfate_oxidation",
+    "METPO:1000447",
+    "METPO:1000845",
+    "METPO:1000603",
+    "METPO:2000103|GO:0030245",
+    "METPO:2000103|GO:0045493",
+]
+EXPECTED_SIGNS_9 = [1, 1, 1, 1, -1, -1, -1, -1, -1]
+
+SHORT_TRAIT_NAMES = {
+    "METPO:1000608": "Facultative\n(aerobe/anaer.)",
+    "METPO:2000103|pathways:arsenate_reduction": "Arsenate\nreduction",
+    "METPO:2000103|GO:0046274": "Lignin\nbreakdown",
+    "METPO:2000103|pathways:thiosulfate_oxidation": "Thiosulfate\noxidation",
+    "METPO:1000447": "High temp.\noptimum",
+    "METPO:1000845": "Acetogenesis",
+    "METPO:1000603": "Anaerobic",
+    "METPO:2000103|GO:0030245": "Cellulose\nbreakdown",
+    "METPO:2000103|GO:0045493": "Xylan\nbreakdown",
+}
+
+FOREST_TRAIT_NAMES = {
+    "METPO:2000103|pathways:arsenate_reduction": "Arsenate reduction",
+    "METPO:1000608": "Facultative (aerobe or anaerobe)",
+    "METPO:2000103|GO:0046274": "Lignin breakdown (6 taxa)*",
+    "METPO:2000103|pathways:thiosulfate_oxidation": "Thiosulfate oxidation (9 taxa)*",
+    "METPO:1000603": "Anaerobic (METPO:1000603)",
+    "METPO:1000447": "High temperature optimum",
+    "METPO:1000845": "Acetogenesis",
+    "METPO:2000103|GO:0045493": "Xylan breakdown",
+    "METPO:2000103|GO:0030245": "Cellulose breakdown",
+}
+
+
+def save_all_formats(fig: plt.Figure, out_stem: Path) -> None:
+    out_stem.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_stem.with_suffix(".png"), dpi=300, bbox_inches="tight")
+    fig.savefig(out_stem.with_suffix(".pdf"), bbox_inches="tight")
+    fig.savefig(out_stem.with_suffix(".svg"), bbox_inches="tight")
+    plt.close(fig)
+
+
+def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compute M=342 exact-stool 7-disease and 6-broad-group tables across the 9 pinned traits."""
+    scripts_dir = str(REPO_ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    guild = importlib.import_module("create_condition_body_site_guild_maps")
+
+    cnt = pd.read_csv(
+        core_run / "steps/count_profiles/derived/study_trait_profiles_wide.tsv",
+        sep="\t",
+        low_memory=False,
+    )
+    cols = pd.read_csv(
+        core_run / "steps/taxa_matrix/derived/taxa_trait_matrix_columns.tsv",
+        sep="\t",
+    )
+    label_map = dict(zip(cols["column_id"], cols["object_name"], strict=True))
+    trait_cols = [
+        c for c in cols["column_id"] if c in cnt.columns and MEDIADIVE_MARKER not in c.lower()
+    ]
+
+    pairs = compute_composition_contrasts(cnt, trait_cols).pair_contrasts
+    exps = (
+        pd.read_csv(core_run / "steps/export_tables/derived/experiments.tsv", sep="\t", dtype=str)
+        .fillna("")
+        .set_index(["study_id", "experiment_id"])
+        .reindex(pairs.index)
+    )
+    stool = exps[exps["body_site"].map(is_stool_body_site)].copy()
+    stool["condition_group"] = [
+        guild.v3_fully_grouped_condition_display_label(c)[0] for c in stool["condition"]
+    ]
+
+    # 1. Top 7 individual exact-stool diseases ranked by comparison count desc, condition asc
+    d_groups = {str(c): g for c, g in stool.groupby("condition", sort=True)}
+    top7_diseases = sorted(d_groups, key=lambda c: (-len(d_groups[c]), c))[:7]
+    rows_d = []
+    for rank, cond in enumerate(top7_diseases, start=1):
+        g = d_groups[cond]
+        nc = len(g)
+        ns = int(g.index.get_level_values("study_id").nunique())
+        for tid in PINNED_9_TRAITS:
+            comp_vals = pairs.loc[g.index, tid]
+            stud_vals = comp_vals.groupby(level="study_id", sort=True).mean()
+            w_comp = _wilcoxon(comp_vals.to_numpy(dtype=float), unit="comparison")
+            w_stud = _wilcoxon(stud_vals.to_numpy(dtype=float), unit="study")
+            rows_d.append(
+                {
+                    "disease_rank": rank,
+                    "condition": cond,
+                    "n_comparisons": nc,
+                    "n_studies": ns,
+                    "trait": tid,
+                    "trait_label": label_map.get(tid, tid),
+                    "study_mean_delta_z": float(stud_vals.mean()),
+                    "study_wilcoxon_p": float(w_stud["wilcoxon_p"]),
+                    "comparison_mean_delta_z": float(comp_vals.mean()),
+                    "comparison_wilcoxon_p": float(w_comp["wilcoxon_p"]),
+                }
+            )
+    df_d = pd.DataFrame(rows_d)
+    df_d.to_csv(tables_out / "stool_7diseases_9traits_548.tsv", sep="\t", index=False)
+
+    # 2. Top 6 broad clinical stool condition_groups ranked by unique stool-study count desc
+    cg_groups = {str(cg): g for cg, g in stool.groupby("condition_group", sort=True)}
+    top6_groups = sorted(
+        cg_groups,
+        key=lambda cg: (-int(cg_groups[cg].index.get_level_values("study_id").nunique()), cg),
+    )[:6]
+    rows_g = []
+    for rank, cg in enumerate(top6_groups, start=1):
+        g = cg_groups[cg]
+        nc = len(g)
+        ns = int(g.index.get_level_values("study_id").nunique())
+        for tid in PINNED_9_TRAITS:
+            comp_vals = pairs.loc[g.index, tid]
+            stud_vals = comp_vals.groupby(level="study_id", sort=True).mean()
+            w_comp = _wilcoxon(comp_vals.to_numpy(dtype=float), unit="comparison")
+            w_stud = _wilcoxon(stud_vals.to_numpy(dtype=float), unit="study")
+            rows_g.append(
+                {
+                    "group_rank": rank,
+                    "condition_group": cg,
+                    "n_comparisons": nc,
+                    "n_studies": ns,
+                    "trait": tid,
+                    "trait_label": label_map.get(tid, tid),
+                    "study_mean_delta_z": float(stud_vals.mean()),
+                    "study_wilcoxon_p": float(w_stud["wilcoxon_p"]),
+                    "comparison_mean_delta_z": float(comp_vals.mean()),
+                    "comparison_wilcoxon_p": float(w_comp["wilcoxon_p"]),
+                }
+            )
+    df_g = pd.DataFrame(rows_g)
+    df_g.to_csv(tables_out / "stool_6groups_9traits_548.tsv", sep="\t", index=False)
+    return df_d, df_g
+
+
+def draw_slide40_scatter(
+    ax: plt.Axes,
+    s342: pd.DataFrame,
+    *,
+    x_col: str = "study_mean_delta_z",
+) -> None:
+    active = s342[s342["sdz_active"] >= 50].copy()
+    r_val = float(np.corrcoef(active[x_col], active["sdz_pct_up"])[0, 1])
+
+    inc_ids = PINNED_9_TRAITS[:4]
+    dec_ids = PINNED_9_TRAITS[4:]
+    notable_ids = [
+        "METPO:1000602",
+        "METPO:1000474",
+        "METPO:1000623",
+        "METPO:1000668",
+        "METPO:1002005",
+    ]
+
+    highlight_set = set(inc_ids) | set(dec_ids) | set(notable_ids)
+    bg = active[~active["trait"].isin(highlight_set)]
+    bg_dense = bg[bg["n_reported_taxa_548"] > 10]
+    bg_sparse = bg[bg["n_reported_taxa_548"] <= 10]
+
+    ax.axhline(50.0, color="#CED4DA", linestyle="--", linewidth=0.8, zorder=1)
+    ax.axvline(0.0, color="#CED4DA", linestyle="--", linewidth=0.8, zorder=1)
+    ax.grid(True, color=GRID_GREY, linewidth=0.5, zorder=0)
+
+    ax.scatter(
+        bg_dense[x_col],
+        bg_dense["sdz_pct_up"],
+        s=22,
+        color=DOT_GREY,
+        alpha=0.65,
+        edgecolors="none",
+        zorder=2,
+    )
+    ax.scatter(
+        bg_sparse[x_col],
+        bg_sparse["sdz_pct_up"],
+        s=24,
+        facecolors="white",
+        edgecolors=DOT_GREY,
+        linewidths=0.9,
+        alpha=0.85,
+        zorder=2,
+    )
+
+    notable_df = active[active["trait"].isin(notable_ids)]
+    for _, row in notable_df.iterrows():
+        sparse = row["n_reported_taxa_548"] <= 10
+        ax.scatter(
+            [row[x_col]],
+            [row["sdz_pct_up"]],
+            s=34,
+            facecolors="white" if sparse else "#6C757D",
+            edgecolors="#495057",
+            linewidths=1.0,
+            zorder=4,
+        )
+
+    for ids, col, edge in ((inc_ids, RED_MAIN, RED_DARK), (dec_ids, BLUE_MAIN, BLUE_DARK)):
+        sub = active[active["trait"].isin(ids)]
+        for _, row in sub.iterrows():
+            sparse = row["n_reported_taxa_548"] <= 10
+            ax.scatter(
+                [row[x_col]],
+                [row["sdz_pct_up"]],
+                s=54,
+                facecolors="white" if sparse else col,
+                edgecolors=col if sparse else edge,
+                linewidths=1.6 if sparse else 0.9,
+                zorder=5,
+            )
+
+    # Collision-free annotations across both study_mean_delta_z and experiment_mean_delta_z
+    label_specs = {
+        "METPO:2000103|GO:0046274": (
+            "Lignin breakdown (6 taxa)",
+            (0.045, 70.5, "left"),
+            RED_DARK,
+            "bold",
+        ),
+        "METPO:2000103|pathways:thiosulfate_oxidation": (
+            "Thiosulfate oxidation (9 taxa)",
+            (-0.030, 65.0, "right"),
+            RED_DARK,
+            "bold",
+        ),
+        "METPO:2000103|pathways:arsenate_reduction": (
+            "Arsenate reduction",
+            (0.285, 62.6, "left"),
+            RED_DARK,
+            "bold",
+        ),
+        "METPO:1000608": (
+            "Facultative (aerobe/anaer.)",
+            (0.278, 56.2, "left"),
+            RED_DARK,
+            "bold",
+        ),
+        "METPO:1000623": ("Moderately halophilic", (-0.045, 60.8, "right"), SUBINK, "normal"),
+        "METPO:1000668": ("Coccus shaped", (0.222, 52.2, "left"), SUBINK, "normal"),
+        "METPO:1000602": ("Aerobic", (0.222, 49.0, "left"), SUBINK, "normal"),
+        "METPO:1002005": ("Fermentation", (-0.405, 52.0, "left"), SUBINK, "normal"),
+        "METPO:1000447": ("High temp. optimum", (-0.405, 48.6, "left"), BLUE_DARK, "bold"),
+        "METPO:1000845": ("Acetogenesis", (-0.405, 45.2, "left"), BLUE_DARK, "bold"),
+        "METPO:2000103|GO:0045493": (
+            "Xylan breakdown",
+            (-0.405, 41.9, "left"),
+            BLUE_DARK,
+            "bold",
+        ),
+        "METPO:2000103|GO:0030245": (
+            "Cellulose breakdown",
+            (-0.405, 36.2, "left"),
+            BLUE_DARK,
+            "bold",
+        ),
+        "METPO:1000474": ("Low pH delta", (-0.080, 38.6, "left"), SUBINK, "normal"),
+        "METPO:1000603": ("Anaerobic", (-0.080, 35.6, "left"), BLUE_DARK, "bold"),
+    }
+
+    indexed = active.set_index("trait")
+    for tid, (txt, (tx, ty, ha), col, weight) in label_specs.items():
+        if tid not in indexed.index:
+            continue
+        x0 = float(indexed.at[tid, x_col])
+        y0 = float(indexed.at[tid, "sdz_pct_up"])
+        ax.annotate(
+            txt,
+            xy=(x0, y0),
+            xytext=(tx, ty),
+            ha=ha,
+            va="center",
+            fontsize=7.4,
+            fontweight=weight,
+            color=col,
+            arrowprops={
+                "arrowstyle": "-",
+                "color": col,
+                "lw": 0.65,
+                "alpha": 0.75,
+                "shrinkA": 2,
+                "shrinkB": 3,
+            },
+            zorder=6,
+        )
+
+    ax.set_xlim(-0.420, 0.455)
+    ax.set_ylim(34.0, 73.5)
+    ax.set_xticks([-0.30, -0.15, 0.0, 0.15, 0.30, 0.45])
+    ax.set_xticklabels(["\u22120.30", "\u22120.15", "0", "+0.15", "+0.30", "+0.45"])
+    ax.set_yticks([40, 50, 60, 70])
+    ax.set_yticklabels(["40%", "50%", "60%", "70%"])
+    ax.spines[["top", "right"]].set_visible(False)
+    if x_col == "study_mean_delta_z":
+        ax.set_xlabel(
+            "Equal-weight study-mean paired trait shift across 548 studies, "
+            "\u0394z (inc \u2212 dec)",
+            color=INK,
+        )
+    else:
+        ax.set_xlabel(
+            "Comparison-weighted mean paired trait shift across 935 comparisons, "
+            "\u0394z (inc \u2212 dec)",
+            color=INK,
+        )
+    ax.set_ylabel("Non-tied studies shifting toward increased signatures (%)", color=INK)
+
+    n_act_traits = len(active)
+    n_tot_traits = len(s342)
+    ax.text(
+        0.03,
+        0.95,
+        (
+            f"Pearson r = {r_val:.2f}\n"
+            f"({n_act_traits} of {n_tot_traits} traits shifting in \u226550 studies;\n"
+            "548 case\u2013control studies, 935 comparisons)"
+        ),
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=7.8,
+        color=INK,
+        bbox={
+            "boxstyle": "round,pad=0.35",
+            "facecolor": "#F8F9FA",
+            "edgecolor": "#DEE2E6",
+            "lw": 0.6,
+        },
+    )
+
+    legend_handles = [
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.5,
+            markerfacecolor=RED_MAIN,
+            markeredgecolor=RED_DARK,
+            label="Headline increases (4 pinned traits)",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.5,
+            markerfacecolor=BLUE_MAIN,
+            markeredgecolor=BLUE_DARK,
+            label="Headline decreases (5 pinned traits)",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=5.5,
+            markerfacecolor="#6C757D",
+            markeredgecolor="#495057",
+            label="Selected reference traits",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markersize=6.0,
+            markerfacecolor="white",
+            markeredgecolor=INK,
+            markeredgewidth=1.1,
+            label="\u226410 reported carrier taxa",
+        ),
+    ]
+    ax.legend(
+        handles=legend_handles,
+        loc="lower right",
+        frameon=True,
+        facecolor="white",
+        edgecolor="#DEE2E6",
+        fontsize=7.2,
+    )
+
+
+def draw_slide39_forest(ax: plt.Axes, s342: pd.DataFrame) -> None:
+    indexed = s342.set_index("trait")
+    inc4 = indexed.loc[PINNED_9_TRAITS[:4]].sort_values("study_mean_delta_z", ascending=False)
+    dec5 = indexed.loc[PINNED_9_TRAITS[4:]].sort_values("study_mean_delta_z", ascending=False)
+    sub = pd.concat([inc4, dec5]).reset_index()
+
+    y_pos = np.arange(len(sub))
+    ax.axvline(0.0, color="#ADB5BD", linestyle="--", linewidth=0.8, zorder=1)
+    ax.axhline(3.5, color="#DEE2E6", linestyle="-", linewidth=0.7, zorder=1)
+    ax.grid(True, axis="x", color=GRID_GREY, linewidth=0.5, zorder=0)
+
+    for idx, row in sub.iterrows():
+        col = RED_MAIN if row["study_mean_delta_z"] > 0 else BLUE_MAIN
+        dark = RED_DARK if row["study_mean_delta_z"] > 0 else BLUE_DARK
+        ax.plot(
+            [row["study_ci95_low"], row["study_ci95_high"]],
+            [idx, idx],
+            color=col,
+            linewidth=1.8,
+            zorder=3,
+        )
+        ax.scatter([row["study_mean_delta_z"]], [idx], color=col, edgecolors=dark, s=38, zorder=4)
+        ax.scatter(
+            [row["experiment_mean_delta_z"]],
+            [idx],
+            marker="D",
+            facecolors="white",
+            edgecolors=dark,
+            linewidths=1.0,
+            s=26,
+            zorder=5,
+        )
+        n_tests = int(row["study_t_q_by"] <= 0.05) + int(row["noel_q_by"] <= 0.05)
+        badge = f"{row['study_mean_delta_z']:+.2f} ({n_tests}/2 BY)"
+        anchor = (
+            row["study_ci95_high"] + 0.012
+            if row["study_mean_delta_z"] > 0
+            else row["study_ci95_low"] - 0.012
+        )
+        ax.text(
+            anchor,
+            idx,
+            badge,
+            va="center",
+            ha="left" if row["study_mean_delta_z"] > 0 else "right",
+            fontsize=7.2,
+            color=dark,
+            fontweight="bold" if n_tests >= 1 else "normal",
+        )
+
+    labels = [
+        FOREST_TRAIT_NAMES.get(t, lbl)
+        for t, lbl in zip(sub["trait"], sub["trait_label"], strict=True)
+    ]
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(labels, fontsize=7.8, color=INK)
+    ax.invert_yaxis()
+    ax.set_xlim(-0.72, 0.68)
+    ax.set_xticks([-0.6, -0.3, 0.0, 0.3, 0.6])
+    ax.set_xticklabels(["\u22120.6", "\u22120.3", "0", "+0.3", "+0.6"])
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.set_xlabel(
+        "Trait composition shift, \u0394z\n(circle + 95% CI: study mean; diamond: comparison mean)",
+        color=INK,
+    )
+
+    handles = [
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            color=INK,
+            lw=1.4,
+            markersize=5,
+            label="Study-mean \u0394z (95% CI)",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="D",
+            linestyle="none",
+            markerfacecolor="white",
+            markeredgecolor=INK,
+            markersize=5,
+            label="Comparison-mean \u0394z",
+        ),
+    ]
+    ax.legend(
+        handles=handles,
+        loc="lower right",
+        frameon=True,
+        facecolor="white",
+        edgecolor="#DEE2E6",
+        fontsize=7.1,
+    )
+
+
+def draw_heatmap_panel(
+    ax: plt.Axes,
+    matrix: np.ndarray,
+    pvals: np.ndarray,
+    row_labels: list[str],
+    col_labels: list[str],
+    *,
+    vmin: float,
+    vmax: float,
+    fmt: str,
+    cbar_label: str,
+    right_badges: list[str] | None = None,
+    right_header: str = "",
+    split_col: int = 4,
+) -> None:
+    norm = TwoSlopeNorm(vmin=vmin, vcenter=0.0, vmax=vmax)
+    im = ax.imshow(matrix, cmap=DIV_CMAP, norm=norm, aspect="auto")
+
+    nrows, ncols = matrix.shape
+    ax.set_xticks(np.arange(ncols + 1) - 0.5, minor=True)
+    ax.set_yticks(np.arange(nrows + 1) - 0.5, minor=True)
+    ax.grid(which="minor", color="white", linestyle="-", linewidth=1.8)
+    ax.tick_params(which="minor", bottom=False, top=False, left=False, right=False)
+
+    if 0 < split_col < ncols:
+        ax.axvline(split_col - 0.5, color=INK, linewidth=1.3, zorder=4)
+
+    for i in range(nrows):
+        for j in range(ncols):
+            val = matrix[i, j]
+            pv = pvals[i, j]
+            if np.isnan(val):
+                txt = "\u2014"
+            else:
+                star = "*" if (not np.isnan(pv) and pv <= 0.05) else ""
+                sign_txt = f"{val:{fmt}}".replace("-", "\u2212")
+                txt = f"{sign_txt}{star}"
+            frac = abs(val) / max(abs(vmin), abs(vmax)) if not np.isnan(val) else 0.0
+            txt_col = "white" if frac > 0.62 else INK
+            weight = "bold" if (not np.isnan(pv) and pv <= 0.05) else "normal"
+            ax.text(
+                j,
+                i,
+                txt,
+                ha="center",
+                va="center",
+                fontsize=7.9,
+                color=txt_col,
+                fontweight=weight,
+            )
+
+    ax.set_xticks(np.arange(ncols))
+    ax.set_xticklabels(col_labels, fontsize=7.8, color=INK)
+    ax.xaxis.tick_top()
+    ax.tick_params(axis="x", length=0, pad=5)
+    ax.set_yticks(np.arange(nrows))
+    ax.set_yticklabels(row_labels, fontsize=8.0, color=INK)
+    ax.tick_params(axis="y", length=0, pad=6)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+
+    if right_badges is not None:
+        for i, btxt in enumerate(right_badges):
+            ax.text(
+                ncols - 0.30,
+                i,
+                btxt,
+                ha="left",
+                va="center",
+                fontsize=7.7,
+                color=SUBINK,
+                fontweight="bold" if btxt.startswith(("9/", "8/", "7/")) else "normal",
+                clip_on=False,
+            )
+        if right_header:
+            ax.text(
+                ncols - 0.30,
+                -0.72,
+                right_header,
+                ha="left",
+                va="bottom",
+                fontsize=7.5,
+                fontweight="bold",
+                color=INK,
+                clip_on=False,
+            )
+
+    cbar = plt.colorbar(im, ax=ax, orientation="horizontal", fraction=0.055, pad=0.08, aspect=34)
+    cbar.set_label(cbar_label, fontsize=8.0, color=INK)
+    cbar.outline.set_linewidth(0.5)
+    cbar.ax.tick_params(labelsize=7.5)
+
+
+def extract_heatmap_arrays(
+    df: pd.DataFrame,
+    row_col: str,
+    val_col: str,
+    p_col: str,
+) -> tuple[np.ndarray, np.ndarray, list[str], list[str]]:
+    row_keys = list(df[row_col].drop_duplicates())
+    mat = np.zeros((len(row_keys), len(PINNED_9_TRAITS)))
+    pv = np.zeros_like(mat)
+    rlabels = []
+    rbadges = []
+    for i, rk in enumerate(row_keys):
+        sub = df[df[row_col] == rk].set_index("trait")
+        nc = int(sub["n_comparisons"].iloc[0])
+        ns = int(sub["n_studies"].iloc[0])
+        disp = (
+            rk.replace(" disease", "").replace(" health", "")
+            if row_col == "condition_group"
+            else rk
+        )
+        rlabels.append(f"{disp} ({ns} studies, {nc} comp.)")
+        for j, tid in enumerate(PINNED_9_TRAITS):
+            mat[i, j] = float(sub.at[tid, val_col])
+            pv[i, j] = float(sub.at[tid, p_col])
+        m_cnt = sum(mat[i, j] * EXPECTED_SIGNS_9[j] > 0 for j in range(len(PINNED_9_TRAITS)))
+        rbadges.append(f"{m_cnt}/9")
+    return mat, pv, rlabels, rbadges
+
+
+def build_all_figures(
+    core_run: Path,
+    landscape_summary: Path,
+    out_root: Path,
+) -> list[Path]:
+    plt.switch_backend("Agg")
+    tables_out = out_root / "tables"
+    figs_out = out_root / "figures"
+    tables_out.mkdir(parents=True, exist_ok=True)
+    figs_out.mkdir(parents=True, exist_ok=True)
+
+    dst_summary = tables_out / landscape_summary.name
+    if landscape_summary.resolve() != dst_summary.resolve():
+        shutil.copy2(landscape_summary, dst_summary)
+    s342 = pd.read_csv(landscape_summary, sep="\t")
+
+    df_d, df_g = compute_stool_tables(core_run, tables_out)
+    col_labels_9 = [SHORT_TRAIT_NAMES[t] for t in PINNED_9_TRAITS]
+
+    mat_d_stud, pv_d_stud, rlabels_d, badges_d_stud = extract_heatmap_arrays(
+        df_d, "condition", "study_mean_delta_z", "study_wilcoxon_p"
+    )
+    mat_d_comp, pv_d_comp, _, badges_d_comp = extract_heatmap_arrays(
+        df_d, "condition", "comparison_mean_delta_z", "comparison_wilcoxon_p"
+    )
+    mat_g_stud, pv_g_stud, rlabels_g, badges_g_stud = extract_heatmap_arrays(
+        df_g, "condition_group", "study_mean_delta_z", "study_wilcoxon_p"
+    )
+    mat_g_comp, pv_g_comp, _, badges_g_comp = extract_heatmap_arrays(
+        df_g, "condition_group", "comparison_mean_delta_z", "comparison_wilcoxon_p"
+    )
+
+    written: list[Path] = []
+
+    with matplotlib.rc_context(STYLE):
+        # 1. Standalone Figure 3 (Equal-weight study-mean Delta-z scatter across 314 of 342 traits)
+        fig, ax = plt.subplots(figsize=(7.8, 5.4))
+        draw_slide40_scatter(ax, s342, x_col="study_mean_delta_z")
+        ax.set_title(
+            "Cellulose Breakdown Is the Largest Decrease Across 314 Active Microbial Traits",
+            fontsize=10.4,
+            fontweight="bold",
+            color=INK,
+            loc="left",
+            pad=10,
+        )
+        stem1 = figs_out / "fig_slide40_trait_shift_landscape"
+        save_all_formats(fig, stem1)
+        for ext in (".png", ".pdf", ".svg"):
+            shutil.copy2(
+                stem1.with_suffix(ext),
+                (figs_out / "fig3_slide40_trait_shift_landscape").with_suffix(ext),
+            )
+        written.append((figs_out / "fig3_slide40_trait_shift_landscape").with_suffix(".png"))
+
+        # 2. Companion Two-Panel Slide 39 + Slide 40 figure on M=342
+        fig = plt.figure(figsize=(12.4, 5.5))
+        gs = fig.add_gridspec(1, 2, width_ratios=[1.0, 1.40], wspace=0.35)
+        ax_a = fig.add_subplot(gs[0, 0])
+        ax_b = fig.add_subplot(gs[0, 1])
+        draw_slide39_forest(ax_a, s342)
+        draw_slide40_scatter(ax_b, s342, x_col="study_mean_delta_z")
+        ax_a.set_title(
+            "A  Pinned 9 headline traits (study vs. comparison \u0394z)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.8,
+            color=INK,
+            pad=10,
+        )
+        ax_b.set_title(
+            "B  Study-mean shift vs. study-vote share (314 of 342 traits)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.8,
+            color=INK,
+            pad=10,
+        )
+        stem2 = figs_out / "fig_slides39_40_top_shifts_and_landscape"
+        save_all_formats(fig, stem2)
+        written.append(stem2.with_suffix(".png"))
+
+        # 3. Standalone Fig. 5A (7 diseases, study-mean primary)
+        fig, ax = plt.subplots(figsize=(9.2, 4.3))
+        fig.subplots_adjust(right=0.88)
+        draw_heatmap_panel(
+            ax,
+            mat_d_stud,
+            pv_d_stud,
+            rlabels_d,
+            col_labels_9,
+            vmin=-1.1,
+            vmax=1.1,
+            fmt="+.2f",
+            cbar_label=(
+                "Equal-weight study-mean paired shift in stool, \u0394z "
+                "(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05 across 63 cells)"
+            ),
+            right_badges=badges_d_stud,
+            right_header="Pattern\nmatch",
+            split_col=4,
+        )
+        ax.set_title(
+            "High-Depth Stool Diseases Share the Nine-Trait Shift Pattern "
+            "(Equal-Weight Study Means, 548-Study Corpus)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=28,
+        )
+        stem3 = figs_out / "fig_slide43_stool_7diseases_heatmap"
+        save_all_formats(fig, stem3)
+        written.append(stem3.with_suffix(".png"))
+
+        # 4. Standalone Fig. 5B (6 broad categories, study-mean primary)
+        fig, ax = plt.subplots(figsize=(9.2, 4.0))
+        fig.subplots_adjust(right=0.88)
+        draw_heatmap_panel(
+            ax,
+            mat_g_stud,
+            pv_g_stud,
+            rlabels_g,
+            col_labels_9,
+            vmin=-1.1,
+            vmax=1.1,
+            fmt="+.2f",
+            cbar_label=(
+                "Equal-weight study-mean paired shift in stool, \u0394z "
+                "(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05 across 54 cells)"
+            ),
+            right_badges=badges_g_stud,
+            right_header="Pattern\nmatch",
+            split_col=4,
+        )
+        ax.set_title(
+            "Broad Clinical Stool Categories Share the Nine-Trait Shift Pattern "
+            "(Equal-Weight Study Means, 548-Study Corpus)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=28,
+        )
+        stem4 = figs_out / "fig_slide44_stool_6groups_heatmap"
+        save_all_formats(fig, stem4)
+        written.append(stem4.with_suffix(".png"))
+
+        # 5. Primary Figure 5: Combined Multi-Scale Stool Figure (5A + 5B)
+        fig = plt.figure(figsize=(9.8, 8.2))
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=0.46)
+        ax_top = fig.add_subplot(gs[0, 0])
+        ax_bot = fig.add_subplot(gs[1, 0])
+        fig.subplots_adjust(right=0.88)
+
+        draw_heatmap_panel(
+            ax_top,
+            mat_d_stud,
+            pv_d_stud,
+            rlabels_d,
+            col_labels_9,
+            vmin=-1.1,
+            vmax=1.1,
+            fmt="+.2f",
+            cbar_label=(
+                "Equal-weight study-mean paired shift in stool, \u0394z "
+                "(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05, 63 cells)"
+            ),
+            right_badges=badges_d_stud,
+            right_header="Pattern\nmatch",
+            split_col=4,
+        )
+        ax_top.set_title(
+            "A  Individual high-depth stool diseases "
+            "(7 conditions with \u226517 comparisons; equal-weight study means)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=26,
+        )
+
+        draw_heatmap_panel(
+            ax_bot,
+            mat_g_stud,
+            pv_g_stud,
+            rlabels_g,
+            col_labels_9,
+            vmin=-1.1,
+            vmax=1.1,
+            fmt="+.2f",
+            cbar_label=(
+                "Equal-weight study-mean paired shift in stool, \u0394z "
+                "(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05, 54 cells)"
+            ),
+            right_badges=badges_g_stud,
+            right_header="Pattern\nmatch",
+            split_col=4,
+        )
+        ax_bot.set_title(
+            "B  Broad clinical stool categories "
+            "(6 largest condition groups in 548-study corpus; equal-weight study means)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=26,
+        )
+        stem5 = figs_out / "fig_slides43_44_stool_multiscale_heatmaps"
+        save_all_formats(fig, stem5)
+        fig5_stem = figs_out / "fig5_slides43_44_stool_multiscale_heatmaps"
+        for ext in (".png", ".pdf", ".svg"):
+            shutil.copy2(stem5.with_suffix(ext), fig5_stem.with_suffix(ext))
+        written.append(fig5_stem.with_suffix(".png"))
+
+        # 6. Figure S4: Comparison-Weighted Sensitivity Supplement (3-panel stacked layout)
+        fig = plt.figure(figsize=(9.8, 13.8))
+        gs = fig.add_gridspec(3, 1, height_ratios=[1.32, 1.08, 0.98], hspace=0.50)
+        ax_s1 = fig.add_subplot(gs[0, 0])
+        ax_s2 = fig.add_subplot(gs[1, 0])
+        ax_s3 = fig.add_subplot(gs[2, 0])
+        fig.subplots_adjust(right=0.88)
+
+        draw_slide40_scatter(ax_s1, s342, x_col="experiment_mean_delta_z")
+        ax_s1.set_title(
+            "A  Comparison-weighted trait shift landscape across 935 comparisons "
+            "(314 of 342 traits; r = 0.77)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=10,
+        )
+
+        draw_heatmap_panel(
+            ax_s2,
+            mat_d_comp,
+            pv_d_comp,
+            rlabels_d,
+            col_labels_9,
+            vmin=-1.1,
+            vmax=1.1,
+            fmt="+.2f",
+            cbar_label=(
+                "Comparison-weighted mean paired shift in stool, \u0394z "
+                "(* nominal comparison Wilcoxon p \u2264 0.05, 63 cells)"
+            ),
+            right_badges=badges_d_comp,
+            right_header="Pattern\nmatch",
+            split_col=4,
+        )
+        ax_s2.set_title(
+            "B  Comparison-weighted sensitivity for the 7 high-depth stool diseases "
+            "(1 vote per comparison)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=26,
+        )
+
+        draw_heatmap_panel(
+            ax_s3,
+            mat_g_comp,
+            pv_g_comp,
+            rlabels_g,
+            col_labels_9,
+            vmin=-1.1,
+            vmax=1.1,
+            fmt="+.2f",
+            cbar_label=(
+                "Comparison-weighted mean paired shift in stool, \u0394z "
+                "(* nominal comparison Wilcoxon p \u2264 0.05, 54 cells)"
+            ),
+            right_badges=badges_g_comp,
+            right_header="Pattern\nmatch",
+            split_col=4,
+        )
+        ax_s3.set_title(
+            "C  Comparison-weighted sensitivity for the 6 broad clinical stool categories "
+            "(1 vote per comparison)",
+            loc="left",
+            fontweight="bold",
+            fontsize=9.6,
+            color=INK,
+            pad=26,
+        )
+        stem6 = figs_out / "fig_slides40_43_44_methodological_sensitivity"
+        save_all_formats(fig, stem6)
+        for ext in (".png", ".pdf", ".svg"):
+            shutil.copy2(
+                stem6.with_suffix(ext),
+                (figs_out / "figS4_methodological_sensitivity").with_suffix(ext),
+            )
+        written.append((figs_out / "figS4_methodological_sensitivity").with_suffix(".png"))
+
+    return written
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--core-run",
+        type=Path,
+        required=True,
+        help="Verified 548-study Tier 1+2 phenotype core run directory.",
+    )
+    parser.add_argument(
+        "--landscape-summary",
+        type=Path,
+        default=DEFAULT_ARCHIVE_DIR / "slide40_342_union_traits_summary.tsv",
+        help="342-trait facultative_union_v1 summary TSV for Figure 3 and Figure S4A.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        required=True,
+        help="Output root directory (writes figures/ and tables/ subdirectories).",
+    )
+    args = parser.parse_args()
+    paths = build_all_figures(args.core_run, args.landscape_summary, args.output_dir)
+    print("Generated P2 (M=342, study-mean primary, 9-trait) figures:")
+    for p in paths:
+        print(" ", p)
+
+
+if __name__ == "__main__":
+    main()
