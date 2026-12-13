@@ -47,4 +47,4 @@ The `_v3_individual` PNGs keep raw condition labels and raw body-site labels. Th
 
 In each v3 direction map, colored edges count the focus-direction BugSigDB profiles and parallel grey edges count comparator-direction profiles in the same condition/body-site pair for that display mode. V3 condition nodes are ordered by the colored focus-profile count reported as `n=`; `bg=` reports comparator-profile support. The plot subtitle identifies these abbreviations as profile and study units.
 
-The v3 individual summary contains 865 condition/body-site pairs before PNG selection. The v3 grouped summary contains 180 display condition/body-site pairs before PNG selection.
+The v3 individual summary contains 865 condition/body-site pairs before PNG selection. The v3 grouped summary contains 177 display condition/body-site pairs before PNG selection.

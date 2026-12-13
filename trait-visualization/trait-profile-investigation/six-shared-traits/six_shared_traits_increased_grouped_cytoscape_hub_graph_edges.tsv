@@ -6,8 +6,8 @@ condition_trait	Reproductive / hormonal health	facultative (aerobe or anaerobe)	
 condition_trait	Ocular / eye disease	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	35	16	16	1	0.37318554736981696	136.16846658356565	#b9d9ea	4.2290652705590075
 condition_trait	Infectious disease	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	180	257	101	7	0.8665256210416269	591.1949182287497	#9ac7e0	9.8
 condition_trait	Population / social covariates	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	59	74	13	2	0.7031584059908493	142.54661167073112	#a4cde3	5.54008355876115
+condition_trait	Skin / hair disease	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	30	36	16	2	0.9430337409337833	69.74355428456859	#95c5df	3.90310244305605
 condition_trait	Respiratory / airway disease	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	61	43	27	4	0.6184177827626123	90.69014820646304	#aad0e5	5.635976638178589
-condition_trait	Skin / hair disease	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	29	32	15	2	0.8950270599708168	59.22402044819436	#98c6e0	3.8347234970141537
 condition_trait	Colorectal neoplasia	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	71	111	46	3	0.9089215342983619	354.0688001812723	#97c6e0	6.093441858936919
 condition_trait	Pregnancy / neonatal	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	27	37	15	2	0.5847067840775099	76.65321806518469	#acd1e6	3.6943328840695178
 condition_trait	Renal / urinary disease	facultative (aerobe or anaerobe)		METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	16	21	13	2	1.0208996462494895	67.94291024547131	#90c2dd	2.8058801389898553
@@ -21,7 +21,7 @@ condition_trait	Infectious disease	cellulose catabolic process		METPO:2000103|GO
 condition_trait	Smoking / alcohol / drug use	cellulose catabolic process		METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	10	76	7	2	1.5130953556287845	21.14158574804104	#e7a570	2.183654494239811
 condition_trait	Inflammatory bowel disease	cellulose catabolic process		METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	13	58	7	2	0.772985923728802	26.577265288028016	#efc3a0	2.5128998753925114
 condition_trait	Environmental / chemical exposure	cellulose catabolic process		METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	7	12	4	2	1.3101897585980435	12.431521265048623	#e9ad7d	1.8
-condition_trait	GI / digestive disease	cellulose catabolic process		METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	61	158	31	2	0.8774487185084285	364.7317104643696	#eebf99	5.635976638178589
+condition_trait	GI / digestive disease	cellulose catabolic process		METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	61	161	31	2	0.8778226978678509	364.7317104643696	#eebf99	5.635976638178589
 condition_trait	Diet / nutrition / supplements	cellulose catabolic process		METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	35	86	19	1	1.2540967813682724	236.34346664806878	#eaaf81	4.2290652705590075
 condition_trait	Metabolic / endocrine	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	117	294	52	2	1.0417948025718728	804.4350872238085	#8fd5c1	7.869009794833968
 condition_trait	Neurologic / cognitive disease	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	109	229	55	2	0.7332233474006302	673.3288389778776	#a2dccc	7.589474510724328
@@ -32,7 +32,7 @@ condition_trait	Oral / periodontal disease	coccus shaped		METPO:1000668	coccus s
 condition_trait	Ocular / eye disease	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	36	50	18	2	1.1596781057535237	141.316893350599	#87d2bd	4.291397750648891
 condition_trait	Colorectal neoplasia	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	68	121	36	3	0.7617419616861926	253.71510572307236	#a0dbcb	5.9597909372572655
 condition_trait	Respiratory / airway disease	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	51	58	25	4	0.7162592431276138	83.26077985094129	#a3ddcd	5.139203767173242
-condition_trait	Skin / hair disease	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	24	42	14	2	1.1916905402916231	58.95855471260968	#85d1bc	3.473605068154356
+condition_trait	Skin / hair disease	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	24	49	14	2	1.3913897173695122	60.38756818285027	#78ccb5	3.473605068154356
 condition_trait	Inflammatory bowel disease	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	23	47	10	2	1.0564581257661447	65.23375730693058	#8ed4c1	3.3969910108870964
 condition_trait	Pregnancy / neonatal	coccus shaped		METPO:1000668	coccus shaped	#009e73	2	22	50	11	2	1.0875779130178926	73.7753007261968	#8cd3c0	3.318692524282185
 condition_trait	Metabolic / endocrine	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	122	299	46	2	1.018965579631138	783.6056727352735	#e9c5d9	8.038884074753705
@@ -44,9 +44,9 @@ condition_trait	Smoking / alcohol / drug use	sphere shaped		METPO:1000683	sphere
 condition_trait	Ocular / eye disease	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	34	50	20	2	1.0196785824259753	115.09592162561768	#e9c5d9	4.165835781936444
 condition_trait	Colorectal neoplasia	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	73	151	42	4	0.9858381481469461	325.13928800506113	#e9c6d9	6.1809789345467605
 condition_trait	Respiratory / airway disease	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	38	59	21	3	1.0972576831702352	75.53575171431963	#e8c2d7	4.413517699155778
+condition_trait	Skin / hair disease	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	17	53	9	2	1.1258777904101283	37.40939176524163	#e8c1d6	2.8973179264645244
 condition_trait	Inflammatory bowel disease	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	18	66	8	2	1.5140078593560817	54.05266845132837	#e3b4ce	2.9861036460002284
 condition_trait	Pregnancy / neonatal	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	25	48	14	2	0.7553590393483179	77.63313179848564	#eccede	3.548638944819373
-condition_trait	Skin / hair disease	sphere shaped		METPO:1000683	sphere shaped	#cc79a7	3	16	47	8	2	1.121263645347179	37.40939176524163	#e8c1d6	2.8058801389898553
 condition_trait	Neurologic / cognitive disease	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	78	293	51	1	1.467814552121649	760.5730663201713	#f1cb73	6.394713070117325
 condition_trait	Metabolic / endocrine	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	60	388	40	2	1.2627878584597565	453.0218860909335	#f2d080	5.588229886125046
 condition_trait	Ocular / eye disease	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	22	67	14	2	0.9233347903978146	76.72530947489784	#f4d896	3.318692524282185
@@ -57,7 +57,7 @@ condition_trait	Infectious disease	arsenate reduction		METPO:2000103|pathways:ar
 condition_trait	Colorectal neoplasia	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	43	169	28	3	1.3660447835045337	262.7382680049294	#f2cd7a	4.705440123282814
 condition_trait	Respiratory / airway disease	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	23	110	16	4	1.4529707075312912	65.77411899091787	#f1cb74	3.3969910108870964
 condition_trait	Pregnancy / neonatal	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	17	58	12	2	0.9504478230151449	65.91755956301886	#f4d794	2.8973179264645244
-condition_trait	GI / digestive disease	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	50	199	29	2	1.433380440758916	398.50299853503196	#f1cb76	5.086942799552526
+condition_trait	GI / digestive disease	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	50	201	29	2	1.4319599495515132	398.50299853503196	#f1cb76	5.086942799552526
 condition_trait	Psychiatric / behavioral health	arsenate reduction		METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	21	132	15	1	1.8396077105006823	165.33435058810568	#efc25c	3.238593366480556
 condition_trait	Neurologic / cognitive disease	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	114	233	69	1	1.2048226776364666	1067.8583667271205	#b7a2ce	7.765338807898877
 condition_trait	Metabolic / endocrine	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	83	288	47	1	1.008365942001577	645.3074259908071	#beabd3	6.601699681506144
@@ -68,7 +68,7 @@ condition_trait	Cancer / neoplasia	moderately halophilic		METPO:1000623	moderate
 condition_trait	Population / social covariates	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	45	101	17	2	0.6717153604582439	128.19030038444293	#cbbbdc	4.8174224578358915
 condition_trait	Colorectal neoplasia	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	73	110	42	3	0.7302305910472741	341.94445871040455	#c9b9da	6.1809789345467605
 condition_trait	Respiratory / airway disease	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	44	69	23	4	0.7049739995167492	74.73392782455183	#cabadb	4.7617494530096875
-condition_trait	Skin / hair disease	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	19	44	10	2	1.0162808279387572	58.1946113517745	#beabd3	3.0724554897076017
+condition_trait	Skin / hair disease	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	20	48	11	2	1.0815976178349078	58.1946113517745	#bca7d2	3.156563277114522
 condition_trait	Pregnancy / neonatal	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	26	40	15	2	0.6809230139380532	85.68194680235563	#cbbbdc	3.6221865604893693
 condition_trait	Autoimmune / inflammatory disease	moderately halophilic		METPO:1000623	moderately halophilic	#6a3d9a	5	37	64	22	2	0.9420032231695109	203.29288606902904	#c1aed5	4.352870348820626
 trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaerobe) -> Feces	Feces	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	518	927	270	10	1.0665639863309626	1043.4815838631384	#8dc0dc	10.6
@@ -83,8 +83,8 @@ trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaero
 bundle_body_site	facultative (aerobe or anaerobe) -> Upper airway / nasal	Upper airway / nasal	Upper airway / nasal	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	48	48	24	2	0.6252146158489192	143.91197783804532	#a9d0e5	3.8240034574739017
 trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaerobe) -> Stomach / esophagus	Stomach / esophagus	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	20	8	9	1	0.7531142496880414	80.73389475294252	#a1cbe3	2.7727829258873964
 bundle_body_site	facultative (aerobe or anaerobe) -> Stomach / esophagus	Stomach / esophagus	Stomach / esophagus	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	20	8	9	1	0.7531142496880414	80.73389475294252	#a1cbe3	2.7727829258873964
-trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaerobe) -> Skin	Skin	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	16	9	8	1	0.6846258303280136	59.22402044819436	#a5cee4	2.5707041739769867
-bundle_body_site	facultative (aerobe or anaerobe) -> Skin	Skin	Skin	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	16	9	8	1	0.6846258303280136	59.22402044819436	#a5cee4	2.5707041739769867
+trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaerobe) -> Skin	Skin	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	17	13	9	1	0.7817200455357667	69.74355428456859	#9fcae2	2.623394571551112
+bundle_body_site	facultative (aerobe or anaerobe) -> Skin	Skin	Skin	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	17	13	9	1	0.7817200455357667	69.74355428456859	#9fcae2	2.623394571551112
 trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaerobe) -> Lower GI tract	Lower GI tract	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	26	56	16	2	0.9138381839807198	65.64035202683058	#97c6df	3.0410951477637918
 bundle_body_site	facultative (aerobe or anaerobe) -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	26	56	16	2	0.9138381839807198	65.64035202683058	#97c6df	3.0410951477637918
 trait_body_bundle	facultative (aerobe or anaerobe)	facultative (aerobe or anaerobe) -> Lower airway / lung	Lower airway / lung	METPO:1000608	facultative (aerobe or anaerobe)	#0072b2	0	17	15	10	2	0.4791058584831325	42.566946837713274	#b2d5e8	2.623394571551112
@@ -107,8 +107,8 @@ trait_body_bundle	cellulose catabolic process	cellulose catabolic process -> Ocu
 bundle_body_site	cellulose catabolic process -> Ocular / eye	Ocular / eye	Ocular / eye	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	12	52	7	1	0.664955176531585	41.54612350937594	#f0c7a7	2.341334485824634
 trait_body_bundle	cellulose catabolic process	cellulose catabolic process -> Oral cavity / dental	Oral cavity / dental	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	26	259	19	5	1.0958629401222806	43.2214510530104	#ecb68b	3.0410951477637918
 bundle_body_site	cellulose catabolic process -> Oral cavity / dental	Oral cavity / dental	Oral cavity / dental	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	26	259	19	5	1.0958629401222806	43.2214510530104	#ecb68b	3.0410951477637918
-trait_body_bundle	cellulose catabolic process	cellulose catabolic process -> Lower GI tract	Lower GI tract	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	16	84	12	3	1.058167389387092	40.66283358958425	#ecb78d	2.5707041739769867
-bundle_body_site	cellulose catabolic process -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	16	84	12	3	1.058167389387092	40.66283358958425	#ecb78d	2.5707041739769867
+trait_body_bundle	cellulose catabolic process	cellulose catabolic process -> Lower GI tract	Lower GI tract	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	16	87	12	3	1.0595931856948895	40.66283358958425	#ecb78d	2.5707041739769867
+bundle_body_site	cellulose catabolic process -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	16	87	12	3	1.0595931856948895	40.66283358958425	#ecb78d	2.5707041739769867
 trait_body_bundle	cellulose catabolic process	cellulose catabolic process -> Stomach / esophagus	Stomach / esophagus	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	5	31	3	1	0.3804731428632273	9.568710668143726	#f3d3b9	1.8157242200313815
 bundle_body_site	cellulose catabolic process -> Stomach / esophagus	Stomach / esophagus	Stomach / esophagus	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	5	31	3	1	0.3804731428632273	9.568710668143726	#f3d3b9	1.8157242200313815
 trait_body_bundle	cellulose catabolic process	cellulose catabolic process -> Upper airway / nasal	Upper airway / nasal	METPO:2000103|GO:0030245	cellulose catabolic process	#d55e00	1	7	101	6	2	0.8392841220766962	12.906595783363482	#eec09b	1.991072646366217
@@ -129,8 +129,8 @@ trait_body_bundle	coccus shaped	coccus shaped -> Lower GI tract	Lower GI tract	M
 bundle_body_site	coccus shaped -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:1000668	coccus shaped	#009e73	2	27	47	14	2	0.822594103446164	82.70343332875898	#9ddac9	3.0826689716492677
 trait_body_bundle	coccus shaped	coccus shaped -> Stomach / esophagus	Stomach / esophagus	METPO:1000668	coccus shaped	#009e73	2	17	17	6	1	1.1151612445552315	69.97053345536438	#8ad3bf	2.623394571551112
 bundle_body_site	coccus shaped -> Stomach / esophagus	Stomach / esophagus	Stomach / esophagus	METPO:1000668	coccus shaped	#009e73	2	17	17	6	1	1.1151612445552315	69.97053345536438	#8ad3bf	2.623394571551112
-trait_body_bundle	coccus shaped	coccus shaped -> Skin	Skin	METPO:1000668	coccus shaped	#009e73	2	17	12	10	2	0.8523460160360177	50.42126183112932	#9bd9c8	2.623394571551112
-bundle_body_site	coccus shaped -> Skin	Skin	Skin	METPO:1000668	coccus shaped	#009e73	2	17	12	10	2	0.8523460160360177	50.42126183112932	#9bd9c8	2.623394571551112
+trait_body_bundle	coccus shaped	coccus shaped -> Skin	Skin	METPO:1000668	coccus shaped	#009e73	2	17	19	10	2	1.1342742660283316	60.38756818285027	#89d2be	2.623394571551112
+bundle_body_site	coccus shaped -> Skin	Skin	Skin	METPO:1000668	coccus shaped	#009e73	2	17	19	10	2	1.1342742660283316	60.38756818285027	#89d2be	2.623394571551112
 trait_body_bundle	coccus shaped	coccus shaped -> Bronchial / tracheal	Bronchial / tracheal	METPO:1000668	coccus shaped	#009e73	2	10	10	3	1	0.7870243703611233	24.77341807815448	#9fdbca	2.2121509159841857
 bundle_body_site	coccus shaped -> Bronchial / tracheal	Bronchial / tracheal	Bronchial / tracheal	METPO:1000668	coccus shaped	#009e73	2	10	10	3	1	0.7870243703611233	24.77341807815448	#9fdbca	2.2121509159841857
 trait_body_bundle	coccus shaped	coccus shaped -> Lower airway / lung	Lower airway / lung	METPO:1000668	coccus shaped	#009e73	2	9	11	6	1	0.6367452043889453	28.664631941742552	#a8ded0	2.142694509026582
@@ -159,10 +159,10 @@ trait_body_bundle	sphere shaped	sphere shaped -> Lower GI tract	Lower GI tract	M
 bundle_body_site	sphere shaped -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:1000683	sphere shaped	#cc79a7	3	20	65	14	2	1.0199377302204233	58.7993860358264	#e9c5d9	2.7727829258873964
 trait_body_bundle	sphere shaped	sphere shaped -> Lower airway / lung	Lower airway / lung	METPO:1000683	sphere shaped	#cc79a7	3	11	12	6	1	0.8763344559997385	40.16296087047278	#ebcadc	2.2782129794615886
 bundle_body_site	sphere shaped -> Lower airway / lung	Lower airway / lung	Lower airway / lung	METPO:1000683	sphere shaped	#cc79a7	3	11	12	6	1	0.8763344559997385	40.16296087047278	#ebcadc	2.2782129794615886
+trait_body_bundle	sphere shaped	sphere shaped -> Skin	Skin	METPO:1000683	sphere shaped	#cc79a7	3	12	25	8	2	0.49134670438340766	23.10681760763201	#f0d6e4	2.341334485824634
+bundle_body_site	sphere shaped -> Skin	Skin	Skin	METPO:1000683	sphere shaped	#cc79a7	3	12	25	8	2	0.49134670438340766	23.10681760763201	#f0d6e4	2.341334485824634
 trait_body_bundle	sphere shaped	sphere shaped -> Birth-associated samples	Birth-associated samples	METPO:1000683	sphere shaped	#cc79a7	3	6	12	4	1	0.9180742293386306	18.522128301362468	#eac8db	1.9070707982834483
 bundle_body_site	sphere shaped -> Birth-associated samples	Birth-associated samples	Birth-associated samples	METPO:1000683	sphere shaped	#cc79a7	3	6	12	4	1	0.9180742293386306	18.522128301362468	#eac8db	1.9070707982834483
-trait_body_bundle	sphere shaped	sphere shaped -> Skin	Skin	METPO:1000683	sphere shaped	#cc79a7	3	11	19	7	2	0.42695057647123397	17.215282364196984	#f1d9e6	2.2782129794615886
-bundle_body_site	sphere shaped -> Skin	Skin	Skin	METPO:1000683	sphere shaped	#cc79a7	3	11	19	7	2	0.42695057647123397	17.215282364196984	#f1d9e6	2.2782129794615886
 trait_body_bundle	sphere shaped	sphere shaped -> Intestinal / GI mucosa	Intestinal / GI mucosa	METPO:1000683	sphere shaped	#cc79a7	3	3	8	3	1	0.9170257128046635	7.972685807348831	#eac8db	1.6
 bundle_body_site	sphere shaped -> Intestinal / GI mucosa	Intestinal / GI mucosa	Intestinal / GI mucosa	METPO:1000683	sphere shaped	#cc79a7	3	3	8	3	1	0.9170257128046635	7.972685807348831	#eac8db	1.6
 trait_body_bundle	sphere shaped	sphere shaped -> Reproductive / genital	Reproductive / genital	METPO:1000683	sphere shaped	#cc79a7	3	3	0	3	1	0.4108870832411555	5.867714423022311	#f1d9e6	1.6
@@ -179,8 +179,8 @@ trait_body_bundle	arsenate reduction	arsenate reduction -> Vaginal / reproductiv
 bundle_body_site	arsenate reduction -> Vaginal / reproductive	Vaginal / reproductive	Vaginal / reproductive	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	35	193	26	3	0.8162263790888832	63.03999608450695	#f5da9d	3.3908048399596984
 trait_body_bundle	arsenate reduction	arsenate reduction -> Upper airway / nasal	Upper airway / nasal	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	15	120	11	2	1.5328924693757713	51.294670091832174	#f1c96f	2.5163398185441017
 bundle_body_site	arsenate reduction -> Upper airway / nasal	Upper airway / nasal	Upper airway / nasal	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	15	120	11	2	1.5328924693757713	51.294670091832174	#f1c96f	2.5163398185441017
-trait_body_bundle	arsenate reduction	arsenate reduction -> Lower GI tract	Lower GI tract	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	19	86	12	3	1.1376933594906313	42.61565000498206	#f3d388	2.724316390552885
-bundle_body_site	arsenate reduction -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	19	86	12	3	1.1376933594906313	42.61565000498206	#f3d388	2.724316390552885
+trait_body_bundle	arsenate reduction	arsenate reduction -> Lower GI tract	Lower GI tract	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	19	88	12	3	1.133955224734309	42.61565000498206	#f3d389	2.724316390552885
+bundle_body_site	arsenate reduction -> Lower GI tract	Lower GI tract	Lower GI tract	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	19	88	12	3	1.133955224734309	42.61565000498206	#f3d389	2.724316390552885
 trait_body_bundle	arsenate reduction	arsenate reduction -> Bronchial / tracheal	Bronchial / tracheal	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	4	21	2	1	0.8654490480194418	8.197620992153542	#f5d99a	1.7146848440761766
 bundle_body_site	arsenate reduction -> Bronchial / tracheal	Bronchial / tracheal	Bronchial / tracheal	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	4	21	2	1	0.8654490480194418	8.197620992153542	#f5d99a	1.7146848440761766
 trait_body_bundle	arsenate reduction	arsenate reduction -> Birth-associated samples	Birth-associated samples	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	#e69f00	4	4	15	3	1	0.13249515312736226	6.279886579104278	#f9ebc9	1.7146848440761766
@@ -207,8 +207,8 @@ trait_body_bundle	moderately halophilic	moderately halophilic -> Bronchial / tra
 bundle_body_site	moderately halophilic -> Bronchial / tracheal	Bronchial / tracheal	Bronchial / tracheal	METPO:1000623	moderately halophilic	#6a3d9a	5	9	9	3	1	0.8416278327144913	22.9773445179619	#c5b3d8	2.142694509026582
 trait_body_bundle	moderately halophilic	moderately halophilic -> Lower airway / lung	Lower airway / lung	METPO:1000623	moderately halophilic	#6a3d9a	5	13	18	9	2	0.21034330179093	17.94527457517771	#dcd2e8	2.401876307548214
 bundle_body_site	moderately halophilic -> Lower airway / lung	Lower airway / lung	Lower airway / lung	METPO:1000623	moderately halophilic	#6a3d9a	5	13	18	9	2	0.21034330179093	17.94527457517771	#dcd2e8	2.401876307548214
-trait_body_bundle	moderately halophilic	moderately halophilic -> Skin	Skin	METPO:1000623	moderately halophilic	#6a3d9a	5	10	22	6	2	0.5404437631185431	16.615262969128988	#d0c2df	2.2121509159841857
-bundle_body_site	moderately halophilic -> Skin	Skin	Skin	METPO:1000623	moderately halophilic	#6a3d9a	5	10	22	6	2	0.5404437631185431	16.615262969128988	#d0c2df	2.2121509159841857
+trait_body_bundle	moderately halophilic	moderately halophilic -> Skin	Skin	METPO:1000623	moderately halophilic	#6a3d9a	5	11	26	7	2	0.7024594779133823	24.450815494772232	#cabadb	2.2782129794615886
+bundle_body_site	moderately halophilic -> Skin	Skin	Skin	METPO:1000623	moderately halophilic	#6a3d9a	5	11	26	7	2	0.7024594779133823	24.450815494772232	#cabadb	2.2782129794615886
 trait_body_bundle	moderately halophilic	moderately halophilic -> Birth-associated samples	Birth-associated samples	METPO:1000623	moderately halophilic	#6a3d9a	5	6	9	5	1	0.328641864252994	14.28363984892871	#d8cce5	1.9070707982834483
 bundle_body_site	moderately halophilic -> Birth-associated samples	Birth-associated samples	Birth-associated samples	METPO:1000623	moderately halophilic	#6a3d9a	5	6	9	5	1	0.328641864252994	14.28363984892871	#d8cce5	1.9070707982834483
 trait_body_bundle	moderately halophilic	moderately halophilic -> Urinary tract	Urinary tract	METPO:1000623	moderately halophilic	#6a3d9a	5	5	3	3	1	1.5202829614267002	17.469270289261864	#ab92c6	1.8157242200313815

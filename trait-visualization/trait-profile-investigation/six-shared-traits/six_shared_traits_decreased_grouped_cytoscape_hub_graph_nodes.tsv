@@ -2,38 +2,38 @@ node_type	label	body_site_group	trait_id	trait_label	condition_count	body_site_c
 condition	Metabolic / endocrine							6.0	0.15	0.732	548	72	11
 condition	Neurologic / cognitive disease							6.0	0.15	0.688	523	81	12
 condition	Cancer / neoplasia							6.0	0.15	0.7759999999999999	604	92	34
-condition	Infectious disease							6.0	0.15	0.82	722	118	35
+condition	Infectious disease							6.0	0.15	0.82	716	118	34
 condition	Oral / periodontal disease							2.0	0.15	0.248	56	16	2
 condition	Reproductive / hormonal health							6.0	0.15	0.5559999999999999	129	27	8
 condition	Ocular / eye disease							6.0	0.15	0.46799999999999997	101	22	9
 condition	Colorectal neoplasia							6.0	0.15	0.6439999999999999	297	53	15
 condition	Respiratory / airway disease							6.0	0.15	0.6	190	28	18
 condition	Pregnancy / neonatal							6.0	0.15	0.512	106	25	14
-condition	Skin / hair disease							5.0	0.15	0.424	93	16	10
-condition	Renal / urinary disease							2.0	0.15	0.20399999999999996	18	13	3
+condition	Skin / hair disease							5.0	0.15	0.424	97	17	10
+condition	GI / digestive disease							3.0	0.15	0.33599999999999997	155	45	5
 condition	Smoking / alcohol / drug use							4.0	0.15	0.38	57	12	4
-condition	GI / digestive disease							2.0	0.15	0.33599999999999997	88	36	3
-condition	Inflammatory bowel disease							1.0	0.15	0.16	20	8	2
+condition	Inflammatory bowel disease							1.0	0.15	0.20399999999999996	20	8	2
+condition	Renal / urinary disease							1.0	0.15	0.16	14	13	2
 condition	Autoimmune / inflammatory disease							2.0	0.15	0.2919999999999999	71	30	6
-trait	facultative (aerobe or anaerobe)		METPO:1000608		12.0	13.0			0.51	0.82	728	378	32
+trait	facultative (aerobe or anaerobe)		METPO:1000608		12.0	13.0			0.51	0.82	786	409	32
 trait	cellulose catabolic process		METPO:2000103|GO:0030245		12.0	13.0			0.51	0.692	568	328	27
 trait	coccus shaped		METPO:1000668		12.0	12.0			0.51	0.5640000000000001	675	366	32
 trait	sphere shaped		METPO:1000683		12.0	14.0			0.51	0.43600000000000005	574	322	32
-trait	arsenate reduction		METPO:2000103|pathways:arsenate_reduction		12.0	11.0			0.51	0.30800000000000005	395	256	31
-trait	moderately halophilic		METPO:1000623		12.0	14.0			0.51	0.18	683	375	32
-trait_body_bundle	facultative (aerobe or anaerobe) -> Feces	Feces	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.8424999999999999	342	192	8
+trait	arsenate reduction		METPO:2000103|pathways:arsenate_reduction		12.0	11.0			0.51	0.30800000000000005	396	257	31
+trait	moderately halophilic		METPO:1000623		12.0	14.0			0.51	0.18	685	376	32
+trait_body_bundle	facultative (aerobe or anaerobe) -> Feces	Feces	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.8424999999999999	402	223	9
 trait_body_bundle	facultative (aerobe or anaerobe) -> Oral cavity / dental	Oral cavity / dental	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.7953571428571428	113	54	4
 trait_body_bundle	facultative (aerobe or anaerobe) -> Upper airway / nasal	Upper airway / nasal	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.7010714285714286	65	27	3
 trait_body_bundle	facultative (aerobe or anaerobe) -> Vaginal / reproductive	Vaginal / reproductive	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.7482142857142856	89	53	4
 trait_body_bundle	facultative (aerobe or anaerobe) -> Ocular / eye	Ocular / eye	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.6067857142857143	22	11	1
-trait_body_bundle	facultative (aerobe or anaerobe) -> Lower GI tract	Lower GI tract	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.6539285714285714	24	13	2
+trait_body_bundle	facultative (aerobe or anaerobe) -> Lower GI tract	Lower GI tract	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.6539285714285714	24	15	2
 trait_body_bundle	facultative (aerobe or anaerobe) -> Stomach / esophagus	Stomach / esophagus	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.46535714285714286	13	5	1
 trait_body_bundle	facultative (aerobe or anaerobe) -> Bronchial / tracheal	Bronchial / tracheal	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.3149285714285714	12	3	1
 trait_body_bundle	facultative (aerobe or anaerobe) -> Birth-associated samples	Birth-associated samples	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.4182142857142857	10	6	1
 trait_body_bundle	facultative (aerobe or anaerobe) -> Lower airway / lung	Lower airway / lung	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.5596428571428571	15	9	2
-trait_body_bundle	facultative (aerobe or anaerobe) -> Skin	Skin	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.5125	12	7	2
-trait_body_bundle	facultative (aerobe or anaerobe) -> Urinary tract	Urinary tract	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.26778571428571435	7	6	2
+trait_body_bundle	facultative (aerobe or anaerobe) -> Skin	Skin	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.5125	14	8	2
 trait_body_bundle	facultative (aerobe or anaerobe) -> Breast / milk	Breast / milk	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.36657142857142855	4	2	1
+trait_body_bundle	facultative (aerobe or anaerobe) -> Urinary tract	Urinary tract	METPO:1000608	facultative (aerobe or anaerobe)			1.0		0.84	0.26778571428571435	3	3	1
 trait_body_bundle	cellulose catabolic process -> Feces	Feces	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.8334999999999999	462	258	11
 trait_body_bundle	cellulose catabolic process -> Oral cavity / dental	Oral cavity / dental	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.7863571428571428	21	16	2
 trait_body_bundle	cellulose catabolic process -> Upper airway / nasal	Upper airway / nasal	METPO:2000103|GO:0030245	cellulose catabolic process			2.0		0.84	0.6920714285714286	11	6	1
@@ -79,7 +79,7 @@ trait_body_bundle	arsenate reduction -> Oral cavity / dental	Oral cavity / denta
 trait_body_bundle	arsenate reduction -> Upper airway / nasal	Upper airway / nasal	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.6650714285714286	19	11	2
 trait_body_bundle	arsenate reduction -> Stomach / esophagus	Stomach / esophagus	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.4293571428571428	11	5	1
 trait_body_bundle	arsenate reduction -> Ocular / eye	Ocular / eye	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.5707857142857143	10	6	1
-trait_body_bundle	arsenate reduction -> Lower GI tract	Lower GI tract	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.6179285714285715	18	12	3
+trait_body_bundle	arsenate reduction -> Lower GI tract	Lower GI tract	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.6179285714285715	19	13	3
 trait_body_bundle	arsenate reduction -> Lower airway / lung	Lower airway / lung	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.5236428571428572	7	5	1
 trait_body_bundle	arsenate reduction -> Birth-associated samples	Birth-associated samples	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.3822142857142857	5	4	1
 trait_body_bundle	arsenate reduction -> Skin	Skin	METPO:2000103|pathways:arsenate_reduction	arsenate reduction			5.0		0.84	0.4765	4	2	1
@@ -94,22 +94,22 @@ trait_body_bundle	moderately halophilic -> Stomach / esophagus	Stomach / esophag
 trait_body_bundle	moderately halophilic -> Lower airway / lung	Lower airway / lung	METPO:1000623	moderately halophilic			6.0		0.84	0.5146428571428572	16	9	2
 trait_body_bundle	moderately halophilic -> Birth-associated samples	Birth-associated samples	METPO:1000623	moderately halophilic			6.0		0.84	0.37321428571428567	9	7	1
 trait_body_bundle	moderately halophilic -> Bronchial / tracheal	Bronchial / tracheal	METPO:1000623	moderately halophilic			4.0		0.84	0.28792857142857137	9	2	1
-trait_body_bundle	moderately halophilic -> Skin	Skin	METPO:1000623	moderately halophilic			6.0		0.84	0.46749999999999997	10	6	2
+trait_body_bundle	moderately halophilic -> Skin	Skin	METPO:1000623	moderately halophilic			6.0		0.84	0.46749999999999997	12	7	2
 trait_body_bundle	moderately halophilic -> Reproductive / genital	Reproductive / genital	METPO:1000623	moderately halophilic			3.0		0.84	0.19814285714285718	6	2	1
 trait_body_bundle	moderately halophilic -> Breast / milk	Breast / milk	METPO:1000623	moderately halophilic			5.0		0.84	0.3305714285714285	5	3	1
 trait_body_bundle	moderately halophilic -> Intestinal / GI mucosa	Intestinal / GI mucosa	METPO:1000623	moderately halophilic			1.0		0.84	0.16	3	2	1
-body_site	Feces							6.0	0.88	0.82	2084	373	57
+body_site	Feces							6.0	0.88	0.82	2144	379	58
 body_site	Oral cavity / dental							6.0	0.88	0.7728571428571428	463	96	28
 body_site	Upper airway / nasal							6.0	0.88	0.6785714285714286	227	30	13
 body_site	Vaginal / reproductive							6.0	0.88	0.7257142857142856	340	59	20
 body_site	Ocular / eye							6.0	0.88	0.5842857142857143	81	14	6
-body_site	Lower GI tract							6.0	0.88	0.6314285714285715	123	22	13
+body_site	Lower GI tract							6.0	0.88	0.6314285714285715	124	24	13
 body_site	Stomach / esophagus							6.0	0.88	0.44285714285714284	55	7	6
 body_site	Bronchial / tracheal							4.0	0.88	0.3014285714285714	37	3	4
 body_site	Birth-associated samples							6.0	0.88	0.3957142857142857	39	7	6
 body_site	Lower airway / lung							6.0	0.88	0.5371428571428571	65	13	9
-body_site	Skin							6.0	0.88	0.49	55	11	10
-body_site	Urinary tract							4.0	0.88	0.25428571428571434	16	8	5
+body_site	Skin							6.0	0.88	0.49	59	12	10
 body_site	Breast / milk							5.0	0.88	0.34857142857142853	18	3	5
+body_site	Urinary tract							4.0	0.88	0.25428571428571434	12	8	4
 body_site	Reproductive / genital							3.0	0.88	0.20714285714285718	17	2	3
 body_site	Intestinal / GI mucosa							1.0	0.88	0.16	3	2	1

@@ -244,11 +244,11 @@
             "nodeType": "condition",
             "label": "Skin / hair disease",
             "fullLabel": "Skin / hair disease",
-            "displayLabel": "Skin / hair disease\nlinks=8, traits=4, n=88",
+            "displayLabel": "Skin / hair disease\nlinks=8, traits=4, n=91",
             "links": 8,
             "traits": 4,
-            "n": 88,
-            "s": 17,
+            "n": 91,
+            "s": 18,
             "presetX": 120,
             "presetY": 667.0
           },
@@ -1085,10 +1085,10 @@
             "color": "#ecb78d",
             "baseColor": "#d55e00",
             "n": 16,
-            "bg": 84,
+            "bg": 87,
             "s": 12,
             "links": 3,
-            "signal": 1.0582,
+            "signal": 1.0596,
             "presetX": 930,
             "presetY": 480.0
           },
@@ -1107,13 +1107,13 @@
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
-            "color": "#f3d388",
+            "color": "#f3d389",
             "baseColor": "#e69f00",
             "n": 19,
-            "bg": 86,
+            "bg": 88,
             "s": 12,
             "links": 3,
-            "signal": 1.1377,
+            "signal": 1.134,
             "presetX": 930,
             "presetY": 496.0
           },
@@ -1632,19 +1632,19 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
-            "color": "#a5cee4",
+            "color": "#9fcae2",
             "baseColor": "#0072b2",
-            "n": 16,
-            "bg": 9,
-            "s": 8,
+            "n": 17,
+            "bg": 13,
+            "s": 9,
             "links": 1,
-            "signal": 0.6846,
+            "signal": 0.7817,
             "presetX": 930,
-            "presetY": 880.0
+            "presetY": 896.0
           },
           "position": {
             "x": 930,
-            "y": 880.0
+            "y": 896.0
           }
         },
         {
@@ -1657,13 +1657,13 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000623",
             "traitLabel": "moderately halophilic",
-            "color": "#d0c2df",
+            "color": "#cabadb",
             "baseColor": "#6a3d9a",
-            "n": 10,
-            "bg": 22,
-            "s": 6,
+            "n": 11,
+            "bg": 26,
+            "s": 7,
             "links": 2,
-            "signal": 0.5404,
+            "signal": 0.7025,
             "presetX": 930,
             "presetY": 848.0
           },
@@ -1682,19 +1682,19 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000668",
             "traitLabel": "coccus shaped",
-            "color": "#9bd9c8",
+            "color": "#89d2be",
             "baseColor": "#009e73",
             "n": 17,
-            "bg": 12,
+            "bg": 19,
             "s": 10,
             "links": 2,
-            "signal": 0.8523,
+            "signal": 1.1343,
             "presetX": 930,
-            "presetY": 896.0
+            "presetY": 880.0
           },
           "position": {
             "x": 930,
-            "y": 896.0
+            "y": 880.0
           }
         },
         {
@@ -1707,13 +1707,13 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000683",
             "traitLabel": "sphere shaped",
-            "color": "#f1d9e6",
+            "color": "#f0d6e4",
             "baseColor": "#cc79a7",
-            "n": 11,
-            "bg": 19,
-            "s": 7,
+            "n": 12,
+            "bg": 25,
+            "s": 8,
             "links": 2,
-            "signal": 0.427,
+            "signal": 0.4913,
             "presetX": 930,
             "presetY": 864.0
           },
@@ -2449,11 +2449,11 @@
             "nodeType": "body_site",
             "label": "Skin",
             "fullLabel": "Skin",
-            "displayLabel": "Skin\nlinks=7, traits=4, n=54",
+            "displayLabel": "Skin\nlinks=7, traits=4, n=57",
             "links": 7,
             "traits": 4,
-            "n": 54,
-            "s": 14,
+            "n": 57,
+            "s": 15,
             "presetX": 1010,
             "presetY": 872.0
           },
@@ -2748,7 +2748,28 @@
         },
         {
           "data": {
-            "id": "increased_grouped-source-edge-ef3f164dbbbab4",
+            "id": "increased_grouped-source-edge-36a02791221458",
+            "edgeType": "source",
+            "source": "increased_grouped-condition-f7969d9a8bb04d",
+            "target": "increased_grouped-bundle-552b3a34a07a75",
+            "label": "facultative (aerobe or anaerobe): n=17",
+            "condition": "Skin / hair disease",
+            "bodySite": "Skin",
+            "traitId": "METPO:1000608",
+            "traitLabel": "facultative (aerobe or anaerobe)",
+            "baseColor": "#0072b2",
+            "color": "#9fcae2",
+            "n": 17,
+            "bg": 13,
+            "s": 9,
+            "signal": 0.7817,
+            "contrast": 0.7817,
+            "rankScore": 69.7436
+          }
+        },
+        {
+          "data": {
+            "id": "increased_grouped-source-edge-23648ec6558751",
             "edgeType": "source",
             "source": "increased_grouped-condition-865559684382dd",
             "target": "increased_grouped-bundle-d7b2edd8957ba5",
@@ -2765,27 +2786,6 @@
             "signal": 0.66,
             "contrast": 0.66,
             "rankScore": 62.0061
-          }
-        },
-        {
-          "data": {
-            "id": "increased_grouped-source-edge-607f08d0dc924f",
-            "edgeType": "source",
-            "source": "increased_grouped-condition-f7969d9a8bb04d",
-            "target": "increased_grouped-bundle-552b3a34a07a75",
-            "label": "facultative (aerobe or anaerobe): n=16",
-            "condition": "Skin / hair disease",
-            "bodySite": "Skin",
-            "traitId": "METPO:1000608",
-            "traitLabel": "facultative (aerobe or anaerobe)",
-            "baseColor": "#0072b2",
-            "color": "#a5cee4",
-            "n": 16,
-            "bg": 9,
-            "s": 8,
-            "signal": 0.6846,
-            "contrast": 0.6846,
-            "rankScore": 59.224
           }
         },
         {
@@ -3787,13 +3787,13 @@
             "traitId": "METPO:2000103|GO:0030245",
             "traitLabel": "cellulose catabolic process",
             "baseColor": "#d55e00",
-            "color": "#ecb78d",
+            "color": "#ecb78c",
             "n": 3,
-            "bg": 12,
+            "bg": 15,
             "s": 3,
-            "signal": 1.0695,
-            "contrast": 1.0695,
-            "rankScore": 8.6068
+            "signal": 1.0771,
+            "contrast": 1.0771,
+            "rankScore": 8.6384
           }
         },
         {
@@ -4060,13 +4060,13 @@
             "traitId": "METPO:1000668",
             "traitLabel": "coccus shaped",
             "baseColor": "#009e73",
-            "color": "#9ad9c8",
+            "color": "#82d0bb",
             "n": 13,
-            "bg": 9,
+            "bg": 16,
             "s": 7,
-            "signal": 0.8652,
-            "contrast": 0.8652,
-            "rankScore": 50.4213
+            "signal": 1.2339,
+            "contrast": 1.2339,
+            "rankScore": 60.3876
           }
         },
         {
@@ -4743,7 +4743,28 @@
         },
         {
           "data": {
-            "id": "increased_grouped-source-edge-202a0e135edd14",
+            "id": "increased_grouped-source-edge-26452e00fb32c0",
+            "edgeType": "source",
+            "source": "increased_grouped-condition-f7969d9a8bb04d",
+            "target": "increased_grouped-bundle-10f696fb826c95",
+            "label": "sphere shaped: n=7",
+            "condition": "Skin / hair disease",
+            "bodySite": "Skin",
+            "traitId": "METPO:1000683",
+            "traitLabel": "sphere shaped",
+            "baseColor": "#cc79a7",
+            "color": "#ebcbdc",
+            "n": 7,
+            "bg": 25,
+            "s": 5,
+            "signal": 0.8423,
+            "contrast": 0.8423,
+            "rankScore": 23.1068
+          }
+        },
+        {
+          "data": {
+            "id": "increased_grouped-source-edge-e33a91e0df7e25",
             "edgeType": "source",
             "source": "increased_grouped-condition-db4af8c1118de6",
             "target": "increased_grouped-bundle-3240fae0fd5262",
@@ -4764,7 +4785,7 @@
         },
         {
           "data": {
-            "id": "increased_grouped-source-edge-e1de4e0e7d9545",
+            "id": "increased_grouped-source-edge-6f66511a711a2e",
             "edgeType": "source",
             "source": "increased_grouped-condition-d28cc445dd86e4",
             "target": "increased_grouped-bundle-7d8eb247f77009",
@@ -4781,27 +4802,6 @@
             "signal": 0.9181,
             "contrast": 0.9181,
             "rankScore": 18.5221
-          }
-        },
-        {
-          "data": {
-            "id": "increased_grouped-source-edge-6b1ff21dcda3a6",
-            "edgeType": "source",
-            "source": "increased_grouped-condition-f7969d9a8bb04d",
-            "target": "increased_grouped-bundle-10f696fb826c95",
-            "label": "sphere shaped: n=6",
-            "condition": "Skin / hair disease",
-            "bodySite": "Skin",
-            "traitId": "METPO:1000683",
-            "traitLabel": "sphere shaped",
-            "baseColor": "#cc79a7",
-            "color": "#eccdde",
-            "n": 6,
-            "bg": 19,
-            "s": 4,
-            "signal": 0.7827,
-            "contrast": 0.7827,
-            "rankScore": 17.2153
           }
         },
         {
@@ -5824,13 +5824,13 @@
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
-            "color": "#f9ebca",
+            "color": "#f9eccc",
             "n": 3,
-            "bg": 10,
+            "bg": 12,
             "s": 2,
-            "signal": 0.108,
-            "contrast": 0.108,
-            "rankScore": 3.6517
+            "signal": 0.0843,
+            "contrast": 0.0843,
+            "rankScore": 3.5737
           }
         },
         {
@@ -6133,19 +6133,19 @@
             "edgeType": "source",
             "source": "increased_grouped-condition-f7969d9a8bb04d",
             "target": "increased_grouped-bundle-ab0b2abd1cfa89",
-            "label": "moderately halophilic: n=6",
+            "label": "moderately halophilic: n=7",
             "condition": "Skin / hair disease",
             "bodySite": "Skin",
             "traitId": "METPO:1000623",
             "traitLabel": "moderately halophilic",
             "baseColor": "#6a3d9a",
-            "color": "#c9b9db",
-            "n": 6,
-            "bg": 20,
-            "s": 4,
-            "signal": 0.7206,
-            "contrast": 0.7206,
-            "rankScore": 16.6153
+            "color": "#c1aed5",
+            "n": 7,
+            "bg": 24,
+            "s": 5,
+            "signal": 0.9495,
+            "contrast": 0.9495,
+            "rankScore": 24.4508
           }
         },
         {
@@ -6993,9 +6993,9 @@
             "baseColor": "#d55e00",
             "color": "#ecb78d",
             "n": 16,
-            "bg": 84,
+            "bg": 87,
             "s": 12,
-            "signal": 1.0582,
+            "signal": 1.0596,
             "sourceLinks": 3
           }
         },
@@ -7010,11 +7010,11 @@
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
-            "color": "#f3d388",
+            "color": "#f3d389",
             "n": 19,
-            "bg": 86,
+            "bg": 88,
             "s": 12,
-            "signal": 1.1377,
+            "signal": 1.134,
             "sourceLinks": 3
           }
         },
@@ -7404,16 +7404,16 @@
             "edgeType": "body_site_connector",
             "source": "increased_grouped-bundle-552b3a34a07a75",
             "target": "increased_grouped-body-8f57bd61327834",
-            "label": "facultative (aerobe or anaerobe): summed n=16",
+            "label": "facultative (aerobe or anaerobe): summed n=17",
             "bodySite": "Skin",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#a5cee4",
-            "n": 16,
-            "bg": 9,
-            "s": 8,
-            "signal": 0.6846,
+            "color": "#9fcae2",
+            "n": 17,
+            "bg": 13,
+            "s": 9,
+            "signal": 0.7817,
             "sourceLinks": 1
           }
         },
@@ -7423,16 +7423,16 @@
             "edgeType": "body_site_connector",
             "source": "increased_grouped-bundle-ab0b2abd1cfa89",
             "target": "increased_grouped-body-8f57bd61327834",
-            "label": "moderately halophilic: summed n=10",
+            "label": "moderately halophilic: summed n=11",
             "bodySite": "Skin",
             "traitId": "METPO:1000623",
             "traitLabel": "moderately halophilic",
             "baseColor": "#6a3d9a",
-            "color": "#d0c2df",
-            "n": 10,
-            "bg": 22,
-            "s": 6,
-            "signal": 0.5404,
+            "color": "#cabadb",
+            "n": 11,
+            "bg": 26,
+            "s": 7,
+            "signal": 0.7025,
             "sourceLinks": 2
           }
         },
@@ -7447,11 +7447,11 @@
             "traitId": "METPO:1000668",
             "traitLabel": "coccus shaped",
             "baseColor": "#009e73",
-            "color": "#9bd9c8",
+            "color": "#89d2be",
             "n": 17,
-            "bg": 12,
+            "bg": 19,
             "s": 10,
-            "signal": 0.8523,
+            "signal": 1.1343,
             "sourceLinks": 2
           }
         },
@@ -7461,16 +7461,16 @@
             "edgeType": "body_site_connector",
             "source": "increased_grouped-bundle-10f696fb826c95",
             "target": "increased_grouped-body-8f57bd61327834",
-            "label": "sphere shaped: summed n=11",
+            "label": "sphere shaped: summed n=12",
             "bodySite": "Skin",
             "traitId": "METPO:1000683",
             "traitLabel": "sphere shaped",
             "baseColor": "#cc79a7",
-            "color": "#f1d9e6",
-            "n": 11,
-            "bg": 19,
-            "s": 7,
-            "signal": 0.427,
+            "color": "#f0d6e4",
+            "n": 12,
+            "bg": 25,
+            "s": 8,
+            "signal": 0.4913,
             "sourceLinks": 2
           }
         },
@@ -7925,10 +7925,10 @@
             "nodeType": "condition",
             "label": "Infectious disease",
             "fullLabel": "Infectious disease",
-            "displayLabel": "Infectious disease\nlinks=35, traits=6, n=722",
-            "links": 35,
+            "displayLabel": "Infectious disease\nlinks=34, traits=6, n=716",
+            "links": 34,
             "traits": 6,
-            "n": 722,
+            "n": 716,
             "s": 118,
             "presetX": 120,
             "presetY": 261.0
@@ -8096,11 +8096,11 @@
             "nodeType": "condition",
             "label": "Skin / hair disease",
             "fullLabel": "Skin / hair disease",
-            "displayLabel": "Skin / hair disease\nlinks=10, traits=5, n=93",
+            "displayLabel": "Skin / hair disease\nlinks=10, traits=5, n=97",
             "links": 10,
             "traits": 5,
-            "n": 93,
-            "s": 16,
+            "n": 97,
+            "s": 17,
             "presetX": 120,
             "presetY": 783.0
           },
@@ -8134,11 +8134,11 @@
             "nodeType": "condition",
             "label": "GI / digestive disease",
             "fullLabel": "GI / digestive disease",
-            "displayLabel": "GI / digestive disease\nlinks=3, traits=2, n=88",
-            "links": 3,
-            "traits": 2,
-            "n": 88,
-            "s": 36,
+            "displayLabel": "GI / digestive disease\nlinks=5, traits=3, n=155",
+            "links": 5,
+            "traits": 3,
+            "n": 155,
+            "s": 45,
             "presetX": 120,
             "presetY": 899.0
           },
@@ -8187,15 +8187,15 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-condition-6442b100c20019",
+            "id": "decreased_grouped-condition-db4af8c1118de6",
             "nodeType": "condition",
-            "label": "Renal / urinary disease",
-            "fullLabel": "Renal / urinary disease",
-            "displayLabel": "Renal / urinary disease\nlinks=3, traits=2, n=18",
-            "links": 3,
-            "traits": 2,
-            "n": 18,
-            "s": 13,
+            "label": "Inflammatory bowel disease",
+            "fullLabel": "Inflammatory bowel disease",
+            "displayLabel": "Inflammatory bowel disease\nlinks=2, traits=1, n=20",
+            "links": 2,
+            "traits": 1,
+            "n": 20,
+            "s": 8,
             "presetX": 120,
             "presetY": 1073.0
           },
@@ -8206,15 +8206,15 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-condition-db4af8c1118de6",
+            "id": "decreased_grouped-condition-6442b100c20019",
             "nodeType": "condition",
-            "label": "Inflammatory bowel disease",
-            "fullLabel": "Inflammatory bowel disease",
-            "displayLabel": "Inflammatory bowel disease\nlinks=2, traits=1, n=20",
+            "label": "Renal / urinary disease",
+            "fullLabel": "Renal / urinary disease",
+            "displayLabel": "Renal / urinary disease\nlinks=2, traits=1, n=14",
             "links": 2,
             "traits": 1,
-            "n": 20,
-            "s": 8,
+            "n": 14,
+            "s": 13,
             "presetX": 120,
             "presetY": 1131.0
           },
@@ -8608,19 +8608,19 @@
             "bodySite": "Feces",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
-            "color": "#a7cfe4",
+            "color": "#a8cfe5",
             "baseColor": "#0072b2",
-            "n": 342,
-            "bg": 842,
-            "s": 192,
-            "links": 8,
-            "signal": 0.6628,
+            "n": 402,
+            "bg": 966,
+            "s": 223,
+            "links": 9,
+            "signal": 0.6462,
             "presetX": 930,
-            "presetY": 72.0
+            "presetY": 104.0
           },
           "position": {
             "x": 930,
-            "y": 72.0
+            "y": 104.0
           }
         },
         {
@@ -8641,11 +8641,11 @@
             "links": 9,
             "signal": 0.6233,
             "presetX": 930,
-            "presetY": 88.0
+            "presetY": 72.0
           },
           "position": {
             "x": 930,
-            "y": 88.0
+            "y": 72.0
           }
         },
         {
@@ -8666,11 +8666,11 @@
             "links": 10,
             "signal": 0.7937,
             "presetX": 930,
-            "presetY": 104.0
+            "presetY": 88.0
           },
           "position": {
             "x": 930,
-            "y": 104.0
+            "y": 88.0
           }
         },
         {
@@ -8783,13 +8783,13 @@
             "bodySite": "Lower GI tract",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
-            "color": "#90c2dd",
+            "color": "#8ec1dd",
             "baseColor": "#0072b2",
             "n": 24,
-            "bg": 56,
-            "s": 13,
+            "bg": 50,
+            "s": 15,
             "links": 2,
-            "signal": 1.0222,
+            "signal": 1.0526,
             "presetX": 930,
             "presetY": 456.0
           },
@@ -8908,13 +8908,13 @@
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
-            "color": "#f1c96e",
+            "color": "#f1c970",
             "baseColor": "#e69f00",
-            "n": 18,
-            "bg": 86,
-            "s": 12,
+            "n": 19,
+            "bg": 88,
+            "s": 13,
             "links": 3,
-            "signal": 1.5507,
+            "signal": 1.5174,
             "presetX": 930,
             "presetY": 424.0
           },
@@ -9458,19 +9458,19 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
-            "color": "#afd3e7",
+            "color": "#a8cfe5",
             "baseColor": "#0072b2",
-            "n": 12,
-            "bg": 11,
-            "s": 7,
+            "n": 14,
+            "bg": 15,
+            "s": 8,
             "links": 2,
-            "signal": 0.5305,
+            "signal": 0.6404,
             "presetX": 930,
-            "presetY": 704.0
+            "presetY": 736.0
           },
           "position": {
             "x": 930,
-            "y": 704.0
+            "y": 736.0
           }
         },
         {
@@ -9483,13 +9483,13 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000623",
             "traitLabel": "moderately halophilic",
-            "color": "#c4b3d7",
+            "color": "#c4b2d7",
             "baseColor": "#6a3d9a",
-            "n": 10,
-            "bg": 22,
-            "s": 6,
+            "n": 12,
+            "bg": 26,
+            "s": 7,
             "links": 2,
-            "signal": 0.8503,
+            "signal": 0.8684,
             "presetX": 930,
             "presetY": 688.0
           },
@@ -9508,19 +9508,19 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000668",
             "traitLabel": "coccus shaped",
-            "color": "#cbece3",
+            "color": "#bde6db",
             "baseColor": "#009e73",
             "n": 13,
-            "bg": 12,
+            "bg": 19,
             "s": 9,
             "links": 2,
-            "signal": 0.0926,
+            "signal": 0.3154,
             "presetX": 930,
-            "presetY": 736.0
+            "presetY": 720.0
           },
           "position": {
             "x": 930,
-            "y": 736.0
+            "y": 720.0
           }
         },
         {
@@ -9533,19 +9533,19 @@
             "bodySite": "Skin",
             "traitId": "METPO:1000683",
             "traitLabel": "sphere shaped",
-            "color": "#e7c0d5",
+            "color": "#e7bfd5",
             "baseColor": "#cc79a7",
             "n": 12,
-            "bg": 19,
+            "bg": 25,
             "s": 7,
             "links": 2,
-            "signal": 1.1627,
+            "signal": 1.2046,
             "presetX": 930,
-            "presetY": 720.0
+            "presetY": 704.0
           },
           "position": {
             "x": 930,
-            "y": 720.0
+            "y": 704.0
           }
         },
         {
@@ -9561,10 +9561,10 @@
             "color": "#efc3a0",
             "baseColor": "#d55e00",
             "n": 4,
-            "bg": 28,
+            "bg": 35,
             "s": 2,
             "links": 1,
-            "signal": 0.7645,
+            "signal": 0.7701,
             "presetX": 930,
             "presetY": 672.0
           },
@@ -9908,19 +9908,19 @@
             "bodySite": "Urinary tract",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
-            "color": "#b3d5e8",
+            "color": "#8fc1dd",
             "baseColor": "#0072b2",
-            "n": 7,
+            "n": 3,
             "bg": 6,
-            "s": 6,
-            "links": 2,
-            "signal": 0.4745,
+            "s": 3,
+            "links": 1,
+            "signal": 1.0323,
             "presetX": 930,
-            "presetY": 1160.0
+            "presetY": 1128.0
           },
           "position": {
             "x": 930,
-            "y": 1160.0
+            "y": 1128.0
           }
         },
         {
@@ -9941,11 +9941,11 @@
             "links": 1,
             "signal": 1.6736,
             "presetX": 930,
-            "presetY": 1128.0
+            "presetY": 1144.0
           },
           "position": {
             "x": 930,
-            "y": 1128.0
+            "y": 1144.0
           }
         },
         {
@@ -9991,11 +9991,11 @@
             "links": 1,
             "signal": 1.3342,
             "presetX": 930,
-            "presetY": 1144.0
+            "presetY": 1160.0
           },
           "position": {
             "x": 930,
-            "y": 1144.0
+            "y": 1160.0
           }
         },
         {
@@ -10154,11 +10154,11 @@
             "nodeType": "body_site",
             "label": "Feces",
             "fullLabel": "Feces",
-            "displayLabel": "Feces\nlinks=57, traits=6, n=2,084",
-            "links": 57,
+            "displayLabel": "Feces\nlinks=58, traits=6, n=2,144",
+            "links": 58,
             "traits": 6,
-            "n": 2084,
-            "s": 373,
+            "n": 2144,
+            "s": 379,
             "presetX": 1010,
             "presetY": 80.0
           },
@@ -10230,11 +10230,11 @@
             "nodeType": "body_site",
             "label": "Lower GI tract",
             "fullLabel": "Lower GI tract",
-            "displayLabel": "Lower GI tract\nlinks=13, traits=6, n=123",
+            "displayLabel": "Lower GI tract\nlinks=13, traits=6, n=124",
             "links": 13,
             "traits": 6,
-            "n": 123,
-            "s": 22,
+            "n": 124,
+            "s": 24,
             "presetX": 1010,
             "presetY": 432.0
           },
@@ -10287,11 +10287,11 @@
             "nodeType": "body_site",
             "label": "Skin",
             "fullLabel": "Skin",
-            "displayLabel": "Skin\nlinks=10, traits=6, n=55",
+            "displayLabel": "Skin\nlinks=10, traits=6, n=59",
             "links": 10,
             "traits": 6,
-            "n": 55,
-            "s": 11,
+            "n": 59,
+            "s": 12,
             "presetX": 1010,
             "presetY": 696.0
           },
@@ -10382,10 +10382,10 @@
             "nodeType": "body_site",
             "label": "Urinary tract",
             "fullLabel": "Urinary tract",
-            "displayLabel": "Urinary tract\nlinks=5, traits=4, n=16",
-            "links": 5,
+            "displayLabel": "Urinary tract\nlinks=4, traits=4, n=12",
+            "links": 4,
             "traits": 4,
-            "n": 16,
+            "n": 12,
             "s": 8,
             "presetX": 1010,
             "presetY": 1136.0
@@ -10733,40 +10733,40 @@
             "edgeType": "source",
             "source": "decreased_grouped-condition-f7969d9a8bb04d",
             "target": "decreased_grouped-bundle-552b3a34a07a75",
-            "label": "facultative (aerobe or anaerobe): n=7",
+            "label": "facultative (aerobe or anaerobe): n=9",
             "condition": "Skin / hair disease",
             "bodySite": "Skin",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#bcdaeb",
-            "n": 7,
-            "bg": 9,
-            "s": 5,
-            "signal": 0.333,
-            "contrast": 0.333,
-            "rankScore": 16.7194
+            "color": "#aed3e6",
+            "n": 9,
+            "bg": 13,
+            "s": 6,
+            "signal": 0.5478,
+            "contrast": 0.5478,
+            "rankScore": 27.1066
           }
         },
         {
           "data": {
-            "id": "decreased_grouped-source-edge-c1878077381c56",
+            "id": "decreased_grouped-source-edge-904170a487a730",
             "edgeType": "source",
-            "source": "decreased_grouped-condition-f7f9bad7ba7c9e",
+            "source": "decreased_grouped-condition-a3997d753a2456",
             "target": "decreased_grouped-bundle-8ddd3a61688005",
             "label": "facultative (aerobe or anaerobe): n=6",
-            "condition": "Infectious disease",
+            "condition": "GI / digestive disease",
             "bodySite": "Lower GI tract",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#b1d4e7",
+            "color": "#a9d0e5",
             "n": 6,
-            "bg": 14,
-            "s": 3,
-            "signal": 0.5039,
-            "contrast": 0.5039,
-            "rankScore": 12.509
+            "bg": 8,
+            "s": 5,
+            "signal": 0.6253,
+            "contrast": 0.6253,
+            "rankScore": 17.4728
           }
         },
         {
@@ -10813,28 +10813,7 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-source-edge-788e8b35dfff74",
-            "edgeType": "source",
-            "source": "decreased_grouped-condition-6442b100c20019",
-            "target": "decreased_grouped-bundle-88f9c9369ed1f6",
-            "label": "facultative (aerobe or anaerobe): n=4",
-            "condition": "Renal / urinary disease",
-            "bodySite": "Urinary tract",
-            "traitId": "METPO:1000608",
-            "traitLabel": "facultative (aerobe or anaerobe)",
-            "baseColor": "#0072b2",
-            "color": "#cde4f0",
-            "n": 4,
-            "bg": 0,
-            "s": 3,
-            "signal": 0.0562,
-            "contrast": 0.0562,
-            "rankScore": 5.8567
-          }
-        },
-        {
-          "data": {
-            "id": "decreased_grouped-source-edge-ae363fc3743e24",
+            "id": "decreased_grouped-source-edge-2b78ac016b1897",
             "edgeType": "source",
             "source": "decreased_grouped-condition-04aed21061c970",
             "target": "decreased_grouped-bundle-81a67fe00b749a",
@@ -10855,7 +10834,7 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-source-edge-dce997a930fa8e",
+            "id": "decreased_grouped-source-edge-81c45ee056d5e3",
             "edgeType": "source",
             "source": "decreased_grouped-condition-04aed21061c970",
             "target": "decreased_grouped-bundle-88f9c9369ed1f6",
@@ -10872,6 +10851,27 @@
             "signal": 1.0323,
             "contrast": 1.0323,
             "rankScore": 8.452
+          }
+        },
+        {
+          "data": {
+            "id": "decreased_grouped-source-edge-600eeee205bc6a",
+            "edgeType": "source",
+            "source": "decreased_grouped-condition-a3997d753a2456",
+            "target": "decreased_grouped-bundle-b2ea622d8d9a7e",
+            "label": "facultative (aerobe or anaerobe): n=60",
+            "condition": "GI / digestive disease",
+            "bodySite": "Feces",
+            "traitId": "METPO:1000608",
+            "traitLabel": "facultative (aerobe or anaerobe)",
+            "baseColor": "#0072b2",
+            "color": "#aed2e6",
+            "n": 60,
+            "bg": 124,
+            "s": 31,
+            "signal": 0.5519,
+            "contrast": 0.5519,
+            "rankScore": 322.7005
           }
         },
         {
@@ -11392,11 +11392,11 @@
             "baseColor": "#d55e00",
             "color": "#efc3a0",
             "n": 4,
-            "bg": 28,
+            "bg": 35,
             "s": 2,
-            "signal": 0.7645,
-            "contrast": 0.7645,
-            "rankScore": 7.7539
+            "signal": 0.7701,
+            "contrast": 0.7701,
+            "rankScore": 7.7787
           }
         },
         {
@@ -11894,13 +11894,13 @@
             "traitId": "METPO:1000668",
             "traitLabel": "coccus shaped",
             "baseColor": "#009e73",
-            "color": "#c9ebe2",
+            "color": "#b7e4d8",
             "n": 10,
-            "bg": 9,
+            "bg": 16,
             "s": 7,
-            "signal": 0.1204,
-            "contrast": 0.1204,
-            "rankScore": 23.2975
+            "signal": 0.41,
+            "contrast": 0.41,
+            "rankScore": 29.3202
           }
         },
         {
@@ -12587,13 +12587,13 @@
             "traitId": "METPO:1000683",
             "traitLabel": "sphere shaped",
             "baseColor": "#cc79a7",
-            "color": "#e4b8d0",
+            "color": "#e3b6cf",
             "n": 7,
-            "bg": 19,
+            "bg": 25,
             "s": 5,
-            "signal": 1.3963,
-            "contrast": 1.3963,
-            "rankScore": 30.0555
+            "signal": 1.4682,
+            "contrast": 1.4682,
+            "rankScore": 30.957
           }
         },
         {
@@ -13291,23 +13291,23 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-source-edge-33027b77b372fa",
+            "id": "decreased_grouped-source-edge-ae670399d1d3bb",
             "edgeType": "source",
-            "source": "decreased_grouped-condition-f7f9bad7ba7c9e",
+            "source": "decreased_grouped-condition-a3997d753a2456",
             "target": "decreased_grouped-bundle-c1233f834b8e2b",
             "label": "arsenate reduction: n=5",
-            "condition": "Infectious disease",
+            "condition": "GI / digestive disease",
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
-            "color": "#f8e5ba",
+            "color": "#f3d183",
             "n": 5,
-            "bg": 16,
-            "s": 3,
-            "signal": 0.3528,
-            "contrast": 0.3528,
-            "rankScore": 9.3767
+            "bg": 12,
+            "s": 4,
+            "signal": 1.215,
+            "contrast": 1.215,
+            "rankScore": 17.8245
           }
         },
         {
@@ -13543,7 +13543,28 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-source-edge-bebda2ef31daa4",
+            "id": "decreased_grouped-source-edge-c53dc75ce5c97e",
+            "edgeType": "source",
+            "source": "decreased_grouped-condition-f7f9bad7ba7c9e",
+            "target": "decreased_grouped-bundle-c1233f834b8e2b",
+            "label": "arsenate reduction: n=5",
+            "condition": "Infectious disease",
+            "bodySite": "Lower GI tract",
+            "traitId": "METPO:2000103|pathways:arsenate_reduction",
+            "traitLabel": "arsenate reduction",
+            "baseColor": "#e69f00",
+            "color": "#f8e5ba",
+            "n": 5,
+            "bg": 16,
+            "s": 3,
+            "signal": 0.3528,
+            "contrast": 0.3528,
+            "rankScore": 9.3767
+          }
+        },
+        {
+          "data": {
+            "id": "decreased_grouped-source-edge-933bc802af276a",
             "edgeType": "source",
             "source": "decreased_grouped-condition-da6efb9bbf998c",
             "target": "decreased_grouped-bundle-4115fff9f4cf5b",
@@ -13560,27 +13581,6 @@
             "signal": 0.3686,
             "contrast": 0.3686,
             "rankScore": 7.5177
-          }
-        },
-        {
-          "data": {
-            "id": "decreased_grouped-source-edge-844fd2ffe3efc1",
-            "edgeType": "source",
-            "source": "decreased_grouped-condition-a3997d753a2456",
-            "target": "decreased_grouped-bundle-c1233f834b8e2b",
-            "label": "arsenate reduction: n=4",
-            "condition": "GI / digestive disease",
-            "bodySite": "Lower GI tract",
-            "traitId": "METPO:2000103|pathways:arsenate_reduction",
-            "traitLabel": "arsenate reduction",
-            "baseColor": "#e69f00",
-            "color": "#f2cf7f",
-            "n": 4,
-            "bg": 10,
-            "s": 3,
-            "signal": 1.2897,
-            "contrast": 1.2897,
-            "rankScore": 12.6966
           }
         },
         {
@@ -13963,7 +13963,28 @@
         },
         {
           "data": {
-            "id": "decreased_grouped-source-edge-3a2752c5600113",
+            "id": "decreased_grouped-source-edge-b9595760e404d6",
+            "edgeType": "source",
+            "source": "decreased_grouped-condition-f7969d9a8bb04d",
+            "target": "decreased_grouped-bundle-ab0b2abd1cfa89",
+            "label": "moderately halophilic: n=8",
+            "condition": "Skin / hair disease",
+            "bodySite": "Skin",
+            "traitId": "METPO:1000623",
+            "traitLabel": "moderately halophilic",
+            "baseColor": "#6a3d9a",
+            "color": "#bba6d1",
+            "n": 8,
+            "bg": 24,
+            "s": 5,
+            "signal": 1.1048,
+            "contrast": 1.1048,
+            "rankScore": 30.1699
+          }
+        },
+        {
+          "data": {
+            "id": "decreased_grouped-source-edge-9352437da4be71",
             "edgeType": "source",
             "source": "decreased_grouped-condition-f7f9bad7ba7c9e",
             "target": "decreased_grouped-bundle-b012ad37080f8f",
@@ -13980,27 +14001,6 @@
             "signal": 0.4699,
             "contrast": 0.4699,
             "rankScore": 16.3013
-          }
-        },
-        {
-          "data": {
-            "id": "decreased_grouped-source-edge-a3ef40e2f57c2d",
-            "edgeType": "source",
-            "source": "decreased_grouped-condition-f7969d9a8bb04d",
-            "target": "decreased_grouped-bundle-ab0b2abd1cfa89",
-            "label": "moderately halophilic: n=6",
-            "condition": "Skin / hair disease",
-            "bodySite": "Skin",
-            "traitId": "METPO:1000623",
-            "traitLabel": "moderately halophilic",
-            "baseColor": "#6a3d9a",
-            "color": "#b9a4d0",
-            "n": 6,
-            "bg": 20,
-            "s": 4,
-            "signal": 1.1534,
-            "contrast": 1.1534,
-            "rankScore": 20.7944
           }
         },
         {
@@ -14630,17 +14630,17 @@
             "edgeType": "body_site_connector",
             "source": "decreased_grouped-bundle-b2ea622d8d9a7e",
             "target": "decreased_grouped-body-f0f7e6992aa9d3",
-            "label": "facultative (aerobe or anaerobe): summed n=342",
+            "label": "facultative (aerobe or anaerobe): summed n=402",
             "bodySite": "Feces",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#a7cfe4",
-            "n": 342,
-            "bg": 842,
-            "s": 192,
-            "signal": 0.6628,
-            "sourceLinks": 8
+            "color": "#a8cfe5",
+            "n": 402,
+            "bg": 966,
+            "s": 223,
+            "signal": 0.6462,
+            "sourceLinks": 9
           }
         },
         {
@@ -14768,11 +14768,11 @@
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#90c2dd",
+            "color": "#8ec1dd",
             "n": 24,
-            "bg": 56,
-            "s": 13,
-            "signal": 1.0222,
+            "bg": 50,
+            "s": 15,
+            "signal": 1.0526,
             "sourceLinks": 2
           }
         },
@@ -14858,16 +14858,16 @@
             "edgeType": "body_site_connector",
             "source": "decreased_grouped-bundle-c1233f834b8e2b",
             "target": "decreased_grouped-body-084cc411fe1ce5",
-            "label": "arsenate reduction: summed n=18",
+            "label": "arsenate reduction: summed n=19",
             "bodySite": "Lower GI tract",
             "traitId": "METPO:2000103|pathways:arsenate_reduction",
             "traitLabel": "arsenate reduction",
             "baseColor": "#e69f00",
-            "color": "#f1c96e",
-            "n": 18,
-            "bg": 86,
-            "s": 12,
-            "signal": 1.5507,
+            "color": "#f1c970",
+            "n": 19,
+            "bg": 88,
+            "s": 13,
+            "signal": 1.5174,
             "sourceLinks": 3
           }
         },
@@ -15276,16 +15276,16 @@
             "edgeType": "body_site_connector",
             "source": "decreased_grouped-bundle-552b3a34a07a75",
             "target": "decreased_grouped-body-8f57bd61327834",
-            "label": "facultative (aerobe or anaerobe): summed n=12",
+            "label": "facultative (aerobe or anaerobe): summed n=14",
             "bodySite": "Skin",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#afd3e7",
-            "n": 12,
-            "bg": 11,
-            "s": 7,
-            "signal": 0.5305,
+            "color": "#a8cfe5",
+            "n": 14,
+            "bg": 15,
+            "s": 8,
+            "signal": 0.6404,
             "sourceLinks": 2
           }
         },
@@ -15295,16 +15295,16 @@
             "edgeType": "body_site_connector",
             "source": "decreased_grouped-bundle-ab0b2abd1cfa89",
             "target": "decreased_grouped-body-8f57bd61327834",
-            "label": "moderately halophilic: summed n=10",
+            "label": "moderately halophilic: summed n=12",
             "bodySite": "Skin",
             "traitId": "METPO:1000623",
             "traitLabel": "moderately halophilic",
             "baseColor": "#6a3d9a",
-            "color": "#c4b3d7",
-            "n": 10,
-            "bg": 22,
-            "s": 6,
-            "signal": 0.8503,
+            "color": "#c4b2d7",
+            "n": 12,
+            "bg": 26,
+            "s": 7,
+            "signal": 0.8684,
             "sourceLinks": 2
           }
         },
@@ -15319,11 +15319,11 @@
             "traitId": "METPO:1000668",
             "traitLabel": "coccus shaped",
             "baseColor": "#009e73",
-            "color": "#cbece3",
+            "color": "#bde6db",
             "n": 13,
-            "bg": 12,
+            "bg": 19,
             "s": 9,
-            "signal": 0.0926,
+            "signal": 0.3154,
             "sourceLinks": 2
           }
         },
@@ -15338,11 +15338,11 @@
             "traitId": "METPO:1000683",
             "traitLabel": "sphere shaped",
             "baseColor": "#cc79a7",
-            "color": "#e7c0d5",
+            "color": "#e7bfd5",
             "n": 12,
-            "bg": 19,
+            "bg": 25,
             "s": 7,
-            "signal": 1.1627,
+            "signal": 1.2046,
             "sourceLinks": 2
           }
         },
@@ -15359,9 +15359,9 @@
             "baseColor": "#d55e00",
             "color": "#efc3a0",
             "n": 4,
-            "bg": 28,
+            "bg": 35,
             "s": 2,
-            "signal": 0.7645,
+            "signal": 0.7701,
             "sourceLinks": 1
           }
         },
@@ -15618,17 +15618,17 @@
             "edgeType": "body_site_connector",
             "source": "decreased_grouped-bundle-88f9c9369ed1f6",
             "target": "decreased_grouped-body-2be0e7ddca4a6b",
-            "label": "facultative (aerobe or anaerobe): summed n=7",
+            "label": "facultative (aerobe or anaerobe): summed n=3",
             "bodySite": "Urinary tract",
             "traitId": "METPO:1000608",
             "traitLabel": "facultative (aerobe or anaerobe)",
             "baseColor": "#0072b2",
-            "color": "#b3d5e8",
-            "n": 7,
+            "color": "#8fc1dd",
+            "n": 3,
             "bg": 6,
-            "s": 6,
-            "signal": 0.4745,
-            "sourceLinks": 2
+            "s": 3,
+            "signal": 1.0323,
+            "sourceLinks": 1
           }
         },
         {
