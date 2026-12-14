@@ -1,9 +1,9 @@
 {
   "source_table": "six_shared_trait_condition_body_site_direction_contrasts.tsv",
-  "source_table_sha256": "07d9e2c06b35b602053ba196aef0af826ce9773c992b0b81397e5e9808d2e881",
+  "source_table_sha256": "aa23592344d2a1546887691f3c7203694e48e388935a065c7f978150560779b9",
   "source_trait_table": "six_shared_trait_selection.tsv",
   "source_trait_table_sha256": "7ef813ba327b583da0806aa2145c53b9973bef29670976d76cc557267cf84b65",
-  "source_artifact_commit": "2e28c12ef0bd3fc3e368dc86be41e6bdb008bf2f",
+  "source_artifact_commit": "51a9d02e960ec6eae19afb95d3475430f0c67f16",
   "selection": "oral_site OR oral_disease; individual condition labels only",
   "oral_body_site_groups": [
     "Oral cavity / dental"
@@ -23,20 +23,20 @@
     "periodontitis",
     "root caries"
   ],
-  "source_individual_bh_family_size": 3046,
+  "source_individual_bh_family_size": 3044,
   "inference": "source Fisher p and BH q retained; no subset refit or correction",
   "clustering": "not clustered; source trait order and deterministic row order",
   "main_row_rule": "at least one finite non-zero displayed source effect before rounding",
   "q_cutoff": 0.05,
-  "selected_rows": 117,
+  "selected_rows": 116,
   "main_figure_rows": 24,
-  "selected_cells": 516,
+  "selected_cells": 512,
   "displayed_cells": 81,
   "bh_significant_displayed_cells": 0,
   "bh_selected_cell_count": 0,
   "nominal_p_value_cell_count": 3,
   "significant_cell_count": 3,
-  "oral_site_only_rows": 103,
+  "oral_site_only_rows": 102,
   "oral_disease_only_rows": 0,
   "both_rows": 14,
   "figures": [

@@ -327,7 +327,9 @@ def check_calibration_and_density(source, record, historical):
         f"{len(rows)} traits: " + ", ".join(rows),
         effects,
         "all distinct trait_id",
-        f"The panel identifiers {same_ids} across releases. " + UNION_NOTE,
+        f"The six default Table 1 trait identifiers {same_ids} across releases. "
+        "The December release also ran a separate density analysis on a broader trait list. "
+        + UNION_NOTE,
         "changed_estimand",
     )
     record(
@@ -335,7 +337,9 @@ def check_calibration_and_density(source, record, historical):
         "; ".join(f"{key}: {value}" for key, value in outcomes.items()),
         effects,
         "all six trait_id and status",
-        f"The recorded qualitative outcomes {same_outcomes}. " + UNION_NOTE,
+        f"The recorded qualitative outcomes {same_outcomes}. October used nominal Wilcoxon "
+        "p ≤ 0.05. December used Benjamini-Hochberg q ≤ 0.05, correcting the six raw tests "
+        "and the six PC1-adjusted tests separately. " + UNION_NOTE,
         "changed_estimand",
     )
 
