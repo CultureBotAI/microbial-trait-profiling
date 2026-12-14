@@ -1,0 +1,29 @@
+claim_id	paragraph_start_utf16	paragraph_anchor	printed_value	evidence_value	comparison
+cohort.studies	15999	The corpus contains	548	548	matches
+cohort.pairs	15999	The corpus contains	935	935	matches
+cohort.lists	15999	The corpus contains	1,870	1870	matches
+s4.stool.studies	15999	The corpus contains	355	355	matches
+s4.stool.comparisons	15999	The corpus contains	595	595	matches
+ora.tests	24319	Figure 2B.	639,540	639540	matches
+cohort.traits	24319	Figure 2B.	342	342	matches
+composition-corr-active	25800	Figure 3.	314	314	matches
+composition-corr-study	25800	Figure 3.	0.78	0.78	matches
+ora.calls	28023	Figure 4A.	37,324	37324	matches
+ora.active_traits	28023	Figure 4A.	327	327	matches
+ora.active_lists	28378	Figure 4B.	945	945	matches
+bootstrap.replicates	18126	The size of the convergent set	200	200	matches
+bootstrap.lignin_active	18126	The size of the convergent set	188	188	matches
+composition-ora-rank	18126	The size of the convergent set	0.14	0.14	matches
+s4.primary.all_arms	78226	Table S-4.	34	34	matches
+s4.primary.rows	78226	Table S-4.	60	60	matches
+s4.sensitivity.all_arms	78226	Table S-4.	34	34	matches
+s4.sensitivity.studies	78226	Table S-4.	547	547	matches
+coverage-taxa	86959	Figure S5.	3,221	3221	matches
+coverage-annotated	86959	Figure S5.	2,363	2363	matches
+coverage-unannotated	86959	Figure S5.	858	858	matches
+cellulose-two-families	34573	Taxonomic provenance explains	91.0	92.9	differs
+cellulose-lachnospiraceae	34573	Taxonomic provenance explains	51.9	41.4	differs
+cellulose-oscillospiraceae	34573	Taxonomic provenance explains	39.1	51.5	differs
+cellulose-largest-genus	34573	Taxonomic provenance explains	20	21.7	exceeds stated ceiling (#2850)
+cellulose-two-families-removed	34573	Taxonomic provenance explains	86.2	81.3	withdrawal definition unresolved (#2850)
+cellulose-residual-p	34573	Taxonomic provenance explains	0.25	0.00112	withdrawal definition unresolved (#2850)

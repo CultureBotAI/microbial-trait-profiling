@@ -1,0 +1,7 @@
+table	rows_including_header	normalized_cell_text_sha256	verification
+1	26	ceb4d39ec412be25718332a0f293eda7a66d6afa8e8deb3b76dd7c189e977b68	section membership, trait labels and all numeric cells checked
+2	9	566acc36df46fbbbf4171ccf64659b7e21c87be8da57c2afe7d9010c19d67596	exported cells inventoried
+S-1	10	42fa78083c8327b7e17a9f6ea973f469b267363a0edff774bc0332cc6c6c939f	exported cells inventoried
+S-2	4	a719a1e1a961228fbbd5dd817651f001e93c9a1f7a24dade48bada7008cce728	exported cells inventoried
+S-3	9	fcce6cb415a5a9b556a37653712c683baa9b0ba4939aa5c9a5c0db1e44cbadd8	exported cells inventoried
+S-4	61	412d5097a3542f1fb53f5b6713cc6a971b0c30a9273af6e96cb3b59bba690e80	all nine fields checked against the primary regional table (60 rows)
