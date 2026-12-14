@@ -68,12 +68,16 @@ def verified_bytes(path, expected):
     return data
 
 
-def tracked_digest(root, commit, path):
+def tracked_bytes(root, commit, path):
     with Repo(root) as repository:
         item = repository.commit(commit).tree / path.as_posix()
         if not isinstance(item, Blob):
             raise ValueError(f"Expected a tracked evidence file: {path}")
-        return hashlib.sha256(item.data_stream.read()).hexdigest()
+        return item.data_stream.read()
+
+
+def tracked_digest(root, commit, path):
+    return hashlib.sha256(tracked_bytes(root, commit, path)).hexdigest()
 
 
 def bind(root, path, run, commit, expected, population=PRIMARY):
@@ -179,8 +183,8 @@ def collect(archive):
         {"inputs/" + Path(row["path"]).name: row["sha256"] for row in manifest["prepared_inputs"]}
     )
 
-    def arm_file(name):
-        return bind(archive, arm / name, arm_id, P, expected=digests[name])
+    def arm_file(name, population=PRIMARY):
+        return bind(archive, arm / name, arm_id, P, expected=digests[name], population=population)
 
     sel_path = TIER / "core" / CORE_ID / "steps/select_contrasts/provenance/contrast_selection.json"
     source = bind(archive, sel_path, CORE_ID, P, SELECTION_SHA256)
@@ -255,7 +259,7 @@ def collect(archive):
             "Recounted selected IDs",
         )
 
-    matrix = arm_file("inputs/taxa_trait_matrix.tsv")
+    matrix = arm_file("inputs/taxa_trait_matrix.tsv", "all-host BugSigDB reference taxon universe")
     wide = arm_file("inputs/study_trait_profiles_wide.tsv")
     figure_one_sites(archive, wide, add)
     feature_totals = annotation.sum(axis=1)
@@ -324,8 +328,8 @@ def collect(archive):
         ),
     ):
         add(
-            "composition." + key,
-            "Methods composition; Results study-level composition",
+            "direction." + key,
+            "Methods raw-fraction direction test (Analysis C)",
             value,
             unit,
             wide,

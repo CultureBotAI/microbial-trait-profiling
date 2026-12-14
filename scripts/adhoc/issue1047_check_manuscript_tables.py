@@ -7,6 +7,7 @@ TSV. Write a machine-readable inventory to stdout. Preserve the draft privately.
 import argparse
 import csv
 import hashlib
+import io
 import json
 import re
 import sys
@@ -14,15 +15,16 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
-from zipfile import ZipFile
 
-from defusedxml import ElementTree
+from bootstrap2773_inputs import ARM_SHA256
+from manuscript_snapshot_2882 import tables, verify_historical_docx
+from verify_reexported_inventory_2882 import verify_contents
 
+from mtp.paths import file_sha256
+from mtp.quoted_results import OraCalls
 from mtp.trait_guilds import TABLE1_TRAITS
 
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MINUS = "\N{MINUS SIGN}"
-LABEL = re.compile(r"^Table (S-[1-4]|[12])[:.]")
 AGREEMENT = {
     "★ (3/3)": "★ A+B+C",
     "2/3 (A+C)": "A+C",
@@ -31,30 +33,13 @@ AGREEMENT = {
 }
 
 
-def content(element):
-    return "".join(t.text or "" for t in element.iter(W + "t")).strip()
-
-
-def tables(docx):
-    with ZipFile(docx) as doc:
-        body = ElementTree.fromstring(doc.read("word/document.xml")).find(W + "body")
-    result = {}
-    pending = None
-    for node in body:
-        if node.tag == W + "p" and (match := LABEL.match(content(node))):
-            if pending or match[1] in result:
-                raise ValueError("Duplicate or unused table caption")
-            pending = match[1]
-        if node.tag == W + "tbl":
-            if not pending:
-                raise ValueError("Uncaptioned manuscript table")
-            result[pending] = [
-                [content(c) for c in r.findall(W + "tc")] for r in node.findall(W + "tr")
-            ]
-            pending = None
-    if pending or list(result) != ["1", "2", "S-1", "S-2", "S-3", "S-4"]:
-        raise ValueError(f"Unexpected table inventory: {list(result)}")
-    return result
+def check_ora_caption(caption, calls):
+    rule = re.search(r"\bORA\s*\(BH q ≤ ([\d.]+) and fold enrichment ≥ ([\d.]+)\b", caption)
+    if not rule or (Decimal(rule[1]), Decimal(rule[2])) != (
+        Decimal(calls.p_threshold),
+        Decimal(calls.fold),
+    ):
+        raise ValueError("Table 1 caption ORA rule differs from the primary release thresholds")
 
 
 def read_tsv(path):
@@ -150,15 +135,37 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("docx", "trait_summary", "ora", "regional"):
         p.add_argument(key, type=Path)
+    p.add_argument(
+        "--equivalent-export",
+        action="store_true",
+        help="Verify the figure and table inventories before auditing a re-exported DOCX.",
+    )
     args = p.parse_args()
-    data = tables(args.docx)
+    if args.equivalent_export:
+        document = args.docx.read_bytes()
+        verify_contents(document)
+    else:
+        document = verify_historical_docx(args.docx)
+    data, captions = tables(io.BytesIO(document))
     traits = read_tsv(args.trait_summary)
+    receipt = args.ora.with_name("arm_run.json")
+    if file_sha256(receipt) != ARM_SHA256:
+        raise ValueError("Unexpected ORA arm receipt")
+    hashes = {
+        entry["path"]: entry["sha256"] for entry in json.loads(receipt.read_text())["outputs"]
+    }
+    ranked = args.ora.with_name("trait_enrichment_traits_overall_ranked.tsv")
+    for path in (args.ora, ranked):
+        if file_sha256(path) != hashes[path.name]:
+            raise ValueError(f"Table 1 source differs from the ORA receipt: {path.name}")
+    with args.ora.open(encoding="utf-8") as stream:
+        check_ora_caption(captions["1"], OraCalls.from_header(stream))
     checked = {
         "1": check_main(
             data["1"],
             traits,
             read_tsv(args.ora),
-            read_tsv(args.ora.with_name("trait_enrichment_traits_overall_ranked.tsv")),
+            read_tsv(ranked),
         ),
         "S-4": check_regional(data["S-4"], read_tsv(args.regional), traits),
     }

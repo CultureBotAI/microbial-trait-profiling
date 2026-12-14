@@ -6,6 +6,23 @@ from pathlib import Path
 
 import pytest
 
+from mtp.quoted_results import OraCalls
+
+
+@pytest.mark.parametrize("change", ["q ≤ 0.05", "q < 0.001", "fold enrichment ≥ 1.1"])
+def test_table1_thresholds_in_caption(monkeypatch: pytest.MonkeyPatch, change: str) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts/adhoc"))
+    checker = importlib.import_module("issue1047_check_manuscript_tables")
+    calls = OraCalls(tests=639540, calls=37324, p_threshold="0.001", fold="1.5")
+    caption = (
+        "Convergent traits pass both the paired test and ORA "
+        "(BH q ≤ 0.001 and fold enrichment ≥ 1.5 in at least one list)."
+    )
+    checker.check_ora_caption(caption, calls)
+    original = "fold enrichment ≥ 1.5" if change.startswith("fold") else "q ≤ 0.001"
+    with pytest.raises(ValueError, match="Table 1 caption ORA rule"):
+        checker.check_ora_caption(caption.replace(original, change), calls)
+
 
 @pytest.mark.parametrize("mutation", ["duplicate", "rename", "move"])
 def test_valid_numbers_do_not_mask_membership_errors(

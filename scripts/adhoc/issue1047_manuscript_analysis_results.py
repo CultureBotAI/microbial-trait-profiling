@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from issue1047_cohort_enrichment_ledger import tracked_digest, verified_bytes
+from issue1047_cohort_enrichment_ledger import tracked_bytes, tracked_digest, verified_bytes
 from scipy.stats import false_discovery_control, wilcoxon
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +26,11 @@ ANALYSIS = "559ab0b8d094c544f6b56cb50e1142c38fd00d48"
 PD_COMMIT = "2fab634a9efd56ba8c1c1ea0b1b80e964a0a4639"
 # pragma: allowlist nextline secret
 FIGURE_CODE = "4a3c6d0c9a00e38d14fd4c04130a8a225f3b7a7e"
+# pragma: allowlist nextline secret
+FIGURE_3_COMMIT = "f86fed645b3db2fe03b4030d22807f2cd5252e59"
+FIGURE_3_TABLE = Path(
+    "trait-visualization/archive/manuscript-figs-3-5-s5/slide40_342_union_traits_summary.tsv"
+)
 TABLES = "data_tables/m5_final_run_20261204/tier12-phenotype"
 PD_DIR = "figures/fig6_fig7_548_hiv_2fab634_20261207"
 SCAN = "m5_C2-final-559ab0b-assembled-20261123_tier12-phenotype_selection-scan"
@@ -140,11 +145,36 @@ def emit(rows, source, key, loc, val, unit, field, where):
     )
 
 
+def figure_three_coordinates(summary, artwork):
+    """Verify the two coordinates and study vote of every trait against the archived plot."""
+    summary = summary.sort_index()
+    art = artwork.set_index("trait").sort_index()
+    if not art.index.is_unique:
+        raise ValueError("Duplicate trait in the published Figure 3 coordinates")
+    pd.testing.assert_index_equal(art.index, summary.index)
+    for plotted, field in (
+        ("sdz_active", "sdz_active_studies"),
+        ("sdz_up", "sdz_up"),
+        ("sdz_down", "sdz_down"),
+    ):
+        np.testing.assert_array_equal(art[plotted], summary[field])
+    np.testing.assert_allclose(
+        art.study_mean_delta_z, summary.study_mean_delta_z, rtol=0, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        art.sdz_pct_up, 100 * summary.sdz_up / summary.sdz_active_studies, rtol=0, atol=1e-12
+    )
+    active = art[art.sdz_active >= 50]
+    return len(active), active.study_mean_delta_z.corr(active.sdz_pct_up)
+
+
 def composition(rows, source, nine):
     t = source.table().set_index("trait")
     if not t.noel_studies_scored.eq(t.noel_studies_up + t.noel_studies_down).all():
         raise ValueError("Direction-test support differs from the non-tied study count")
-    active = t[t.noel_studies_scored >= 50]
+    art = pd.read_csv(io.BytesIO(tracked_bytes(ROOT, FIGURE_3_COMMIT, FIGURE_3_TABLE)), sep="\t")
+    n_figure3, figure3_r = figure_three_coordinates(t, art)
+    raw_active = t[t.noel_studies_scored >= 50]
     by = t[t.study_t_q_by <= 0.05]
     bh = t[t.study_t_q_bh <= 0.05]
     enriched = t.ora_enriched_inc + t.ora_enriched_dec
@@ -152,6 +182,23 @@ def composition(rows, source, nine):
     def add(key, val, unit, field, rule, loc="Results; Table 1"):
         emit(rows, source, "composition-" + key, loc, val, unit, field, rule)
 
+    if not t.composition_zero_total_policy.eq("retained_as_zero_fraction").all():
+        raise ValueError("Unexpected composition zero-total policy")
+    for field, unit in (
+        ("composition_pairs", "paired experiments"),
+        ("composition_studies", "studies"),
+    ):
+        [denominator] = t[field].unique()
+        emit(
+            rows,
+            source,
+            field.replace("_", ".", 1),
+            "Methods paired composition (Analysis A)",
+            denominator,
+            unit,
+            field,
+            "constant across traits; zero-total profiles retained as zero fractions",
+        )
     add("by", len(by), "traits", "study_t_q_by", "count q <= 0.05")
     add("bh", len(bh), "traits", "study_t_q_bh", "count q <= 0.05")
     add(
@@ -235,25 +282,33 @@ def composition(rows, source, nine):
         )
     add(
         "corr-active",
-        len(active),
+        n_figure3,
         "traits",
-        "noel_studies_scored",
-        "at least 50 non-tied studies",
-        "Figure 3; Figure S4",
+        "sdz_active_studies",
+        "at least 50 studies with a non-tied study-mean paired delta-z",
+        "Figure 3",
     )
-    for weight, col, loc in (
-        ("study", "study_mean_delta_z", "Figure 3"),
-        ("comparison", "experiment_mean_delta_z", "Figure S4"),
+    for key, val in (
+        ("corr-study", f"{figure3_r:.2f}"),
+        ("corr-study-unrounded", repr(float(figure3_r))),
     ):
-        val = active[col].corr(active.noel_share_up)
         add(
-            "corr-" + weight,
-            f"{val:.2f}",
+            key,
+            val,
             "Pearson r",
-            f"{col},noel_share_up",
-            "at least 50 non-tied studies; pairwise complete",
-            loc,
+            "study_mean_delta_z,sdz_up,sdz_active_studies",
+            "sdz_active_studies >= 50; all mean and vote coordinates checked against "
+            f"{FIGURE_3_COMMIT}:{FIGURE_3_TABLE}",
+            "Figure 3",
         )
+    add(
+        "corr-comparison",
+        f"{raw_active.experiment_mean_delta_z.corr(raw_active.noel_share_up):.2f}",
+        "Pearson r",
+        "experiment_mean_delta_z,noel_share_up",
+        "historical comparison-weighted panel; at least 50 non-tied raw-fraction study votes",
+        "Figure S4",
+    )
     add(
         "ora-repeated",
         (enriched >= 2).sum(),
@@ -633,13 +688,21 @@ def anatomical(rows, pair, archive, nine):
             "body_site,condition,study_id",
             "Feces; v3 fully grouped condition = " + name,
         )
+    sites = d.body_site.str.lower()
     patterns = {
         "oral": "saliva|plaque|oral|throat|tongue|gingiva|mouth|buccal|oropharynx|tonsil",
         "cervicovaginal": "vagin|cervix",
+        "cervicovaginal-nonfecal": "vagin|cervix",
     }
     for site, pattern in patterns.items():
+        mask = sites.str.contains(pattern, na=False)
         rule = f"anatomy-pairs; lower(body_site) matches {pattern}; within-study mean"
-        selected = d[d.body_site.str.lower().str.contains(pattern, na=False)]
+        if site == "cervicovaginal":
+            rule += "; historical label filter includes mixed fecal specimen bsdb:30778155-1"
+        elif site == "cervicovaginal-nonfecal":
+            mask &= ~sites.str.contains(r"feces|faeces|stool|fecal|faecal", na=False)
+            rule += "; exclude any label containing feces, faeces, stool, fecal or faecal"
+        selected = d[mask]
         emit(
             rows,
             meta,

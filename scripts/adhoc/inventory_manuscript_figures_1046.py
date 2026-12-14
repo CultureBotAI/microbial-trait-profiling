@@ -16,6 +16,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from defusedxml import ElementTree
+from manuscript_snapshot_2882 import verify_historical_docx
 from PIL import Image, ImageChops, ImageStat
 
 NS = {
@@ -88,7 +89,7 @@ def main() -> None:
     args = parser.parse_args()
     with args.source_map.open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
-    with ZipFile(args.docx) as doc:
+    with ZipFile(io.BytesIO(verify_historical_docx(args.docx))) as doc:
         figures = captioned_images(doc)
         if list(figures) != [row["figure"] for row in rows]:
             raise ValueError(

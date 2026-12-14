@@ -2,6 +2,7 @@
 
 Read the sibling mtp-paper-rerun, mtp-data and mtp-runs archives under --release-parent,
 plus the manuscript checkout under --manuscript and the selection-scan bundle under --bundle.
+Read the 684-row phenotype replay from --withdrawal-effects.
 Write the comparison TSV to stdout.
 """
 
@@ -16,6 +17,8 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 from statistics import correlation
+
+from issue1047_manuscript_analysis_results import EXPORT_DIGESTS
 
 REPO = Path(__file__).resolve().parents[2]
 SCAN = Path("bundle/m5_C2-final-559ab0b-assembled-20261123_tier12-phenotype_selection-scan")
@@ -46,6 +49,10 @@ FAMILY = (
     "The post-union multiple-testing family contains 342 traits; the October family contained 344. "
     + POLICY
 )
+WITHDRAWAL_SOURCE = Path("withdrawal-output/lineage_fraction_effects.tsv")
+# SHA-256 of the complete 684-row Figure 7 replay.
+# pragma: allowlist nextline secret
+WITHDRAWAL_SHA256 = "527748b1be69554e88471d959103c902b9551b55126813ea1da1c70bd0b2c34f"
 COLUMNS = (
     "claim_id",
     "october_location",
@@ -190,7 +197,150 @@ def check_scan(parent, source, record):
         record(key, current["counts"][field], summary_path, "counts." + field, note)
 
 
-def build(parent, manuscript, bundle):
+def check_pooled_withdrawals(source, record, historical):
+    """Compare the all-site cellulose estimands with the original talk precision."""
+    table = source(WITHDRAWAL_SOURCE, WITHDRAWAL_SHA256)
+    trait = "METPO:2000103|GO:0030245"
+    rows = unique_index(
+        [
+            row
+            for row in read_table(table)
+            if row["scope"] == "pooled" and row["trait_key"] == trait
+        ],
+        "lineage",
+    )
+    selection = f"scope=pooled; trait_key={trait}; "
+    individual_family = {
+        lineage: row
+        for lineage, row in rows.items()
+        if row["rank"] == "family" and row["selection_kind"] != "declared_joint"
+    }
+    lachno, oscillo = "NCBITaxon:186803", "NCBITaxon:216572"
+    genera = ("NCBITaxon:1263", "NCBITaxon:35829", "NCBITaxon:1508657")
+
+    def compare_numbers(key, values, text, fields):
+        target = historical[key]["talk_value"].replace("\N{MINUS SIGN}", "-")
+        printed = re.findall(r"[+-]?\d+(?:\.\d+)?", target)
+        pairs = zip(values, printed, strict=True)
+        statuses = [comparison(value, shown) for value, shown in pairs]
+        status = (
+            "differs_at_talk_precision"
+            if "differs_at_talk_precision" in statuses
+            else "matches_talk_precision"
+        )
+        record(
+            key,
+            text,
+            WITHDRAWAL_SOURCE,
+            selection + fields,
+            "Pooled primary phenotype replay. Percentages use study-mean fraction contrasts.",
+            status,
+        )
+
+    for key, lineage in (
+        ("P3-24", lachno + "+" + oscillo),
+        ("P3-25", lachno),
+        ("P3-26", oscillo),
+        ("X-06", genera[0]),
+        ("X-07", genera[1]),
+        ("X-08", genera[2]),
+        ("X-09", "NCBITaxon:1300"),
+        ("X-10", "NCBITaxon:543"),
+    ):
+        row = rows[lineage]
+        full, matched = row["effect_reduction_percent"], row["matched_effect_reduction_percent"]
+        compare_numbers(
+            key,
+            (full, matched),
+            f"{full}% [{matched}%]",
+            f"lineage={lineage}; effect_reduction_percent [matched_effect_reduction_percent]",
+        )
+
+    count = len(individual_family)
+    compare_numbers("X-11", (count,), str(count), "count distinct individual families")
+    other = [
+        Decimal(row["effect_reduction_percent"])
+        for lineage, row in individual_family.items()
+        if lineage not in (lachno, oscillo)
+    ]
+    low, high = min(other), max(other)
+    compare_numbers(
+        "X-12",
+        (low, high),
+        f"{low}% to {high}%",
+        f"min,max effect_reduction_percent of individual families excluding {lachno} and {oscillo}",
+    )
+    losses = rows[oscillo]
+    lost, before, after = (
+        losses[field] for field in ("lost_pairs", "before_studies", "after_studies")
+    )
+    compare_numbers(
+        "X-13",
+        (lost, before, after),
+        f"{lost} comparisons lost ({before} → {after} studies)",
+        f"lineage={oscillo}; lost_pairs, before_studies, after_studies",
+    )
+    total = sum(Decimal(rows[lineage]["effect_reduction_percent"]) for lineage in genera)
+    compare_numbers(
+        "X-14", (total,), str(total), "sum of three separate genus effects: " + ", ".join(genera)
+    )
+
+
+def check_calibration_and_density(source, record, historical):
+    release = Path("mtp-runs/P2-559ab0b-canary04/runs/tier12-phenotype")
+    receipt = release / "comparison/comparison_run.json"
+    # pragma: allowlist nextline secret
+    receipt_sha = "af1e791e86c88420810efe735fcb0ae89e2332af57b628f434c3f405cb921328"
+    calibration = json.loads(source(receipt, receipt_sha).read_text())
+    verdicts = unique_index(calibration["calibration_verdicts"], "id")
+    reported = "; ".join(f"{key}: {row['outcome']}" for key, row in verdicts.items())
+    record(
+        "R-10",
+        reported,
+        receipt,
+        "calibration_verdicts[].id and outcome",
+        "Calibration applies to the named estimator and prespecified traits.",
+        comparison(reported, historical["R-10"]["rebuilt_value"]),
+    )
+
+    effects = release / "arms/jed/density_adjustment/table1_density_adjusted_effects.tsv"
+    # pragma: allowlist nextline secret
+    effects_sha = "7f660d365f7e0444cf0b2712d75731f77ccd94b0036baddde2f1b572a53f19de"
+    rows = unique_index(read_table(source(effects, effects_sha)), "trait_id")
+    for key, trait in (("P3-28", "METPO:1000668"), ("P3-29", "METPO:1000683")):
+        change = rows[trait]["relative_change_pct"]
+        target = historical[key]["talk_value"].removesuffix("%")
+        record(
+            key,
+            change + "%",
+            effects,
+            f"trait_id={trait}; relative_change_pct",
+            "Signed change in the mean contrast after PC1 density adjustment.",
+            comparison(change, target),
+        )
+    previous = dict(item.split(": ", 1) for item in historical["X-34"]["rebuilt_value"].split("; "))
+    outcomes = {trait: row["status"] for trait, row in rows.items()}
+    same_ids = "agree" if set(outcomes) == set(previous) else "differ"
+    same_outcomes = "agree" if outcomes == previous else "differ"
+    record(
+        "P3-30",
+        f"{len(rows)} traits: " + ", ".join(rows),
+        effects,
+        "all distinct trait_id",
+        f"The panel identifiers {same_ids} across releases. " + UNION_NOTE,
+        "changed_estimand",
+    )
+    record(
+        "X-34",
+        "; ".join(f"{key}: {value}" for key, value in outcomes.items()),
+        effects,
+        "all six trait_id and status",
+        f"The recorded qualitative outcomes {same_outcomes}. " + UNION_NOTE,
+        "changed_estimand",
+    )
+
+
+def build(parent, manuscript, bundle, withdrawal_effects):
     for path, sha in F_HASHES.items():
         if digest(parent / path) != sha:
             raise ValueError(f"Historical source digest mismatch: {path}")
@@ -212,7 +362,9 @@ def build(parent, manuscript, bundle):
     def source(path, expected=None):
         roots = {"manuscript": manuscript, "bundle": bundle}
         namespace = path.parts[0]
-        if namespace in roots:
+        if path == WITHDRAWAL_SOURCE:
+            actual = withdrawal_effects
+        elif namespace in roots:
             actual = roots[namespace].joinpath(*path.parts[1:])
         else:
             actual = (parent if namespace.startswith("mtp-") else REPO) / path
@@ -406,23 +558,24 @@ def build(parent, manuscript, bundle):
         UNION_NOTE + " The top five also changed membership.",
         "changed_estimand",
     )
-    active = [
-        r
-        for r in traits.values()
-        if int(r["noel_studies_scored"]) >= 50
-        and r["noel_share_up"]
-        and r["experiment_mean_delta_z"]
-    ]
+    summary = DATA / "trait_summary.tsv"
+    summary_rows = read_table(source(summary, EXPORT_DIGESTS[summary.name]))
+    active = [row for row in summary_rows if int(row["sdz_active_studies"]) >= 50]
     pearson = correlation(
         [float(r["experiment_mean_delta_z"]) for r in active],
-        [float(r["noel_share_up"]) for r in active],
+        [100 * int(r["sdz_up"]) / int(r["sdz_active_studies"]) for r in active],
     )
     record(
         "X-31",
         pearson,
-        tr,
-        "Pearson experiment_mean_delta_z versus noel_share_up, noel_studies_scored >= 50",
-        f"Current Figure S4A contains {len(active)} traits versus 316 on slide 40. " + FAMILY,
+        summary,
+        "Pearson experiment_mean_delta_z versus 100*sdz_up/sdz_active_studies; "
+        "sdz_active_studies >= 50",
+        f"Slide 40 study-mean Δz vote applied to {len(active)} current traits. "
+        "October informal check: "
+        + historical["X-31"]["informal_check"]
+        + ". Revision 740 Figure S2A (formerly S4A) uses a separate raw-fraction vote. "
+        + FAMILY,
         "changed_feature_family",
     )
     for key, field in (("I-01", "study_t_q_by"), ("I-02", "study_t_q_by,noel_q_by_nominal")):
@@ -616,6 +769,8 @@ def build(parent, manuscript, bundle):
             "Upstream BugSigDB export before manuscript cohort selection.",
         )
     check_scan(parent, source, record)
+    check_pooled_withdrawals(source, record, historical)
+    check_calibration_and_density(source, record, historical)
     coverage = COVERAGE / "taxa_kgmicrobe_coverage_details.tsv"
     details = unique_index(
         read_table(
@@ -687,13 +842,6 @@ def build(parent, manuscript, bundle):
         else:
             if h["f_unit"] == "unstated":
                 reason = "The October material does not identify a population for this claim."
-            elif key in {"P3-24", "P3-25", "P3-26", *(f"X-{i:02}" for i in range(6, 15))}:
-                reason = (
-                    "October pooled or matched all-site leaveouts cannot be reconciled to "
-                    "the stool-only contributions or fixed-reference shifts in Figures 6 and 7."
-                )
-            elif key in {"P3-28", "P3-29", "P3-30", "X-34"}:
-                reason = "The PC1 density adjustment is outside the current manuscript results."
             elif key == "P3-38":
                 reason = "Pairwise study Jaccard and the manuscript's triple-scan statistic differ."
             elif h["f_unit"] == "tier12-phenotype":
@@ -731,8 +879,14 @@ if __name__ == "__main__":
     parser.add_argument("--release-parent", required=True, type=Path)
     parser.add_argument("--manuscript", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
+    parser.add_argument(
+        "--withdrawal-effects",
+        required=True,
+        type=Path,
+        help="Complete lineage_fraction_effects.tsv from the 548-study phenotype extension.",
+    )
     a = parser.parse_args()
-    result = build(a.release_parent, a.manuscript, a.bundle)
+    result = build(a.release_parent, a.manuscript, a.bundle, a.withdrawal_effects)
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(COLUMNS)
     writer.writerows(result)
