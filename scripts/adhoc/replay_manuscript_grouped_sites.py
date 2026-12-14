@@ -14,6 +14,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from git import Repo
 
@@ -55,6 +56,33 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def cohort_inputs(cohort: Path) -> dict[str, Path]:
+    """Find the four pinned files in a staged directory or the archived Jed arm."""
+    paths = {name: cohort / name for name in SOURCE_HASHES}
+    if not all(path.is_file() for path in paths.values()):
+        for name in SOURCE_HASHES:
+            folder = "profile_heatmap" if name.endswith("_metadata.tsv") else "inputs"
+            paths[name] = cohort / folder / name
+    if {name: digest(path) for name, path in paths.items()} != SOURCE_HASHES:
+        raise ValueError("Input files differ from the archived 548-study phenotype arm")
+    return paths
+
+
+def panel_counts(tables: dict[str, pd.DataFrame]) -> dict[str, int]:
+    cells = tables["figS3_cells.tsv"]
+    leaves = tables["figS3_leaves.tsv"]
+    return {
+        "fig2a_display_edges": len(tables["fig2a_display_edges.tsv"]),
+        "fig2a_selected_directional_pairs": len(tables["fig2a_selected_pairs.tsv"]),
+        "figS3_candidate_cells": len(cells),
+        "figS3_finite_fisher_p": int(np.isfinite(cells.fisher_p_value).sum()),
+        "figS3_colored": int(cells.displayed_in_heatmap.sum()),
+        "figS3_selected_after_bh": int(cells.selected_after_bh.sum()),
+        "figS3_rows": len(leaves),
+        "figS3_clustered": int(leaves.included_in_clustering.sum()),
+    }
+
+
 def run(producer: Path, cohort: Path, output: Path) -> None:
     repository = Repo(producer)
     revision = repository.head.commit.hexsha
@@ -62,14 +90,13 @@ def run(producer: Path, cohort: Path, output: Path) -> None:
         raise ValueError(f"Unexpected producer revision {revision}")
     if repository.git.status("--porcelain", "--", "scripts", "src", "methods"):
         raise ValueError("The producer checkout contains uncommitted code or method changes")
-    if {name: digest(cohort / name) for name in SOURCE_HASHES} != SOURCE_HASHES:
-        raise ValueError("Input files differ from the archived 548-study phenotype arm")
+    inputs = cohort_inputs(cohort)
 
     sys.path[:0] = [str(producer / "scripts"), str(producer / "src")]
     sankey = importlib.import_module("create_six_shared_trait_sankeys")
     heatmap = importlib.import_module("create_six_shared_trait_cytoscape_heatmaps")
-    metadata = sankey.load_profile_metadata(cohort / "profile_metadata.tsv")
-    paired = pd.read_csv(cohort / "paired_metadata.tsv", sep="\t")
+    metadata = sankey.load_profile_metadata(inputs["profile_metadata.tsv"])
+    paired = pd.read_csv(inputs["paired_metadata.tsv"], sep="\t")
     pair_ids = paired.set_index("experiment_id")
     if not pair_ids.index.is_unique:
         raise ValueError("The paired metadata repeats an experiment")
@@ -85,7 +112,7 @@ def run(producer: Path, cohort: Path, output: Path) -> None:
     if counts != (548, 935, 1870, 935):
         raise ValueError(f"Unexpected cohort counts {counts}")
     raw = sankey.load_raw_trait_counts(
-        sankey.SHARED_TRAITS, metadata, cohort / "study_trait_profiles_wide.tsv"
+        sankey.SHARED_TRAITS, metadata, inputs["study_trait_profiles_wide.tsv"]
     )
     zscores = sankey.build_zscore_matrix(raw, metadata)
     edges, display, _, _ = sankey.build_trait_direction_tables(metadata, zscores)
@@ -137,14 +164,7 @@ def run(producer: Path, cohort: Path, output: Path) -> None:
         "input_paired_comparisons": counts[1],
         "input_directional_lists": counts[2],
         "output_sha256": {name: digest(output / name) for name in tables},
-        "fig2a_display_edges": len(selected_edges),
-        "fig2a_selected_directional_pairs": len(selected_pairs),
-        "figS3_candidate_cells": len(cells),
-        "figS3_finite_fisher_p": int(cells.fisher_p_value.notna().sum()),
-        "figS3_colored": int(cells.displayed_in_heatmap.sum()),
-        "figS3_selected_after_bh": int(cells.selected_after_bh.sum()),
-        "figS3_rows": len(leaves),
-        "figS3_clustered": int(leaves.included_in_clustering.sum()),
+        **panel_counts(tables),
     }
     print(json.dumps(receipt, indent=2))
     (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")

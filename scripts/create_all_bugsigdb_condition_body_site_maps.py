@@ -24,7 +24,7 @@ from create_condition_body_site_guild_maps import (
 )
 from create_condition_body_site_guild_maps import (
     slot_midpoint_positions,
-    v3_body_site_display_label,
+    v3_body_site_display_labels,
     v3_fully_grouped_condition_display_label,
 )
 from mtp.condition_harmonization import (
@@ -314,14 +314,7 @@ def add_v3_display_rollups(
         source["condition_display"] = [label for label, _rule in condition_pairs]
         source["condition_rollup_rule"] = [rule for _label, rule in condition_pairs]
 
-        body_site_pairs = [
-            v3_body_site_display_label(
-                row.body_site,
-                row.body_site_group,
-                FULLY_GROUPED_BODY_SITE_CONFIG,
-            )
-            for row in source[["body_site", "body_site_group"]].itertuples(index=False)
-        ]
+        body_site_pairs = v3_body_site_display_labels(source, FULLY_GROUPED_BODY_SITE_CONFIG)
         source["body_site_display"] = [label for label, _rule in body_site_pairs]
         source["body_site_rollup_rule"] = [rule for _label, rule in body_site_pairs]
     elif display_mode == V3_INDIVIDUAL_MODE:

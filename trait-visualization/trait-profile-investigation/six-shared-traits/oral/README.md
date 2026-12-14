@@ -1,6 +1,6 @@
 # Oral microbiomes and oral diseases: six-trait heatmap
 
-[Main figure](oral_six_trait_heatmap.png) · [All 117 rows, vector PDF](oral_six_trait_heatmap_all_rows.pdf)
+[Main figure](oral_six_trait_heatmap.png) · [All 116 rows, vector PDF](oral_six_trait_heatmap_all_rows.pdf)
 
 This is an oral-focused view of the saved individual-condition signed contrasts
 in the parent directory. It retains the source's six traits, effect values,
@@ -22,14 +22,14 @@ Nonspecific mucositis, Sjogren syndrome, and head/neck cancer are not assumed to
 oral diseases. They can qualify through oral sampling. This is an explicit label
 selection for the saved source snapshot, not an ontology-wide disease classifier.
 
-The selection contains 117 condition/site rows and 516 existing source trait-cell
-records: 103 rows qualify through oral sampling alone and 14 through both criteria.
+The selection contains 116 condition/site rows and 512 existing source trait-cell
+records: 102 rows qualify through oral sampling alone and 14 through both criteria.
 No additional nonoral-site rows qualify through oral disease in this snapshot.
 The implementation also accepts oral diagnoses sampled at nonoral sites.
 
 The main figure includes the 24 rows with a displayed cell: five of the 14
 oral-disease rows and 19 others.
-All 117 rows remain in the PDF, tables, and readable PNG pages:
+All 116 rows remain in the PDF, tables, and readable PNG pages:
 [1](oral_six_trait_heatmap_page_01.png),
 [2](oral_six_trait_heatmap_page_02.png),
 [3](oral_six_trait_heatmap_page_03.png),
@@ -49,7 +49,7 @@ remains applicable.
 
 Dark borders indicate BH-adjusted q ≤ 0.05. The oral subset has 81 displayed
 cells and no BH-selected cells. **None of the 81 displayed oral cells meet that
-threshold.** The correction across the full 3,046 individual-view cells is
+threshold.** The correction across the full 3,044 individual-view cells is
 retained; filtering does not refit the tests or recompute BH. The single
 BH-selected cell in the full individual-condition view is fecal.
 
@@ -60,16 +60,16 @@ BH-selected cell in the full individual-condition view is fecal.
 
 Three oral cells meet nominal Fisher p < 0.01:
 `Colorectal cancer | Oral cavity / dental` × `coccus shaped`
-(METPO:1000668; effect +0.714, p = 0.003394, q = 0.552330),
+(METPO:1000668; effect +0.714, p = 0.003394, q = 0.551967),
 `Parkinson's disease | Oral cavity / dental` × `moderately halophilic`
-(METPO:1000623; effect +1.0, p = 0.007937, q = 0.779028) and
+(METPO:1000623; effect +1.0, p = 0.007937, q = 0.778517) and
 `Squamous cell carcinoma | Oral cavity / dental` × `coccus shaped` (effect -0.625,
-p = 0.006536, q = 0.765711). Their nominal flag `nominal_p_value_selected` is true,
+p = 0.006536, q = 0.765209). Their nominal flag `nominal_p_value_selected` is true,
 but none has a dark BH border because q > 0.05.
 
 ### Terminology and analysis distinctions
 
-- **Signed contrast significance borders (Approach 4)**: A dark border strictly marks BH-adjusted q ≤ 0.05 (`selected_after_bh`) evaluated over the full 3,046-cell family. Nominal Fisher p < 0.01 is audit-only and does not trigger a border.
+- **Signed contrast significance borders (Approach 4)**: A dark border strictly marks BH-adjusted q ≤ 0.05 (`selected_after_bh`) evaluated over the full 3,044-cell family. Nominal Fisher p < 0.01 is audit-only and does not trigger a border.
 - **Trait-pattern display filtering (Approach 2)**: In trait-pattern figures, nominal Fisher p < 0.01, n ≥ 3, and s ≥ 2 are exploratory display filters for coloring cells. This display filtering rule must not be conflated with the signed-contrast BH border rule.
 - **Pooled trait selection**: The six traits were prioritized by a separate pooled across-disease association analysis; their pooled significance does not imply significance within these individual condition rows or the oral subset.
 
@@ -79,7 +79,7 @@ and an absolute increased-minus-decreased positive-z fraction strictly greater
 than 0.01. Passing support alone does not make a cell visible. Gray cells
 represent missing source records, insufficient support, an unavailable test,
 or an effect at or below that cutoff; they do not establish a null effect.
-The source is sparse: 516 recorded cells out of 117 x 6 possible cells. Row `max n`
+The source is sparse: 512 recorded cells out of 116 x 6 possible cells. Row `max n`
 is the largest source study count across that row's recorded traits, not a count
 of independent observations in the Fisher test or the union of studies across
 traits. The row audit names it `max_trait_study_count`. Study counts must not be summed

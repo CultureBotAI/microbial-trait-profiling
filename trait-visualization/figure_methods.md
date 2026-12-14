@@ -816,6 +816,12 @@ labels are split into named body-site groups such as `Bronchial / tracheal`,
 `Unlocalized mucosal samples`, `Thyroid tissue`, `Neural tissue`, or
 `Missing body-site metadata`, so every anaerobe grouped v3 body-site label is
 represented as a grouping rather than as an unclassified bucket.
+Four studies whose source label hides the sampled site are grouped by the site their
+papers report (#2713): `Cheek,Forehead` in bsdb:33565055 as `Skin`, `Mucosa of pyloric
+antrum` in bsdb:39469457 as `Stomach / esophagus`, and `Mucus` in bsdb:33879972 and
+`Mucosa` in bsdb:40013792 as `Lower GI tract`. The same labels in other studies are not
+changed, and the rollup audit files name the correction as the rule. The evidence is in
+`methods/anatomical_15site_cooccurrence_and_supp.md`.
 Colored v3 edges count focus-direction profiles with at least one selected
 guild trait above zero. Parallel grey v3 edges count profiles in the same
 display condition/body-site pair, or the same exact condition/body-site pair in
@@ -1870,7 +1876,7 @@ files used for each rendering. Rows are included if sampled at `Oral cavity /
 dental` or labeled with an explicitly oral diagnosis (e.g., periodontitis,
 dental caries, gingivitis, root caries).
 
-The saved subset contains 117 condition/site rows and 516 source cell records.
+The saved subset contains 116 condition/site rows and 512 source cell records.
 Its main figure contains 24 rows and 81 displayed cells. Display requires at
 least three positive-z profiles in either direction, at least two studies, a
 finite Fisher test, and an absolute increased-minus-decreased positive-z
@@ -1881,7 +1887,7 @@ cells. The full individual-condition view has 615 displayed cells.
 
 #### Correction Family and Significance Terminology
 
-Oral filtering retains the source 3,046-cell individual-view BH family. It does
+Oral filtering retains the source 3,044-cell individual-view BH family. It does
 not recompute FDR or relax significance criteria on the oral subset:
 
 - **BH-adjusted q ≤ 0.05**: Significance borders strictly mark BH-adjusted
@@ -1892,10 +1898,10 @@ not recompute FDR or relax significance criteria on the oral subset:
   `nominal Fisher p < 0.01` (`nominal_p_value_selected`), distinguishing exploratory
   raw-p screening from multiplicity-corrected discoveries. Exactly **3** oral cells
   pass nominal screening: `Colorectal cancer | Oral cavity / dental` × `coccus shaped`
-  (effect +0.714, p = 0.003394, q = 0.552330),
+  (effect +0.714, p = 0.003394, q = 0.551967),
   `Parkinson's disease | Oral cavity / dental` × `moderately halophilic` (effect +1.0,
-  p = 0.007937, q = 0.779028), and `Squamous cell carcinoma | Oral cavity / dental`
-  × `coccus shaped` (effect -0.625, p = 0.006536, q = 0.765711). Their nominal flags
+  p = 0.007937, q = 0.778517), and `Squamous cell carcinoma | Oral cavity / dental`
+  × `coccus shaped` (effect -0.625, p = 0.006536, q = 0.765209). Their nominal flags
   are true, but they correctly lack dark BH borders because q > 0.05.
 - **Distinction from Approach 2 display filtering**: In Approach 2 trait-pattern
   heatmaps, nominal Fisher `p < 0.01`, `n >= 3`, and `s >= 2` act as exploratory

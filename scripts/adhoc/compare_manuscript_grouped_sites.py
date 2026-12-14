@@ -14,22 +14,18 @@ import pandas as pd
 from replay_manuscript_grouped_sites import (
     CELL,
     EDGE,
+    EDGE_VALUES,
     EFFECT,
     PAIR,
     SOURCE_HASHES,
     SOURCE_REVISIONS,
     digest,
+    panel_counts,
 )
 
 S3 = "six_shared_trait_condition_body_site_direction_contrasts.tsv"
 LEAVES = "six_shared_trait_signed_direction_cluster_tree_leaves.tsv"
 PREFIX = "six_shared_traits_combined_shared_high_support_profile_sankey_"
-PANEL_TABLES = (
-    "fig2a_display_edges.tsv",
-    "fig2a_selected_pairs.tsv",
-    "figS3_cells.tsv",
-    "figS3_leaves.tsv",
-)
 COHORT_COUNTS = {
     "input_studies": 548,
     "input_paired_comparisons": 935,
@@ -48,6 +44,25 @@ S3_COLUMNS = [
     "displayed_in_heatmap",
     "selected_after_bh",
 ]
+PANEL_TABLES = {
+    "fig2a_display_edges.tsv": [*EDGE, *EDGE_VALUES],
+    "fig2a_selected_pairs.tsv": [
+        *PAIR,
+        "shared_pattern_rank",
+        "shared_pattern_trait_count",
+        "shared_pattern_link_count",
+        "shared_pattern_focus_profile_count",
+        "shared_pattern_max_focus_profile_count",
+        "shared_pattern_max_rank_score",
+    ],
+    "figS3_cells.tsv": [*CELL, *S3_COLUMNS, "view_key", "trait_label", "trait_rank"],
+    "figS3_leaves.tsv": [
+        "condition_body_site_pair",
+        "view_key",
+        "clustered_heatmap_order",
+        "included_in_clustering",
+    ],
+}
 
 
 def verify_archive(original: Path, archive: Path) -> dict[str, str]:
@@ -81,9 +96,35 @@ def load_receipt(directory: Path, name: str) -> dict:
     hashes = receipt.get("output_sha256")
     if not isinstance(hashes, dict) or set(hashes) != set(PANEL_TABLES):
         raise ValueError(f"Unexpected {name} panel table inventory")
-    for filename in PANEL_TABLES:
+    tables = {}
+    for filename, required in PANEL_TABLES.items():
         if digest(directory / filename) != hashes[filename]:
             raise ValueError(f"Modified replay output {directory / filename}")
+        table = pd.read_csv(directory / filename, sep="\t")
+        missing = set(required).difference(table.columns)
+        if missing:
+            raise ValueError(f"{name} {filename} missing required columns: {sorted(missing)}")
+        if "view_key" in required and not table.view_key.eq("grouped_direction_contrast").all():
+            raise ValueError(f"Unexpected view in {name} {filename}")
+        for flag in (
+            "passes_support",
+            "displayed_in_heatmap",
+            "selected_after_bh",
+            "included_in_clustering",
+        ):
+            if flag in required and table[flag].dtype != bool:
+                raise ValueError(f"{name} {filename} {flag} must contain Boolean True/False values")
+        tables[filename] = table
+    cells = tables["figS3_cells.tsv"]
+    if (cells.selected_after_bh & ~cells.displayed_in_heatmap).any():
+        raise ValueError(f"{name} contains a BH-selected cell that is not displayed")
+    visible_rows = set(cells.loc[cells.displayed_in_heatmap, "condition_body_site_pair"])
+    leaves = tables["figS3_leaves.tsv"].condition_body_site_pair
+    if not leaves.is_unique or set(leaves) != visible_rows:
+        raise ValueError(f"{name} needs exactly one leaf for each row with a colored cell")
+    for field, count in panel_counts(tables).items():
+        if type(receipt.get(field)) is not int or receipt[field] != count:
+            raise ValueError(f"{name} receipt {field} should be {count} from the panel tables")
     return receipt
 
 
