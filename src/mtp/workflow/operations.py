@@ -456,6 +456,7 @@ def validate_core_product(
     parameters: Mapping[str, str] | None = None,
     trait_key_policy: TraitKeyPolicy,
     include_policy_metadata: bool,
+    producer_classifier_sha256: str | None = None,
 ) -> list[ValidationResult]:
     """Validate one scientific product using the execution's declared related products.
 
@@ -502,6 +503,7 @@ def validate_core_product(
             context["source_studies"],
             context["raw_dump"],
             product.cohort or "",
+            producer_classifier_sha256=producer_classifier_sha256,
         )
     else:
         details = validate_product(
