@@ -6,7 +6,10 @@ cellulose-annotation fraction difference by **89.2%**. Separate removals
 reduced it by 48.2% and 36.1%, respectively. The largest reduction among
 the 12 tested genera was 17.8% for *Ruminococcus*. These are descriptive
 changes in the alignment between reported taxon shifts and their annotations.
-[All 15 removals and their counts](../docs/manuscript-evidence/figure7-whole-family.tsv)
+The full stool cellulose panel covers 12 individual families, one prespecified
+joint removal (Lachnospiraceae and Oscillospiraceae), and 12 genera.
+The manuscript extract includes those two families, their joint removal, and all
+12 genera. [The 15 Figure 7 removals and their counts](../docs/manuscript-evidence/figure7-whole-family.tsv)
 
 For each increased or decreased taxon list, the fraction is its cellulose
 annotation count divided by its total annotation count over the 342 retained
@@ -39,7 +42,9 @@ The classifier version is `contrast-orientation-v6`. Its full module digest
 changed in a later edit to the comparison report. Historical verification
 reads the producer digest from the run's code inventory, reclassifies the
 source records, and checks the projected studies and every recorded decision.
-The current replay returned zero graph-to-core count mismatches. Its entire
+The extension records the executing classifier and population verification
+code in its own provenance. The replay returned zero graph-to-core count
+mismatches. Its entire
 684-row `lineage_fraction_effects.tsv` matched the producer-version replay
 byte for byte (SHA-256
 `527748b1be69554e88471d959103c902b9551b55126813ea1da1c70bd0b2c34f`).
@@ -48,15 +53,16 @@ byte for byte (SHA-256
 Set `RUNS` to the archive directory containing `P-358485d`, and `OUTPUT`
 to a fresh durable output directory outside the core.
 
-```sh
+```bash
+set -o pipefail
 core="$RUNS/P-358485d/runs/tier12-phenotype/core/run-45e0c71a8fe14187b887a50644283250/run.json"
-just table1-influence-extension --core-run "$core" --output-dir "$OUTPUT"
-uv run python scripts/adhoc/issue2850_fecal_withdrawals.py "$OUTPUT" \
-  | diff - docs/manuscript-evidence/figure7-whole-family.tsv
+just table1-influence-extension --core-run "$core" --output-dir "$OUTPUT" &&
+  uv run python scripts/adhoc/issue2850_fecal_withdrawals.py "$OUTPUT" \
+    | diff - docs/manuscript-evidence/figure7-whole-family.tsv
 ```
 
-The extract checks the core and protocol pins and the receipt for the
-completed effects table. It recomputes both the full-support and matched-support
+The extract checks the core and protocol pins, the receipt and the published
+digest of the entire effects table. It recomputes both the full-support and matched-support
 attenuations from the deposited means and recomputes each residual sign test.
 The producer takes the intersection of eligible experiment IDs before averaging
 within studies. The extract checks that the matched counts agree on both sides

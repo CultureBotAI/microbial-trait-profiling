@@ -23,6 +23,9 @@ CORE = (
 PROTOCOL = (
     "366857b28d00228c52323fc6c7ed68848c037d09fa06ed15c8f453f553aebfd6"  # pragma: allowlist secret
 )
+PUBLISHED_EFFECTS = (
+    "527748b1be69554e88471d959103c902b9551b55126813ea1da1c70bd0b2c34f"  # pragma: allowlist secret
+)
 TRAIT = "METPO:2000103|GO:0030245"
 FAMILIES = {"NCBITaxon:186803", "NCBITaxon:216572", "NCBITaxon:186803+NCBITaxon:216572"}
 COLUMNS = (
@@ -74,8 +77,11 @@ def extract(directory: Path) -> list[dict[str, str]]:
         ]
         if recorded != [file_sha256(path)]:
             raise ValueError(f"Receipt hash differs for {path.name}")
-    if file_sha256(effects) != provenance["outputs"][effects.name]:
+    effects_hash = file_sha256(effects)
+    if effects_hash != provenance["outputs"][effects.name]:
         raise ValueError("Effects differ from the recorded analysis")
+    if effects_hash != PUBLISHED_EFFECTS:
+        raise ValueError("Full effects table differs from the published 684-row manuscript result")
     with effects.open(newline="", encoding="utf-8") as stream:
         rows = [
             row
