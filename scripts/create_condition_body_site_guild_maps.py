@@ -1193,29 +1193,52 @@ REGION_SITE_LABELS = {
     "Skin": "Skin of body",
     "Intestinal & colorectal mucosa": "Colonic mucosa",
 }
-#: The sampled site verified from the source papers (#2713), by study and source label. The
-#: label means the same sample throughout each of these papers, so a study's unpaired
-#: experiments are corrected too. Other studies' generic labels are left alone.
+#: Unpaired experiments in the #2713 studies whose sampled site was separately verified
+#: against the primary publications (#2869): Kim et al. Supplementary Fig. S3 / Table S1
+#: (33565055-2 forehead skin swabs) and Sugitani et al. p. 188 / Fig. 2 (33879972-1
+#: sigmoid colon mucosal brush).
+UNPAIRED_REGION_OVERRIDES = {
+    ("bsdb:33565055", "bsdb:33565055-2"): ("Cheek,Forehead", "Skin"),
+    ("bsdb:33879972", "bsdb:33879972-1"): ("Mucus", "Intestinal & colorectal mucosa"),
+}
+#: Source-verified sampled sites (#2713, #2869), keyed by (study_id, experiment_id) so an
+#: uninspected experiment in the same study cannot inherit a verified label automatically.
 VERIFIED_BODY_SITES = {
-    (study_id, source_label): REGION_SITE_LABELS[region]
-    for (study_id, _experiment_id), (source_label, region) in REGION_OVERRIDES.items()
+    (study_id, experiment_id): (source_label, REGION_SITE_LABELS[region])
+    for (study_id, experiment_id), (source_label, region) in (
+        REGION_OVERRIDES | UNPAIRED_REGION_OVERRIDES
+    ).items()
 }
 
 
 def v3_body_site_display_labels(profiles: pd.DataFrame, config: MapConfig) -> list[tuple[str, str]]:
-    """Return each profile's grouped v3 body-site label and rule, with #2713 corrections.
+    """Return each profile's grouped v3 body-site label and rule, with #2713/#2869 corrections.
 
-    ``profiles`` needs ``study_id``, ``body_site`` and ``body_site_group``.
+    ``profiles`` needs ``study_id``, ``experiment_id``, ``body_site`` and ``body_site_group``.
     """
     labels: list[tuple[str, str]] = []
-    for study_id, body_site, body_site_group in zip(
-        profiles["study_id"], profiles["body_site"], profiles["body_site_group"], strict=True
+    for study_id, experiment_id, body_site, body_site_group in zip(
+        profiles["study_id"],
+        profiles["experiment_id"],
+        profiles["body_site"],
+        profiles["body_site_group"],
+        strict=True,
     ):
-        verified = VERIFIED_BODY_SITES.get((clean_text(study_id), clean_text(body_site)))
+        clean_study = clean_text(study_id)
+        clean_experiment = clean_text(experiment_id)
+        clean_site = clean_text(body_site)
+        verified = VERIFIED_BODY_SITES.get((clean_study, clean_experiment))
         if verified is None:
             labels.append(v3_body_site_display_label(body_site, body_site_group, config))
         else:
-            label, rule = v3_body_site_display_label(verified, "Other", config)
+            expected_source_label, mapped_site = verified
+            if clean_site != expected_source_label:
+                msg = (
+                    f"Source body site changed for {clean_experiment}: "
+                    f"{clean_site!r} != {expected_source_label!r}"
+                )
+                raise ValueError(msg)
+            label, rule = v3_body_site_display_label(mapped_site, "Other", config)
             labels.append((label, f"source-verified sampled site (#2713); {rule}"))
     return labels
 

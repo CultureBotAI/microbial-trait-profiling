@@ -816,10 +816,13 @@ labels are split into named body-site groups such as `Bronchial / tracheal`,
 `Unlocalized mucosal samples`, `Thyroid tissue`, `Neural tissue`, or
 `Missing body-site metadata`, so every anaerobe grouped v3 body-site label is
 represented as a grouping rather than as an unclassified bucket.
-Four studies whose source label hides the sampled site are grouped by the site their
-papers report (#2713): `Cheek,Forehead` in bsdb:33565055 as `Skin`, `Mucosa of pyloric
-antrum` in bsdb:39469457 as `Stomach / esophagus`, and `Mucus` in bsdb:33879972 and
-`Mucosa` in bsdb:40013792 as `Lower GI tract`. The same labels in other studies are not
+Eight source-verified experiments in four studies whose source label hides the sampled site
+(the six paired #2713 contrasts plus unpaired `bsdb:33565055-2` and `bsdb:33879972-1`,
+keyed by `(study_id, experiment_id)` in #2869) are grouped by the site their
+papers report (#2713): `Cheek,Forehead` in `bsdb:33565055-1` through `-4` as `Skin`,
+`Mucosa of pyloric antrum` in `bsdb:39469457-5` as `Stomach / esophagus`, `Mucus` in
+`bsdb:33879972-1` and `-2` as `Lower GI tract`, and `Mucosa` in `bsdb:40013792-1` as
+`Lower GI tract`. Uninspected experiments and the same labels in other studies are not
 changed, and the rollup audit files name the correction as the rule. The evidence is in
 `methods/anatomical_15site_cooccurrence_and_supp.md`.
 Colored v3 edges count focus-direction profiles with at least one selected
