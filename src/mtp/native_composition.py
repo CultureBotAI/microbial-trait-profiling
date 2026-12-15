@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
-from mtp.composition_denominators import retained_trait_counts, trait_fractions
+from mtp.composition_denominators import MEDIADIVE_MARKER, retained_trait_counts, trait_fractions
+from mtp.count_input import profile_count_reader
 from mtp.trait_guilds import load_profiles
 from mtp.trait_key_policy import display_trait_label
 
@@ -90,16 +91,24 @@ def load_trait_labels(path: Path) -> pd.DataFrame:
 
 
 def load_profile_matrix(path: Path) -> pd.DataFrame:
-    profiles = pd.read_csv(path, sep="\t")
-    columns = [column for column in profiles.columns if column not in PROFILE_METADATA_COLUMNS]
-    values = profiles[columns].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-    values.index = [
-        f"{study}|{experiment}|{direction}"
-        for study, experiment, direction in profiles[PROFILE_METADATA_COLUMNS].itertuples(
-            index=False, name=None
-        )
+    reader = profile_count_reader(path)
+    retained_positions = [
+        index
+        for index, column in enumerate(reader.count_columns)
+        if MEDIADIVE_MARKER not in column.lower()
     ]
-    return retained_trait_counts(values.groupby(level=0, sort=False).sum())
+    retained_columns = [reader.count_columns[index] for index in retained_positions]
+    index: list[str] = []
+    rows: list[tuple[int, ...]] = []
+    for row in reader:
+        study, experiment, direction = row.key
+        if direction not in {"inc", "dec"}:
+            raise ValueError(
+                f"Invalid profile direction in {path}:{row.line_number}: {direction!r}"
+            )
+        index.append(f"{study}|{experiment}|{direction}")
+        rows.append(tuple(row.counts[pos] for pos in retained_positions))
+    return pd.DataFrame(rows, index=index, columns=retained_columns, dtype="int64")
 
 
 def split_profile_ids(value: object) -> list[str]:

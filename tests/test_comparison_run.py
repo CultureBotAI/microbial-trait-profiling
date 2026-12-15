@@ -28,6 +28,7 @@ from mtp.datamodel.workflow_pydantic import (
     ComparisonRun,
     DirectionBasis,
     EligibilityLedger,
+    StorageKind,
     WorkflowRun,
 )
 from mtp.integrated_evidence import main as integrated_evidence_main
@@ -969,6 +970,9 @@ def test_every_evidence_input_is_the_file_its_arm_step_recorded(stage: dict[str,
     assert expected["--sensitivity-status"] == str(
         stage["jed"].parent / "composition_sensitivity" / "sensitivity_status.json"
     )
+    assert expected["--coverage-status"] == str(
+        stage["jed"].parent / "composition" / "core_consumption.coverage.tsv"
+    )
     provenance = _provenance(stage)
     native = provenance["native_sources"]
     assert isinstance(native, dict)
@@ -993,18 +997,24 @@ def test_every_evidence_input_is_the_file_its_arm_step_recorded(stage: dict[str,
         ("calibration_status", "--calibration-status"),
         ("orientation_status", "--orientation-provenance"),
         ("sensitivity_status", "--sensitivity-status"),
+        ("coverage_status", "--coverage-status"),
     ):
         assert (
             verify_reference(provenance_path, statuses[key]["source"], path_basis=basis)
             == Path(expected[option]).resolve()
         )
-    # Nothing produces the #184 coverage status, so it is recorded as not supplied.
-    assert statuses["coverage_status"]["source"] == {
-        "path": None,
-        "binding": "not_supplied",
-        "input_origin": "absent",
-        "supplied": False,
-    }
+    coverage_source = statuses["coverage_status"]["source"]
+    assert coverage_source["format"] == "profile coverage sidecar (count-input-v1)"
+    assert coverage_source["binding"] in {"matched", "profile_keys_and_vocabulary_only"}
+    assert coverage_source["input_origin"] == "supplied"
+    assert coverage_source["supplied"] is True
+    for filename in ("integrated_evidence.tsv", "integrated_evidence_method_results.tsv"):
+        table_path = stage["comparison"] / "integrated_evidence" / filename
+        with table_path.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle, delimiter="\t"))
+        assert rows
+        assert all(row["coverage_status"] != "pending #184" for row in rows)
+        assert all("source coverage described" in row["coverage_status"] for row in rows)
 
 
 def test_the_ledger_lists_the_studies_integrated_evidence_kept(stage: dict[str, Path]) -> None:
@@ -1492,6 +1502,52 @@ def test_an_input_no_step_recorded_is_an_error(stage: dict[str, Path]) -> None:
         recorded_output(run, "taxon_influence", "taxon_influence_status.json")
     with pytest.raises(ValueError, match=r"0 files named 'coverage_status\.json'"):
         recorded_output(run, "contrast_orientation", "coverage_status.json")
+
+
+def test_recorded_output_resolves_historical_collection_inventory_member(
+    stage: dict[str, Path],
+) -> None:
+    """Completed pre-#1264 arm runs recorded core_consumption.coverage.tsv in the step
+    directory collection inventory without a separate file entry; recorded_output resolves
+    it unambiguously and still rejects duplicate names across subdirectories."""
+    jed_run = verify_arm(stage["jed"])
+    expected = stage["jed"].parent / "composition" / "core_consumption.coverage.tsv"
+    historical_steps = [
+        step.model_copy(
+            update={
+                "outputs": [
+                    out
+                    for out in (step.outputs or [])
+                    if Path(out.path).name != "core_consumption.coverage.tsv"
+                ]
+            }
+        )
+        if step.id == "composition"
+        else step
+        for step in (jed_run.steps or [])
+    ]
+    historical_run = jed_run.model_copy(update={"steps": historical_steps})
+    assert recorded_output(historical_run, "composition", "core_consumption.coverage.tsv") == (
+        expected
+    )
+
+    comp_step = next(step for step in historical_steps if step.id == "composition")
+    collection = next(
+        out for out in (comp_step.outputs or []) if out.storage_kind == StorageKind.collection
+    )
+    dup_member = collection.inventory[0].model_copy(
+        update={"path": "nested/core_consumption.coverage.tsv"}
+    )
+    ambiguous_collection = collection.model_copy(
+        update={"inventory": [*collection.inventory, dup_member]}
+    )
+    ambiguous_step = comp_step.model_copy(update={"outputs": [ambiguous_collection]})
+    ambiguous_run = jed_run.model_copy(
+        update={"steps": [ambiguous_step if s.id == "composition" else s for s in historical_steps]}
+    )
+    pattern = r"recorded 2 files named 'core_consumption\.coverage\.tsv'"
+    with pytest.raises(ValueError, match=pattern):
+        recorded_output(ambiguous_run, "composition", "core_consumption.coverage.tsv")
 
 
 Bases = list[dict[str, object]]

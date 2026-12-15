@@ -49,10 +49,8 @@ BASELINE_FILES = {
 }
 
 #: Each integrated_evidence input an arm produces: the option, then the arm, step and
-#: file name that arm's arm_run.json records (#814). No arm produces the pooled Arm 1
-#: statistics, so the stage computes them. No arm records a #184 coverage sidecar for
-#: the table's retained vocabulary, so it is left out and integrated_evidence records
-#: it as not supplied.
+#: file name that arm's arm_run.json records (#814, #1264). No arm produces the pooled
+#: Arm 1 statistics, so the stage computes them.
 ARM_EVIDENCE_INPUTS: tuple[tuple[str, str, str, str], ...] = (
     ("--arm2-enrichment-results", "ilyas", "enrichment", "trait_enrichment_all_results.tsv"),
     ("--arm2-depletion-results", "ilyas", "depletion", "trait_depletion_all_results.tsv"),
@@ -65,6 +63,7 @@ ARM_EVIDENCE_INPUTS: tuple[tuple[str, str, str, str], ...] = (
         "contrast_orientation",
         "contrast_orientation_provenance.json",
     ),
+    ("--coverage-status", "jed", "composition", "core_consumption.coverage.tsv"),
     ("--influence-status", "noel", "native_taxon_influence", "native_manifest.json"),
     ("--sensitivity-status", "jed", "composition_sensitivity", "sensitivity_status.json"),
 )
@@ -218,15 +217,29 @@ async def _exec_command(cmd: list[str], cwd: Path) -> None:
 
 
 def recorded_output(run: ArmRun, step: str, name: str) -> Path:
-    """The file named ``name`` that ``step`` of a verified arm run recorded (#814)."""
+    """The file named ``name`` that ``step`` of a verified arm run recorded (#814, #1264)."""
     for item in run.steps or []:
         if item.id != step:
             continue
-        matches = [
-            Path(output.path)
-            for output in item.outputs or []
-            if output.storage_kind == StorageKind.file and Path(output.path).name == name
-        ]
+        matches = list(
+            dict.fromkeys(
+                [
+                    *(
+                        Path(output.path)
+                        for output in item.outputs or []
+                        if output.storage_kind == StorageKind.file
+                        and Path(output.path).name == name
+                    ),
+                    *(
+                        Path(output.path) / member.path
+                        for output in item.outputs or []
+                        if output.storage_kind == StorageKind.collection
+                        for member in output.inventory
+                        if Path(member.path).name == name
+                    ),
+                ]
+            )
+        )
         if len(matches) != 1:
             raise ValueError(
                 f"{run.arm} step {step!r} recorded {len(matches)} files named {name!r}: "
