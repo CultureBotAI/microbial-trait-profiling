@@ -380,7 +380,23 @@ def load_profiles(
         key_rows.append((study_id, experiment_id, inc_dec))
         count_rows.append(tuple(row.counts[pos] for pos in retained_positions))
 
-    raw_counts = pd.DataFrame(count_rows, index=profile_ids, columns=trait_columns, dtype="int64")
+    if not count_rows:
+        raw_counts = pd.DataFrame([], index=profile_ids, columns=trait_columns, dtype="int64")
+    else:
+        raw_counts = pd.DataFrame(count_rows, index=profile_ids, columns=trait_columns)
+        for column in raw_counts.columns:
+            if raw_counts[column].dtype == object:
+                try:
+                    as_float = raw_counts[column].astype("float64")
+                except OverflowError as err:
+                    raise ValueError(
+                        f"Count exceeds finite float64 range in {profile_path}, column {column!r}"
+                    ) from err
+                if not np.isfinite(as_float).all():
+                    raise ValueError(
+                        f"Count exceeds finite float64 range in {profile_path}, column {column!r}"
+                    )
+                raw_counts[column] = as_float
     values = raw_counts.astype("float32")
 
     metadata = pd.DataFrame(key_rows, columns=PROFILE_METADATA_COLUMNS)

@@ -301,3 +301,27 @@ def test_recorded_output_deduplicates_file_and_collection_and_rejects_ambiguity(
     )
     with pytest.raises(ValueError, match=r"recorded 2 files named"):
         recorded_output(ambiguous, "composition", "core_consumption.coverage.tsv")
+
+
+def test_load_profile_matrix_handles_above_int64_counts_and_rejects_float_overflow(
+    tmp_path: Path,
+) -> None:
+    huge = 10**170
+    valid_path = tmp_path / "huge_profiles.tsv"
+    valid_path.write_text(
+        "study_id\texperiment_id\tinc_dec\tMETPO:1\tMETPO:2\n"
+        f"s1\te1\tinc\t{huge}\t1\n"
+        f"s1\te1\tdec\t0\t{huge}\n",
+        encoding="utf-8",
+    )
+    matrix = load_profile_matrix(valid_path)
+    assert matrix.loc["s1|e1|inc", "METPO:1"] == pytest.approx(float(huge))
+    assert matrix.loc["s1|e1|dec", "METPO:2"] == pytest.approx(float(huge))
+
+    overflow_path = tmp_path / "overflow_profiles.tsv"
+    overflow_path.write_text(
+        f"study_id\texperiment_id\tinc_dec\tMETPO:1\ns1\te1\tinc\t{10**400}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Count exceeds finite float64 range"):
+        load_profile_matrix(overflow_path)

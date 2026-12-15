@@ -90,6 +90,31 @@ def load_trait_labels(path: Path) -> pd.DataFrame:
     return labels
 
 
+def _validated_count_frame(
+    rows: list[tuple[int, ...]],
+    index: list[str],
+    columns: list[str],
+    *,
+    path: Path,
+) -> pd.DataFrame:
+    """Build an int64 count frame, promoting above-int64 integers to finite float64."""
+    if not rows:
+        return pd.DataFrame(rows, index=index, columns=columns, dtype="int64")
+    frame = pd.DataFrame(rows, index=index, columns=columns)
+    for column in frame.columns:
+        if frame[column].dtype == object:
+            try:
+                as_float = frame[column].astype("float64")
+            except OverflowError as err:
+                raise ValueError(
+                    f"Count exceeds finite float64 range in {path}, column {column!r}"
+                ) from err
+            if not np.isfinite(as_float).all():
+                raise ValueError(f"Count exceeds finite float64 range in {path}, column {column!r}")
+            frame[column] = as_float
+    return frame
+
+
 def load_profile_matrix(path: Path) -> pd.DataFrame:
     reader = profile_count_reader(path)
     retained_positions = [
@@ -108,7 +133,7 @@ def load_profile_matrix(path: Path) -> pd.DataFrame:
             )
         index.append(f"{study}|{experiment}|{direction}")
         rows.append(tuple(row.counts[pos] for pos in retained_positions))
-    return pd.DataFrame(rows, index=index, columns=retained_columns, dtype="int64")
+    return _validated_count_frame(rows, index, retained_columns, path=path)
 
 
 def split_profile_ids(value: object) -> list[str]:
