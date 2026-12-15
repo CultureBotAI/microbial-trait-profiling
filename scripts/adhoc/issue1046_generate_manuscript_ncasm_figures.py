@@ -16,13 +16,17 @@ import importlib
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
+from matplotlib.typing import RcKeyType
 
 from mtp.composition_calibration.adapters.jed_composition import compute_composition_contrasts
 from mtp.delta_z_derived.tables import _wilcoxon, is_stool_body_site
@@ -42,7 +46,7 @@ MUTED = "#6C757D"
 DOT_GREY = "#AEB6BF"
 GRID_GREY = "#E9ECEF"
 
-STYLE = {
+STYLE: dict[RcKeyType, Any] = {
     "font.family": "DejaVu Sans",
     "font.size": 8.5,
     "axes.labelsize": 9.0,
@@ -101,7 +105,7 @@ FOREST_TRAIT_NAMES = {
 }
 
 
-def save_all_formats(fig: plt.Figure, out_stem: Path) -> None:
+def save_all_formats(fig: Figure, out_stem: Path) -> None:
     out_stem.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_stem.with_suffix(".png"), dpi=300, bbox_inches="tight")
     fig.savefig(out_stem.with_suffix(".pdf"), bbox_inches="tight")
@@ -164,9 +168,9 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
                     "trait": tid,
                     "trait_label": label_map.get(tid, tid),
                     "study_mean_delta_z": float(stud_vals.mean()),
-                    "study_wilcoxon_p": float(w_stud["wilcoxon_p"]),
+                    "study_wilcoxon_p": float(str(w_stud["wilcoxon_p"])),
                     "comparison_mean_delta_z": float(comp_vals.mean()),
-                    "comparison_wilcoxon_p": float(w_comp["wilcoxon_p"]),
+                    "comparison_wilcoxon_p": float(str(w_comp["wilcoxon_p"])),
                 }
             )
     df_d = pd.DataFrame(rows_d)
@@ -197,9 +201,9 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
                     "trait": tid,
                     "trait_label": label_map.get(tid, tid),
                     "study_mean_delta_z": float(stud_vals.mean()),
-                    "study_wilcoxon_p": float(w_stud["wilcoxon_p"]),
+                    "study_wilcoxon_p": float(str(w_stud["wilcoxon_p"])),
                     "comparison_mean_delta_z": float(comp_vals.mean()),
-                    "comparison_wilcoxon_p": float(w_comp["wilcoxon_p"]),
+                    "comparison_wilcoxon_p": float(str(w_comp["wilcoxon_p"])),
                 }
             )
     df_g = pd.DataFrame(rows_g)
@@ -208,7 +212,7 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
 
 
 def draw_slide40_scatter(
-    ax: plt.Axes,
+    ax: Axes,
     s342: pd.DataFrame,
     *,
     x_col: str = "study_mean_delta_z",
@@ -334,8 +338,8 @@ def draw_slide40_scatter(
     for tid, (txt, (tx, ty, ha), col, weight) in label_specs.items():
         if tid not in indexed.index:
             continue
-        x0 = float(indexed.at[tid, x_col])
-        y0 = float(indexed.at[tid, "sdz_pct_up"])
+        x0 = float(str(indexed.at[tid, x_col]))
+        y0 = float(str(indexed.at[tid, "sdz_pct_up"]))
         ax.annotate(
             txt,
             xy=(x0, y0),
@@ -453,7 +457,7 @@ def draw_slide40_scatter(
     )
 
 
-def draw_slide39_forest(ax: plt.Axes, s342: pd.DataFrame) -> None:
+def draw_slide39_forest(ax: Axes, s342: pd.DataFrame) -> None:
     indexed = s342.set_index("trait")
     inc4 = indexed.loc[PINNED_9_TRAITS[:4]].sort_values("study_mean_delta_z", ascending=False)
     dec5 = indexed.loc[PINNED_9_TRAITS[4:]].sort_values("study_mean_delta_z", ascending=False)
@@ -464,7 +468,7 @@ def draw_slide39_forest(ax: plt.Axes, s342: pd.DataFrame) -> None:
     ax.axhline(3.5, color="#DEE2E6", linestyle="-", linewidth=0.7, zorder=1)
     ax.grid(True, axis="x", color=GRID_GREY, linewidth=0.5, zorder=0)
 
-    for idx, row in sub.iterrows():
+    for idx, (_row_idx, row) in enumerate(sub.iterrows()):
         col = RED_MAIN if row["study_mean_delta_z"] > 0 else BLUE_MAIN
         dark = RED_DARK if row["study_mean_delta_z"] > 0 else BLUE_DARK
         ax.plot(
@@ -551,7 +555,7 @@ def draw_slide39_forest(ax: plt.Axes, s342: pd.DataFrame) -> None:
 
 
 def draw_heatmap_panel(
-    ax: plt.Axes,
+    ax: Axes,
     matrix: np.ndarray,
     pvals: np.ndarray,
     row_labels: list[str],

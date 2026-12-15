@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
+from matplotlib.typing import RcKeyType
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_COVERAGE_DIR = (
@@ -38,7 +41,7 @@ MUTED = "#6C757D"
 GRID_GREY = "#E9ECEF"
 ROW_RULE = "#EDF0F2"
 
-STYLE = {
+STYLE: dict[RcKeyType, Any] = {
     "font.family": "DejaVu Sans",
     "font.size": 8.5,
     "axes.labelsize": 9.0,
@@ -64,7 +67,7 @@ RANK_LABELS = {
 }
 
 
-def save_all_formats(fig: plt.Figure, out_stem: Path) -> None:
+def save_all_formats(fig: Figure, out_stem: Path) -> None:
     out_stem.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_stem.with_suffix(".png"), dpi=300, bbox_inches="tight", facecolor="white")
     fig.savefig(out_stem.with_suffix(".pdf"), bbox_inches="tight", facecolor="white")
