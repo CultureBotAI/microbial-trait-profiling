@@ -1,0 +1,142 @@
+condition	body_site_group	focus_direction	trait_id	trait_label	trait_rank	trait_color	study_count	focus_profile_count	focus_enriched_profile_count	focus_enriched_study_count	focus_enriched_mean_guild_z	rank_score	shared_pattern_rank	line_style
+Metabolic / endocrine	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	59	117	58	36	0.826762200071	479.325843358	1	solid
+Metabolic / endocrine	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	59	117	58	30	1.2405551082	402.443723085	1	solid
+Metabolic / endocrine	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	59	117	57	32	0.800569791268	436.599861822	1	solid
+Metabolic / endocrine	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	59	117	60	32	0.790227980585	398.284703283	1	solid
+Metabolic / endocrine	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	59	117	38	26	1.09533336271	267.797388685	1	solid
+Metabolic / endocrine	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	59	117	52	31	0.725275192228	343.703729549	1	solid
+Neurologic / cognitive disease	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	66	110	58	40	0.73826530172	442.563951704	2	solid
+Neurologic / cognitive disease	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	66	110	37	28	1.31167268453	214.657740433	2	solid
+Neurologic / cognitive disease	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	66	110	53	36	0.712409062885	331.653917508	2	solid
+Neurologic / cognitive disease	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	66	110	47	34	0.658195751986	276.861576174	2	solid
+Neurologic / cognitive disease	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	66	110	44	31	1.11265964965	353.555740678	2	solid
+Neurologic / cognitive disease	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	66	110	56	42	0.847002040138	481.05440448	2	solid
+GI / digestive disease	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	33	62	41	22	0.906137875312	265.029068584	3	solid
+GI / digestive disease	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	33	62	21	14	0.892623506312	92.1105990706	3	solid
+GI / digestive disease	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	33	62	30	15	0.867795441321	190.585860281	3	solid
+GI / digestive disease	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	33	62	32	16	0.666832663727	168.218173201	3	solid
+GI / digestive disease	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	33	62	31	20	1.48892290899	261.332574312	3	solid
+GI / digestive disease	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	33	62	41	23	0.843769207938	242.315848058	3	solid
+Infectious disease	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	33	47	29	21	0.843311688616	183.334012538	4	solid
+Infectious disease	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	33	47	13	12	1.30163577975	55.0061213283	4	solid
+Infectious disease	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	33	47	24	18	0.918314261113	141.032648073	4	solid
+Infectious disease	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	33	47	21	16	1.07215468696	132.18626222	4	solid
+Infectious disease	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	33	47	20	15	1.21227124355	127.761534377	4	solid
+Infectious disease	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	33	47	29	21	0.703995919365	166.714761231	4	solid
+Cancer / neoplasia	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	27	42	32	21	0.988074930857	236.096247829	5	solid
+Cancer / neoplasia	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	27	42	8	8	1.04211485285	28.3918280002	5	solid
+Cancer / neoplasia	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	27	42	20	15	0.935055433757	117.135236868	5	solid
+Cancer / neoplasia	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	27	42	22	17	0.853663179474	132.282385029	5	solid
+Cancer / neoplasia	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	27	42	20	15	1.69474455921	146.358609835	5	solid
+Cancer / neoplasia	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	27	42	27	17	0.877468173035	146.240780435	5	solid
+Colorectal neoplasia	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	29	42	25	21	1.00574819847	161.246476133	6	solid
+Colorectal neoplasia	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	29	42	8	6	1.20093886649	30.5720492316	6	solid
+Colorectal neoplasia	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	29	42	20	15	0.876394314139	100.49173204	6	solid
+Colorectal neoplasia	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	29	42	20	15	0.822151839937	127.261116216	6	solid
+Colorectal neoplasia	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	29	42	18	16	2.19333263635	167.380562712	6	solid
+Colorectal neoplasia	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	29	42	26	19	0.871785199385	155.584607742	6	solid
+Psychiatric / behavioral health	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	26	39	18	15	0.96955147777	111.790824077	7	solid
+Psychiatric / behavioral health	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	26	39	12	8	0.611953398252	37.6975107462	7	solid
+Psychiatric / behavioral health	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	26	39	16	13	0.995407942936	95.4970378584	7	solid
+Psychiatric / behavioral health	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	26	39	18	14	0.827610413355	99.9889108279	7	solid
+Psychiatric / behavioral health	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	26	39	11	10	1.88156243567	80.2728614803	7	solid
+Psychiatric / behavioral health	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	26	39	19	17	1.0022620063	125.29182855	7	solid
+Autoimmune / inflammatory disease	Feces	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	25	35	18	15	0.900967825809	100.681719262	8	solid
+Autoimmune / inflammatory disease	Feces	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	25	35	10	9	1.0336632127	44.2414058635	8	solid
+Autoimmune / inflammatory disease	Feces	increased	METPO:1000668	coccus shaped	2	#009e73	25	35	19	16	0.916226099308	115.55013777	8	solid
+Autoimmune / inflammatory disease	Feces	increased	METPO:1000683	sphere shaped	3	#cc79a7	25	35	17	15	0.96080717106	94.842282109	8	solid
+Autoimmune / inflammatory disease	Feces	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	25	35	11	9	1.92269319647	74.7557165896	8	solid
+Autoimmune / inflammatory disease	Feces	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	25	35	19	16	0.731314088681	100.069390162	8	solid
+Ocular / eye disease	Ocular / eye	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	11	21	19	11	0.584765128877	68.9905802994	9	solid
+Ocular / eye disease	Ocular / eye	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	11	21	8	4	0.711276149426	25.2659746887	9	solid
+Ocular / eye disease	Ocular / eye	increased	METPO:1000668	coccus shaped	2	#009e73	11	21	11	7	0.749726289052	45.8050772779	9	solid
+Ocular / eye disease	Ocular / eye	increased	METPO:1000683	sphere shaped	3	#cc79a7	11	21	13	9	0.271911427968	44.9351510833	9	solid
+Ocular / eye disease	Ocular / eye	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	11	21	10	8	0.814977413617	43.5788022319	9	solid
+Ocular / eye disease	Ocular / eye	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	11	21	16	10	1.02117190776	48.2021675867	9	solid
+Cancer / neoplasia	Oral cavity / dental	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	21	36	28	15	0.8928876693	124.33843019	10	solid
+Cancer / neoplasia	Oral cavity / dental	increased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	21	36	7	6	0.257852760683	23.8298182322	10	solid
+Cancer / neoplasia	Oral cavity / dental	increased	METPO:1000668	coccus shaped	2	#009e73	21	36	18	11	1.06468465061	69.2310635475	10	solid
+Cancer / neoplasia	Oral cavity / dental	increased	METPO:1000683	sphere shaped	3	#cc79a7	21	36	18	13	1.2689186289	108.841079637	10	solid
+Cancer / neoplasia	Oral cavity / dental	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	21	36	15	10	1.31120093694	86.8404348402	10	solid
+Infectious disease	Upper airway / nasal	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	14	27	15	11	0.72159888969	53.9649263375	11	solid
+Infectious disease	Upper airway / nasal	increased	METPO:1000668	coccus shaped	2	#009e73	14	27	20	10	0.852640228938	84.3999113389	11	solid
+Infectious disease	Upper airway / nasal	increased	METPO:1000683	sphere shaped	3	#cc79a7	14	27	19	9	1.60588560886	106.201525024	11	solid
+Infectious disease	Upper airway / nasal	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	14	27	4	3	0.407754982462	8.67314629823	11	solid
+Infectious disease	Upper airway / nasal	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	14	27	9	6	1.32036372381	36.5210861038	11	solid
+Infectious disease	Vaginal / reproductive	increased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	19	24	17	15	0.791764194663	60.2970009351	12	solid
+Infectious disease	Vaginal / reproductive	increased	METPO:1000668	coccus shaped	2	#009e73	19	24	12	10	0.977105147262	47.8515632534	12	solid
+Infectious disease	Vaginal / reproductive	increased	METPO:1000683	sphere shaped	3	#cc79a7	19	24	11	10	1.19876932161	50.7327848659	12	solid
+Infectious disease	Vaginal / reproductive	increased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	19	24	7	6	0.790433802978	26.48428563	12	solid
+Infectious disease	Vaginal / reproductive	increased	METPO:1000623	moderately halophilic	5	#6a3d9a	19	24	17	15	0.89451292822	66.8311063954	12	solid
+Neurologic / cognitive disease	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	66	110	47	33	0.596122248938	277.158060789	1	dashed
+Neurologic / cognitive disease	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	66	110	69	44	1.3117578069	592.743274129	1	dashed
+Neurologic / cognitive disease	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	66	110	59	38	0.767180719935	383.158652175	1	dashed
+Neurologic / cognitive disease	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	66	110	49	35	0.923926956163	358.7955535	1	dashed
+Neurologic / cognitive disease	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	66	110	27	20	0.583205795029	116.083311228	1	dashed
+Neurologic / cognitive disease	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	66	110	35	26	0.558201832682	176.719892256	1	dashed
+Metabolic / endocrine	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	59	117	41	26	0.713677702664	242.774417705	2	dashed
+Metabolic / endocrine	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	59	117	52	30	1.2387542778	338.462225091	2	dashed
+Metabolic / endocrine	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	59	117	36	25	0.874561173138	227.828153728	2	dashed
+Metabolic / endocrine	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	59	117	38	23	1.12659385503	252.928928596	2	dashed
+Metabolic / endocrine	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	59	117	35	23	0.962159359702	211.750288225	2	dashed
+Metabolic / endocrine	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	59	117	44	28	0.880980896277	301.544984862	2	dashed
+GI / digestive disease	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	33	62	31	19	0.543550435876	116.875532638	3	dashed
+GI / digestive disease	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	33	62	31	14	1.1149553119	179.684076957	3	dashed
+GI / digestive disease	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	33	62	20	10	0.669041029978	79.3131055968	3	dashed
+GI / digestive disease	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	33	62	25	11	0.631601064939	98.7621699863	3	dashed
+GI / digestive disease	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	33	62	10	6	0.710972003637	23.4487677967	3	dashed
+GI / digestive disease	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	33	62	30	18	0.838276559302	137.254971441	3	dashed
+Infectious disease	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	33	47	22	17	0.583273173288	90.5176589697	4	dashed
+Infectious disease	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	33	47	34	27	1.116945091	240.034047854	4	dashed
+Infectious disease	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	33	47	21	19	0.711918818122	100.096486831	4	dashed
+Infectious disease	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	33	47	18	16	0.651171876916	77.4750829364	4	dashed
+Infectious disease	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	33	47	13	10	0.857694997877	49.5978958915	4	dashed
+Infectious disease	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	33	47	22	18	0.548073430997	92.7549223335	4	dashed
+Colorectal neoplasia	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	29	42	25	18	0.669975619676	105.054068424	5	dashed
+Colorectal neoplasia	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	29	42	21	17	1.13720228038	145.119119543	5	dashed
+Colorectal neoplasia	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	29	42	22	17	0.989224576854	129.474293341	5	dashed
+Colorectal neoplasia	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	29	42	8	7	0.608472674783	25.8657708513	5	dashed
+Colorectal neoplasia	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	29	42	13	9	0.734843530912	31.7094000835	5	dashed
+Colorectal neoplasia	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	29	42	22	15	0.649778153166	84.0646426728	5	dashed
+Cancer / neoplasia	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	27	42	16	12	0.711156489968	50.391611511	6	dashed
+Cancer / neoplasia	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	27	42	25	18	1.17303493133	176.665339282	6	dashed
+Cancer / neoplasia	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	27	42	18	15	0.667181331852	80.7371026905	6	dashed
+Cancer / neoplasia	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	27	42	15	12	0.743849413122	58.9653245178	6	dashed
+Cancer / neoplasia	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	27	42	12	9	1.37408542289	50.1057149846	6	dashed
+Cancer / neoplasia	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	27	42	19	13	1.00762069053	85.8416785733	6	dashed
+Cancer / neoplasia	Oral cavity / dental	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	21	36	25	16	0.933255232004	99.7678946016	7	dashed
+Cancer / neoplasia	Oral cavity / dental	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	21	36	5	5	0.657039348923	19.1983666029	7	dashed
+Cancer / neoplasia	Oral cavity / dental	decreased	METPO:1000668	coccus shaped	2	#009e73	21	36	25	15	1.04635731915	132.393934014	7	dashed
+Cancer / neoplasia	Oral cavity / dental	decreased	METPO:1000683	sphere shaped	3	#cc79a7	21	36	18	13	0.866955231293	78.2749239878	7	dashed
+Cancer / neoplasia	Oral cavity / dental	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	21	36	7	7	0.55400401524	26.9746067118	7	dashed
+Cancer / neoplasia	Oral cavity / dental	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	21	36	15	14	0.941327553331	76.6963147403	7	dashed
+Psychiatric / behavioral health	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	26	39	18	14	0.790414169725	92.1800102778	8	dashed
+Psychiatric / behavioral health	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	26	39	19	14	1.10808278811	119.704623953	8	dashed
+Psychiatric / behavioral health	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	26	39	16	14	0.639214473097	74.7025206814	8	dashed
+Psychiatric / behavioral health	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	26	39	13	12	1.05670309424	69.6670235716	8	dashed
+Psychiatric / behavioral health	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	26	39	7	6	1.29624500294	28.4535863778	8	dashed
+Psychiatric / behavioral health	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	26	39	16	11	0.620061373548	61.7072568961	8	dashed
+Autoimmune / inflammatory disease	Feces	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	25	35	18	14	0.792299581669	88.411385225	9	dashed
+Autoimmune / inflammatory disease	Feces	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	25	35	14	10	1.06159659722	71.805916023	9	dashed
+Autoimmune / inflammatory disease	Feces	decreased	METPO:1000668	coccus shaped	2	#009e73	25	35	14	11	0.996041412098	71.0410674565	9	dashed
+Autoimmune / inflammatory disease	Feces	decreased	METPO:1000683	sphere shaped	3	#cc79a7	25	35	16	13	0.800845207838	74.5213425193	9	dashed
+Autoimmune / inflammatory disease	Feces	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	25	35	10	8	1.03381169094	38.2315315045	9	dashed
+Autoimmune / inflammatory disease	Feces	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	25	35	16	13	0.681650408849	69.3870885643	9	dashed
+Infectious disease	Upper airway / nasal	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	14	27	20	12	0.595238776681	77.5107733485	10	dashed
+Infectious disease	Upper airway / nasal	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	14	27	8	5	1.03766532444	38.5312255067	10	dashed
+Infectious disease	Upper airway / nasal	decreased	METPO:1000668	coccus shaped	2	#009e73	14	27	13	9	0.863224800424	42.2822783993	10	dashed
+Infectious disease	Upper airway / nasal	decreased	METPO:1000683	sphere shaped	3	#cc79a7	14	27	15	8	0.797858813159	32.95836866	10	dashed
+Infectious disease	Upper airway / nasal	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	14	27	9	5	0.414497222547	28.3083011646	10	dashed
+Infectious disease	Upper airway / nasal	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	14	27	18	10	0.849263603416	84.0959763638	10	dashed
+Infectious disease	Vaginal / reproductive	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	19	24	21	16	0.765852263456	87.4228947729	11	dashed
+Infectious disease	Vaginal / reproductive	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	19	24	4	4	0.235154853738	10.8942766827	11	dashed
+Infectious disease	Vaginal / reproductive	decreased	METPO:1000668	coccus shaped	2	#009e73	19	24	14	12	1.04340635435	66.0221449463	11	dashed
+Infectious disease	Vaginal / reproductive	decreased	METPO:1000683	sphere shaped	3	#cc79a7	19	24	15	13	0.868633277111	67.4351325721	11	dashed
+Infectious disease	Vaginal / reproductive	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	19	24	9	8	0.35458822895	28.6208366494	11	dashed
+Infectious disease	Vaginal / reproductive	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	19	24	17	14	0.953647893822	71.6941941652	11	dashed
+Ocular / eye disease	Ocular / eye	decreased	METPO:1000608	facultative (aerobe or anaerobe)	0	#0072b2	11	21	14	8	0.589469784516	33.9433703745	12	dashed
+Ocular / eye disease	Ocular / eye	decreased	METPO:2000103|GO:0030245	cellulose catabolic process	1	#d55e00	11	21	6	3	0.324582310871	10.6042159592	12	dashed
+Ocular / eye disease	Ocular / eye	decreased	METPO:1000668	coccus shaped	2	#009e73	11	21	7	5	0.684416216127	20.0175577806	12	dashed
+Ocular / eye disease	Ocular / eye	decreased	METPO:1000683	sphere shaped	3	#cc79a7	11	21	10	6	0.427697221709	29.7742408992	12	dashed
+Ocular / eye disease	Ocular / eye	decreased	METPO:2000103|pathways:arsenate_reduction	arsenate reduction	4	#e69f00	11	21	6	5	0.297842571529	12.0696252098	12	dashed
+Ocular / eye disease	Ocular / eye	decreased	METPO:1000623	moderately halophilic	5	#6a3d9a	11	21	16	10	1.24662897911	62.489972719	12	dashed

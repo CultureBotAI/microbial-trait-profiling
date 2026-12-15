@@ -1,0 +1,25 @@
+shared_pattern_rank	condition	body_site_group	shared_pattern_trait_count	shared_pattern_link_count	shared_pattern_focus_profile_count	shared_pattern_max_focus_profile_count	shared_pattern_max_rank_score	focus_direction
+1	Metabolic / endocrine	Feces	6	6	323	60	479.325843358	increased
+2	Neurologic / cognitive disease	Feces	6	6	295	58	481.05440448	increased
+3	GI / digestive disease	Feces	6	6	196	41	265.029068584	increased
+4	Infectious disease	Feces	6	6	136	29	183.334012538	increased
+5	Cancer / neoplasia	Feces	6	6	129	32	236.096247829	increased
+6	Colorectal neoplasia	Feces	6	6	117	26	167.380562712	increased
+7	Psychiatric / behavioral health	Feces	6	6	94	19	125.29182855	increased
+8	Autoimmune / inflammatory disease	Feces	6	6	94	19	115.55013777	increased
+9	Ocular / eye disease	Ocular / eye	6	6	77	19	68.9905802994	increased
+10	Cancer / neoplasia	Oral cavity / dental	5	5	86	28	124.33843019	increased
+11	Infectious disease	Upper airway / nasal	5	5	67	20	106.201525024	increased
+12	Infectious disease	Vaginal / reproductive	5	5	64	17	66.8311063954	increased
+1	Neurologic / cognitive disease	Feces	6	6	286	69	592.743274129	decreased
+2	Metabolic / endocrine	Feces	6	6	246	52	338.462225091	decreased
+3	GI / digestive disease	Feces	6	6	147	31	179.684076957	decreased
+4	Infectious disease	Feces	6	6	130	34	240.034047854	decreased
+5	Colorectal neoplasia	Feces	6	6	111	25	145.119119543	decreased
+6	Cancer / neoplasia	Feces	6	6	105	25	176.665339282	decreased
+7	Cancer / neoplasia	Oral cavity / dental	6	6	95	25	132.393934014	decreased
+8	Psychiatric / behavioral health	Feces	6	6	89	19	119.704623953	decreased
+9	Autoimmune / inflammatory disease	Feces	6	6	88	18	88.411385225	decreased
+10	Infectious disease	Upper airway / nasal	6	6	83	20	84.0959763638	decreased
+11	Infectious disease	Vaginal / reproductive	6	6	80	21	87.4228947729	decreased
+12	Ocular / eye disease	Ocular / eye	6	6	59	16	62.489972719	decreased
