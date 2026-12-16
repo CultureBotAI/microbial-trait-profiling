@@ -96,7 +96,12 @@ def build_commands(context: ArmContext) -> list[Command]:
             _module("trait_composition"),
             {"--core-run": context.manifest, "--code-commit": context.code_commit},
             (context.manifest, *core_profile_inputs),
-            ("trait_log_ratio_stats.tsv", "trait_log_ratio_studies.tsv", "core_consumption.json"),
+            (
+                "trait_log_ratio_stats.tsv",
+                "trait_log_ratio_studies.tsv",
+                "core_consumption.json",
+                "core_consumption.coverage.tsv",
+            ),
         ),
         _directory_command(
             context,

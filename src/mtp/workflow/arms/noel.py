@@ -120,6 +120,7 @@ def build_commands(context: ArmContext) -> list[Command]:
                 screen / "trait_direction_screen.tsv",
                 screen / "trait_screen_provenance.json",
                 screen / "core_consumption.json",
+                screen / "core_consumption.coverage.tsv",
             ),
         ),
         command(
