@@ -58,8 +58,11 @@ COVERAGE_STATUSES = (
 )
 
 
-def open_input_text(path: Path) -> IO[str]:
+def open_input_text(path: Path, *, raw_bytes: bytes | None = None) -> IO[str]:
     """Open an uncompressed or gzip-compressed TSV as UTF-8 text."""
+    if raw_bytes is not None:
+        raw = gzip.decompress(raw_bytes) if path.suffix.lower() == ".gz" else raw_bytes
+        return io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", newline="")
     if path.suffix.lower() == ".gz":
         return gzip.open(path, "rt", encoding="utf-8", newline="")
     return path.open("r", encoding="utf-8", newline="")
@@ -274,14 +277,7 @@ class CountTableReader:
         The caller binds the raw (possibly gzip-compressed) bytes to its provenance.
         Ordinary file-backed readers keep streaming without materializing a snapshot.
         """
-        if self._raw_bytes is None:
-            return open_input_text(self.path)
-        raw = (
-            gzip.decompress(self._raw_bytes)
-            if self.path.suffix.lower() == ".gz"
-            else self._raw_bytes
-        )
-        return io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", newline="")
+        return open_input_text(self.path, raw_bytes=self._raw_bytes)
 
     def _validate_header(self, exact_columns: Sequence[str] | None) -> None:
         if not self.header:
@@ -441,7 +437,9 @@ def _parse_identifier_list(
     return tuple(parsed)
 
 
-def read_profile_coverage(path: Path) -> dict[tuple[str, str, str], ProfileCoverage]:
+def read_profile_coverage(
+    path: Path, *, raw_bytes: bytes | None = None
+) -> dict[tuple[str, str, str], ProfileCoverage]:
     """Read and reconcile a generated profile coverage sidecar."""
     reader = CountTableReader(
         path,
@@ -449,6 +447,7 @@ def read_profile_coverage(path: Path) -> dict[tuple[str, str, str], ProfileCover
         key_columns=PROFILE_KEY_COLUMNS,
         count_columns=COVERAGE_COUNT_COLUMNS,
         exact_columns=COVERAGE_COLUMNS,
+        raw_bytes=raw_bytes,
     )
     positions = {column: index for index, column in enumerate(reader.header)}
     coverage: dict[tuple[str, str, str], ProfileCoverage] = {}
