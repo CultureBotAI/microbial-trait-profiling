@@ -11,6 +11,7 @@ without thinning). Wording follows methods/biological_interpretation.md (#179).
 from __future__ import annotations
 
 import argparse
+import io
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from issue1047_cohort_enrichment_ledger import verified_bytes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.typing import RcKeyType
@@ -193,8 +195,21 @@ def generate_slide36_figure(
     trait_count_label: int = 344,
 ) -> list[Path]:
     plt.switch_backend("Agg")
-    details_df = pd.read_csv(cov_dir / "taxa_kgmicrobe_coverage_details.tsv", sep="\t")
-    top_zero_df = pd.read_csv(cov_dir / "top_zero_trait_bugsigdb_taxa.tsv", sep="\t")
+    if trait_count_label not in {342, 344}:
+        raise ValueError("Expected 344 historical or 342 union traits")
+    # The fixed annotations and axes belong to the published 3,221 taxa.
+    details = verified_bytes(
+        cov_dir / "taxa_kgmicrobe_coverage_details.tsv",
+        # pragma: allowlist nextline secret
+        "77d3353417ed23ba4dddbe39f30f827541f6a68a57a497ff7c88a5f3c7871171",
+    )
+    diagnostics = verified_bytes(
+        cov_dir / "top_zero_trait_bugsigdb_taxa.tsv",
+        # pragma: allowlist nextline secret
+        "78605da65ad7df5b2fb59e9697a51af5015b10092e08a088255a3a4771f7aceb",
+    )
+    details_df = pd.read_csv(io.BytesIO(details), sep="\t")
+    top_zero_df = pd.read_csv(io.BytesIO(diagnostics), sep="\t")
 
     tables_dir = out_root / "tables"
     figs_dir = out_root / "figures"

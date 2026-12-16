@@ -26,7 +26,15 @@ This archive directory preserves the exact original vector masters (`.pdf` with 
 
 ## Reproduction Commands
 
+Run from the repository root. Set `CORE_RUN` to the directory containing `run.json` for the accepted phenotype run `run-45e0c71a8fe14187b887a50644283250`. The producer checks the manifest and three input files by SHA-256 before writing outputs for the 935 pairs. The older 344-trait run also contains 548 studies, so its study count alone cannot identify the release.
+
+Figure 3 uses the sign of each study’s mean paired Δz. The comparison-weighted supplementary scatter (historical S4A, manuscript S2A) uses the sign of the raw within-study fraction difference. Both omit tied votes.
+
+Figure S5 uses the pinned coverage tables below. Compared with the archived recurrence table, the current taxonomy assigns `NCBITaxon:749906` and `NCBITaxon:155900` to `unclassified_sequences` with status `resolved_root`. The diagnosis and proposed remediation for `749906` also changed. All six differences concern diagnostic fields. The 3,221 taxa, study counts and plotted annotation groups agree. The original title uses 344 traits. Pass `--trait-count-label 342` for the union label.
+
 ```bash
+just sync
+
 uv run python scripts/adhoc/issue1046_generate_manuscript_ncasm_figures.py \
   --core-run "$CORE_RUN" \
   --landscape-summary trait-visualization/archive/manuscript-figs-3-5-s5/slide40_342_union_traits_summary.tsv \

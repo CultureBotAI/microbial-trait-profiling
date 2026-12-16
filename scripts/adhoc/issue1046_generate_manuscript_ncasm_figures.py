@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import io
 import shutil
 import sys
 from pathlib import Path
@@ -22,6 +23,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from issue1047_cohort_enrichment_ledger import verified_bytes
 from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 from matplotlib.figure import Figure
@@ -115,18 +117,37 @@ def save_all_formats(fig: Figure, out_stem: Path) -> None:
 
 def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Compute M=342 exact-stool 7-disease and 6-broad-group tables across the 9 pinned traits."""
+    # The older phenotype core also has 548 studies. Pin the accepted union
+    # manifest and parse the exact snapshots produced by its three steps.
+    verified_bytes(
+        core_run / "run.json",
+        # pragma: allowlist nextline secret
+        "5a445c05f6614e7b4042e8aee407d10c2a7dee3b68f2a4752150c41aad921c98",
+    )
     scripts_dir = str(REPO_ROOT / "scripts")
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
     guild = importlib.import_module("create_condition_body_site_guild_maps")
 
     cnt = pd.read_csv(
-        core_run / "steps/count_profiles/derived/study_trait_profiles_wide.tsv",
+        io.BytesIO(
+            verified_bytes(
+                core_run / "steps/count_profiles/derived/study_trait_profiles_wide.tsv",
+                # pragma: allowlist nextline secret
+                "35cf3754bad880cd25d72fa5ffa4b50376050781e0bb92de93a553804dc09e24",
+            )
+        ),
         sep="\t",
         low_memory=False,
     )
     cols = pd.read_csv(
-        core_run / "steps/taxa_matrix/derived/taxa_trait_matrix_columns.tsv",
+        io.BytesIO(
+            verified_bytes(
+                core_run / "steps/taxa_matrix/derived/taxa_trait_matrix_columns.tsv",
+                # pragma: allowlist nextline secret
+                "db8cdc96a95a758d4685807a7eedc9967c468299d83c85c02e5102eb81774cae",
+            )
+        ),
         sep="\t",
     )
     label_map = dict(zip(cols["column_id"], cols["object_name"], strict=True))
@@ -134,12 +155,21 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
         c for c in cols["column_id"] if c in cnt.columns and MEDIADIVE_MARKER not in c.lower()
     ]
 
+    if len(trait_cols) != 342:
+        raise ValueError("Expected the 342-trait facultative_union_v1 catalog")
     pairs = compute_composition_contrasts(cnt, trait_cols).pair_contrasts
+    if len(pairs) != 935 or pairs.index.get_level_values("study_id").nunique() != 548:
+        raise ValueError("Expected 935 paired comparisons in 548 studies")
+    experiments = verified_bytes(
+        core_run / "steps/export_tables/derived/experiments.tsv",
+        # pragma: allowlist nextline secret
+        "7ecd33b39eb1f7239ecb3213d395a170e25d92ebc68176d153d5a761a08eb9d6",
+    )
     exps = (
-        pd.read_csv(core_run / "steps/export_tables/derived/experiments.tsv", sep="\t", dtype=str)
+        pd.read_csv(io.BytesIO(experiments), sep="\t", dtype=str)
         .fillna("")
         .set_index(["study_id", "experiment_id"])
-        .reindex(pairs.index)
+        .loc[pairs.index]
     )
     stool = exps[exps["body_site"].map(is_stool_body_site)].copy()
     stool["condition_group"] = [
@@ -174,6 +204,7 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
                 }
             )
     df_d = pd.DataFrame(rows_d)
+    tables_out.mkdir(parents=True, exist_ok=True)
     df_d.to_csv(tables_out / "stool_7diseases_9traits_548.tsv", sep="\t", index=False)
 
     # 2. Top 6 broad clinical stool condition_groups ranked by unique stool-study count desc
@@ -217,8 +248,10 @@ def draw_slide40_scatter(
     *,
     x_col: str = "study_mean_delta_z",
 ) -> None:
-    active = s342[s342["sdz_active"] >= 50].copy()
-    r_val = float(np.corrcoef(active[x_col], active["sdz_pct_up"])[0, 1])
+    vote = "noel" if x_col == "experiment_mean_delta_z" else "sdz"
+    y_col = f"{vote}_pct_up"
+    active = s342[s342[f"{vote}_active"] >= 50].copy()
+    r_val = float(np.corrcoef(active[x_col], active[y_col])[0, 1])
 
     inc_ids = PINNED_9_TRAITS[:4]
     dec_ids = PINNED_9_TRAITS[4:]
@@ -241,7 +274,7 @@ def draw_slide40_scatter(
 
     ax.scatter(
         bg_dense[x_col],
-        bg_dense["sdz_pct_up"],
+        bg_dense[y_col],
         s=22,
         color=DOT_GREY,
         alpha=0.65,
@@ -250,7 +283,7 @@ def draw_slide40_scatter(
     )
     ax.scatter(
         bg_sparse[x_col],
-        bg_sparse["sdz_pct_up"],
+        bg_sparse[y_col],
         s=24,
         facecolors="white",
         edgecolors=DOT_GREY,
@@ -264,7 +297,7 @@ def draw_slide40_scatter(
         sparse = row["n_reported_taxa_548"] <= 10
         ax.scatter(
             [row[x_col]],
-            [row["sdz_pct_up"]],
+            [row[y_col]],
             s=34,
             facecolors="white" if sparse else "#6C757D",
             edgecolors="#495057",
@@ -278,7 +311,7 @@ def draw_slide40_scatter(
             sparse = row["n_reported_taxa_548"] <= 10
             ax.scatter(
                 [row[x_col]],
-                [row["sdz_pct_up"]],
+                [row[y_col]],
                 s=54,
                 facecolors="white" if sparse else col,
                 edgecolors=col if sparse else edge,
@@ -339,7 +372,7 @@ def draw_slide40_scatter(
         if tid not in indexed.index:
             continue
         x0 = float(str(indexed.at[tid, x_col]))
-        y0 = float(str(indexed.at[tid, "sdz_pct_up"]))
+        y0 = float(str(indexed.at[tid, y_col]))
         ax.annotate(
             txt,
             xy=(x0, y0),
@@ -684,15 +717,17 @@ def build_all_figures(
     plt.switch_backend("Agg")
     tables_out = out_root / "tables"
     figs_out = out_root / "figures"
-    tables_out.mkdir(parents=True, exist_ok=True)
-    figs_out.mkdir(parents=True, exist_ok=True)
-
-    dst_summary = tables_out / landscape_summary.name
-    if landscape_summary.resolve() != dst_summary.resolve():
-        shutil.copy2(landscape_summary, dst_summary)
-    s342 = pd.read_csv(landscape_summary, sep="\t")
-
+    summary = verified_bytes(
+        landscape_summary,
+        # pragma: allowlist nextline secret
+        "79c5ce5ebe40c533f219d77deff850fe78c13d9ff1f3b9414ad553ffda11f525",
+    )
+    s342 = pd.read_csv(io.BytesIO(summary), sep="\t")
     df_d, df_g = compute_stool_tables(core_run, tables_out)
+    figs_out.mkdir(parents=True, exist_ok=True)
+    dst_summary = tables_out / "slide40_342_union_traits_summary.tsv"
+    if landscape_summary.resolve() != dst_summary.resolve():
+        dst_summary.write_bytes(summary)
     col_labels_9 = [SHORT_TRAIT_NAMES[t] for t in PINNED_9_TRAITS]
 
     mat_d_stud, pv_d_stud, rlabels_d, badges_d_stud = extract_heatmap_arrays(

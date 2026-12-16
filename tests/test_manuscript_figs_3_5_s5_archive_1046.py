@@ -11,6 +11,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import pytest
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -68,16 +69,59 @@ def test_archived_backing_tables_invariants() -> None:
     assert len(ranks) == 14
 
 
-def test_producer_plotting_and_jitter_functions_are_deterministic() -> None:
+def test_other_cores_and_coverage_are_rejected_before_rendering(tmp_path: Path) -> None:
+    (tmp_path / "run.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "taxa_kgmicrobe_coverage_details.tsv").write_bytes(b"other cohort")
+    output = tmp_path / "out"
+    with pytest.raises(ValueError, match="SHA-256"):
+        ncasm_figs.build_all_figures(
+            tmp_path, ARCHIVE_DIR / "slide40_342_union_traits_summary.tsv", output
+        )
+    with pytest.raises(ValueError, match="SHA-256"):
+        slide36_fig.generate_slide36_figure(tmp_path, output)
+    assert not output.exists()
+
+
+def test_s5_replay_reconciles_every_taxon_and_diagnostic_field(tmp_path: Path) -> None:
+    slide36_fig.generate_slide36_figure(slide36_fig.DEFAULT_COVERAGE_DIR, tmp_path)
+    name = "slide36_3221_taxa_study_recurrence.tsv"
+    archived = pd.read_csv(ARCHIVE_DIR / name, sep="\t", index_col="taxon_id")
+    replay = pd.read_csv(tmp_path / "tables" / name, sep="\t", index_col="taxon_id")
+    pd.testing.assert_index_equal(archived.index, replay.index)
+    pd.testing.assert_index_equal(archived.columns, replay.columns)
+    changes = archived.fillna("").ne(replay.fillna("")).to_numpy()
+    assert {(archived.index[i], archived.columns[j]) for i, j in np.argwhere(changes)} == {
+        ("NCBITaxon:749906", "taxonomy_group"),
+        ("NCBITaxon:749906", "taxonomy_status"),
+        ("NCBITaxon:749906", "diagnosis_category"),
+        ("NCBITaxon:749906", "suggested_remediation"),
+        ("NCBITaxon:155900", "taxonomy_group"),
+        ("NCBITaxon:155900", "taxonomy_status"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("x_col", "vote"), [("study_mean_delta_z", "sdz"), ("experiment_mean_delta_z", "noel")]
+)
+def test_scatter_uses_panel_specific_study_votes(x_col: str, vote: str) -> None:
     s342 = pd.read_csv(ARCHIVE_DIR / "slide40_342_union_traits_summary.tsv", sep="\t")
     plt.switch_backend("Agg")
     fig, ax = plt.subplots(figsize=(6.0, 4.0))
     try:
-        ncasm_figs.draw_slide40_scatter(ax, s342)
-        assert len(ax.collections) >= 4
+        ncasm_figs.draw_slide40_scatter(ax, s342, x_col=x_col)
+        offsets = np.vstack(
+            [np.asarray(layer.get_offsets(), dtype=float) for layer in ax.collections]
+        )
+        plotted = [tuple(row) for row in offsets]
+        active = s342[s342[f"{vote}_active"] >= 50]
+        expected = list(zip(active[x_col], active[f"{vote}_pct_up"], strict=True))
+        assert len(plotted) == 314
+        np.testing.assert_allclose(sorted(plotted), sorted(expected), atol=0, rtol=0)
     finally:
         plt.close(fig)
 
+
+def test_jitter_is_deterministic() -> None:
     taxa = pd.read_csv(ARCHIVE_DIR / "slide36_3221_taxa_study_recurrence.tsv", sep="\t")
     coords_a = slide36_fig.compute_jittered_coordinates(taxa, seed=20261116)
     coords_b = slide36_fig.compute_jittered_coordinates(taxa, seed=20261116)
