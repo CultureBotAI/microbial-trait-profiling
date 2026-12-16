@@ -10,6 +10,7 @@ repos:
         exclude: |
           (?x)^(
             trait-visualization/trait-profile-investigation/six-shared-traits/.*heatmap.*\.png
+            |trait-visualization/archive/manuscript-figs-3-5-s5/.*\.(png|svg)
             |data/derived/study_trait_profiles_wide\.tsv\.gz
           )$
       - id: check-added-large-files
@@ -17,6 +18,11 @@ repos:
         # Full-resolution scientific figures retain a bounded size check (#508).
         files: '^trait-visualization/trait-profile-investigation/six-shared-traits/.*heatmap.*\.png$'
         args: [--maxkb=2048, --enforce-all]
+      - id: check-added-large-files
+        name: check archived manuscript figure master sizes (1 MiB)
+        # Preserve original 300-DPI PNG and full-mark SVG masters (#1046).
+        files: '^trait-visualization/archive/manuscript-figs-3-5-s5/.*\.(png|svg)$'
+        args: [--maxkb=1024, --enforce-all]
       - id: check-added-large-files
         name: check published profile bundle size (5 MiB)
         # Preserve the committed input bundle while checking future growth (#508).
