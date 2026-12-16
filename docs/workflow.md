@@ -452,6 +452,8 @@ arm's `arm_run.json`: Ilyas's `enrichment` and `depletion`, Noel's
 `directional_screen`, `empirical_calibration`, `contrast_orientation` and
 `native_taxon_influence`, and Jed's `composition` (`core_consumption.coverage.tsv`
 for the retained non-MediaDive vocabulary) and `composition_sensitivity`.
+Before writing, the comparison verifies the composition receipt against the
+same core execution and checks that it binds the selected coverage file.
 `--require-complete-sources` rejects a native table or status input that is missing
 or unreadable, or a status that is unbound (mismatched, incomplete or undeclared input
 hashes, missing producer identity, or an incompatible coverage sidecar).

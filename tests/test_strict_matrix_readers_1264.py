@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -44,6 +45,7 @@ FOLLOWUP = _load_script("analyze_enrichment_infographic_followup")
 @pytest.mark.parametrize(
     ("bad_row", "match"),
     [
+        ('s1\te1\tdec\t"1"2\t2\t0\n', "Malformed TSV in .*:3"),
         ("s1\te1\tdec\t\t2\t0\n", "Missing count"),
         ("s1\te1\tdec\t-1\t2\t0\n", "Expected a finite nonnegative integer count"),
         ("s1\te1\tdec\t1.5\t2\t0\n", "Expected a finite nonnegative integer count"),
@@ -80,6 +82,10 @@ def test_native_composition_and_followup_profile_readers_reject_malformed_counts
 @pytest.mark.parametrize(
     ("matrix_text", "match"),
     [
+        (
+            '\tMETPO:1\tMETPO:2\npair1\t"1"2\t0.0\npair2\t0.5\t-1.0\n',
+            "Malformed TSV in .*paired_matrix.tsv:2",
+        ),
         ("\tMETPO:1\tMETPO:2\npair1\t1.0\t\npair2\t0.5\t-1.0\n", "Missing numeric value"),
         ("\tMETPO:1\tMETPO:2\npair1\tNA\t0.0\npair2\t0.5\t-1.0\n", "Non-numeric value"),
         ("\tMETPO:1\tMETPO:2\npair1\tNaN\t0.0\npair2\t0.5\t-1.0\n", "Non-finite numeric value"),
@@ -154,6 +160,7 @@ def _write_followup_heatmap_fixture(
 @pytest.mark.parametrize(
     ("taxa_row", "match"),
     [
+        ('NCBITaxon:841\tRoseburia\tgenus\t"1"2\t1\n', "Malformed TSV in .*:3"),
         ("NCBITaxon:841\tRoseburia\tgenus\t\t1\n", "Missing count"),
         ("NCBITaxon:841\tRoseburia\tgenus\t-1\t1\n", "Expected a finite nonnegative integer count"),
         (
@@ -301,6 +308,115 @@ def test_recorded_output_deduplicates_file_and_collection_and_rejects_ambiguity(
     )
     with pytest.raises(ValueError, match=r"recorded 2 files named"):
         recorded_output(ambiguous, "composition", "core_consumption.coverage.tsv")
+
+
+@pytest.mark.parametrize("count", [2**22, 2**24 + 1, 2**62, 10**170])
+def test_profile_reductions_stay_finite_and_positive(tmp_path: Path, count: int) -> None:
+    path = tmp_path / "profiles.tsv"
+    path.write_text(
+        "study_id\texperiment_id\tinc_dec\tMETPO:1\tMETPO:2\n"
+        f"s1\te1\tinc\t{count}\t{count}\n"
+        f"s2\te2\tinc\t{count}\t{count}\n",
+        encoding="utf-8",
+    )
+    expected = float(2 * count)
+    counts = load_profile_matrix(path)
+    assert counts.sum(axis=1).tolist() == [expected, expected]
+    experiments = pd.DataFrame({"study_id": ["s1", "s2"], "experiment_id": ["e1", "e2"]})
+    labels = pd.DataFrame(
+        {"condition": [FOLLOWUP.TARGET_CONDITIONS[0], "other"]}, index=counts.index
+    )
+    values, metadata, _ = FOLLOWUP.load_profiles(
+        path, experiments, experiments[["study_id"]], labels
+    )
+    assert metadata["total_trait_signal"].tolist() == [expected, expected]
+    assert values.sum(axis=1).tolist() == metadata["total_trait_signal"].tolist()
+    assert values.to_numpy().dtype == (np.float32 if count == 2**22 else np.float64)
+    assert np.isfinite(values.to_numpy()).all()
+    np.testing.assert_allclose(FOLLOWUP.trait_fractions(values), 0.5)
+    neighbors, _, _ = FOLLOWUP.compute_profile_neighbors(values, metadata, 1, 1)
+    assert neighbors["cosine_similarity"].iloc[0] == pytest.approx(1.0)
+
+
+def test_display_headers_require_unique_ordered_trait_ids(tmp_path: Path) -> None:
+    matrix = tmp_path / "matrix.tsv"
+    pairs = tmp_path / "pairs.tsv"
+    traits = tmp_path / "traits.tsv"
+    display = "name\nobject"
+    pd.DataFrame([[1, -1]], index=["label"], columns=[display, display]).to_csv(matrix, sep="\t")
+    pd.DataFrame({"study_id": ["s1"]}, index=["pair1"]).to_csv(pairs, sep="\t")
+    ids = ["predicate1|object", "predicate2|object"]
+    selected = pd.DataFrame({"trait_id": ids, "display_label": [display, display]})
+    selected.to_csv(traits, sep="\t")
+    result, _, _ = INFOGRAPHIC.load_paired_inputs(matrix, pairs, traits)
+    assert result.columns.tolist() == ids
+    assert result.loc["pair1"].tolist() == [1, -1]
+    raw = tmp_path / "raw.tsv"
+    pd.DataFrame([[2, -3]], index=["label"], columns=ids[::-1]).to_csv(raw, sep="\t")
+    reversed_result, _, aligned = INFOGRAPHIC.load_paired_inputs(raw, pairs, traits)
+    assert reversed_result.loc["pair1"].to_dict() == {ids[1]: 2, ids[0]: -3}
+    assert aligned.index.tolist() == ids[::-1]
+    pd.DataFrame([[2, -3]], index=["label"], columns=["x", "y"]).to_csv(raw, sep="\t")
+    with pytest.raises(ValueError, match="Trait headers do not match"):
+        INFOGRAPHIC.load_paired_inputs(raw, pairs, traits)
+    selected.loc[1, "display_label"] = "other"
+    selected.to_csv(traits, sep="\t")
+    with pytest.raises(ValueError, match="duplicate trait column"):
+        INFOGRAPHIC.load_paired_inputs(matrix, pairs, traits)
+
+
+def test_display_headers_use_stable_ids_for_blank_labels(tmp_path: Path) -> None:
+    matrix, pairs, traits = (tmp_path / name for name in ("matrix.tsv", "pairs.tsv", "traits.tsv"))
+    ids = ["p1|same", "p2|same", "id3"]
+    pd.DataFrame({"study_id": ["s1"]}, index=["pair1"]).to_csv(pairs, sep="\t")
+    pd.DataFrame({"trait_id": ids, "display_label": ["L", "L", ""]}).to_csv(traits, sep="\t")
+    pd.DataFrame([[1, 2, 3]], index=["pair"], columns=["L", "L", "id3"]).to_csv(matrix, sep="\t")
+    result, _, _ = INFOGRAPHIC.load_paired_inputs(matrix, pairs, traits)
+    assert result.loc["pair1"].to_dict() == dict(zip(ids, [1, 2, 3], strict=True))
+
+
+def test_stored_totals_are_bounded_even_when_float_sum_rounds_down(tmp_path: Path) -> None:
+    x, u = 2**1022, 2**969
+    counts = [3 * x - 2 * u, u, x - 3 * u]
+    assert sum(counts) == int(np.finfo(np.float64).max)
+    assert sum(int(float(v)) for v in counts) > sum(counts)
+    path = tmp_path / "profiles.tsv"
+    path.write_text(
+        "study_id\texperiment_id\tinc_dec\tMETPO:1\tMETPO:2\tMETPO:3\n"
+        f"s1\te1\tinc\t{counts[0]}\t0\t0\n"
+        f"s2\te2\tinc\t0\t{counts[1]}\t0\n"
+        f"s3\te3\tinc\t0\t0\t{counts[2]}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Rounded totals"):
+        load_profile_matrix(path)
+
+
+def test_overflow_after_pooling_diagonal_counts(tmp_path: Path) -> None:
+    path = tmp_path / "profiles.tsv"
+    path.write_text(
+        "study_id\texperiment_id\tinc_dec\tMETPO:1\tMETPO:2\n"
+        f"s1\te1\tinc\t{3 * 2**1022 - 2**970}\t0\n"
+        f"s1\te1\tdec\t0\t{2**1022 - 2**970}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Rounded totals"):
+        FOLLOWUP.load_profiles(path, pd.DataFrame(), pd.DataFrame(), pd.DataFrame())
+
+
+@pytest.mark.parametrize("by_column", [False, True])
+def test_finite_exact_sum_can_overflow_after_rounding(tmp_path: Path, by_column: bool) -> None:
+    first = 3 * 2**1022 - 2**970
+    second = 2**1022 - 2**970
+    path = tmp_path / "profiles.tsv"
+    body = (
+        f"s1\te1\tinc\t{first}\t0\ns2\te2\tinc\t{second}\t0\n"
+        if by_column
+        else f"s1\te1\tinc\t{first}\t{second}\n"
+    )
+    path.write_text("study_id\texperiment_id\tinc_dec\tMETPO:1\tMETPO:2\n" + body, encoding="utf-8")
+    with pytest.raises(ValueError, match="Rounded totals"):
+        load_profile_matrix(path)
 
 
 def test_load_profile_matrix_handles_above_int64_counts_and_rejects_float_overflow(

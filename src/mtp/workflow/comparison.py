@@ -30,6 +30,7 @@ from mtp.datamodel.workflow_pydantic import (
 from mtp.paths import REPO_ROOT, file_sha256
 from mtp.trait_guilds import OXYGEN_GUILDS, TABLE1_TRAITS, drop_zero_total_pairs, load_profiles
 from mtp.workflow.arms.runtime import _verify_arm_with_core, verify_arm
+from mtp.workflow.consumers import _verify_consumer_record_with_core
 from mtp.workflow.coverage import feature_class, feature_filter_id
 from mtp.workflow.downstream_contracts import (
     STANDARD_ANALYSIS_SPECS,
@@ -221,31 +222,23 @@ def recorded_output(run: ArmRun, step: str, name: str) -> Path:
     for item in run.steps or []:
         if item.id != step:
             continue
-        matches = list(
-            dict.fromkeys(
-                [
-                    *(
-                        Path(output.path)
-                        for output in item.outputs or []
-                        if output.storage_kind == StorageKind.file
-                        and Path(output.path).name == name
-                    ),
-                    *(
-                        Path(output.path) / member.path
-                        for output in item.outputs or []
-                        if output.storage_kind == StorageKind.collection
-                        for member in output.inventory
-                        if Path(member.path).name == name
-                    ),
-                ]
-            )
-        )
+        matches: set[Path] = set()
+        for output in item.outputs or []:
+            path = Path(output.path)
+            if output.storage_kind == StorageKind.file and path.name == name:
+                matches.add(path)
+            elif output.storage_kind == StorageKind.collection:
+                matches.update(
+                    path / member.path
+                    for member in output.inventory
+                    if Path(member.path).name == name
+                )
         if len(matches) != 1:
             raise ValueError(
                 f"{run.arm} step {step!r} recorded {len(matches)} files named {name!r}: "
                 f"{run.manifest_path}"
             )
-        return matches[0]
+        return next(iter(matches))
     raise ValueError(f"{run.arm} run records no {step!r} step: {run.manifest_path}")
 
 
@@ -635,11 +628,20 @@ def execute_comparison_run(
     # verdicts, the ledger and the analysis bases read is parsed before the stage writes
     # anything, so a bad input leaves no partial directory to block a rerun (#814, #844).
     arm_runs = {"noel": noel_run, "jed": jed_run, "ilyas": ilyas_run}
-    evidence_inputs = [
-        part
+    evidence_paths = {
+        option: recorded_output(arm_runs[arm], step, name)
         for option, arm, step, name in ARM_EVIDENCE_INPUTS
-        for part in (option, str(recorded_output(arm_runs[arm], step, name)))
-    ]
+    }
+    receipt = _verify_consumer_record_with_core(
+        recorded_output(jed_run, "composition", "core_consumption.json"), core_run
+    )
+    if (
+        receipt.consumer != "mtp.trait_composition"
+        or receipt.feature_policy != "exclude_mediadive"
+        or "count_profiles" not in receipt.product_ids
+        or Path(receipt.coverage_path).resolve() != evidence_paths["--coverage-status"].resolve()
+    ):
+        raise ValueError("Comparison coverage does not match the composition consumer receipt")
     calibration = {
         name: recorded_output(arm_runs[arm], step, name) for arm, step, name in CALIBRATION_SOURCES
     }
@@ -668,7 +670,7 @@ def execute_comparison_run(
         str(integrated_dir),
         "--arm1-pooled-stats",
         str(pooled_stats_path),
-        *evidence_inputs,
+        *(part for option, path in evidence_paths.items() for part in (option, str(path))),
         "--code-commit",
         effective_commit,
         "--require-complete-sources",
@@ -706,6 +708,14 @@ def execute_comparison_run(
     provenance = json.loads(
         (integrated_dir / "integrated_evidence_provenance.json").read_text(encoding="utf-8")
     )
+    # Statistics generation may run long after the arm validation above.
+    # Bind the bytes consumed by integrated evidence to the saved receipt.
+    coverage = provenance["assessment_status"]["coverage_status"]["source"]
+    expected_coverage = [
+        entry.sha256 for entry in receipt.outputs if entry.path == receipt.coverage_path
+    ]
+    if expected_coverage != [coverage.get("sha256")]:
+        raise ValueError("Consumed coverage differs from the verified composition receipt")
     reconcile_ledger(ledger_fraction, provenance)
 
     inventory_entries = _inventory_directory(output, integrated_dir)

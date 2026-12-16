@@ -15,6 +15,7 @@ from typing import NoReturn
 import pytest
 
 from mtp import integrated_evidence
+from mtp.paths import file_sha256
 from mtp.workflow import comparison
 from mtp.workflow.arms import runtime
 from mtp.workflow.arms.types import ArmContext, Command
@@ -94,8 +95,15 @@ def test_comparison_constructor_receives_the_actual_root_decision(
         parsed_roots.append(parsed.provenance_root)
         directory = Path(parsed.output_dir)
         directory.mkdir()
+        coverage = {"source": {"sha256": file_sha256(parsed.coverage_status)}}
         (directory / "integrated_evidence_provenance.json").write_text(
-            json.dumps({"synthetic_scientific_stage": True}), encoding="utf-8"
+            json.dumps(
+                {
+                    "synthetic_scientific_stage": True,
+                    "assessment_status": {"coverage_status": coverage},
+                }
+            ),
+            encoding="utf-8",
         )
         return 0
 

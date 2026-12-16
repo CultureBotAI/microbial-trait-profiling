@@ -955,6 +955,47 @@ def test_table_generation_verifies_full_graph_once_including_native_consumer(
     assert arm_calls == [stage[name].parent for name in ("noel", "jed", "ilyas")]
 
 
+def test_comparison_rejects_changed_consumed_coverage(
+    stage: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mtp import integrated_evidence
+
+    output = tmp_path / "comparison"
+
+    def changed_source(argv: list[str]) -> int:
+        result = integrated_evidence_main(argv)
+        path = output / "integrated_evidence" / "integrated_evidence_provenance.json"
+        provenance = json.loads(path.read_bytes())
+        provenance["assessment_status"]["coverage_status"]["source"]["sha256"] = "0" * 64
+        path.write_text(json.dumps(provenance), encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(integrated_evidence, "main", changed_source)
+    with pytest.raises(ValueError, match="Consumed coverage differs"):
+        execute_comparison_run(stage["core"], stage["noel"], stage["jed"], stage["ilyas"], output)
+    assert not (output / "comparison_run.json").exists()
+
+
+def test_comparison_requires_the_coverage_file_bound_by_composition(
+    stage: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Even an identical, independently inventoried sidecar is not the one bound
+    # by this run's composition receipt.
+    copy = tmp_path / "core_consumption.coverage.tsv"
+    shutil.copyfile(stage["jed"].parent / "composition" / copy.name, copy)
+
+    def select_other_file(run: ArmRun, step: str, name: str) -> Path:
+        if name == copy.name:
+            return copy
+        return recorded_output(run, step, name)
+
+    monkeypatch.setattr(comparison, "recorded_output", select_other_file)
+    output = tmp_path / "comparison"
+    with pytest.raises(ValueError, match="composition consumer receipt"):
+        execute_comparison_run(stage["core"], stage["noel"], stage["jed"], stage["ilyas"], output)
+    assert not output.exists()
+
+
 def test_every_evidence_input_is_the_file_its_arm_step_recorded(stage: dict[str, Path]) -> None:
     runs = {arm: verify_arm(stage[arm]) for arm in ("noel", "jed", "ilyas")}
     expected = {

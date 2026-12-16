@@ -357,14 +357,33 @@ def _parse_finite_float(
     return parsed
 
 
-def _read_strict_float_matrix(path: Path) -> pd.DataFrame:
+def _read_strict_float_matrix(
+    path: Path, trait_metadata: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Read an indexed float TSV, rejecting ragged rows, duplicate keys and malformed cells."""
     with open_input_text(path) as handle:
-        reader = csv.reader(handle, delimiter="\t")
-        header = next(reader, None)
+        reader = csv.reader(handle, delimiter="\t", strict=True)
+
+        def next_row() -> list[str] | None:
+            try:
+                return next(reader, None)
+            except csv.Error as err:
+                raise ValueError(f"Malformed TSV in {path}:{reader.line_num}: {err}") from err
+
+        header = next_row()
         if header is None or len(header) < 2:
             raise ValueError(f"{path} must have an index column and at least one trait column")
         trait_columns = header[1:]
+        # A rendered heading omits the predicate. Recover repeated headings
+        # only from the producer's complete ordered label-to-ID mapping.
+        if (
+            trait_metadata is not None
+            and set(trait_columns) != set(trait_metadata.index)
+            and "display_label" in trait_metadata
+            and [label or key for key, label in trait_metadata["display_label"].items()]
+            == trait_columns
+        ):
+            trait_columns = trait_metadata.index.tolist()
         seen_columns: dict[str, int] = {}
         for col_index, column in enumerate(trait_columns, start=2):
             if not column.strip():
@@ -379,7 +398,7 @@ def _read_strict_float_matrix(path: Path) -> pd.DataFrame:
         row_ids: list[str] = []
         rows: list[list[float]] = []
         seen_rows: dict[str, int] = {}
-        for raw_row in reader:
+        while (raw_row := next_row()) is not None:
             line_number = reader.line_num
             if len(raw_row) != len(header):
                 raise ValueError(
@@ -417,7 +436,12 @@ def load_paired_inputs(
     selected_trait_metadata_path: Path = SELECTED_TRAIT_METADATA_PATH,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Load paired contrast matrix and metadata, aligned by row order."""
-    matrix = _read_strict_float_matrix(matrix_path)
+    selected = (
+        load_selected_trait_metadata(selected_trait_metadata_path)
+        if selected_trait_metadata_path.exists()
+        else None
+    )
+    matrix = _read_strict_float_matrix(matrix_path, selected)
     metadata = pd.read_csv(metadata_path, sep="\t", index_col=0)
     if len(matrix) != len(metadata):
         msg = (
@@ -426,12 +450,14 @@ def load_paired_inputs(
         )
         raise ValueError(msg)
 
-    if selected_trait_metadata_path.exists():
-        trait_metadata = load_selected_trait_metadata(selected_trait_metadata_path)
-        if len(trait_metadata) == len(matrix.columns):
-            matrix.columns = trait_metadata.index
-        else:
-            trait_metadata = metadata_from_trait_ids(pd.Index(matrix.columns))
+    if selected is not None and len(selected) == len(matrix.columns):
+        if selected.index.has_duplicates or any(not str(key).strip() for key in selected.index):
+            raise ValueError(
+                f"Expected unique nonempty trait IDs in {selected_trait_metadata_path}"
+            )
+        if set(matrix.columns) != set(selected.index):
+            raise ValueError("Trait headers do not match selected IDs or ordered display labels")
+        trait_metadata = selected
     else:
         trait_metadata = metadata_from_trait_ids(pd.Index(matrix.columns))
 

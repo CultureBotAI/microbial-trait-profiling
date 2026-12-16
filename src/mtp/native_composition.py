@@ -90,40 +90,14 @@ def load_trait_labels(path: Path) -> pd.DataFrame:
     return labels
 
 
-def _validated_count_frame(
-    rows: list[tuple[int, ...]],
-    index: list[str],
-    columns: list[str],
-    *,
-    path: Path,
-) -> pd.DataFrame:
-    """Build an int64 count frame, promoting above-int64 integers to finite float64."""
-    if not rows:
-        return pd.DataFrame(rows, index=index, columns=columns, dtype="int64")
-    frame = pd.DataFrame(rows, index=index, columns=columns)
-    for column in frame.columns:
-        if frame[column].dtype == object:
-            try:
-                as_float = frame[column].astype("float64")
-            except OverflowError as err:
-                raise ValueError(
-                    f"Count exceeds finite float64 range in {path}, column {column!r}"
-                ) from err
-            if not np.isfinite(as_float).all():
-                raise ValueError(f"Count exceeds finite float64 range in {path}, column {column!r}")
-            frame[column] = as_float
-    return frame
-
-
-def load_profile_matrix(path: Path) -> pd.DataFrame:
+def load_profile_counts(path: Path) -> tuple[pd.DataFrame, list[tuple[str, str, str]]]:
+    """Read strict profiles once, retaining their keys and a safe numeric range."""
     reader = profile_count_reader(path)
-    retained_positions = [
-        index
-        for index, column in enumerate(reader.count_columns)
-        if MEDIADIVE_MARKER not in column.lower()
+    retained = [
+        i for i, column in enumerate(reader.count_columns) if MEDIADIVE_MARKER not in column.lower()
     ]
-    retained_columns = [reader.count_columns[index] for index in retained_positions]
-    index: list[str] = []
+    columns = [reader.count_columns[i] for i in retained]
+    keys: list[tuple[str, str, str]] = []
     rows: list[tuple[int, ...]] = []
     for row in reader:
         study, experiment, direction = row.key
@@ -131,9 +105,36 @@ def load_profile_matrix(path: Path) -> pd.DataFrame:
             raise ValueError(
                 f"Invalid profile direction in {path}:{row.line_number}: {direction!r}"
             )
-        index.append(f"{study}|{experiment}|{direction}")
-        rows.append(tuple(row.counts[pos] for pos in retained_positions))
-    return _validated_count_frame(rows, index, retained_columns, path=path)
+        keys.append((study, experiment, direction))
+        rows.append(tuple(row.counts[pos] for pos in retained))
+
+    # Python integers keep the sum exact. All counts are nonnegative, so this
+    # bound protects reductions over either rows or columns, even for subsets.
+    total = sum(map(sum, rows))
+    if total > float(np.finfo(np.float64).max):
+        raise ValueError(f"Count exceeds finite float64 range in {path}")
+    dtype = "float64" if total > np.iinfo(np.int64).max else "int64"
+    index = ["|".join(key) for key in keys]
+    frame = pd.DataFrame(rows, index=index, columns=columns, dtype=dtype)
+    # Rounding individual large integers can push the stored sum above
+    # float64 maximum even when the exact sum is in range.
+    if dtype == "float64":
+        # All stored values are integral. Bound their sum exactly as well,
+        # since different reduction orders can lose small contributions.
+        if sum(map(int, frame.to_numpy().flat)) > int(np.finfo(np.float64).max):
+            raise ValueError(f"Rounded totals exceed finite float64 range in {path}")
+        with np.errstate(over="ignore"):
+            if not np.isfinite(frame.to_numpy().sum()) or any(
+                not np.isfinite(totals).all() or not np.isfinite(totals.sum())
+                for totals in (frame.sum(axis=0), frame.sum(axis=1))
+            ):
+                raise ValueError(f"Rounded totals exceed finite float64 range in {path}")
+    return frame, keys
+
+
+def load_profile_matrix(path: Path) -> pd.DataFrame:
+    counts, _ = load_profile_counts(path)
+    return counts
 
 
 def split_profile_ids(value: object) -> list[str]:

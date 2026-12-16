@@ -17,9 +17,11 @@ import pandas as pd
 import seaborn as sns
 from matplotlib.patches import Patch
 
-from mtp.composition_denominators import MEDIADIVE_MARKER, retained_trait_counts, trait_fractions
+from mtp.composition_denominators import retained_trait_counts, trait_fractions
 from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
-from mtp.count_input import profile_count_reader, taxa_trait_count_reader
+from mtp.count_input import taxa_trait_count_reader
+from mtp.native_composition import load_profile_counts
+from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_guilds import OXYGEN_GUILDS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -360,47 +362,18 @@ def load_profiles(
     other analysis labels profiles with; experiment and study details come from the
     pinned dump and the study table.
     """
-    reader = profile_count_reader(profile_path)
-    retained_positions = [
-        index
-        for index, column in enumerate(reader.count_columns)
-        if MEDIADIVE_MARKER not in column.lower()
-    ]
-    trait_columns = [reader.count_columns[index] for index in retained_positions]
-    profile_ids: list[str] = []
-    key_rows: list[tuple[str, str, str]] = []
-    count_rows: list[tuple[int, ...]] = []
-    for row in reader:
-        study_id, experiment_id, inc_dec = row.key
-        if inc_dec not in INC_DEC_TO_DIRECTION:
-            raise ValueError(
-                f"Invalid profile direction in {profile_path}:{row.line_number}: {inc_dec!r}"
-            )
-        profile_ids.append(profile_id_from_parts(study_id, experiment_id, inc_dec))
-        key_rows.append((study_id, experiment_id, inc_dec))
-        count_rows.append(tuple(row.counts[pos] for pos in retained_positions))
-
-    if not count_rows:
-        raw_counts = pd.DataFrame([], index=profile_ids, columns=trait_columns, dtype="int64")
-    else:
-        raw_counts = pd.DataFrame(count_rows, index=profile_ids, columns=trait_columns)
-        for column in raw_counts.columns:
-            if raw_counts[column].dtype == object:
-                try:
-                    as_float = raw_counts[column].astype("float64")
-                except OverflowError as err:
-                    raise ValueError(
-                        f"Count exceeds finite float64 range in {profile_path}, column {column!r}"
-                    ) from err
-                if not np.isfinite(as_float).all():
-                    raise ValueError(
-                        f"Count exceeds finite float64 range in {profile_path}, column {column!r}"
-                    )
-                raw_counts[column] = as_float
-    values = raw_counts.astype("float32")
-
-    metadata = pd.DataFrame(key_rows, columns=PROFILE_METADATA_COLUMNS)
-    metadata["profile_id"] = profile_ids
+    raw_counts, key_rows = load_profile_counts(profile_path)
+    trait_columns = raw_counts.columns.tolist()
+    # Preserve the historical precision for ordinary inputs and keep promoted
+    # counts in float64 through the logarithm used for neighbor distances.
+    counts = raw_counts.to_numpy()
+    # The reader bounds the sum over the entire nonnegative matrix before
+    # selecting int64. All integer subtotals up to 2**24 are exact in float32.
+    use_single = counts.dtype == np.int64 and counts.sum() <= 2**24
+    values = raw_counts.astype("float32" if use_single else "float64")
+    metadata = with_profile_id_column(
+        pd.DataFrame(key_rows, index=raw_counts.index, columns=PROFILE_METADATA_COLUMNS)
+    )
     metadata["direction_label"] = (
         metadata["inc_dec"].map(INC_DEC_TO_DIRECTION).fillna(metadata["inc_dec"])
     )
@@ -641,7 +614,7 @@ def compute_profile_neighbors(
     metadata["profile_trait_count"] = values.gt(0).sum(axis=1).astype(int)
     metadata["total_trait_signal"] = values.sum(axis=1).astype(float)
     active_profile_ids = metadata.index[metadata["profile_trait_count"] > 0].tolist()
-    active_values = np.log1p(values.loc[active_profile_ids].to_numpy(dtype="float32"))
+    active_values = np.log1p(values.loc[active_profile_ids].to_numpy())
     normalized = l2_normalize(active_values)
     condition_summary, centroids = compute_condition_centroids(
         normalized,
