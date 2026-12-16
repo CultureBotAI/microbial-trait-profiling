@@ -21,6 +21,7 @@ still says precisely which file a given number came from.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
@@ -149,10 +150,10 @@ class CorpusIdentity:
         }
 
 
-def measure_matrix(profile_path: Path) -> MatrixIdentity:
+def measure_matrix(profile_path: Path, *, raw_bytes: bytes | None = None) -> MatrixIdentity:
     """Measure plain or gzip TSV shape; hash and size identify the stored bytes."""
     rows = 0
-    with open_input_text(profile_path) as handle:
+    with open_input_text(profile_path, raw_bytes=raw_bytes) as handle:
         reader = csv.reader(handle, delimiter="\t")
         header = next(reader, [])
         for row in reader:
@@ -169,8 +170,10 @@ def measure_matrix(profile_path: Path) -> MatrixIdentity:
     )
     identity = MatrixIdentity(
         path=str(profile_path),
-        sha256=file_sha256(profile_path),
-        bytes=profile_path.stat().st_size,
+        sha256=file_sha256(profile_path)
+        if raw_bytes is None
+        else hashlib.sha256(raw_bytes).hexdigest(),
+        bytes=profile_path.stat().st_size if raw_bytes is None else len(raw_bytes),
         header_columns=len(header),
         identifier_columns=identifier,
         mediadive_columns=mediadive,

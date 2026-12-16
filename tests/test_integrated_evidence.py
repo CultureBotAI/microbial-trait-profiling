@@ -2690,6 +2690,29 @@ def test_malformed_coverage_sidecar_is_unreadable_without_a_machine_path(
     assert status.source["sha256"] == hashlib.sha256(sidecar.read_bytes()).hexdigest()
 
 
+def test_coverage_status_hashes_the_parsed_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profiles, experiments = _corpus(tmp_path)
+    binding = _corpus_binding(profiles, experiments)
+    sidecar = tmp_path / "coverage.tsv.gz"
+    sidecar.write_bytes(gzip.compress(_corpus_coverage(tmp_path, profiles).read_bytes()))
+    expected = file_sha256(sidecar)
+    read = Path.read_bytes
+
+    def replace_after_read(path: Path) -> bytes:
+        data = read(path)
+        if path == sidecar:
+            path.write_bytes(b"invalid gzip")
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", replace_after_read)
+    status = read_status(sidecar, "coverage_status", "#184", coverage=binding)
+    assert file_sha256(sidecar) != expected
+    assert status.source["sha256"] == expected
+    assert status.source["binding"] == "profile_keys_and_vocabulary_only"
+
+
 def test_empty_coverage_sidecar_is_rejected_for_having_no_rows(tmp_path: Path) -> None:
     profile_path, experiments_path = _corpus(tmp_path)
     sidecar = _corpus_coverage(tmp_path, profile_path)

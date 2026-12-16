@@ -112,10 +112,20 @@ def test_default_input_is_the_shared_human_16s_shotgun_profile_table(
     class Loading(Exception):
         pass
 
-    def stop_at_loading(profile_path: Path, experiments_path: Path, _guilds: object) -> None:
+    def stop_at_loading(
+        profile_path: Path,
+        experiments_path: Path,
+        _guilds: object,
+        *,
+        experiments_bytes: bytes,
+        profile_bytes: bytes | None,
+    ) -> None:
         assert (profile_path, experiments_path) == (DEFAULT_PROFILE_PATH, DEFAULT_EXPERIMENTS_PATH)
+        assert experiments_bytes == b"fixture"
+        assert profile_bytes is None
         raise Loading
 
+    monkeypatch.setattr(Path, "read_bytes", lambda _path: b"fixture")
     monkeypatch.setattr(gram_sankey, "load_profiles", stop_at_loading)
     with pytest.raises(Loading):
         main(["--output-dir", str(tmp_path / "out")])
@@ -444,6 +454,42 @@ def test_site_contrasts_resolves_custom_methods_dir(tmp_path: Path) -> None:
     contrasts = site_contrasts(profiles, methods_dir=methods_dir)
     assert list(contrasts) == [("HIV infection", "Feces")]
     assert list(contrasts[("HIV infection", "Feces")]) == ["bsdb:1"]
+
+
+def test_experiments_digest_describes_the_parsed_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profile, experiments = _write_corpus(tmp_path)
+    expected = file_sha256(experiments)
+    output = tmp_path / "results"
+    read = Path.read_bytes
+
+    def replace_after_read(path: Path) -> bytes:
+        data = read(path)
+        if path == experiments:
+            path.write_text("replacement\n", encoding="utf-8")
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", replace_after_read)
+    assert (
+        main(
+            [
+                "--profile-input",
+                str(profile),
+                "--experiments-input",
+                str(experiments),
+                "--output-dir",
+                str(output),
+                "--no-figures",
+            ]
+        )
+        == 0
+    )
+    assert file_sha256(experiments) != expected
+    assert json.loads((output / SUMMARY_FILENAME).read_bytes())["experiments_sha256"] == expected
+    assert (
+        json.loads((output / IDENTITY_FILENAME).read_bytes())["experiments"]["sha256"] == expected
+    )
 
 
 def test_main_writes_the_statistics_into_the_edge_table(tmp_path: Path) -> None:

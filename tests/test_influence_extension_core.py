@@ -134,6 +134,8 @@ def test_verified_extension_reconciles_scope_subset_and_orientation(
         "kg_nodes",
     } <= set(record.product_ids)
     assert provenance["core_run_id"] == record.run_id
+    for name in ("contrast_orientation.py", "workflow/population.py", "workflow/verification.py"):
+        assert provenance["code_sha256"][name] == file_sha256(REPO_ROOT / "src" / "mtp" / name)
     assert provenance["strain_rollup"] == scope
     assert provenance["contrast_population"] == population
     assert provenance["reconciliation_mismatches"] == 0

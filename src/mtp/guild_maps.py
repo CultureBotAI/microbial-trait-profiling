@@ -1995,13 +1995,18 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     from mtp.workflow.consumers import (
         bind_count_arguments,
+        check_consumer_owner,
+        consumer_publication,
         core_corpus_identity,
         preflight_consumer_outputs,
-        write_consumer_record,
+        write_locked_consumer_record,
     )
 
     args = build_parser().parse_args()
     bundle = bind_count_arguments(args)
+    receipt = args.output_dir / "core_consumption.json"
+    owner = "mtp.guild_maps" if bundle is not None else None
+    check_consumer_owner(receipt, owner)
     if bundle is not None:
         preflight_consumer_outputs(
             bundle,
@@ -2082,16 +2087,17 @@ def main() -> int:
             f"rank correlations exclude {correlation.excluded_no_annotation} studies "
             "carrying no guild annotation on either side"
         )
-    written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
-    if bundle is not None:
-        written.append(
-            write_consumer_record(
-                bundle,
-                args.output_dir / "core_consumption.json",
-                consumer="mtp.guild_maps",
-                outputs=written,
+    with consumer_publication(receipt, owner):
+        written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
+        if bundle is not None:
+            written.append(
+                write_locked_consumer_record(
+                    bundle,
+                    receipt,
+                    consumer="mtp.guild_maps",
+                    outputs=written,
+                )
             )
-        )
     for path in written:
         print(path)
     return 0

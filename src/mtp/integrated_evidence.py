@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import hashlib
 import json
 import math
 import re
@@ -2048,13 +2049,14 @@ def _coverage_sidecar_status(
     procedure and row names its own profile denominator alongside the paired
     source cohort before zero-total exclusion (#2747).
     """
+    snapshot = path.read_bytes()
     source: dict[str, object] = {
         "path": str(path.resolve()),
-        "sha256": _sha256(path),
+        "sha256": hashlib.sha256(snapshot).hexdigest(),
         "format": "profile coverage sidecar (count-input-v1)",
     }
     try:
-        coverage = read_profile_coverage(path)
+        coverage = read_profile_coverage(path, raw_bytes=snapshot)
     except (ValueError, EOFError, zlib.error, csv.Error, gzip.BadGzipFile) as error:
         source["binding"] = "rejected_by_reader"
         return replace(_unreadable(issue, _sidecar_error_reason(path, error)), source=source)

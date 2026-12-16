@@ -82,6 +82,7 @@ IMPLEMENTATIONS = (
     "influence_extension.py",
     "influence_noel.py",
     "multiplicity/sources.py",
+    "contrast_orientation.py",
     "contribution_inputs.py",
     "taxon_contributions.py",
     "taxon_influence.py",
@@ -89,6 +90,8 @@ IMPLEMENTATIONS = (
     "trait_guilds.py",
     "trait_key_policy.py",
     "workflow/operations.py",
+    "workflow/population.py",
+    "workflow/verification.py",
     "workflow/consumers.py",
     "workflow/trait_policy.py",
     "workflow/arms/runtime.py",
@@ -672,6 +675,7 @@ def run_extension(core_manifest: Path, output: Path, noel_manifest: Path | None 
 
     if output.exists():
         raise FileExistsError(f"Extension output already exists: {output}")
+    producer_hashes = implementation_hashes()
     bundle = open_core_bundle(core_manifest)
     record = output / "core_consumption.json"
     preflight_consumer_outputs(bundle, record, output_directory=output)
@@ -707,7 +711,6 @@ def run_extension(core_manifest: Path, output: Path, noel_manifest: Path | None 
             raise ValueError("Noel summary consumed bytes differ from recorded hash")
         native_text = raw_summary.decode("utf-8")
     protocol_sha = PROTOCOL_SHA256
-    producer_hashes = implementation_hashes()
     lock_sha = file_sha256(REPO_ROOT / "uv.lock")
     started_at = datetime.now(UTC).isoformat()
     base = load_base(
