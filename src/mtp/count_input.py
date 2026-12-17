@@ -58,8 +58,11 @@ COVERAGE_STATUSES = (
 )
 
 
-def open_input_text(path: Path) -> IO[str]:
+def open_input_text(path: Path, *, raw_bytes: bytes | None = None) -> IO[str]:
     """Open an uncompressed or gzip-compressed TSV as UTF-8 text."""
+    if raw_bytes is not None:
+        raw = gzip.decompress(raw_bytes) if path.suffix.lower() == ".gz" else raw_bytes
+        return io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", newline="")
     if path.suffix.lower() == ".gz":
         return gzip.open(path, "rt", encoding="utf-8", newline="")
     return path.open("r", encoding="utf-8", newline="")
@@ -197,6 +200,16 @@ def annotation_coverage_status(
     return "complete_annotation_coverage"
 
 
+def _count_rows(handle: IO[str], path: Path) -> Iterator[tuple[int, list[str]]]:
+    """Reject malformed quoting before numeric validation sees a modified value."""
+    reader = csv.reader(handle, delimiter="\t", strict=True)
+    try:
+        for row in reader:
+            yield reader.line_num, row
+    except csv.Error as err:
+        raise ValueError(f"Malformed TSV in {path}:{reader.line_num}: {err}") from err
+
+
 class CountTableReader:
     """Validate and stream a TSV whose keys and count columns are declared.
 
@@ -233,21 +246,19 @@ class CountTableReader:
         self.mode = mode
         self._raw_bytes = raw_bytes
         self._text_stream = text_stream
-        self._stream_reader = (
-            csv.reader(text_stream, delimiter="\t") if text_stream is not None else None
-        )
+        self._stream_reader = _count_rows(text_stream, path) if text_stream is not None else None
         self._stream_consumed = False
         self._rows = 0
         self._blank_counts = 0
 
         if self._stream_reader is not None:
-            header = next(self._stream_reader, None)
+            first = next(self._stream_reader, None)
         else:
             with self._open_text() as handle:
-                header = next(csv.reader(handle, delimiter="\t"), None)
-        if header is None:
+                first = next(_count_rows(handle, path), None)
+        if first is None:
             raise ValueError(f"{path} is empty")
-        self.header = tuple(header)
+        self.header = tuple(first[1])
         self._validate_header(exact_columns)
 
         positions = {column: index for index, column in enumerate(self.header)}
@@ -274,14 +285,7 @@ class CountTableReader:
         The caller binds the raw (possibly gzip-compressed) bytes to its provenance.
         Ordinary file-backed readers keep streaming without materializing a snapshot.
         """
-        if self._raw_bytes is None:
-            return open_input_text(self.path)
-        raw = (
-            gzip.decompress(self._raw_bytes)
-            if self.path.suffix.lower() == ".gz"
-            else self._raw_bytes
-        )
-        return io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", newline="")
+        return open_input_text(self.path, raw_bytes=self._raw_bytes)
 
     def _validate_header(self, exact_columns: Sequence[str] | None) -> None:
         if not self.header:
@@ -334,12 +338,11 @@ class CountTableReader:
             if self._stream_reader is not None:
                 reader = self._stream_reader
             else:
-                reader = csv.reader(handle, delimiter="\t")
-                header = tuple(next(reader, ()))
-                if header != self.header:
+                reader = _count_rows(handle, self.path)
+                first = next(reader, None)
+                if first is None or tuple(first[1]) != self.header:
                     raise ValueError(f"{self.path} changed after its header was validated")
-            for raw_row in reader:
-                line_number = reader.line_num
+            for line_number, raw_row in reader:
                 if len(raw_row) != len(self.header):
                     raise ValueError(
                         f"Wrong row width in {self.path}:{line_number}; expected "
@@ -441,7 +444,9 @@ def _parse_identifier_list(
     return tuple(parsed)
 
 
-def read_profile_coverage(path: Path) -> dict[tuple[str, str, str], ProfileCoverage]:
+def read_profile_coverage(
+    path: Path, *, raw_bytes: bytes | None = None
+) -> dict[tuple[str, str, str], ProfileCoverage]:
     """Read and reconcile a generated profile coverage sidecar."""
     reader = CountTableReader(
         path,
@@ -449,6 +454,7 @@ def read_profile_coverage(path: Path) -> dict[tuple[str, str, str], ProfileCover
         key_columns=PROFILE_KEY_COLUMNS,
         count_columns=COVERAGE_COUNT_COLUMNS,
         exact_columns=COVERAGE_COLUMNS,
+        raw_bytes=raw_bytes,
     )
     positions = {column: index for index, column in enumerate(reader.header)}
     coverage: dict[tuple[str, str, str], ProfileCoverage] = {}

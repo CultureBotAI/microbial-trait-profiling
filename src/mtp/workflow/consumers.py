@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal
 
 import yaml
@@ -100,12 +102,19 @@ def bind_count_arguments(args: argparse.Namespace) -> CoreBundle | None:
     return bundle
 
 
-def core_corpus_identity(bundle: CoreBundle, *, bugsigdb_vintage: str | None) -> CorpusIdentity:
+def core_corpus_identity(
+    bundle: CoreBundle,
+    *,
+    bugsigdb_vintage: str | None,
+    profile_bytes: bytes | None = None,
+    source: SourceIdentity | None = None,
+) -> CorpusIdentity:
     """Use only the bound run's KG bytes; a verified BugSigDB pin is not a KG pin."""
     path = bundle.path("source_identity")
-    source = SourceIdentity.model_validate_json(path.read_text(encoding="utf-8"))
+    if source is None:
+        source = SourceIdentity.model_validate_json(path.read_bytes())
     return CorpusIdentity(
-        matrix=measure_matrix(bundle.path(bundle.profile_product)),
+        matrix=measure_matrix(bundle.path(bundle.profile_product), raw_bytes=profile_bytes),
         bugsigdb_vintage=bugsigdb_vintage,
         kg_release_tag=None,
         kg_provenance_path=str(path),
@@ -218,6 +227,65 @@ def _paths_overlap(left: Path, right: Path) -> bool:
     return left.is_relative_to(right) or right.is_relative_to(left)
 
 
+def check_consumer_owner(receipt: Path, consumer: str | None) -> None:
+    """Require an existing receipt and its coverage to belong to this consumer."""
+    coverage = receipt.with_suffix(".coverage.tsv")
+    if receipt.is_symlink() or coverage.is_symlink():
+        raise ValueError("Consumer sidecars cannot be symlinks")
+    if receipt.exists():
+        if consumer is None:
+            raise ValueError("Choose a fresh output directory for an explicit-input run.")
+        previous = ConsumerRecord.model_validate_json(receipt.read_bytes())
+        if previous.consumer != consumer:
+            raise ValueError(f"{receipt} belongs to {previous.consumer}")
+    elif coverage.exists():
+        raise ValueError(f"Cannot establish ownership of {coverage} without a receipt")
+
+
+@contextmanager
+def consumer_publication(receipt: Path, consumer: str | None) -> Iterator[None]:
+    """Serialize every writer of the shared coverage and receipt pair."""
+    lock = receipt.with_name(f".{receipt.name}.publishing")
+    lock.mkdir(exist_ok=False)
+    try:
+        check_consumer_owner(receipt, consumer)
+        yield
+    finally:
+        lock.rmdir()
+
+
+def promote_consumer_files(
+    staging: Path, output_dir: Path, staged_order: Sequence[str], *, retire: Sequence[str]
+) -> list[Path]:
+    """Under the publication lock, remove old markers first and restore them last."""
+    backup = output_dir / f".{retire[0]}.previous"
+    backup.mkdir(exist_ok=False)
+    saved: list[Path] = []
+    written: list[Path] = []
+    try:
+        for name in dict.fromkeys([*retire, *staged_order]):
+            target = output_dir / name
+            if target.is_symlink() or (target.exists() and not target.is_file()):
+                raise ValueError(f"Refusing to replace a non-regular output: {target}")
+            if target.exists():
+                target.replace(backup / name)
+                saved.append(target)
+        for name in staged_order:
+            destination = output_dir / name
+            (staging / name).replace(destination)
+            written.append(destination)
+        # Defer disposal to best-effort cleanup of the private staging directory.
+        backup.replace(staging / "previous")
+    except BaseException:
+        for destination in reversed(written):
+            destination.unlink(missing_ok=True)
+        for target in reversed(saved):
+            (backup / target.name).replace(target)
+        backup.rmdir()
+        raise
+    return written
+
+
 def write_consumer_record(
     bundle: CoreBundle,
     path: Path,
@@ -228,6 +296,29 @@ def write_consumer_record(
     additional_products: Sequence[str] = (),
 ) -> Path:
     """Bind outputs and optional extra scientific inputs to one checked core execution."""
+    preflight_consumer_outputs(bundle, path, outputs)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with consumer_publication(path, consumer):
+        return write_locked_consumer_record(
+            bundle,
+            path,
+            consumer=consumer,
+            outputs=outputs,
+            feature_policy=feature_policy,
+            additional_products=additional_products,
+        )
+
+
+def write_locked_consumer_record(
+    bundle: CoreBundle,
+    path: Path,
+    *,
+    consumer: str,
+    outputs: Sequence[Path],
+    feature_policy: str = "exclude_mediadive",
+    additional_products: Sequence[str] = (),
+) -> Path:
+    """Write sidecars while the caller holds consumer_publication for this path."""
     if not outputs:
         raise ValueError("Consumer outputs must be a nonempty set of distinct files")
     coverage_id = "count_coverage" if bundle.profile_product == "count_profiles" else "ora_coverage"
@@ -261,36 +352,43 @@ def write_consumer_record(
         or current.artifacts != bundle.run.artifacts
     ):
         raise ValueError("Core inputs or execution identity changed during downstream analysis")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    coverage_path = build_consumer_coverage(
-        bundle, path.with_suffix(".coverage.tsv"), feature_policy
-    )
-    coverage_facts = validate_consumer_coverage(bundle, coverage_path, feature_policy)
-    record = ConsumerRecord(
-        id=f"consumer:{uuid.uuid4()}",
-        run_id=bundle.run.run_id,
-        run_manifest_path=str(bundle.manifest),
-        run_manifest_sha256=file_sha256(bundle.manifest),
-        consumer=consumer,
-        product_ids=product_ids,
-        artifact_ids=[artifacts[product].id for product in product_ids],
-        feature_policy=feature_policy,
-        cohort=bundle.cohort,
-        created_at=datetime.now(UTC),
-        coverage_path=str(coverage_path.resolve()),
-        feature_filter_id=str(coverage_facts["feature_filter_id"]),
-        coverage_scope=str(coverage_facts["coverage_scope"]),
-        outputs=[
-            FileInventoryEntry(
-                path=str(output.resolve()),
-                sha256=file_sha256(output),
-                size_bytes=output.stat().st_size,
-            )
-            for output in [*outputs, coverage_path]
-        ],
-    )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(record.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    final_coverage = path.with_suffix(".coverage.tsv")
+    with TemporaryDirectory(dir=path.parent, ignore_cleanup_errors=True) as folder:
+        staging = Path(folder)
+        coverage_path = build_consumer_coverage(
+            bundle, staging / final_coverage.name, feature_policy
+        )
+        coverage_facts = validate_consumer_coverage(bundle, coverage_path, feature_policy)
+        record = ConsumerRecord(
+            id=f"consumer:{uuid.uuid4()}",
+            run_id=bundle.run.run_id,
+            run_manifest_path=str(bundle.manifest),
+            run_manifest_sha256=file_sha256(bundle.manifest),
+            consumer=consumer,
+            product_ids=product_ids,
+            artifact_ids=[artifacts[product].id for product in product_ids],
+            feature_policy=feature_policy,
+            cohort=bundle.cohort,
+            created_at=datetime.now(UTC),
+            coverage_path=str(final_coverage.resolve()),
+            feature_filter_id=str(coverage_facts["feature_filter_id"]),
+            coverage_scope=str(coverage_facts["coverage_scope"]),
+            outputs=[
+                FileInventoryEntry(
+                    path=str((final_coverage if output == coverage_path else output).resolve()),
+                    sha256=file_sha256(output),
+                    size_bytes=output.stat().st_size,
+                )
+                for output in [*outputs, coverage_path]
+            ],
+        )
+        (staging / path.name).write_text(record.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        promote_consumer_files(
+            staging,
+            path.parent,
+            [final_coverage.name, path.name],
+            retire=[path.name, final_coverage.name],
+        )
     return path
 
 

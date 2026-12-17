@@ -1,0 +1,15 @@
+taxonomic_rank	trait_label_status	n_unique_taxa	n_in_1_study	pct_in_1_study	slide36_rounded_pct_in_1_study	n_in_le_2_studies	pct_in_le_2_studies	median_studies	q1_studies	q3_studies	max_studies	most_reported_taxon_id	most_reported_taxon_name	total_signature_occurrences
+Phylum	has_trait_labels	39	14	35.9	36	19	48.72	4.0	1.0	15.5	117	NCBITaxon:1239	Bacillota	878
+Phylum	no_trait_labels	6	3	50.0	50	4	66.67	1.5	1.0	3.5	5	NCBITaxon:35493	Streptophyta	15
+Class	has_trait_labels	42	13	30.95	31	16	38.1	4.0	1.0	18.5	85	NCBITaxon:186801	Clostridia	674
+Class	no_trait_labels	8	7	87.5	88	8	100.0	1.0	1.0	1.0	2	NCBITaxon:147541	Dothideomycetes	9
+Order	has_trait_labels	80	28	35.0	35	37	46.25	3.0	1.0	12.0	86	NCBITaxon:186802	Eubacteriales	936
+Order	no_trait_labels	19	15	78.95	79	18	94.74	1.0	1.0	1.0	5	NCBITaxon:1906119	Candidatus Gastranaerophilales	28
+Family	has_trait_labels	176	52	29.55	30	78	44.32	3.0	1.0	10.25	127	NCBITaxon:186803	Lachnospiraceae	2321
+Family	no_trait_labels	26	23	88.46	88	23	88.46	1.0	1.0	1.0	23	NCBITaxon:541000	Oscillospiraceae	71
+Genus	has_trait_labels	739	313	42.35	42	438	59.27	2.0	1.0	6.0	141	NCBITaxon:838	Prevotella	8383
+Genus	no_trait_labels	103	88	85.44	85	97	94.17	1.0	1.0	1.0	9	NCBITaxon:1980681	Colidextribacter	173
+Species	has_trait_labels	1287	704	54.7	55	877	68.14	1.0	1.0	3.0	39	NCBITaxon:853	Faecalibacterium prausnitzii	4896
+Species	no_trait_labels	696	581	83.48	83	655	94.11	1.0	1.0	1.0	38	NCBITaxon:1940338	Escherichia/Shigella sp.	1182
+All ranks	has_trait_labels	2363	1124	47.57	48	1465	62.0	2.0	1.0	5.0	141	NCBITaxon:838	Prevotella	18088
+All ranks	no_trait_labels	858	717	83.57	84	805	93.82	1.0	1.0	1.0	38	NCBITaxon:1940338	Escherichia/Shigella sp.	1478

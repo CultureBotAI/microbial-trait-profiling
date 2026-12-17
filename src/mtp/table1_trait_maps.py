@@ -959,14 +959,20 @@ def _absent_site_reason(
 def main() -> int:
     from mtp.workflow.consumers import (
         bind_count_arguments,
+        check_consumer_owner,
+        consumer_publication,
         core_corpus_identity,
         open_core_bundle,
         preflight_consumer_outputs,
         write_consumer_record,
+        write_locked_consumer_record,
     )
 
     args = build_parser().parse_args()
     bundle = bind_count_arguments(args)
+    receipt = args.output_dir / "core_consumption.json"
+    owner = "mtp.table1_trait_maps" if bundle is not None else None
+    check_consumer_owner(receipt, owner)
     ora_record = args.output_dir / "table1_traits_ora_core_consumption.json"
     ora_coverage = ora_record.with_suffix(".coverage.tsv")
     if bundle is None and any(
@@ -1317,25 +1323,26 @@ def main() -> int:
                 else f"  {shift.status}"
             )
         )
-    written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
-    if ora_bundle is not None:
-        written.append(
-            write_consumer_record(
-                ora_bundle,
-                ora_record,
-                consumer="mtp.table1_trait_maps.enrichment",
-                outputs=written,
+    with consumer_publication(receipt, owner):
+        written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
+        if ora_bundle is not None:
+            written.append(
+                write_consumer_record(
+                    ora_bundle,
+                    ora_record,
+                    consumer="mtp.table1_trait_maps.enrichment",
+                    outputs=written,
+                )
             )
-        )
-    if bundle is not None:
-        written.append(
-            write_consumer_record(
-                bundle,
-                args.output_dir / "core_consumption.json",
-                consumer="mtp.table1_trait_maps",
-                outputs=written,
+        if bundle is not None:
+            written.append(
+                write_locked_consumer_record(
+                    bundle,
+                    receipt,
+                    consumer="mtp.table1_trait_maps",
+                    outputs=written,
+                )
             )
-        )
     if bundle is not None and ora_bundle is None:
         ora_record.unlink(missing_ok=True)
         ora_coverage.unlink(missing_ok=True)
