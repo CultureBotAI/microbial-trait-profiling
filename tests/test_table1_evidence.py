@@ -16,6 +16,7 @@ import hashlib
 import json
 import re
 import runpy
+import sys
 from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
@@ -1719,6 +1720,74 @@ def test_cli_host_filter_matches_provenance_and_shift_subtitle(
     assert "KG-Microbe" not in subtitle
 
 
+@pytest.mark.parametrize(
+    ("custom", "declared", "vintage", "source"),
+    [
+        ("neither", False, "2020-01-01", "repository default"),
+        ("profiles", False, None, "unknown"),
+        ("experiments", False, None, "unknown"),
+        ("both", False, None, "unknown"),
+        ("both", True, "2025-04-06", "user-declared dump"),
+    ],
+)
+def test_table1_dump_attribution(
+    corpus: tuple[Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    custom: str,
+    declared: bool,
+    vintage: str | None,
+    source: str,
+) -> None:
+    """A local default must never date explicitly supplied tables (#2844)."""
+    from plotly import graph_objects as go
+
+    profiles, experiments = corpus
+    default = tmp_path / "default.csv"
+    default.write_text("# BugSigDB 2020-01-01, License: fixture\n")
+    supplied = tmp_path / "supplied.csv"
+    supplied.write_text("# BugSigDB 2025-04-06, License: fixture\n")
+    monkeypatch.setattr(table1_trait_maps, "DEFAULT_PROFILE_PATH", profiles)
+    monkeypatch.setattr(table1_trait_maps, "DEFAULT_EXPERIMENTS_PATH", experiments)
+    monkeypatch.setattr(table1_trait_maps, "DEFAULT_FULL_DUMP_PATH", default)
+    titles: dict[str, str] = {}
+
+    def capture(figure: Figure, path: str, **_kwargs: object) -> None:
+        titles[Path(path).name] = str(figure.layout.title.text)
+
+    monkeypatch.setattr(go.Figure, "write_image", capture)
+    output = tmp_path / "maps"
+    argv = ["table1-trait-maps", "--output-dir", str(output)]
+    if custom in {"profiles", "both"}:
+        argv.extend(["--profile-input", str(profiles)])
+    if custom in {"experiments", "both"}:
+        argv.extend(["--experiments-input", str(experiments)])
+    if declared:
+        argv.extend(["--full-dump-input", str(supplied)])
+    monkeypatch.setattr("sys.argv", argv)
+    assert table1_trait_maps.main() == 0
+    provenance = json.loads((output / "table1_traits_evidence_provenance.json").read_text())
+    identity = json.loads((output / "corpus_identity.json").read_text())
+    for record in (identity, provenance):
+        assert record["bugsigdb_vintage"] == vintage
+        assert record["bugsigdb_vintage_source"] == source
+    if vintage is None:
+        assert "full_dump_input" not in provenance["input_sha256"]
+    else:
+        expected = supplied if declared else default
+        assert (
+            provenance["input_sha256"]["full_dump_input"]
+            == hashlib.sha256(expected.read_bytes()).hexdigest()
+        )
+    assert "table1_traits_direction_shift.png" in titles
+    assert "table1_traits_condition_body_site_heatmap.png" in titles
+    for title in titles.values():
+        assert (vintage or "vintage unknown") in title
+        assert source in title
+        if custom != "neither":
+            assert "2020-01-01" not in title
+
+
 def test_core_run_without_bound_ora_profiles_rejects_sibling_lookup(
     tmp_path: Path,
 ) -> None:
@@ -1814,6 +1883,10 @@ def test_core_run_cli_records_both_profile_cohorts_with_enrichment(
     ora = verify_consumer_record(ora_path)
     count_path = out / "core_consumption.json"
     count = verify_consumer_record(count_path)
+    for filename in ("corpus_identity.json", "table1_traits_evidence_provenance.json"):
+        assert (
+            json.loads((out / filename).read_text())["bugsigdb_vintage_source"] == "verified core"
+        )
     assert ora.cohort == "Homo sapiens"
     assert "ora_profiles" in ora.product_ids
     assert count.cohort == "all"
@@ -1839,6 +1912,7 @@ def test_core_run_cli_records_both_profile_cohorts_with_enrichment(
             table1_trait_maps.main()
         assert {path.name: path.read_bytes() for path in out.iterdir()} == before
 
+    raw_args = list(sys.argv)
     assert_raw_run_preserves_outputs()
     for sidecar in (ora_path, ora_path.with_suffix(".coverage.tsv")):
         backup = sidecar.rename(tmp_path / sidecar.name)
@@ -1864,3 +1938,7 @@ def test_core_run_cli_records_both_profile_cohorts_with_enrichment(
     assert str(ora_path.resolve()) not in {
         item.path for item in verify_consumer_record(count_path).outputs
     }
+    # #2836 covers the original count-only receipt, with neither ORA file.
+    assert count_path.with_suffix(".coverage.tsv").is_file()
+    monkeypatch.setattr("sys.argv", raw_args)
+    assert_raw_run_preserves_outputs()
