@@ -1316,7 +1316,6 @@ def _rebind(
     scan_dir: Path,
     core: Path,
     edit: Callable[[dict[str, Any], dict[str, Any]], None] | None = None,
-    consumer: str = CONSUMER,
 ) -> Path:
     """Edit a scan's summary and provenance, then bind them anew to ``core`` with a fresh
     consumer record, as a forger with write access would."""
@@ -1330,7 +1329,7 @@ def _rebind(
         path.write_text(json.dumps(records[name], indent=1) + "\n", encoding="utf-8")
     outputs = [scan_dir / name for name in OUTPUTS.values()]
     write_consumer_record(
-        open_core_bundle(core), scan_dir / CONSUMER_RECORD, consumer=consumer, outputs=outputs
+        open_core_bundle(core), scan_dir / CONSUMER_RECORD, consumer=CONSUMER, outputs=outputs
     )
     return scan_dir
 
@@ -1378,9 +1377,13 @@ def test_scopes_report_checks_each_scope_against_its_bound_core(
     with pytest.raises(ValueError, match="consumer record binds"):
         load_run(unhashed)
 
-    other = _rebind(
-        _scan(cores["tier1_2_off"], tmp_path / "other"), cores["tier1_2_off"], consumer="mtp.other"
-    )
+    # The writer rejects a change of owner. Forge the field directly to
+    # exercise the independent reader check on an otherwise valid receipt.
+    other = _scan(cores["tier1_2_off"], tmp_path / "other")
+    receipt = other / CONSUMER_RECORD
+    foreign = json.loads(receipt.read_bytes())
+    foreign["consumer"] = "mtp.other"
+    receipt.write_text(json.dumps(foreign), encoding="utf-8")
     with pytest.raises(ValueError, match=f"not of {CONSUMER}"):
         load_run(other)
 

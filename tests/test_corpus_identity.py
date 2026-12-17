@@ -57,6 +57,14 @@ def _gzip_matrix_pair(tmp_path: Path, suffix: str) -> tuple[Path, Path]:
     return plain, compressed
 
 
+def test_verified_snapshot_controls_matrix_identity(tmp_path: Path) -> None:
+    for path in _gzip_matrix_pair(tmp_path, ".gz"):
+        expected = measure_matrix(path)
+        contents = path.read_bytes()
+        path.write_bytes(b"different bytes")
+        assert measure_matrix(path, raw_bytes=contents) == expected
+
+
 @pytest.mark.parametrize("suffix", [".gz", ".GZ"])
 @pytest.mark.parametrize("reader", ["measure_matrix", "corpus_identity"])
 def test_gzip_matrix_identity_preserves_shape_and_hashes_stored_bytes(

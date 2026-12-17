@@ -8,6 +8,7 @@ the same corpus definition, so the input filters agreed in issues #121, #122, an
 from __future__ import annotations
 
 import csv
+import io
 import sys
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -217,9 +218,14 @@ class ExperimentMetadata:
         self._rows = rows
 
     @classmethod
-    def load(cls, path: Path) -> ExperimentMetadata:
+    def load(cls, path: Path, *, raw_bytes: bytes | None = None) -> ExperimentMetadata:
         required = {"study_id", "experiment_id", "condition", "body_site", "host_species"}
-        with path.open(encoding="utf-8", newline="") as handle:
+        source = (
+            path.open(encoding="utf-8", newline="")
+            if raw_bytes is None
+            else io.TextIOWrapper(io.BytesIO(raw_bytes), encoding="utf-8", newline="")
+        )
+        with source as handle:
             reader = csv.DictReader(handle, delimiter="\t")
             missing = required.difference(reader.fieldnames or [])
             if missing:
@@ -241,6 +247,11 @@ def read_bugsigdb_vintage(full_dump_path: Path) -> str | None:
         return None
     with full_dump_path.open(encoding="utf-8", errors="replace") as handle:
         first = handle.readline().strip()
+    return bugsigdb_vintage_from_header(first)
+
+
+def bugsigdb_vintage_from_header(first: str) -> str | None:
+    """Extract the export timestamp from a stored dump header."""
     if not first.startswith("#"):
         return None
     body = first.lstrip("#").strip()
@@ -406,6 +417,8 @@ def load_profiles(
     paired_only: bool = True,
     count_input_mode: CountInputMode | None = None,
     reject_missing_counts: bool | None = None,
+    experiments_bytes: bytes | None = None,
+    profile_bytes: bytes | None = None,
 ) -> tuple[list[Profile], CorpusStats]:
     """Load profile rows joined to experiment metadata, with corpus filters applied.
 
@@ -422,9 +435,9 @@ def load_profiles(
     """
     effective_mode = _resolve_count_input_mode(count_input_mode, reject_missing_counts)
     guild_map = OXYGEN_GUILDS if guilds is None else guilds
-    metadata = ExperimentMetadata.load(experiments_path)
+    metadata = ExperimentMetadata.load(experiments_path, raw_bytes=experiments_bytes)
 
-    count_reader = profile_count_reader(profile_path, mode=effective_mode)
+    count_reader = profile_count_reader(profile_path, mode=effective_mode, raw_bytes=profile_bytes)
     header = list(count_reader.header)
     selection = _select_trait_columns(header, guild_map)
     total_positions = selection.total_positions

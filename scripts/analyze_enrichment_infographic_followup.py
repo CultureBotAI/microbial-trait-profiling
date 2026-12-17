@@ -19,6 +19,9 @@ from matplotlib.patches import Patch
 
 from mtp.composition_denominators import retained_trait_counts, trait_fractions
 from mtp.condition_harmonization import HIV_STRATUM_NOTE, condition_strata
+from mtp.count_input import taxa_trait_count_reader
+from mtp.native_composition import load_profile_counts
+from mtp.profile_metadata import with_profile_id_column
 from mtp.trait_guilds import OXYGEN_GUILDS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -359,34 +362,23 @@ def load_profiles(
     other analysis labels profiles with; experiment and study details come from the
     pinned dump and the study table.
     """
-    profiles = pd.read_csv(profile_path, sep="\t")
-    trait_columns = [
-        column for column in profiles.columns if column not in PROFILE_METADATA_COLUMNS
-    ]
-    values = (
-        profiles[trait_columns].apply(pd.to_numeric, errors="coerce").fillna(0).astype("float32")
+    raw_counts, key_rows = load_profile_counts(profile_path)
+    trait_columns = raw_counts.columns.tolist()
+    # Preserve the historical precision for ordinary inputs and keep promoted
+    # counts in float64 through the logarithm used for neighbor distances.
+    counts = raw_counts.to_numpy()
+    # The reader bounds the sum over the entire nonnegative matrix before
+    # selecting int64. All integer subtotals up to 2**24 are exact in float32.
+    use_single = counts.dtype == np.int64 and counts.sum() <= 2**24
+    values = raw_counts.astype("float32" if use_single else "float64")
+    metadata = with_profile_id_column(
+        pd.DataFrame(key_rows, index=raw_counts.index, columns=PROFILE_METADATA_COLUMNS)
     )
-    values = retained_trait_counts(values)
-    trait_columns = values.columns.tolist()
-    profile_ids = [
-        profile_id_from_parts(study_id, experiment_id, inc_dec)
-        for study_id, experiment_id, inc_dec in profiles[PROFILE_METADATA_COLUMNS].itertuples(
-            index=False,
-            name=None,
-        )
-    ]
-    values.index = profile_ids
-    values = values.groupby(level=0, sort=False).sum()
-
-    metadata = profiles[PROFILE_METADATA_COLUMNS].copy()
-    metadata["profile_id"] = profile_ids
-    metadata = metadata.drop_duplicates(subset="profile_id", keep="first")
-    metadata = metadata.set_index("profile_id", drop=False).loc[values.index].reset_index(drop=True)
     metadata["direction_label"] = (
         metadata["inc_dec"].map(INC_DEC_TO_DIRECTION).fillna(metadata["inc_dec"])
     )
-    metadata["profile_trait_count"] = values.gt(0).sum(axis=1).to_numpy(dtype=int)
-    metadata["total_trait_signal"] = values.sum(axis=1).to_numpy(dtype=float)
+    metadata["profile_trait_count"] = raw_counts.gt(0).sum(axis=1).to_numpy(dtype=int)
+    metadata["total_trait_signal"] = raw_counts.sum(axis=1).to_numpy(dtype=float)
     metadata = metadata.merge(
         experiments.drop(columns=PROFILE_LABEL_COLUMNS, errors="ignore"),
         on=["study_id", "experiment_id"],
@@ -622,7 +614,7 @@ def compute_profile_neighbors(
     metadata["profile_trait_count"] = values.gt(0).sum(axis=1).astype(int)
     metadata["total_trait_signal"] = values.sum(axis=1).astype(float)
     active_profile_ids = metadata.index[metadata["profile_trait_count"] > 0].tolist()
-    active_values = np.log1p(values.loc[active_profile_ids].to_numpy(dtype="float32"))
+    active_values = np.log1p(values.loc[active_profile_ids].to_numpy())
     normalized = l2_normalize(active_values)
     condition_summary, centroids = compute_condition_centroids(
         normalized,
@@ -1027,21 +1019,24 @@ def build_traits_vs_organisms_heatmap(
     if preferred_occurrences["taxon_id"].nunique() >= max(10, max_taxa // 2):
         occurrences = preferred_occurrences
     taxa_summary = summarize_target_taxa(occurrences)
-    usecols = set(MATRIX_METADATA_COLUMNS + selected_traits)
-    taxa_trait_matrix = pd.read_csv(
-        taxa_trait_matrix_path,
-        sep="\t",
-        usecols=lambda column: column in usecols,
-    )
-    taxa_trait_matrix = taxa_trait_matrix[
-        taxa_trait_matrix["taxon_id"].isin(taxa_summary.index)
-    ].copy()
-    taxa_trait_matrix = taxa_trait_matrix.drop_duplicates(subset=["taxon_id"], keep="first")
-    taxa_trait_matrix = taxa_trait_matrix.set_index("taxon_id", drop=False)
-    trait_values = (
-        taxa_trait_matrix[selected_traits].apply(pd.to_numeric, errors="coerce").fillna(0)
-    )
-    binary = trait_values.gt(0).astype(int)
+    reader = taxa_trait_count_reader(taxa_trait_matrix_path)
+    positions = {column: index for index, column in enumerate(reader.count_columns)}
+    missing_traits = [trait for trait in selected_traits if trait not in positions]
+    if missing_traits:
+        raise ValueError(
+            f"{taxa_trait_matrix_path} is missing selected trait columns: {missing_traits}"
+        )
+    selected_positions = [positions[trait] for trait in selected_traits]
+    target_taxa = set(taxa_summary.index)
+    binary_index: list[str] = []
+    binary_rows: list[tuple[int, ...]] = []
+    for row in reader:
+        taxon_id = row.key[0]
+        if taxon_id in target_taxa:
+            binary_index.append(taxon_id)
+            binary_rows.append(tuple(int(row.counts[pos] > 0) for pos in selected_positions))
+    binary = pd.DataFrame(binary_rows, index=binary_index, columns=selected_traits, dtype=int)
+    binary.index.name = "taxon_id"
     taxa_metadata = taxa_summary.join(
         pd.DataFrame({"selected_trait_count": binary.sum(axis=1)}, index=binary.index),
         how="inner",
