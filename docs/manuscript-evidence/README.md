@@ -66,6 +66,10 @@ Figure S2 represents 282 distinct studies across 44 selected groups and 40 trait
 
 ## October talk
 
+The [claim and figure reconciliation](reconciliation.md) separates the
+slide 39 display from the two historical analysis populations and the current
+trait family. It also lists the ten requested figures and print checks.
+
 The qualified F rebuild reproduced 168 of the 188 historical claims, found two differences and could not reproduce 18. Against the December release, 72 results match the talk at its displayed precision and 22 differ. Another 22 change the quantity being estimated and two change the feature family. Of the 70 entries without a current comparison, 65 use another population or analysis unit, one has an unspecified population and four describe other presentation results. The pooled withdrawal replay supplied comparisons for 12 previously unassessed entries. Nine matched and three differed (P3-25, P3-26 and X-10). P3-24 reproduced 91.0% attenuation of the joint-family contrast and 90.5% on matched support. Five additional rows recover the two calibration outcomes and the six-trait density adjustment. The adjusted coccus and sphere contrasts changed by −95.3% and −87.9%. The panel IDs and qualitative outcomes agree across releases, with a changed facultative trait definition. The slide 40 comparison using study-mean Δz votes gives r = 0.774378 across 314 current traits. Merging three facultative-oxygen labels into one affected the trait count, the multiple-testing family and some rankings. The individual causes of several changed study votes remain unverified. [Historical F record](../reviews/2026-10-25-rebuild-of-F-record.md) · [Trait-key policy](../../methods/trait_key_policy.md)
 
 ## Reproduce
