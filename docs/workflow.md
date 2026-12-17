@@ -104,6 +104,22 @@ blank counts, negative counts, and non-ASCII or noninteger count strings fail.
 Legacy blank-as-zero handling is available only as an explicit reader mode;
 the core workflow uses the complete-count contract.
 
+For enrichment and depletion, each profile needs a unique study, experiment
+and direction key, an explicit `taxa_count` and a complete row of counts.
+Each reference taxon needs a unique `taxon_id`. Both readers validate the
+whole input before choosing paired experiments or filtering the reference
+population. These readers accept integer-valued decimal text such as `1.0`
+and reject fractional values before any conversion to floating point.
+They reject counts above the largest finite double in any spelling.
+
+The core writes separate coverage tables for the count and ORA profiles.
+Each row reconciles distinct reported taxa with matched and unmatched IDs.
+Among matched taxa it separates those with retained annotations from those
+without any. Consumer coverage reflects the selected feature set before
+analysis exclusions. The [integrated evidence reader](../methods/integrated_evidence.md)
+checks that coverage against its input profiles. Keep the coverage file with
+the count table. A zero in the table alone cannot recover lookup failures.
+
 Host filtering is an explicit parameter at the profile stage. Pairing,
 zero-total exclusions, MediaDive removal, background construction and multiple
 testing are downstream analysis choices; the raw core does not silently apply
