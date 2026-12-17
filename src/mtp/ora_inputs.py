@@ -7,7 +7,7 @@ import hashlib
 from collections.abc import Collection, Sequence
 from pathlib import Path
 
-from mtp.count_input import PROFILE_KEY_COLUMNS, open_input_text, parse_ora_count
+from mtp.count_input import PROFILE_KEY_COLUMNS, TAXON_MATRIX_PREFIX, CountTableReader
 from mtp.trait_guilds import MEDIADIVE_MARKER
 
 
@@ -15,6 +15,17 @@ def ora_trait_columns(header: Sequence[str]) -> list[str]:
     """Select candidate traits in producer order from the ORA profile header."""
     metadata = {*PROFILE_KEY_COLUMNS, "taxa_count"}
     return [col for col in header if col not in metadata and MEDIADIVE_MARKER not in col.lower()]
+
+
+def ora_profile_reader(path: Path) -> CountTableReader:
+    """Validate the complete profile before selecting paired directions."""
+    return CountTableReader(
+        path,
+        leading_columns=(),
+        key_columns=PROFILE_KEY_COLUMNS,
+        metadata_columns=PROFILE_KEY_COLUMNS,
+        allow_integer_decimals=True,
+    )
 
 
 def read_corpus_taxa(path: Path | None) -> tuple[set[str], str]:
@@ -47,23 +58,27 @@ def read_ora_background(
     counts = dict.fromkeys(candidates, 0)
     selected_rows = 0
     observed_taxa: set[str] = set()
-    source = str(path)
-    with open_input_text(path) as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        header = set(reader.fieldnames or ())
-        if corpus_taxa is not None and "taxon_id" not in header:
-            raise ValueError("corpus background requires matrix taxon_id column")
-        columns = [col for col in candidates if col in header]
-        for line, row in enumerate(reader, start=2):
-            if corpus_taxa is not None:
-                taxon = row["taxon_id"]
-                if taxon not in corpus_taxa:
-                    continue
-                observed_taxa.add(taxon)
-            selected_rows += 1
-            for col in columns:
-                if parse_ora_count(row[col], col, line, source) > 0:
-                    counts[col] += 1
+    reader = CountTableReader(
+        path,
+        leading_columns=(),
+        key_columns=("taxon_id",),
+        metadata_columns=TAXON_MATRIX_PREFIX,
+        allow_integer_decimals=True,
+    )
+    missing = counts.keys() - set(reader.count_columns)
+    if missing:
+        raise ValueError(f"File '{path}', line 1: missing reference traits {sorted(missing)}")
+    columns = [(i, name) for i, name in enumerate(reader.count_columns) if name in counts]
+    for row in reader:
+        taxon = row.key[0]
+        if corpus_taxa is not None:
+            if taxon not in corpus_taxa:
+                continue
+            observed_taxa.add(taxon)
+        selected_rows += 1
+        for i, col in columns:
+            if row.counts[i] > 0:
+                counts[col] += 1
     if corpus_taxa is not None and corpus_taxa != observed_taxa:
         raise ValueError(f"Unknown corpus taxon_id values: {sorted(corpus_taxa - observed_taxa)}")
     if not selected_rows:

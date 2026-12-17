@@ -15,9 +15,11 @@ import csv
 import gzip
 import io
 import json
+import sys
 from collections.abc import Iterator, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import IO, Literal
 
@@ -27,6 +29,8 @@ COMPLETE_COUNT_MODE: CountInputMode = "complete"
 LEGACY_SPARSE_ZERO_MODE: CountInputMode = "legacy_sparse_zero"
 COUNT_INPUT_MODES = (COMPLETE_COUNT_MODE, LEGACY_SPARSE_ZERO_MODE)
 COUNT_INPUT_CONTRACT_VERSION = "count-input-v1"
+# Longer ORA integers need the same exact range comparison as decimal input.
+_FAST_DIGITS = sys.float_info.max_10_exp
 
 PROFILE_KEY_COLUMNS = ("study_id", "experiment_id", "inc_dec")
 TAXON_MATRIX_PREFIX = ("taxon_id", "taxon_name", "taxonomic_rank")
@@ -69,31 +73,27 @@ def open_input_text(path: Path, *, raw_bytes: bytes | None = None) -> IO[str]:
 
 
 def parse_ora_count(value: object, trait: str = "", row_idx: int = 0, source: str = "") -> int:
-    """Read a production ORA count, accepting empty cells and integer-valued floats."""
-    if value is None or value == "":
-        return 0
-    if isinstance(value, int):
-        if value < 0:
-            raise ValueError(f"Negative count {value} for trait '{trait}' in {source}:{row_idx}")
-        return value
-    val_str = str(value).strip()
-    if not val_str or val_str == "0":
-        return 0
+    """Accept whole decimal forms used by ORA without rounding through a float."""
+    location = f"File '{source}', line {row_idx}"
+    token = "" if value is None else str(value).strip()
+    if not token:
+        raise ValueError(f"{location}: missing required {trait!r} column or value")
+    if len(token) <= _FAST_DIGITS and token.isascii() and token.isdecimal():
+        return int(token)
     try:
-        val_float = float(val_str)
-    except ValueError as err:
-        raise ValueError(
-            f"Invalid count value {value!r} for trait '{trait}' in {source}:{row_idx}"
-        ) from err
-    if not val_float.is_integer():
-        raise ValueError(
-            f"Count value must be an integer, got {value!r} for trait '{trait}' "
-            f"in {source}:{row_idx}"
-        )
-    count = int(val_float)
-    if count < 0:
-        raise ValueError(f"Negative count {count} for trait '{trait}' in {source}:{row_idx}")
-    return count
+        if not token.isascii() or "_" in token:
+            raise InvalidOperation
+        number = Decimal(token)
+    except InvalidOperation as err:
+        raise ValueError(f"{location}: malformed {trait!r} value {value!r}") from err
+    if not number.is_finite() or number != number.to_integral_value():
+        raise ValueError(f"{location}: non-integer {trait!r} value {value!r}")
+    if number < 0:
+        raise ValueError(f"{location}: negative {trait!r} value {value!r}")
+    # Prevent a short exponent token from expanding into an unbounded integer.
+    if number > sys.float_info.max:
+        raise ValueError(f"{location}: {trait!r} exceeds the finite float range")
+    return int(number)
 
 
 def parse_nonnegative_integer(
@@ -122,7 +122,12 @@ def parse_nonnegative_integer(
             f"Expected a finite nonnegative integer count in {path}:{line_number}, "
             f"column {column_name!r}; got {value!r}"
         )
-    return int(text)
+    try:
+        return int(text)
+    except ValueError as err:
+        raise ValueError(
+            f"Count too large in {path}:{line_number}, column {column_name!r}"
+        ) from err
 
 
 @dataclass(frozen=True)
@@ -219,6 +224,10 @@ class CountTableReader:
     count.  Supplying it explicitly is useful for sidecars that also carry
     nonnumeric status/provenance fields.
 
+    For matrices with optional metadata, exclude those names from the inferred
+    counts with ``metadata_columns``. ORA also accepts exact integer values
+    written as decimals. That option still requires a complete matrix.
+
     A supplied ``text_stream`` belongs to the caller and is consumed once, with
     one CSV reader spanning header and rows. Path and raw-byte modes remain
     repeatable and manage their own handles.
@@ -231,6 +240,8 @@ class CountTableReader:
         leading_columns: Sequence[str],
         key_columns: Sequence[str],
         count_columns: Sequence[str] | None = None,
+        metadata_columns: Sequence[str] = (),
+        allow_integer_decimals: bool = False,
         exact_columns: Sequence[str] | None = None,
         mode: CountInputMode = COMPLETE_COUNT_MODE,
         raw_bytes: bytes | None = None,
@@ -238,11 +249,14 @@ class CountTableReader:
     ) -> None:
         if mode not in COUNT_INPUT_MODES:
             raise ValueError(f"Unsupported count input mode: {mode!r}")
+        if allow_integer_decimals and mode != COMPLETE_COUNT_MODE:
+            raise ValueError("Decimal counts require complete input")
         if raw_bytes is not None and text_stream is not None:
             raise ValueError("raw_bytes and text_stream cannot both be supplied")
         self.path = path
         self.leading_columns = tuple(leading_columns)
         self.key_columns = tuple(key_columns)
+        self.allow_integer_decimals = allow_integer_decimals
         self.mode = mode
         self._raw_bytes = raw_bytes
         self._text_stream = text_stream
@@ -269,7 +283,7 @@ class CountTableReader:
 
         if count_columns is None:
             inferred = self.header[len(self.leading_columns) :]
-            self.count_columns = tuple(inferred)
+            self.count_columns = tuple(col for col in inferred if col not in metadata_columns)
         else:
             self.count_columns = tuple(count_columns)
             missing_counts = [column for column in self.count_columns if column not in positions]
@@ -367,9 +381,15 @@ class CountTableReader:
 
                 stripped_counts = [values[position].strip() for position in self._count_positions]
                 if self.mode == COMPLETE_COUNT_MODE and all(
-                    cell.isascii() and cell.isdecimal() for cell in stripped_counts
+                    len(cell) <= _FAST_DIGITS and cell.isascii() and cell.isdecimal()
+                    for cell in stripped_counts
                 ):
                     counts = tuple(map(int, stripped_counts))
+                elif self.allow_integer_decimals:
+                    counts = tuple(
+                        parse_ora_count(value, column, line_number, str(self.path))
+                        for column, value in zip(self.count_columns, stripped_counts, strict=True)
+                    )
                 else:
                     parsed: list[int] = []
                     for column, position in zip(
