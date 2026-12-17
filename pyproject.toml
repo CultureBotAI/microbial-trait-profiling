@@ -19,14 +19,14 @@ authors = [
 ]
 dependencies = [
   "gitpython>=3.2.1",
-  "httpx>=0.28.0",
+  "httpx>=0.29.0",
   "linkml>=1.12.1",
   "linkml-runtime>=1.12.1",
   # numpy arrives with scipy either way; it is declared because `mtp.enrichment_stats`
   # and `mtp.calibration` import it directly.
   "numpy>=2.4.6",
   "pandas>=3.1.1",
-  "plotly>=7.1.0",
+  "plotly>=7.2.0",
   "pydantic>=2.14.3",
   "pyyaml>=6.0.2",
   # scipy stays a runtime dependency on purpose (#288): the analysis modules
@@ -42,11 +42,11 @@ dev = [
   "mypy>=2.4.1",
   "pre-commit>=4.6.2",
   "pytest>=9.2.0",
-  "ruff>=0.17.0",
+  "ruff>=0.17.7",
   "types-PyYAML>=6.0.12.20260408",
 ]
 kg = [
-  "gdown>=6.0.0",
+  "gdown>=6.5.2",
 ]
 # Figure rendering only (#288). Installing the package for the ingest and schema
 # side should not pull a headless-Chrome driver, and plotly is imported lazily
@@ -65,12 +65,12 @@ viz = [
   "kaleido>=1.5.2",
   "matplotlib>=3.10.0",
   "pillow>=12.0.0",
-  "plotly>=7.1.0",
+  "plotly>=7.2.0",
   "seaborn>=0.13.0",
 ]
 mongo = [
   "linkml-store[llm,mongodb]>=0.3.2",
-  "pymongo>=4.20.0",
+  "pymongo>=4.20.3",
   "python-dotenv>=1.2.2",
 ]
 
@@ -83,7 +83,7 @@ dev = [
   "pre-commit>=4.6.2",
   "pytest>=9.2.0",
   "pytest-cov>=6.0.0",
-  "ruff>=0.17.0",
+  "ruff>=0.17.7",
   "types-PyYAML>=6.0.12.20260408",
 ]
 qa = [

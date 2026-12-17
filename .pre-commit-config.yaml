@@ -80,7 +80,7 @@ repos:
         # Matching findings are baselined; hook acceptance does not establish audit.
         args: [--baseline, .secrets.baseline]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.0
+    rev: v0.17.7
     hooks:
       - id: ruff-check
       - id: ruff-format
