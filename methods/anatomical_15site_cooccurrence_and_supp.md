@@ -4,7 +4,7 @@
 
 The primary analysis retains the 548 studies in the BugSigDBExports v1.3.1 `disease_vs_healthy_tier1_2_subject_controls` release cohort. It includes 935 experiments with paired increased and decreased taxon signatures, yielding 1,870 profiles across 211 condition labels. We assigned each experiment to one of 15 anatomical regions by specimen site. A study can contribute to more than one region. We oriented each pair toward the disease group using `mtp.contrast_orientation`. A positive difference means a trait annotation has a higher relative fraction among taxa reported as increased in disease than among taxa reported as decreased.
 
-We used the source publications to resolve six experiments in which a generic specimen label or a multi-site label obscured the anatomical region.
+We used the source publications to resolve ambiguous specimen labels for six paired experiments in the primary cohort. The grouped body-site maps also include two experiments with only one reported direction. The last two rows document these unpaired experiments separately. Neither contributes to the 935 pairs.
 
 The December 6 manuscript’s Figure 1 summarizes the eight best-sampled sites and colors them by the decreased-list anaerobe score. Here the 15-region map labels six body systems, and the symbols summarize the regional oxygen-axis comparisons.
 
@@ -14,6 +14,8 @@ The December 6 manuscript’s Figure 1 summarizes the eight best-sampled sites a
 | 33565055-1, -3, -4 | Cheek,Forehead | **Skin.** Kim et al. collected external swabs from the forehead and right cheek of women with acne and healthy controls. [Sampling methods](https://pubmed.ncbi.nlm.nih.gov/33565055/) |
 | 33879972-2 | Mucus | **Intestinal & colorectal mucosa.** Sugitani et al. collected sigmoid mucosal brush samples from 15 men with functional constipation and 14 healthy male controls. [Sampling methods](https://pmc.ncbi.nlm.nih.gov/articles/PMC8046005/) |
 | 40013792-1 | Mucosa | **Intestinal & colorectal mucosa.** Qin et al. sampled tumor and matched normal tissue from the same 19 patients with colon cancer. Normal tissue was collected at least 10 cm from the tumor. The primary analysis retains this within-patient tissue comparison to preserve the release cohort. [Sampling methods and Table S1](https://pmc.ncbi.nlm.nih.gov/articles/PMC11915798/) |
+| 33565055-2 (decreased only) | Cheek,Forehead | **Skin.** BugSigDB cites Figure S3B for the same 17 women with acne and 16 controls as in experiments 1, 3 and 4. Kim et al. describe sampling both groups by “swabbing the forehead and right cheek”. [Abstract](https://pubmed.ncbi.nlm.nih.gov/33565055/#abstract) |
+| 33879972-1 (increased only) | Mucus | **Intestinal & colorectal mucosa** (grouped as **Lower GI tract**). BugSigDB cites Figure 2 for experiment 1 and Figure 3 for experiment 2. Both compare the same 15 men with constipation and 14 controls. Sugitani et al. describe mucosal brushing and specify “One sample from the sigmoid colon” per participant. [Materials and methods](https://pmc.ncbi.nlm.nih.gov/articles/PMC8046005/) |
 
 ## Regional trait estimates and selection
 

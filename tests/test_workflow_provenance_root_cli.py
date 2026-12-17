@@ -18,7 +18,7 @@ from mtp.workflow import comparison
 from mtp.workflow.arms import __main__ as cli
 from mtp.workflow.arms import ilyas, jed, noel, runtime
 from mtp.workflow.arms.types import ArmContext, Command
-from workflow_provenance_fixtures import routing_core
+from workflow_provenance_fixtures import routing_core, routing_receipt
 
 Call = tuple[str, tuple[object, ...], dict[str, object]]
 
@@ -334,6 +334,11 @@ def test_comparison_forwards_its_root_to_the_real_integrated_parser(
 
     monkeypatch.setattr(comparison, "verify_core_run", checked_core)
     monkeypatch.setattr(comparison, "verify_arm", checked_arm)
+    receipt = sources / "jed" / "composition" / "core_consumption.json"
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text("synthetic routing receipt\n", encoding="utf-8")
+    receipt.with_suffix(".coverage.tsv").write_text("synthetic coverage\n", encoding="utf-8")
+    monkeypatch.setattr(comparison, "_verify_consumer_record_with_core", routing_receipt)
     monkeypatch.setattr(comparison, "repository_state", lambda _root: ("a" * 40, False))
     monkeypatch.setattr(
         comparison, "recorded_output", lambda arm, step, name: sources / arm.arm / step / name

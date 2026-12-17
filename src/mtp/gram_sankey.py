@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import shutil
 import tempfile
@@ -51,6 +52,8 @@ from scipy.stats import binomtest
 
 from mtp.condition_harmonization import HIV_SHORT_NOTE, METHODS_DIR, condition_strata
 from mtp.corpus_identity import corpus_identity, summary_lines, write_identity
+from mtp.datamodel.core_products_pydantic import SourceIdentity
+from mtp.datamodel.workflow_pydantic import ConsumerRecord
 from mtp.enrichment_stats import benjamini_hochberg
 from mtp.guild_maps import contrast_sign, exact_mcnemar_p, require_plotly
 from mtp.paths import DERIVED_DATA_DIR, file_sha256
@@ -62,6 +65,7 @@ from mtp.trait_guilds import (
     GRAM_GUILDS,
     PairExclusion,
     Profile,
+    bugsigdb_vintage_from_header,
     drop_zero_total_pairs,
     format_pair_exclusion,
     load_profiles,
@@ -88,6 +92,9 @@ OUTPUT_DIR = DERIVED_DATA_DIR / "gram_sankey"
 EDGES_FILENAME = "gram_sankey_edges.tsv"
 SUMMARY_FILENAME = "gram_sankey_summary.json"
 IDENTITY_FILENAME = "corpus_identity.json"
+CONSUMER_FILENAME = "core_consumption.json"
+COVERAGE_FILENAME = "core_consumption.coverage.tsv"
+CONSUMER = "mtp.gram_sankey"
 FIGURE_STEMS = frozenset(
     f"{gram_class.replace(' ', '_')}_{direction}_sankey"
     for gram_class in GRAM_CLASSES
@@ -184,10 +191,11 @@ def site_contrasts(
     Within one flow a study contributes one contrast, so a sign test's n counts
     distinct studies. Averaging goes through the guild figure's paired helper,
     which raises when a study's increased and decreased profile counts differ.
-    Zero-total pairs must already be excluded (``drop_zero_total_pairs``).
+    Zero-total pairs are excluded first (``drop_zero_total_pairs``).
     """
+    paired = drop_zero_total_pairs(profiles).profiles
     return _contrasts_from_strata(
-        _filter_condition_profiles(profiles, methods_dir=methods_dir).profiles
+        _filter_condition_profiles(paired, methods_dir=methods_dir).profiles
     )
 
 
@@ -405,6 +413,8 @@ EDGE_HEADER = (
     "q_threshold",
     "min_studies",
     "excluded_experiment_pairs",
+    "excluded_unplaced_experiments",
+    "excluded_ineligible_hiv_experiments",
     "bugsigdb_vintage",
 )
 
@@ -420,10 +430,14 @@ def write_edge_table(
     vintage: str | None,
     min_studies: int,
     exclusion: PairExclusion,
+    unplaced_experiments: int,
+    ineligible_hiv_experiments: int,
 ) -> Path:
     """Write every flow and its statistics, drawn or not.
 
     An untested flow or site has blank p and q cells and is outside its family.
+    The ``mcnemar_*`` columns describe the condition and body site, so both gram
+    rows of a site carry the same values.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
@@ -461,6 +475,8 @@ def write_edge_table(
                     Q_THRESHOLD,
                     min_studies,
                     exclusion.zero_total_experiments,
+                    unplaced_experiments,
+                    ineligible_hiv_experiments,
                     vintage or "",
                 ]
             )
@@ -706,30 +722,27 @@ def _is_owned_output(path: Path) -> bool:
 
 
 def _replace_outputs(staging: Path, output_dir: Path, staged_order: Sequence[str]) -> list[Path]:
-    """Promote staged outputs into ``output_dir`` and remove obsolete generator-owned files.
+    """Serialize publication, taking receipts offline first and restoring them last."""
+    from mtp.workflow.consumers import consumer_publication, promote_consumer_files
 
-    Unrelated files and directories in ``output_dir`` are preserved (#2744).
-    ``corpus_identity.json`` is removed first and placed last so the directory never
-    holds provenance describing stale figure files.
-    """
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / IDENTITY_FILENAME).unlink(missing_ok=True)
-    staged_names = set(staged_order)
-    written: list[Path] = []
-    for name in staged_order:
-        if name == IDENTITY_FILENAME:
-            continue
-        destination = output_dir / name
-        (staging / name).replace(destination)
-        written.append(destination)
-    for existing in sorted(output_dir.iterdir()):
-        if existing.is_file() and _is_owned_output(existing) and existing.name not in staged_names:
-            existing.unlink()
-    if IDENTITY_FILENAME in staged_names:
-        identity_dest = output_dir / IDENTITY_FILENAME
-        (staging / IDENTITY_FILENAME).replace(identity_dest)
-        written.append(identity_dest)
-    return written
+    owner = CONSUMER if CONSUMER_FILENAME in staged_order else None
+    with consumer_publication(output_dir / CONSUMER_FILENAME, owner):
+        owned = sorted(p.name for p in output_dir.iterdir() if _is_owned_output(p))
+        return promote_consumer_files(
+            staging,
+            output_dir,
+            staged_order,
+            retire=[CONSUMER_FILENAME, IDENTITY_FILENAME, COVERAGE_FILENAME, *owned],
+        )
+
+
+def _positive_int(text: str) -> int:
+    """Parse a command-line integer of at least 1."""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -739,13 +752,14 @@ def build_parser() -> argparse.ArgumentParser:
             "increased and decreased paired contrasts across conditions and body sites."
         )
     )
-    parser.add_argument("--profile-input", type=Path, default=DEFAULT_PROFILE_PATH)
-    parser.add_argument("--experiments-input", type=Path, default=DEFAULT_EXPERIMENTS_PATH)
-    parser.add_argument("--full-dump-input", type=Path, default=DEFAULT_FULL_DUMP_PATH)
+    parser.add_argument("--core-run", type=Path, help="Verified core workflow run manifest")
+    parser.add_argument("--profile-input", type=Path)
+    parser.add_argument("--experiments-input", type=Path)
+    parser.add_argument("--full-dump-input", type=Path)
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     parser.add_argument(
         "--min-studies",
-        type=int,
+        type=_positive_int,
         default=DEFAULT_MIN_STUDIES,
         help="Tests need at least this many non-tied (sign) or discordant (McNemar) studies.",
     )
@@ -759,11 +773,62 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    from mtp.workflow.consumers import (
+        bind_count_arguments,
+        check_consumer_owner,
+        core_corpus_identity,
+        preflight_consumer_outputs,
+        write_consumer_record,
+    )
+
     args = build_parser().parse_args(argv)
-    profiles, stats = load_profiles(args.profile_input, args.experiments_input, GRAM_GUILDS)
-    vintage = read_bugsigdb_vintage(args.full_dump_input)
+    consumer_record: Path = args.output_dir / CONSUMER_FILENAME
+    bundle = bind_count_arguments(args)
+    if bundle is not None:
+        preflight_consumer_outputs(bundle, consumer_record, output_directory=args.output_dir)
+    check_consumer_owner(consumer_record, CONSUMER if bundle is not None else None)
+    args.profile_input = args.profile_input or DEFAULT_PROFILE_PATH
+    args.experiments_input = args.experiments_input or DEFAULT_EXPERIMENTS_PATH
+    args.full_dump_input = args.full_dump_input or DEFAULT_FULL_DUMP_PATH
+    experiments_bytes = args.experiments_input.read_bytes()
+    profile_bytes = None
+    source = None
+    if bundle is not None:
+        profile_bytes = args.profile_input.read_bytes()
+        source_bytes = bundle.path("source_identity").read_bytes()
+        digests = {a.product_id: a.sha256 for a in bundle.run.artifacts or []}
+        for product, data in (
+            ("experiments", experiments_bytes),
+            ("count_profiles", profile_bytes),
+            ("source_identity", source_bytes),
+        ):
+            if hashlib.sha256(data).hexdigest() != digests.get(product):
+                raise ValueError(f"Snapshot differs from the verified core artifact: {product}")
+        source = SourceIdentity.model_validate_json(source_bytes)
+    profiles, stats = load_profiles(
+        args.profile_input,
+        args.experiments_input,
+        GRAM_GUILDS,
+        experiments_bytes=experiments_bytes,
+        profile_bytes=profile_bytes,
+    )
+    vintage = (
+        bugsigdb_vintage_from_header(source.snapshot_header or "")
+        if source is not None
+        else read_bugsigdb_vintage(args.full_dump_input)
+    )
     write_stats_report(stats, vintage)
-    identity = corpus_identity(args.profile_input, bugsigdb_vintage=vintage)
+    identity = (
+        core_corpus_identity(
+            bundle, bugsigdb_vintage=vintage, profile_bytes=profile_bytes, source=source
+        )
+        if bundle is not None
+        else corpus_identity(args.profile_input, bugsigdb_vintage=vintage)
+    )
+    experiments = {
+        "path": str(args.experiments_input),
+        "sha256": hashlib.sha256(experiments_bytes).hexdigest(),
+    }
     print("\n".join(summary_lines(identity)))
 
     exclusion = drop_zero_total_pairs(profiles)
@@ -785,6 +850,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary["excluded_ineligible_hiv_experiments"] = condition_filter.excluded_hiv_experiments
     summary["figures_enabled"] = not args.no_figures
     summary["bugsigdb_vintage"] = vintage
+    summary["experiments_sha256"] = experiments["sha256"]
 
     output_dir: Path = args.output_dir
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -818,6 +884,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             vintage=vintage,
             min_studies=args.min_studies,
             exclusion=exclusion,
+            unplaced_experiments=placed.missing_site_experiments,
+            ineligible_hiv_experiments=condition_filter.excluded_hiv_experiments,
         )
         summary_path = staging / SUMMARY_FILENAME
         summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -827,12 +895,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             identity, staging, filename=IDENTITY_FILENAME, code_commit=args.code_commit
         )
         identity_record = json.loads(identity_path.read_text(encoding="utf-8"))
+        identity_record["experiments"] = experiments
         identity_record["figures_enabled"] = not args.no_figures
         identity_record["figures"] = figure_names
         identity_record["outputs"] = {path.name: file_sha256(path) for path in non_identity}
         identity_path.write_text(json.dumps(identity_record, indent=2) + "\n", encoding="utf-8")
 
         staged_order = [path.name for path in [*non_identity, identity_path]]
+        if bundle is not None:
+            receipt = write_consumer_record(
+                bundle,
+                staging / CONSUMER_FILENAME,
+                consumer=CONSUMER,
+                outputs=[*non_identity, identity_path],
+            )
+            # Keep the verified sizes and hashes of the staged files. The receipt
+            # must name their permanent locations when published.
+            record = ConsumerRecord.model_validate_json(receipt.read_bytes())
+            final = output_dir.resolve()
+            record.coverage_path = str(final / COVERAGE_FILENAME)
+            for entry in record.outputs:
+                entry.path = str(final / Path(entry.path).name)
+            receipt.write_text(record.model_dump_json(indent=2) + "\n", encoding="utf-8")
+            staged_order.extend([COVERAGE_FILENAME, CONSUMER_FILENAME])
         written = _replace_outputs(staging, output_dir, staged_order)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
