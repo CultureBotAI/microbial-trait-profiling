@@ -106,7 +106,8 @@ the core workflow uses the complete-count contract.
 
 For enrichment and depletion, each profile needs a unique study, experiment
 and direction key, an explicit `taxa_count` and a complete row of counts.
-Each reference taxon needs a unique `taxon_id`. Both readers validate the
+Each reference taxon needs a unique `taxon_id`. Every candidate trait must
+have a reference column, even when all its counts are zero. Both readers validate the
 whole input before choosing paired experiments or filtering the reference
 population. These readers accept integer-valued decimal text such as `1.0`
 and reject fractional values before any conversion to floating point.

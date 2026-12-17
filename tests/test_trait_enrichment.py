@@ -126,6 +126,18 @@ def test_background_is_validated_before_filtering(tmp_path: Path, content: str) 
         read_ora_background(matrix, ["A"], {"t1"})
 
 
+@pytest.mark.parametrize("scope", [None, {"t1"}])
+def test_missing_candidate_is_not_a_zero_carrier_count(
+    tmp_path: Path, scope: set[str] | None
+) -> None:
+    matrix = tmp_path / "matrix.tsv"
+    matrix.write_text("taxon_id\tA\nt1\t1\n")
+    with pytest.raises(ValueError, match=r"matrix\.tsv.*line 1.*'B'"):
+        read_ora_background(matrix, ["A", "B"], scope)
+    matrix.write_text("taxon_id\tA\tB\nt1\t1\t0\n")
+    assert read_ora_background(matrix, ["A", "B"], scope) == (1, {"A": 1, "B": 0})
+
+
 def test_background_metadata_and_exact_counts(tmp_path: Path) -> None:
     matrix = tmp_path / "matrix.tsv"
     matrix.write_text("taxon_id\ttaxon_name\ttaxonomic_rank\tA\nt1\tExample\tspecies\t1.0\n")

@@ -65,6 +65,9 @@ def read_ora_background(
         metadata_columns=TAXON_MATRIX_PREFIX,
         allow_integer_decimals=True,
     )
+    missing = counts.keys() - set(reader.count_columns)
+    if missing:
+        raise ValueError(f"File '{path}', line 1: missing reference traits {sorted(missing)}")
     columns = [(i, name) for i, name in enumerate(reader.count_columns) if name in counts]
     for row in reader:
         taxon = row.key[0]
