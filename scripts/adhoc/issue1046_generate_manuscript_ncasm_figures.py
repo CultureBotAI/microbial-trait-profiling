@@ -247,6 +247,7 @@ def draw_slide40_scatter(
     s342: pd.DataFrame,
     *,
     x_col: str = "study_mean_delta_z",
+    journal: bool = False,
 ) -> None:
     vote = "noel" if x_col == "experiment_mean_delta_z" else "sdz"
     y_col = f"{vote}_pct_up"
@@ -305,7 +306,8 @@ def draw_slide40_scatter(
             zorder=4,
         )
 
-    for ids, col, edge in ((inc_ids, RED_MAIN, RED_DARK), (dec_ids, BLUE_MAIN, BLUE_DARK)):
+    decrease_color = BLUE_DARK if journal else BLUE_MAIN
+    for ids, col, edge in ((inc_ids, RED_MAIN, RED_DARK), (dec_ids, decrease_color, BLUE_DARK)):
         sub = active[active["trait"].isin(ids)]
         for _, row in sub.iterrows():
             sparse = row["n_reported_taxa_548"] <= 10
@@ -313,6 +315,7 @@ def draw_slide40_scatter(
                 [row[x_col]],
                 [row[y_col]],
                 s=54,
+                marker=("^" if ids == inc_ids else "v") if journal else "o",
                 facecolors="white" if sparse else col,
                 edgecolors=col if sparse else edge,
                 linewidths=1.6 if sparse else 0.9,
@@ -371,6 +374,10 @@ def draw_slide40_scatter(
     for tid, (txt, (tx, ty, ha), col, weight) in label_specs.items():
         if tid not in indexed.index:
             continue
+        if journal and txt == "Fermentation":
+            tx, ty = -0.255, 53.0
+        if journal and txt == "Coccus shaped":
+            tx = 0.279
         x0 = float(str(indexed.at[tid, x_col]))
         y0 = float(str(indexed.at[tid, y_col]))
         ax.annotate(
@@ -382,6 +389,7 @@ def draw_slide40_scatter(
             fontsize=7.4,
             fontweight=weight,
             color=col,
+            bbox={"fc": "white", "ec": "none", "pad": 0.4} if journal else None,
             arrowprops={
                 "arrowstyle": "-",
                 "color": col,
@@ -441,7 +449,7 @@ def draw_slide40_scatter(
         Line2D(
             [0],
             [0],
-            marker="o",
+            marker="^" if journal else "o",
             linestyle="none",
             markersize=6.5,
             markerfacecolor=RED_MAIN,
@@ -451,10 +459,10 @@ def draw_slide40_scatter(
         Line2D(
             [0],
             [0],
-            marker="o",
+            marker="v" if journal else "o",
             linestyle="none",
             markersize=6.5,
-            markerfacecolor=BLUE_MAIN,
+            markerfacecolor=decrease_color,
             markeredgecolor=BLUE_DARK,
             label="Headline decreases (5 pinned traits)",
         ),

@@ -214,6 +214,25 @@ def generate_slide36_figure(
     tables_dir = out_root / "tables"
     figs_dir = out_root / "figures"
     merged_taxa, summary_df = build_summary_tables(details_df, top_zero_df, tables_dir)
+    with matplotlib.rc_context(STYLE):
+        fig = recurrence_figure(merged_taxa, summary_df, trait_count_label)
+        stem_ncasm = figs_dir / "fig_slide36_unlabeled_taxa_study_recurrence"
+        stem_supp = figs_dir / "figS5_slide36_unlabeled_taxa_study_recurrence"
+        save_all_formats(fig, stem_ncasm)
+        save_all_formats(fig, stem_supp)
+        plt.close(fig)
+    return [
+        stem.with_suffix(ext)
+        for stem in (stem_ncasm, stem_supp)
+        for ext in (".png", ".pdf", ".svg")
+    ]
+
+
+def recurrence_figure(
+    merged_taxa: pd.DataFrame, summary_df: pd.DataFrame, trait_count_label: int
+) -> Figure:
+    """Render the recurrence data using the same jitter in both print editions."""
+    details_df = merged_taxa
     plot_df = compute_jittered_coordinates(merged_taxa)
 
     # Overall headline stats verified directly from table
@@ -515,20 +534,7 @@ def generate_slide36_figure(
             handletextpad=0.5,
         )
 
-        stem_ncasm = figs_dir / "fig_slide36_unlabeled_taxa_study_recurrence"
-        stem_supp = figs_dir / "figS5_slide36_unlabeled_taxa_study_recurrence"
-        save_all_formats(fig, stem_ncasm)
-        save_all_formats(fig, stem_supp)
-        plt.close(fig)
-
-    return [
-        stem_ncasm.with_suffix(".png"),
-        stem_ncasm.with_suffix(".pdf"),
-        stem_ncasm.with_suffix(".svg"),
-        stem_supp.with_suffix(".png"),
-        stem_supp.with_suffix(".pdf"),
-        stem_supp.with_suffix(".svg"),
-    ]
+        return fig
 
 
 def main() -> None:
