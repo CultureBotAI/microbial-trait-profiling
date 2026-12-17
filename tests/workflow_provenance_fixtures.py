@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 
 from mtp.datamodel.workflow_pydantic import ArtifactInstance, FileInventoryEntry, WorkflowRun
 from mtp.paths import file_sha256
@@ -18,6 +19,21 @@ from mtp.workflow.trait_policy import resolve_trait_policy
 HISTORICAL_CORE = (
     Path(__file__).parent / "fixtures/trait_key_policy/historical_raw_core/core/run.json"
 )
+
+
+def routing_receipt(path: Path, core: WorkflowRun) -> SimpleNamespace:
+    """Supply the composition consumer boundary in synthetic path-routing tests."""
+    assert path.name == "core_consumption.json"
+    assert path.is_file()
+    assert core.run_id
+    coverage = path.with_name("core_consumption.coverage.tsv")
+    return SimpleNamespace(
+        consumer="mtp.trait_composition",
+        feature_policy="exclude_mediadive",
+        product_ids=["count_profiles"],
+        coverage_path=str(coverage),
+        outputs=[SimpleNamespace(path=str(coverage), sha256=file_sha256(coverage))],
+    )
 
 
 def routing_core(

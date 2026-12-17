@@ -402,7 +402,9 @@ match `study_trait_profiles_wide.tsv` (directly or through `--influence-profile-
 and `experiments.tsv` with intact manifest artifacts. The comparison stage does not
 pass a #184 coverage sidecar yet, so `--coverage-status` may be left out and then reads
 as `not_supplied`; any coverage path that is supplied must exist, parse cleanly and
-bind (`matched`).
+bind: `matched` for a JSON status, whose input hashes are checked, or
+`profile_keys_and_vocabulary_only` for a sidecar, which records no input hashes.
+`--require-complete-sources` accepts both.
 
 A `--coverage-status` path ending in `.tsv` or `.tsv.gz` is read as a profile coverage
 sidecar with the strict `count-input-v1` reader, such as the `.coverage.tsv` a core
@@ -429,7 +431,8 @@ enrichment summary and aggregated profile support, and `method source not suppli
 placeholder rows. `integrated_evidence_assessments.tsv` keeps the per-status profile
 counts and taxon totals separately for `paired_source_profiles`,
 `shared_basis_profiles`, `zero_total_excluded_profiles` and (when ORA is supplied)
-`ora_testable_profiles`, plus per-pair eligible and incomplete profile counts for the
+`ora_testable_profiles` (taxon totals are sums over profiles, so a taxon reported in two
+profiles counts twice), plus per-pair eligible and incomplete profile counts for the
 15 log-ratios. Those three things stay separate: source coverage says how many
 reported taxa found a matrix row and a retained annotation, `pair_exclusion` records
 the analytical zero rule, and `display_status` records figure masking. A sidecar that

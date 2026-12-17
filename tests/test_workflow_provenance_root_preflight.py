@@ -23,7 +23,7 @@ from mtp.paths import file_sha256
 from mtp.workflow import comparison
 from mtp.workflow.arms import runtime
 from mtp.workflow.arms.types import ArmContext, Command
-from workflow_provenance_fixtures import routing_core
+from workflow_provenance_fixtures import routing_core, routing_receipt
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,7 @@ def inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Inputs:
     keys = {
         *((arm, step, name) for _, arm, step, name in comparison.ARM_EVIDENCE_INPUTS),
         *comparison.CALIBRATION_SOURCES,
+        ("jed", "composition", "core_consumption.json"),
     }
     evidence = {(arm, step, name): root / arm / step / name for arm, step, name in keys}
     value = Inputs(root, manifests, pooled, products, evidence)
@@ -89,6 +90,7 @@ def inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Inputs:
 
     monkeypatch.setattr(comparison, "verify_core_run", checked_core)
     monkeypatch.setattr(comparison, "verify_arm", checked_arm)
+    monkeypatch.setattr(comparison, "_verify_consumer_record_with_core", routing_receipt)
     monkeypatch.setattr(comparison, "artifact_path", lambda _run, product: products[product])
     monkeypatch.setattr(
         comparison, "recorded_output", lambda arm, step, name: evidence[(arm.arm, step, name)]

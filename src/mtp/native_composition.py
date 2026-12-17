@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
-from mtp.composition_denominators import retained_trait_counts, trait_fractions
+from mtp.composition_denominators import MEDIADIVE_MARKER, retained_trait_counts, trait_fractions
+from mtp.count_input import profile_count_reader
 from mtp.trait_guilds import load_profiles
 from mtp.trait_key_policy import display_trait_label
 
@@ -89,17 +90,51 @@ def load_trait_labels(path: Path) -> pd.DataFrame:
     return labels
 
 
-def load_profile_matrix(path: Path) -> pd.DataFrame:
-    profiles = pd.read_csv(path, sep="\t")
-    columns = [column for column in profiles.columns if column not in PROFILE_METADATA_COLUMNS]
-    values = profiles[columns].apply(pd.to_numeric, errors="coerce").fillna(0.0)
-    values.index = [
-        f"{study}|{experiment}|{direction}"
-        for study, experiment, direction in profiles[PROFILE_METADATA_COLUMNS].itertuples(
-            index=False, name=None
-        )
+def load_profile_counts(path: Path) -> tuple[pd.DataFrame, list[tuple[str, str, str]]]:
+    """Read strict profiles once, retaining their keys and a safe numeric range."""
+    reader = profile_count_reader(path)
+    retained = [
+        i for i, column in enumerate(reader.count_columns) if MEDIADIVE_MARKER not in column.lower()
     ]
-    return retained_trait_counts(values.groupby(level=0, sort=False).sum())
+    columns = [reader.count_columns[i] for i in retained]
+    keys: list[tuple[str, str, str]] = []
+    rows: list[tuple[int, ...]] = []
+    for row in reader:
+        study, experiment, direction = row.key
+        if direction not in {"inc", "dec"}:
+            raise ValueError(
+                f"Invalid profile direction in {path}:{row.line_number}: {direction!r}"
+            )
+        keys.append((study, experiment, direction))
+        rows.append(tuple(row.counts[pos] for pos in retained))
+
+    # Python integers keep the sum exact. All counts are nonnegative, so this
+    # bound protects reductions over either rows or columns, even for subsets.
+    total = sum(map(sum, rows))
+    if total > float(np.finfo(np.float64).max):
+        raise ValueError(f"Count exceeds finite float64 range in {path}")
+    dtype = "float64" if total > np.iinfo(np.int64).max else "int64"
+    index = ["|".join(key) for key in keys]
+    frame = pd.DataFrame(rows, index=index, columns=columns, dtype=dtype)
+    # Rounding individual large integers can push the stored sum above
+    # float64 maximum even when the exact sum is in range.
+    if dtype == "float64":
+        # All stored values are integral. Bound their sum exactly as well,
+        # since different reduction orders can lose small contributions.
+        if sum(map(int, frame.to_numpy().flat)) > int(np.finfo(np.float64).max):
+            raise ValueError(f"Rounded totals exceed finite float64 range in {path}")
+        with np.errstate(over="ignore"):
+            if not np.isfinite(frame.to_numpy().sum()) or any(
+                not np.isfinite(totals).all() or not np.isfinite(totals.sum())
+                for totals in (frame.sum(axis=0), frame.sum(axis=1))
+            ):
+                raise ValueError(f"Rounded totals exceed finite float64 range in {path}")
+    return frame, keys
+
+
+def load_profile_matrix(path: Path) -> pd.DataFrame:
+    counts, _ = load_profile_counts(path)
+    return counts
 
 
 def split_profile_ids(value: object) -> list[str]:

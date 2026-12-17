@@ -5832,7 +5832,7 @@
         "BY"
       ],
       "procedure_role": "Reporting designation under methods/multiple_testing_policy.md R1/R2/R4/R5/R6/R7; BH is primary and BY is written beside it.",
-      "threshold": "BH q <= 0.05 draws a flow dark; BY q is reported, not thresholded in the figure.",
+      "threshold": "BH q <= 0.05 counts a site as passing in gram_sankey_summary.json; BY q is reported beside it. Neither is drawn: flow shading reads only the sign-test q.",
       "outputs": [
         {
           "file": "gram_sankey_edges.tsv",
