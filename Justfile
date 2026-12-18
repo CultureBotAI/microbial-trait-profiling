@@ -370,7 +370,7 @@ security:
 	uv export --quiet --frozen --no-dev --format requirements-txt \
 	  --no-emit-project --no-emit-workspace \
 	  --output-file "$reqfile" && \
-	uv run pip-audit -r "$reqfile" --disable-pip \
+	uv run python scripts/run_pip_audit.py -r "$reqfile" --disable-pip \
 	  --cache-dir "$tmpdir/pip-audit-cache"
 
 precommit:
