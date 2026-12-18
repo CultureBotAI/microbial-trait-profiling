@@ -1,0 +1,11 @@
+trait_id	label	marked_comparisons	neg_comparisons	pos_comparisons	net_marked_comparisons	pos_share	study_mean_delta_z	comparison_mean_delta_z
+METPO:1000668	coccus shaped	481	206	275	69	0.571726	0.162987	0.162600
+METPO:1000607	obligately anaerobic	445	246	199	-47	0.447191	-0.119606	-0.098774
+METPO:1000431	GC mid2	441	206	235	29	0.532880	0.071557	0.067064
+METPO:1000699	gram negative	431	195	236	41	0.547564	0.157742	0.110854
+METPO:1000608	facultative (aerobe or anaerobe)	421	155	266	111	0.631829	0.260743	0.247112
+METPO:2000006|CHEBI:16634	raffinose (carbon source)	419	228	191	-37	0.455847	-0.132330	-0.107568
+METPO:1000886	cell length large	418	245	173	-72	0.413876	-0.183230	-0.167928
+METPO:1000871	spore forming	414	226	188	-38	0.454106	-0.105251	-0.056069
+METPO:1002005	Fermentation	399	225	174	-51	0.436090	-0.142230	-0.125493
+METPO:2000006|CHEBI:17716	lactose (carbon source)	394	195	199	4	0.505076	-0.015671	0.007129

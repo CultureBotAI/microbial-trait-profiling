@@ -1,0 +1,12 @@
+taxon_id	genus	pd_inc_studies	pd_dec_studies	pd_total_reports	pd_log2_ratio	other_stool_inc_studies	other_stool_dec_studies	other_stool_total_reports	other_stool_log2_ratio	same_direction_as_other_stool	METPO:1000623_annotated	METPO:1000608_annotated	METPO:2000103|pathways:arsenate_reduction_annotated	METPO:1000668_annotated	METPO:1000683_annotated	METPO:2000103|GO:0030245_annotated
+NCBITaxon:841	Roseburia	1	17	18	-3.544321	19	58	77	-1.584963	True	False	False	False	False	False	True
+NCBITaxon:1301	Streptococcus	6	3	9	0.893085	52	25	77	1.041820	True	True	True	False	True	True	False
+NCBITaxon:572511	Blautia	1	10	11	-2.807355	28	43	71	-0.610053	True	False	False	False	True	False	True
+NCBITaxon:1578	Lactobacillus	6	3	9	0.893085	40	21	61	0.913585	True	True	True	False	False	False	False
+NCBITaxon:816	Bacteroides	2	6	8	-1.378512	45	52	97	-0.206451	True	False	True	False	False	False	True
+NCBITaxon:216851	Faecalibacterium	0	11	11	-4.523562	25	74	99	-1.546743	True	False	True	False	False	False	False
+NCBITaxon:1678	Bifidobacterium	9	0	9	4.247928	21	32	53	-0.596103	False	False	True	False	False	False	False
+NCBITaxon:1263	Ruminococcus	1	4	5	-1.584963	29	49	78	-0.746714	True	False	False	False	True	True	True
+NCBITaxon:1485	Clostridium	2	6	8	-1.378512	36	39	75	-0.113956	True	False	False	False	False	False	True
+NCBITaxon:1350	Enterococcus	4	0	4	3.169925	37	5	42	2.769387	True	True	True	False	True	True	False
+NCBITaxon:561	Escherichia	3	1	4	1.222392	29	8	37	1.795180	True	True	True	True	True	False	False
