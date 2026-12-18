@@ -1,0 +1,11 @@
+trait_id	label	enriched_lists	dec_lists	inc_lists	net_lists	inc_share
+METPO:1000603	anaerobic	417	197	220	23	0.527578
+METPO:1000607	obligately anaerobic	382	180	202	22	0.528796
+METPO:1000446	temperature optimum mid4	372	177	195	18	0.524194
+METPO:1002005	Fermentation	342	158	184	26	0.538012
+METPO:1000890	cell width large	327	148	179	31	0.547401
+METPO:1000698	gram positive	325	150	175	25	0.538462
+METPO:1000429	GC low	324	146	178	32	0.549383
+METPO:1000883	cell length very small	313	129	184	55	0.587859
+METPO:2000006|CHEBI:17814	D-salicin (carbon source)	308	146	162	16	0.525974
+METPO:1000889	cell width medium	307	145	162	17	0.527687

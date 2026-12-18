@@ -1,0 +1,343 @@
+trait_id	label	enriched_lists	dec_lists	inc_lists	net_lists	inc_share
+METPO:1000603	anaerobic	417	197	220	23	0.527578
+METPO:1000607	obligately anaerobic	382	180	202	22	0.528796
+METPO:1000446	temperature optimum mid4	372	177	195	18	0.524194
+METPO:1002005	Fermentation	342	158	184	26	0.538012
+METPO:1000890	cell width large	327	148	179	31	0.547401
+METPO:1000698	gram positive	325	150	175	25	0.538462
+METPO:1000429	GC low	324	146	178	32	0.549383
+METPO:1000883	cell length very small	313	129	184	55	0.587859
+METPO:2000006|CHEBI:17814	D-salicin (carbon source)	308	146	162	16	0.525974
+METPO:1000889	cell width medium	307	145	162	17	0.527687
+METPO:1000677	ovoid shaped	298	129	169	40	0.567114
+METPO:1000624	non halophilic	296	138	158	20	0.533784
+METPO:1000703	non motile	294	129	165	36	0.561224
+METPO:1000872	non-spore forming	292	136	156	20	0.534247
+METPO:1000456	pH optimum mid1	286	131	155	24	0.541958
+METPO:2000006|CHEBI:17716	lactose (carbon source)	278	136	142	6	0.510791
+METPO:2000006|CHEBI:17234	D-glucose (carbon source)	277	122	155	33	0.559567
+METPO:1000484	temperature delta low	275	128	147	19	0.534545
+METPO:1000884	cell length small	275	124	151	27	0.549091
+METPO:1000485	temperature delta mid1	274	126	148	22	0.540146
+METPO:2000006|CHEBI:17057	cellobiose (carbon source)	272	133	139	6	0.511029
+METPO:1000688	coccobacillus shaped	265	111	154	43	0.581132
+METPO:2000006|CHEBI:16634	raffinose (carbon source)	262	130	132	2	0.503817
+METPO:2000006|CHEBI:37684	mannose (carbon source)	262	118	144	26	0.549618
+METPO:1000888	cell width small	260	122	138	16	0.530769
+METPO:2000006|CHEBI:33942	ribose (carbon source)	260	121	139	18	0.534615
+METPO:1000887	cell width very small	259	121	138	17	0.532819
+METPO:1000432	GC high	255	130	125	-5	0.490196
+METPO:1000886	cell length large	255	129	126	-3	0.494118
+METPO:1000460	pH range low	250	110	140	30	0.560000
+METPO:1000885	cell length medium	250	122	128	6	0.512000
+METPO:2000006|CHEBI:27082	trehalose (carbon source)	248	117	131	14	0.528226
+METPO:1000461	pH range mid1	247	109	138	29	0.558704
+METPO:1000678	oval shaped	246	101	145	44	0.589431
+METPO:2000006|CHEBI:17306	maltose (carbon source)	246	115	131	16	0.532520
+METPO:2000006|CHEBI:29864	mannitol (carbon source)	246	122	124	2	0.504065
+METPO:1000449	temperature range low	244	102	142	40	0.581967
+METPO:2000006|CHEBI:17992	sucrose (carbon source)	244	115	129	14	0.528689
+METPO:1000452	temperature range mid3	235	101	134	33	0.570213
+METPO:2000006|CHEBI:28757	fructose (carbon source)	234	99	135	36	0.576923
+METPO:1000668	coccus shaped	233	99	134	35	0.575107
+METPO:1000454	temperature range high	232	105	127	22	0.547414
+METPO:1000462	pH range mid2	230	97	133	36	0.578261
+METPO:1000450	temperature range mid1	229	96	133	37	0.580786
+METPO:1000667	bacillus shaped	228	110	118	8	0.517544
+METPO:1000679	pleomorphic shaped	228	106	122	16	0.535088
+METPO:1000683	sphere shaped	228	100	128	28	0.561404
+METPO:1000453	temperature range mid4	225	100	125	25	0.555556
+METPO:1000448	temperature range very low	224	97	127	30	0.566964
+METPO:2000103|GO:0045493	xylan catabolic process	224	115	109	-6	0.486607
+METPO:1000451	temperature range mid2	223	98	125	27	0.560538
+METPO:1000465	NaCl optimum low	222	96	126	30	0.567568
+METPO:2000006|CHEBI:22599	arabinose (carbon source)	220	105	115	10	0.522727
+METPO:2000006|CHEBI:28053	melibiose (carbon source)	220	96	124	28	0.563636
+METPO:1000486	temperature delta mid2	215	92	123	31	0.572093
+METPO:1000475	pH delta mid1	212	95	117	22	0.551887
+METPO:1000623	moderately halophilic	212	97	115	18	0.542453
+METPO:2000006|CHEBI:18222	xylose (carbon source)	212	97	115	18	0.542453
+METPO:1000445	temperature optimum mid3	210	98	112	14	0.533333
+METPO:2000006|CHEBI:30089	acetate (carbon source)	209	100	109	9	0.521531
+METPO:1000644	heterotrophic	208	90	118	28	0.567308
+METPO:1000463	pH range mid3	207	84	123	39	0.594203
+METPO:2000006|CHEBI:17754	glycerol (carbon source)	207	94	113	19	0.545894
+METPO:1000481	NaCl delta mid2	204	98	106	8	0.519608
+METPO:2000006|CHEBI:28087	glycogen (carbon source)	204	90	114	24	0.558824
+METPO:2000006|CHEBI:28260	galactose (carbon source)	203	89	114	25	0.561576
+METPO:1000604	microaerophilic	202	87	115	28	0.569307
+METPO:1000444	temperature optimum mid2	201	86	115	29	0.572139
+METPO:1000480	NaCl delta mid1	201	96	105	9	0.522388
+METPO:1000457	pH optimum mid2	200	91	109	18	0.545000
+METPO:1000474	pH delta low	198	103	95	-8	0.479798
+METPO:1000615	mesophilic	197	95	102	7	0.517766
+METPO:2000006|CHEBI:25017	leucine (carbon source)	197	88	109	21	0.553299
+METPO:1000478	pH delta high	196	92	104	12	0.530612
+METPO:1000471	NaCl range mid2	195	89	106	17	0.543590
+METPO:2000103|GO:0030245	cellulose catabolic process	195	108	87	-21	0.446154
+METPO:1000459	pH range very low	193	98	95	-3	0.492228
+METPO:2000006|CHEBI:28044	phenylalanine (carbon source)	193	80	113	33	0.585492
+METPO:1000476	pH delta mid2	190	89	101	12	0.531579
+METPO:1000616	thermophilic	189	80	109	29	0.576720
+METPO:2000006|CHEBI:29016	arginine (carbon source)	186	87	99	12	0.532258
+METPO:1000487	temperature delta high	185	77	108	31	0.583784
+METPO:1000473	pH delta very low	183	100	83	-17	0.453552
+METPO:1000614	psychrophilic	181	83	98	15	0.541436
+METPO:1000608	facultative (aerobe or anaerobe)	180	80	100	20	0.555556
+METPO:1000681	rod shaped	179	78	101	23	0.564246
+METPO:1000470	NaCl range mid1	176	73	103	30	0.585227
+METPO:2000006|CHEBI:26546	rhamnose (carbon source)	175	88	87	-1	0.497143
+METPO:2000006|CHEBI:33984	fucose (carbon source)	175	88	87	-1	0.497143
+METPO:1000466	NaCl optimum mid1	172	77	95	18	0.552326
+METPO:1000469	NaCl range low	172	71	101	30	0.587209
+METPO:1000699	gram negative	171	81	90	9	0.526316
+METPO:1000871	spore forming	170	67	103	36	0.605882
+METPO:2000006|CHEBI:24996	lactate (carbon source)	170	71	99	28	0.582353
+METPO:2000006|CHEBI:5291	gelatin (carbon source)	168	77	91	14	0.541667
+METPO:2000006|CHEBI:33830	galacturonic acid (carbon source)	162	74	88	14	0.543210
+METPO:1000702	motile	158	73	85	12	0.537975
+METPO:1000663	chemoorganotrophic	156	80	76	-4	0.487179
+METPO:1000477	pH delta mid3	154	64	90	26	0.584416
+METPO:2000006|CHEBI:27570	histidine (carbon source)	154	71	83	12	0.538961
+METPO:2000006|CHEBI:25115	malate (carbon source)	153	70	83	13	0.542484
+METPO:2000006|CHEBI:26271	proline (carbon source)	153	64	89	25	0.581699
+METPO:2000103|pathways:nitrate_reduction_to_ammonia	nitrate reduction to ammonia	152	58	94	36	0.618421
+METPO:1000483	temperature delta very low	150	74	76	2	0.506667
+METPO:2000006|CHEBI:16449	alanine (carbon source)	149	66	83	17	0.557047
+METPO:2000103|pathways:nitrite_reduction	nitrite reduction	149	63	86	23	0.577181
+METPO:1000447	temperature optimum high	148	72	76	4	0.513514
+METPO:1000455	pH optimum low	148	81	67	-14	0.452703
+METPO:2000006|CHEBI:28675	dextrin (carbon source)	148	65	83	18	0.560811
+METPO:2000103|pathways:nitrate_reduction	nitrate reduction	148	70	78	8	0.527027
+METPO:1000458	pH optimum high	147	64	83	19	0.564626
+METPO:2000006|CHEBI:17596	inosine (carbon source)	147	61	86	25	0.585034
+METPO:2000006|CHEBI:15361	pyruvate (carbon source)	146	64	82	18	0.561644
+METPO:2000103|pathways:nitrite_reduction_to_ammonia	nitrite reduction to ammonia	146	56	90	34	0.616438
+METPO:1000641	chemotrophic	145	72	73	1	0.503448
+METPO:1000686	vibrio shaped	145	75	70	-5	0.482759
+METPO:2000006|CHEBI:16704	uridine (carbon source)	145	57	88	31	0.606897
+METPO:1000655	organotrophic	143	76	67	-9	0.468531
+METPO:2000006|CHEBI:26806	succinate (carbon source)	143	71	72	1	0.503497
+METPO:1000640	chemoorganoheterotrophic	140	79	61	-18	0.435714
+METPO:1000431	GC mid2	139	51	88	37	0.633094
+METPO:1000472	NaCl range high	138	64	74	10	0.536232
+METPO:1000479	NaCl delta low	137	51	86	35	0.627737
+METPO:2000006|CHEBI:24149	galactonic acid (carbon source)	137	51	86	35	0.627737
+METPO:1000442	temperature optimum low	136	63	73	10	0.536765
+METPO:2000006|CHEBI:24266	gluconic acid (carbon source)	136	48	88	40	0.647059
+METPO:2000006|CHEBI:26986	threonine (carbon source)	136	62	74	12	0.544118
+METPO:1000467	NaCl optimum mid2	133	56	77	21	0.578947
+METPO:2000103|pathways:aromatic_compound_degradation	aromatic compound degradation	133	74	59	-15	0.443609
+METPO:2000006|CHEBI:17272	propionate (carbon source)	132	73	59	-14	0.446970
+METPO:1000443	temperature optimum mid1	131	49	82	33	0.625954
+METPO:1000482	NaCl delta high	131	59	72	13	0.549618
+METPO:2000103|pathways:aminoacid_degradation	aminoacid degradation	130	55	75	20	0.576923
+METPO:1000674	filament shaped	129	66	63	-3	0.488372
+METPO:2000103|pathways:manganese_oxidation	manganese oxidation	128	60	68	8	0.531250
+METPO:1000704	flagellated	127	66	61	-5	0.480315
+METPO:2000006|CHEBI:5417	glucosamine (carbon source)	126	51	75	24	0.595238
+METPO:2000103|GO:0006032	chitin catabolic process	123	69	54	-15	0.439024
+METPO:1000464	pH range high	121	49	72	23	0.595041
+METPO:2000006|CHEBI:15428	glycine (carbon source)	121	58	63	5	0.520661
+METPO:2000006|CHEBI:17748	thymidine (carbon source)	120	46	74	28	0.616667
+METPO:2000006|CHEBI:18257	ornithine (carbon source)	114	52	62	10	0.543860
+METPO:2000006|CHEBI:30751	formic acid (carbon source)	114	52	62	10	0.543860
+METPO:1000684	spiral shaped	113	40	73	33	0.646018
+METPO:2000006|CHEBI:16236	ethanol (carbon source)	113	49	64	15	0.566372
+METPO:1000441	temperature optimum very low	112	60	52	-8	0.464286
+METPO:2000006|CHEBI:17151	xylitol (carbon source)	112	45	67	22	0.598214
+METPO:1003022	black pigmented	111	51	60	9	0.540541
+METPO:2000103|pathways:arsenate_reduction	arsenate reduction	110	43	67	24	0.609091
+METPO:2000006|CHEBI:132943	aspartate (carbon source)	107	44	63	19	0.588785
+METPO:1003023	brown pigmented	106	49	57	8	0.537736
+METPO:2000006|CHEBI:27248	urocanic acid (carbon source)	105	40	65	25	0.619048
+METPO:2000103|GO:0009399	nitrogen fixation	105	47	58	11	0.552381
+METPO:1000609	aerotolerant	103	56	47	-9	0.456311
+METPO:2000006|CHEBI:17822	serine (carbon source)	101	47	54	7	0.534653
+METPO:2000006|CHEBI:26493	quinic acid (carbon source)	100	41	59	18	0.590000
+METPO:1000602	aerobic	97	39	58	19	0.597938
+METPO:2000006|CHEBI:22653	asparagine (carbon source)	96	44	52	8	0.541667
+METPO:2000103|GO:0043419	urea catabolic process	95	46	49	3	0.515789
+METPO:1000636	chemoheterotrophic	93	39	54	15	0.580645
+METPO:2000006|CHEBI:17268	myo-inositol (carbon source)	93	38	55	17	0.591398
+METPO:2000103|pathways:ligninolysis	ligninolysis	92	33	59	26	0.641304
+METPO:2000006|CHEBI:17148	putrescine (carbon source)	90	35	55	20	0.611111
+METPO:1000690	fusiform shaped	89	39	50	11	0.561798
+METPO:2000006|CHEBI:16193	3-hydroxybenzoate (carbon source)	88	35	53	18	0.602273
+METPO:2000103|GO:0015946	methanol oxidation	88	45	43	-2	0.488636
+METPO:1000606	obligately aerobic	87	38	49	11	0.563218
+METPO:2000006|CHEBI:16199	urea (carbon source)	87	43	44	1	0.505747
+METPO:2000006|CHEBI:51850	methyl pyruvate (carbon source)	86	34	52	18	0.604651
+METPO:2000103|pathways:denitrification	denitrification	86	47	39	-8	0.453488
+METPO:2000103|pathways:gelatin_degradation	gelatin degradation	86	57	29	-28	0.337209
+METPO:2000103|pathways:plastic_degradation	plastic degradation	85	53	32	-21	0.376471
+METPO:2000103|pathways:fumarate_reduction	fumarate reduction	84	39	45	6	0.535714
+METPO:2000103|pathways:nitric_oxide_reduction	nitric oxide reduction	84	53	31	-22	0.369048
+METPO:1000622	halotolerant	80	45	35	-10	0.437500
+METPO:1000468	NaCl optimum high	79	37	42	5	0.531646
+METPO:1000620	halophilic	79	43	36	-7	0.455696
+METPO:1000651	methylotrophic	79	35	44	9	0.556962
+METPO:2000103|pathways:hydrogen_oxidation_dark	hydrogen oxidation dark	79	45	34	-11	0.430380
+METPO:2000006|CHEBI:27897	tryptophan (carbon source)	78	36	42	6	0.538462
+METPO:2000103|pathways:nitrous_oxide_reduction	nitrous oxide reduction	78	43	35	-8	0.448718
+METPO:1000685	star shaped	76	33	43	10	0.565789
+METPO:1000845	Acetogenesis	74	54	20	-34	0.270270
+METPO:2000006|CHEBI:37054	3-hydroxybutyrate (carbon source)	74	31	43	12	0.581081
+METPO:2000103|pathways:aromatic_hydrocarbon_degradation	aromatic hydrocarbon degradation	73	36	37	1	0.506849
+METPO:1000430	GC mid1	72	38	34	-4	0.472222
+METPO:1000680	ring shaped	72	49	23	-26	0.319444
+METPO:2000006|CHEBI:31011	valerate (carbon source)	71	38	33	-5	0.464789
+METPO:2000103|GO:0120253	hydrocarbon catabolic process	71	36	35	-1	0.492958
+METPO:2000103|pathways:chlorocarbon_degradation	chlorocarbon degradation	71	44	27	-17	0.380282
+METPO:2000006|CHEBI:133748	citrate anion (carbon source)	70	33	37	4	0.528571
+METPO:2000006|CHEBI:16947	citrate (carbon source)	70	33	37	4	0.528571
+METPO:2000006|CHEBI:50744	citrate salt (carbon source)	70	33	37	4	0.528571
+METPO:2000006|CHEBI:53426	tween 80 (carbon source)	69	32	37	5	0.536232
+METPO:1000692	spindle shaped	68	30	38	8	0.558824
+METPO:2000006|CHEBI:16865	gamma-aminobutyric acid (carbon source)	68	30	38	8	0.558824
+METPO:2000006|CHEBI:18401	phenylacetate (carbon source)	68	36	32	-4	0.470588
+METPO:2000006|CHEBI:53423	tween 40 (carbon source)	67	32	35	3	0.522388
+METPO:2000103|pathways:galena_oxidation	galena oxidation	67	40	27	-13	0.402985
+METPO:2000103|pathways:sulfite_reduction	sulfite reduction	67	28	39	11	0.582090
+METPO:1003030	yellow pigmented	66	30	36	6	0.545455
+METPO:2000103|pathways:thiosulfate_oxidation_dark	thiosulfate oxidation dark	66	18	48	30	0.727273
+METPO:2000103|pathways:chalcopyrite_oxidation	chalcopyrite oxidation	65	39	26	-13	0.400000
+METPO:2000103|pathways:sphalerite_oxidation	sphalerite oxidation	65	39	26	-13	0.400000
+METPO:2000006|CHEBI:9300	suberic acid (carbon source)	63	29	34	5	0.539683
+METPO:1000632	autotrophic	61	27	34	7	0.557377
+METPO:2000006|CHEBI:40585	alpha-cyclodextrin (carbon source)	61	24	37	13	0.606557
+METPO:2000103|pathways:pah_degradation	PAH degradation	61	27	34	7	0.557377
+METPO:2000006|CHEBI:17126	carnitine (carbon source)	60	28	32	4	0.533333
+METPO:2000006|CHEBI:27689	decanoate (carbon source)	60	43	17	-26	0.283333
+METPO:2000103|GO:0046274	lignin catabolic process	60	10	50	40	0.833333
+METPO:1000649	lithotrophic	58	31	27	-4	0.465517
+METPO:2000103|pathways:manganese_reduction	manganese reduction	57	32	25	-7	0.438596
+METPO:2000103|pathways:pyrite_oxidation	pyrite oxidation	57	33	24	-9	0.421053
+METPO:1003027	pink pigmented	56	26	30	4	0.535714
+METPO:2000103|pathways:tetrathionate_oxidation	tetrathionate oxidation	56	33	23	-10	0.410714
+METPO:2000103|pathways:iron_oxidation	iron oxidation	55	32	23	-9	0.418182
+METPO:2000103|pathways:propionate_oxidation	propionate oxidation	55	38	17	-21	0.309091
+METPO:2000103|pathways:thiosulfate_reduction	thiosulfate reduction	55	15	40	25	0.727273
+METPO:1000618	psychrotolerant	54	21	33	12	0.611111
+METPO:2000006|CHEBI:53425	tween 60 (carbon source)	54	22	32	10	0.592593
+METPO:1000637	chemolithoautotrophic	52	28	24	-4	0.461538
+METPO:2000103|GO:0019417	sulfur oxidation	52	33	19	-14	0.365385
+METPO:1000706	gliding	51	33	18	-15	0.352941
+METPO:2000006|CHEBI:53424	tween 20 (carbon source)	51	22	29	7	0.568627
+METPO:2000103|pathways:carbon_monoxide_oxidation	carbon monoxide oxidation	50	22	28	6	0.560000
+METPO:2000103|pathways:covellite_oxidation	covellite oxidation	49	34	15	-19	0.306122
+METPO:1000695	tailed shaped	47	11	36	25	0.765957
+METPO:2000103|pathways:selenate_reduction	selenate reduction	47	15	32	17	0.680851
+METPO:1000628	extremely halophilic	46	20	26	6	0.565217
+METPO:2000103|pathways:sulfate_reduction	sulfate reduction	46	31	15	-16	0.326087
+METPO:1000638	chemolithoheterotrophic	44	14	30	16	0.681818
+METPO:2000103|pathways:aliphatic_non_methane_hydrocarbon_degradation	aliphatic non methane hydrocarbon degradation	43	14	29	15	0.674419
+METPO:2000006|CHEBI:30832	adipic acid (carbon source)	42	17	25	8	0.595238
+METPO:2000103|pathways:sulfur_oxidation_dark	sulfur oxidation dark	41	17	24	7	0.585366
+METPO:1000691	irregular shaped	40	15	25	10	0.625000
+METPO:2000103|GO:0019418	sulfide oxidation	39	25	14	-11	0.358974
+METPO:2000103|pathways:iron_reduction	iron reduction	39	18	21	3	0.538462
+METPO:1000664	organoheterotrophic	38	12	26	14	0.684211
+METPO:1000625	slightly halophilic	37	12	25	13	0.675676
+METPO:1000671	diplococcus shaped	36	14	22	8	0.611111
+METPO:2000103|pathways:iron_oxidation_dark	iron oxidation dark	36	12	24	12	0.666667
+METPO:2000006|CHEBI:15963	ribitol (carbon source)	35	10	25	15	0.714286
+METPO:2000006|CHEBI:58143	5-dehydro-D-gluconate (carbon source)	35	16	19	3	0.542857
+METPO:2000103|pathways:arsenite_oxidation	arsenite oxidation	35	15	20	5	0.571429
+METPO:1000650	methanotrophic	34	10	24	14	0.705882
+METPO:1000670	curved shaped	34	12	22	10	0.647059
+METPO:1000621	haloalkaliphilic	33	18	15	-3	0.454545
+METPO:2000103|pathways:sulfide_oxidation_dark	sulfide oxidation dark	33	13	20	7	0.606061
+METPO:1003024	cream pigmented	32	13	19	6	0.593750
+METPO:1000627	euryhaline	31	8	23	15	0.741935
+METPO:1000634	chemoautolithotrophic	31	8	23	15	0.741935
+METPO:2000103|pathways:trithionate_oxidation	trithionate oxidation	29	8	21	13	0.724138
+METPO:2000103|pathways:nitrification	nitrification	27	11	16	5	0.592593
+METPO:1003026	orange pigmented	25	17	8	-9	0.320000
+METPO:2000103|pathways:carbonmonoxide_oxidation	carbonmonoxide oxidation	25	11	14	3	0.560000
+METPO:2000103|pathways:mtbe_degradation	MTBE degradation	25	7	18	11	0.720000
+METPO:2000006|CHEBI:16808	2-dehydro-D-gluconate (carbon source)	24	6	18	12	0.750000
+METPO:2000006|CHEBI:320055	methyl beta-D-glucopyranoside (carbon source)	24	6	18	12	0.750000
+METPO:2000103|pathways:sulfite_oxidation_dark	sulfite oxidation dark	23	5	18	13	0.782609
+METPO:2000103|pathways:uraninite_oxidation	uraninite oxidation	23	6	17	11	0.739130
+METPO:1000673	ellipsoidal	22	7	15	8	0.681818
+METPO:2000103|pathways:methane_oxidation	methane oxidation	22	5	17	12	0.772727
+METPO:1000610	microaerotolerant	21	14	7	-7	0.333333
+METPO:1003028	red pigmented	21	13	8	-5	0.380952
+METPO:2000103|pathways:uranium_oxidation	uranium oxidation	21	8	13	5	0.619048
+METPO:1000611	strictly anaerobic	20	7	13	6	0.650000
+METPO:2000006|CHEBI:15792	malonate (carbon source)	20	6	14	8	0.700000
+METPO:2000006|CHEBI:38083	malonate ester (carbon source)	20	6	14	8	0.700000
+METPO:2000103|pathways:sulfur_reduction	sulfur reduction	20	6	14	8	0.700000
+METPO:1003029	white pigmented	19	10	9	-1	0.473684
+METPO:2000103|pathways:pcb_degradation	PCB degradation	19	8	11	3	0.578947
+METPO:2000103|pathways:thiosulfate_oxidation	thiosulfate oxidation	19	5	14	9	0.736842
+METPO:1000617	hyperthermophilic	17	11	6	-5	0.352941
+METPO:1000656	photoautotrophic	17	6	11	5	0.647059
+METPO:1000705	axially filamented	16	11	5	-6	0.312500
+METPO:1000657	photoheterotrophic	15	6	9	3	0.600000
+METPO:1000660	phototrophic	15	5	10	5	0.666667
+METPO:1000676	helical shaped	15	7	8	1	0.533333
+METPO:2000103|pathways:cellobiose_degradation	cellobiose degradation	15	7	8	1	0.533333
+METPO:2000103|pathways:dmsp_degradation	DMSP degradation	15	6	9	3	0.600000
+METPO:2000103|GO:0019412	aerobic respiration, using hydrogen as electron donor	14	6	8	2	0.571429
+METPO:1000619	thermotolerant	13	8	5	-3	0.384615
+METPO:1003025	green pigmented	13	5	8	3	0.615385
+METPO:2000103|pathways:chlorate_reduction	chlorate reduction	13	5	8	3	0.615385
+METPO:2000103|pathways:uranyl_reduction	uranyl reduction	13	0	13	13	1.000000
+METPO:1000639	chemolithotrophic	12	3	9	6	0.750000
+METPO:1003031	carotenoid pigmentation	12	4	8	4	0.666667
+METPO:2000103|pathways:sulfur_compound_oxidation_dark	sulfur compound oxidation dark	12	4	8	4	0.666667
+METPO:1000658	photolithotrophic	11	3	8	5	0.727273
+METPO:1000672	dumbbell shaped	11	3	8	5	0.727273
+METPO:1000675	flask shaped	11	7	4	-3	0.363636
+METPO:1000654	oligotrophic	10	3	7	4	0.700000
+METPO:1000720	facultative psychrophilic	10	8	2	-6	0.200000
+METPO:2000103|GO:0019332	aerobic respiration, using nitrite as electron donor	9	3	6	3	0.666667
+METPO:1000689	disc shaped	7	3	4	1	0.571429
+METPO:2000103|pathways:polymer_degradation	polymer degradation	7	6	1	-5	0.142857
+METPO:1000626	stenohaline	6	5	1	-4	0.166667
+METPO:1000635	chemoautotrophic	6	3	3	0	0.500000
+METPO:1000694	square shaped	6	3	3	0	0.500000
+METPO:2000006|CHEBI:14321	glutamate(1-) (carbon source)	6	3	3	0	0.500000
+METPO:2000006|CHEBI:16015	L-glutamic acid (carbon source)	6	3	3	0	0.500000
+METPO:2000006|CHEBI:18237	glutamic acid (carbon source)	6	3	3	0	0.500000
+METPO:2000006|CHEBI:29987	glutamate (carbon source)	6	3	3	0	0.500000
+METPO:2000103|pathways:dithionite_disproportionation	dithionite disproportionation	5	0	5	5	1.000000
+METPO:1000693	spirochete shaped	4	1	3	2	0.750000
+METPO:2000103|pathways:rdx_degradation	RDX degradation	4	3	1	-2	0.250000
+METPO:1000659	photoorganoheterotrophic	3	1	2	1	0.666667
+METPO:2000006|CHEBI:16526	carbon dioxide (carbon source)	3	0	3	3	1.000000
+METPO:2000006|CHEBI:17240	itaconate (carbon source)	3	1	2	1	0.666667
+METPO:2000006|CHEBI:18276	diydrogen (carbon source)	3	0	3	3	1.000000
+METPO:2000103|pathways:methanogenesis_h2co2	methanogenesis H2CO2	3	0	3	3	1.000000
+METPO:2000103|pathways:polyisoprene_degradation	polyisoprene degradation	3	2	1	-1	0.333333
+METPO:1000648	lithoheterotrophic	2	0	2	2	1.000000
+METPO:2000006|CHEBI:30911	sorbitol (carbon source)	2	1	1	0	0.500000
+METPO:2000006|carbon_substrates:N-acetylgulcosamine	METPO:2000006|carbon_substrates:N-acetylgulcosamine (carbon source)	2	1	1	0	0.500000
+METPO:2000103|pathways:sulfite_oxidation	sulfite oxidation	2	0	2	2	1.000000
+METPO:2000103|pathways:thiosulfate_disproportionation	thiosulfate disproportionation	2	0	2	2	1.000000
+METPO:1000682	spore shaped	1	1	0	-1	0.000000
+METPO:1000687	branched shaped	1	1	0	-1	0.000000
+METPO:1000844	Methanogenesis	1	0	1	1	1.000000
+METPO:2000006|CHEBI:16133	cyclopentanol (carbon source)	1	0	1	1	1.000000
+METPO:2000006|CHEBI:17170	dimethylamine (carbon source)	1	0	1	1	1.000000
+METPO:2000006|CHEBI:17437	dimethyl sulfide (carbon source)	1	0	1	1	1.000000
+METPO:2000006|CHEBI:18139	trimethylamine (carbon source)	1	0	1	1	1.000000
+METPO:2000006|CHEBI:46645	isobutanol (carbon source)	1	0	1	1	1.000000
+METPO:2000103|pathways:carbonmonoxide_reduction	carbonmonoxide reduction	1	0	1	1	1.000000
+METPO:1000647	lithoautotrophic	0	0	0	0	0.000000
+METPO:1000652	mixotrophic	0	0	0	0	0.000000
+METPO:1000696	triangular shaped	0	0	0	0	0.000000
+METPO:2000006|CHEBI:16830	methylamine (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:17245	carbon monoxide (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:17790	methanol (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:17824	2-propanol (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:28885	n-butanol (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:33033	2-oxopentanoic acid (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:35687	butan-2-ol (carbon source)	0	0	0	0	0.000000
+METPO:2000006|CHEBI:45475	(2S)-butan-2-ol (carbon source)	0	0	0	0	0.000000
+METPO:2000103|pathways:annamox	annamox	0	0	0	0	0.000000
+METPO:2000103|pathways:cobalt_reduction	cobalt reduction	0	0	0	0	0.000000
+METPO:2000103|pathways:methanogenesis_acetoclastic	methanogenesis acetoclastic	0	0	0	0	0.000000
+METPO:2000103|pathways:pyrrhotite_oxidation	pyrrhotite oxidation	0	0	0	0	0.000000
