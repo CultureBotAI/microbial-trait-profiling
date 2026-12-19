@@ -658,6 +658,25 @@ map, four focus panels and the paired directional shift.
 
 ## Reproducing
 
+### Dump dates and output ownership
+
+The Table 1 figures and both JSON records identify the source of the BugSigDB
+date. A verified core run binds the dump to the tables through its manifest.
+With explicit inputs, `--full-dump-input` declares the source. The operator is
+responsible for supplying the matching dump. If either `--profile-input` or
+`--experiments-input` is supplied without a dump, the date is unknown. Only
+the default table paths used without either flag can inherit the repository
+default dump. A missing date stays blank in the TSVs and null in JSON.
+
+Use a fresh destination when switching from a verified core run to explicit
+inputs. The count consumer owns `core_consumption.json` and its coverage TSV.
+The enrichment consumer has a separate `table1_traits_ora_core_consumption.json`
+and coverage TSV. Even the original count-only record protects the entire
+output directory. An explicit-input run stops before writing if it encounters
+either consumer's receipt or coverage file.
+
+### Outputs
+
 All statistics use scipy (binomtest, false_discovery_control, spearmanr) rather
 than hand-rolled implementations. The six figures, their six map and directional-shift
 tables, the composition and optional cell-support evidence tables, and their provenance
