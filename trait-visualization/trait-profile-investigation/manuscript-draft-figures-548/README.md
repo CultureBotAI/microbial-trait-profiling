@@ -10,8 +10,8 @@ taxon signatures rather than direct *in vivo* organism abundance or physiologica
 ## Included Figures
 
 - **15-Site Anatomical Synthesis & Split Guidelines Figures:**
-  - `figures/fig_anatomy_15site_fig1_sankey.{png,pdf,svg}`: Anatomical locator (circle area scaled by trait-profile count) connected via Sankey ribbons (ribbon thickness scaled by condition count) to top directional traits.
-  - `figures/fig_anatomy_15site_fig2_statistics.{png,pdf,svg}`: Companion 15-site statistical summary (oxygen-axis classification, Arm A paired study-mean Delta-z, Arm C sign consistency %, and Arm B global upper-tail ORA profile counts).
+  - `figures/fig_anatomy_15site_fig1_sankey.{png,pdf,svg}`: Narrowed anatomical locator (numbered 1-15 with non-red/non-blue organ-system colors and circle area scaled by trait-profile count) with inline oxygen-shift pills, condition-weighted Sankey ribbons, highest-to-lowest thickness-ordered candidate traits, and 15-cell connected-site mini-heatmaps.
+  - `figures/fig_anatomy_15site_fig2_statistics.{png,pdf,svg}`: Companion 15-site statistical summary synced to the same organ-system palette (oxygen-axis classification, Arm A paired study-mean Delta-z, Arm C sign consistency %, and Arm B global upper-tail ORA profile counts).
   - `figures/fig_anatomy_15site_main_guidelines.{png,pdf,svg}`, `figures/fig1_anatomical_sites_548.{png,pdf,svg}`, and `figures/anatomy_15site_three_arm_synthesis.{png,pdf,svg}`.
 - **Figure 5 & Parallel — Diverging-Bar Taxon-Level ORA and Paired Trait-Shift Summaries:**
   - `figures/fig5_ora_summary.{png,pdf,svg}`: Taxon-level ORA summary across 639,540 tests (`BH q <= 0.001`, `fold >= 1.5`; 37,324 calls across 945 of 1,870 active lists) rendered with symmetric diverging blue/red bars around `0` (`<- decreased | increased ->`).
