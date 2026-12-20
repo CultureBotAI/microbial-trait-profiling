@@ -15,16 +15,14 @@ from __future__ import annotations
 
 import argparse
 import csv
-import gzip
 import math
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any
 
 from scipy.stats import hypergeom as _scipy_hypergeom
 
-from mtp.count_input import parse_ora_count as _parse_count
 from mtp.enrichment_results import (
     META_RESULT_STATUS,
     META_SIGNIFICANT_HITS,
@@ -46,7 +44,12 @@ from mtp.enrichment_stats import (
 from mtp.enrichment_stats import (
     hypergeom_sf_many as _core_hypergeom_sf_many,
 )
-from mtp.ora_inputs import ora_trait_columns, read_corpus_taxa, read_ora_background
+from mtp.ora_inputs import (
+    ora_profile_reader,
+    ora_trait_columns,
+    read_corpus_taxa,
+    read_ora_background,
+)
 from mtp.paths import file_sha256
 
 
@@ -201,12 +204,6 @@ def hypergeom_summary(count: int, row_total: int, trait_total: int, background_t
     return f"obs={count} exp={expected:.2f} fold={fold_str}"
 
 
-def open_input_text(path: Path) -> TextIO:
-    if path.suffix == ".gz":
-        return gzip.open(path, "rt", encoding="utf-8", newline="")
-    return path.open("r", encoding="utf-8", newline="")
-
-
 def main(argv: list[str] | None = None) -> None:
     from mtp.workflow.consumers import (
         open_core_bundle,
@@ -247,113 +244,58 @@ def main(argv: list[str] | None = None) -> None:
 
     # Bind exported tests to actual input bytes, including non-core invocations (#705).
     profiles_sha256 = file_sha256(args.input)
-    with open_input_text(args.input) as fh:
-        reader = csv.DictReader(fh, delimiter="\t")
-        fieldnames = reader.fieldnames or []
-        required = {"study_id", "experiment_id", "inc_dec"}
-        missing = required - set(fieldnames)
-        if missing:
-            raise ValueError(f"Input TSV missing required columns: {sorted(missing)}")
-
-        trait_columns = ora_trait_columns(fieldnames)
-        if not trait_columns:
-            raise ValueError("No trait columns found in input TSV")
-
-        # 1. Read all rows to identify paired experiments
-        all_raw_rows = list(reader)
-        if not all_raw_rows:
+    reader = ora_profile_reader(args.input)
+    if "taxa_count" not in reader.count_columns:
+        raise ValueError(f"File '{args.input}', line 1: missing required 'taxa_count' column")
+    trait_columns = ora_trait_columns(reader.header)
+    if not trait_columns:
+        raise ValueError("No trait columns found in input TSV")
+    draw_index = reader.count_columns.index("taxa_count")
+    traits = set(trait_columns)
+    selected = [(i, name) for i, name in enumerate(reader.count_columns) if name in traits]
+    experiment_directions: dict[tuple[str, str], set[str]] = defaultdict(set)
+    profiles: list[dict[str, Any]] = []
+    for profile in reader:
+        sid, eid, raw_direction = profile.key
+        direction = raw_direction.lower()
+        directions = experiment_directions[(sid, eid)]
+        if direction not in {"inc", "dec"} or direction in directions:
             raise ValueError(
-                f"Input TSV '{args.input}' has a header but no profile rows; "
-                "regenerate it with `just study-trait-profiles-ora`."
+                f"File '{args.input}', line {profile.line_number}: invalid or repeated "
+                f"inc_dec for {(sid, eid, raw_direction)!r}"
             )
-        experiment_directions: dict[tuple[str, str], set[str]] = defaultdict(set)
-        for row in all_raw_rows:
-            sid = row.get("study_id", "").strip()
-            eid = row.get("experiment_id", "").strip()
-            direction = row.get("inc_dec", "").strip().lower()
-            if sid and eid and direction in {"inc", "dec"}:
-                experiment_directions[(sid, eid)].add(direction)
-
-        # Identify experiments with both 'inc' and 'dec'
-        paired_experiments = {
-            key for key, dirs in experiment_directions.items() if "inc" in dirs and "dec" in dirs
-        }
-
-        print(f"Total experiments found: {len(experiment_directions)}")
-        print(f"Paired experiments identified: {len(paired_experiments)}")
-        print(
-            f"Dropping {len(experiment_directions) - len(paired_experiments)} unpaired experiments."
+        directions.add(direction)
+        row_traits_data = {t: profile.counts[i] for i, t in selected if profile.counts[i] > 0}
+        n_taxa = profile.counts[draw_index]
+        max_k_row = max(row_traits_data.values(), default=0)
+        if n_taxa < max_k_row:
+            raise ValueError(
+                f"File '{args.input}', line {profile.line_number}: profile draw "
+                f"'taxa_count'={n_taxa} is less than observed trait count {max_k_row} "
+                f"(study_id='{sid}', experiment_id='{eid}', inc_dec='{direction}')"
+            )
+        profiles.append(
+            {
+                "study_id": sid,
+                "experiment_id": eid,
+                "inc_dec": direction,
+                "traits": row_traits_data,
+                "n_taxa": n_taxa,
+            }
         )
-
-        rows: list[dict[str, Any]] = []
-        profile_taxa_counts: list[int] = []
-
-        # 2. Process only paired rows
-        for row_idx, row in enumerate(all_raw_rows, start=2):  # line 1 is header
-            sid = row.get("study_id", "").strip()
-            eid = row.get("experiment_id", "").strip()
-            if (sid, eid) not in paired_experiments:
-                continue
-
-            row_traits_data: dict[str, int] = {}
-            raw_taxa_count = row.get("taxa_count")
-            direction = row.get("inc_dec", "").strip()
-
-            for t in trait_columns:
-                val = row.get(t)
-                c = _parse_count(val, trait=t, row_idx=row_idx, source=str(args.input))
-                if c > 0:
-                    row_traits_data[t] = c
-
-            # Validate required draw count taxa_count (N) strictly without fallback
-            if raw_taxa_count is None or not raw_taxa_count.strip():
-                raise ValueError(
-                    f"File '{args.input}', line {row_idx}: missing required 'taxa_count' column "
-                    f"or value for profile (study_id='{sid}', experiment_id='{eid}', "
-                    f"inc_dec='{direction}')"
-                )
-
-            try:
-                val_float = float(raw_taxa_count.strip())
-            except ValueError:
-                raise ValueError(
-                    f"File '{args.input}', line {row_idx}: malformed 'taxa_count' value "
-                    f"'{raw_taxa_count}' (study_id='{sid}', experiment_id='{eid}', "
-                    f"inc_dec='{direction}')"
-                ) from None
-
-            if not val_float.is_integer():
-                raise ValueError(
-                    f"File '{args.input}', line {row_idx}: non-integer 'taxa_count' value "
-                    f"'{raw_taxa_count}' (study_id='{sid}', experiment_id='{eid}', "
-                    f"inc_dec='{direction}')"
-                )
-            n_taxa = int(val_float)
-
-            if n_taxa < 0:
-                raise ValueError(
-                    f"File '{args.input}', line {row_idx}: negative 'taxa_count' {n_taxa} "
-                    f"(study_id='{sid}', experiment_id='{eid}', inc_dec='{direction}')"
-                )
-
-            max_k_row = max(row_traits_data.values(), default=0)
-            if n_taxa < max_k_row:
-                raise ValueError(
-                    f"File '{args.input}', line {row_idx}: profile draw 'taxa_count'={n_taxa} "
-                    f"is less than observed trait count {max_k_row} "
-                    f"(study_id='{sid}', experiment_id='{eid}', inc_dec='{direction}')"
-                )
-
-            rows.append(
-                {
-                    "study_id": sid,
-                    "experiment_id": eid,
-                    "inc_dec": direction,
-                    "traits": row_traits_data,
-                    "n_taxa": n_taxa,
-                }
-            )
-            profile_taxa_counts.append(n_taxa)
+    if not profiles:
+        raise ValueError(
+            f"Input TSV '{args.input}' has a header but no profile rows; "
+            "regenerate it with `just study-trait-profiles-ora`."
+        )
+    paired_experiments = {key for key, dirs in experiment_directions.items() if len(dirs) == 2}
+    print(f"Total experiments found: {len(experiment_directions)}")
+    print(f"Paired experiments identified: {len(paired_experiments)}")
+    print(f"Dropping {len(experiment_directions) - len(paired_experiments)} unpaired experiments.")
+    rows = [
+        row for row in profiles if (row["study_id"], row["experiment_id"]) in paired_experiments
+    ]
+    profile_taxa_counts = [row["n_taxa"] for row in rows]
 
     # Determine reference population M and background successes K from taxa_matrix
     if not args.taxa_matrix.exists():
