@@ -1397,6 +1397,14 @@ delta-z-derived *ARGS:
 test-delta-z-derived:
 	uv run pytest tests/test_delta_z_derived_*.py tests/test_three_test_reader.py -v
 
+# Declared sensitivity runs of the paired contrast and study sign test, gated on the release (#2952).
+[positional-arguments]
+sensitivity-runs *ARGS:
+	uv run python -m mtp.sensitivity_runs "$@"
+
+test-sensitivity-runs:
+	uv run pytest tests/test_sensitivity_runs_*.py -v
+
 # Read completed F-derived tables against fixed numerical references; never replay Delta-z.
 [positional-arguments]
 test-delta-z-reproduction off phenotype reference commit experiments reference_sha256:
