@@ -20,6 +20,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts" / "adhoc"))
 
 ncasm_figs = importlib.import_module("issue1046_generate_manuscript_ncasm_figures")
 slide36_fig = importlib.import_module("issue1046_generate_slide36_figure")
+print_figs = importlib.import_module("issue1046_print")
 
 
 def _sha256(path: Path) -> str:
@@ -127,3 +128,43 @@ def test_jitter_is_deterministic() -> None:
     coords_b = slide36_fig.compute_jittered_coordinates(taxa, seed=20261116)
     np.testing.assert_array_equal(coords_a["x_log10"], coords_b["x_log10"])
     np.testing.assert_array_equal(coords_a["y_strip"], coords_b["y_strip"])
+
+
+def test_journal_heatmaps_keep_every_value_and_nominal_mark() -> None:
+    sources: dict[str, str] = {}
+    fig = print_figs.draw("5", sources)
+    try:
+        for ax, count, slug in zip(fig.axes[:2], (63, 54), ("7diseases", "6groups"), strict=True):
+            name = f"stool_{slug}_9traits_548.tsv"
+            assert sources[name] == _sha256(ARCHIVE_DIR / name)
+            table = pd.read_csv(ARCHIVE_DIR / name, sep="\t")
+            values = np.asarray(ax.collections[0].get_array()).ravel()
+            assert len(values) == count
+            np.testing.assert_array_equal(values, table["study_mean_delta_z"].to_numpy())
+            printed = {
+                item.get_position(): item.get_text()
+                for item in ax.texts
+                if item.get_position()[0] < 9
+            }
+            assert len(printed) == count
+            for i, (effect, p) in enumerate(
+                zip(table.study_mean_delta_z, table.study_wilcoxon_p, strict=True)
+            ):
+                label = printed[(i % 9 + 0.5, i // 9 + 0.5)]
+                assert label.endswith("*") == (p <= 0.05)
+                assert label.rstrip("*").replace("\u2212", "-") == f"{effect:+.2f}"
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize(("name", "marks"), [("3", 314), ("S5", 3221)])
+def test_journal_point_counts(name: str, marks: int) -> None:
+    sources: dict[str, str] = {}
+    fig = print_figs.draw(name, sources)
+    try:
+        assert sum(len(layer.get_offsets()) for layer in fig.axes[0].collections) == marks
+        assert sources
+        for filename, digest in sources.items():
+            assert _sha256(ARCHIVE_DIR / filename) == digest
+    finally:
+        plt.close(fig)
