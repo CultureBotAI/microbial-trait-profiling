@@ -6166,6 +6166,169 @@
           ]
         }
       ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-study-t",
+      "area": "Declared sensitivity runs of the paired composition contrast (#2952)",
+      "hypotheses": "One retained trait in one population of comparisons: the mean of the equal-weight study means of paired Delta-z is zero (two-sided one-sample t).",
+      "family_definition": "All retained traits of the bound run, corrected once for each run, population and z basis. A trait with fewer than two studies or no variance in the population is held at internal p=1 and exported blank.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "study_t_rows iterates the complete traits argument. run_sensitivity takes it from the retained trait catalog of the bound parent and checks it against the caller's --family-size. No trait is removed for support, variance or significance within a population.",
+        "count_rule": "Count the retained traits of the bound run in this execution, including held untestable slots. The size is written in the family_size column and in the run record; no source constant is a current size."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R7. The runs do not replace the released three-test families.",
+      "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
+      "outputs": [
+        {
+          "file": "site_strata.tsv",
+          "column": "p_value,q_by,q_bh where test is study_t"
+        },
+        {
+          "file": "reported_rank.tsv",
+          "column": "p_value,q_by,q_bh where test is study_t"
+        },
+        {
+          "file": "complete_pairs.tsv",
+          "column": "p_value,q_by,q_bh where test is study_t"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/runs.py",
+          "function": "build_site_strata"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/runs.py",
+          "function": "build_reported_rank"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/runs.py",
+          "function": "build_complete_pairs"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R7"
+      ],
+      "deliberate_difference": "The same trait hypotheses are tested on the whole population in the released full-retained-catalog family (mt-core-three-test-catalog-t). Each sensitivity population is a separate family over the same catalog. Its q values are not compared with, or relabelled as, the released q values. Populations of one run share studies, and no correction is made across populations.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-site-welch",
+      "area": "Declared sensitivity runs: stool site against other sites (#2952)",
+      "hypotheses": "One retained trait: the mean study-level Delta-z is equal between studies whose comparisons are all at the stool site and studies whose comparisons are all at other sites (two-sided Welch t).",
+      "family_definition": "All retained traits of the bound run in the site_strata run. A trait is held at internal p=1 and exported blank when either set has fewer than two studies or neither set varies.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "welch_rows iterates the complete traits argument for the two disjoint study sets built by build_site_strata. Studies with comparisons in both strata are left out of both sets before testing, and no trait is filtered.",
+        "count_rule": "Count the retained traits of the bound run in this execution, including held untestable slots. The size is written in the family_size column and in the run record; no source constant is a current size."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R7. The runs do not replace the released three-test families.",
+      "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
+      "outputs": [
+        {
+          "file": "site_strata.tsv",
+          "column": "p_value,q_by,q_bh where test is welch_t"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/runs.py",
+          "function": "build_site_strata"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R7"
+      ],
+      "deliberate_difference": "A contrast between two sets of studies is a different hypothesis from the within-population study t tests on the same Delta-z values. The family is kept apart from them and from the released families.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-study-sign",
+      "area": "Declared sensitivity runs of the study sign test (#2952)",
+      "hypotheses": "One retained trait in one site stratum: the study mean increased-minus-decreased fraction has equally likely positive and negative non-tied signs.",
+      "family_definition": "All retained traits of the bound run, corrected once for each site stratum. All-tied and no-eligible members are held at internal p=1 and exported blank.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "study_sign_rows passes every retained trait of the bound run to run_screen with the lists of one stratum. Comparisons with a zero-total list are removed before voting, and no trait is filtered by support or significance.",
+        "count_rule": "Count the retained traits of the bound run in this execution, including held untestable slots. The size is written in the family_size column and in the run record; no source constant is a current size."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R7. The runs do not replace the native full screen.",
+      "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
+      "outputs": [
+        {
+          "file": "site_strata.tsv",
+          "column": "p_value,q_by,q_bh where test is study_sign"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "study_sign_rows"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R7"
+      ],
+      "deliberate_difference": "The same sign hypotheses as the native full screen (mt-core-noel-sign-nominal), restricted to the comparisons of one site stratum. Each stratum is its own family over the full catalog. The effective-multiplier value that run_screen also computes is not exported by these runs.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/trait_screen.py",
+          "function": "run_screen",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
     }
   ],
   "infrastructure": [
@@ -6698,6 +6861,11 @@
       "counts": {
         "BH": 1
       }
+    },
+    {
+      "path": "src/mtp/sensitivity_runs/contrasts.py",
+      "function": "family_q_values",
+      "counts": {}
     },
     {
       "path": "src/mtp/taxon_influence.py",

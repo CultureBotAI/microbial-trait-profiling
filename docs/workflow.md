@@ -825,6 +825,25 @@ family and names six-trait IDs explicitly. The methods also document how these
 identities differ from historical unversioned exports; existing outputs are not
 rewritten.
 
+## Declared sensitivity runs
+
+`just sensitivity-runs --three-test-run MANIFEST --three-test-sha256 SHA256
+--comparison-run COMPARISON --family-size N --output OUTPUT` reads one pinned
+completed three-test table and the verified comparison behind it. It first
+rebuilds the released list counts, paired shifts, study t results and study
+sign-test votes from the bound core products, and refuses to continue unless
+they equal the release. It then writes one table and one run record for each
+declared run: the two tests within the stool site and within all other sites,
+the paired contrast after leaving out taxa reported above family or above genus
+rank, and the paired contrast on comparisons in which both lists carry
+annotations. Every population is corrected over the whole retained trait
+family, whose size the caller declares with `--family-size`.
+
+Use a new durable output directory, disjoint from the source bundles. `--run
+NAME` restricts the invocation to one declared run and can be repeated. See
+[the methods](../methods/sensitivity_runs.md) for the gate, its tolerance, the
+populations, the two z bases and the provenance each record carries.
+
 ## Checks and maintenance
 
 After a full-corpus rebuild of `data/derived` with phenotype strain rollup, run
