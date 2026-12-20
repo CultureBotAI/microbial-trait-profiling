@@ -268,6 +268,7 @@ def write_identity(
     *,
     filename: str = "corpus_identity.json",
     code_commit: str | None = None,
+    bugsigdb_vintage_source: str | None = None,
 ) -> Path:
     """Write the identity record beside a recipe's other outputs.
 
@@ -278,6 +279,8 @@ def write_identity(
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / filename
     record = {**identity.as_record(), "code_commit": code_commit}
+    if bugsigdb_vintage_source is not None:
+        record["bugsigdb_vintage_source"] = bugsigdb_vintage_source
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return path
 

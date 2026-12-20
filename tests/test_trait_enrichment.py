@@ -9,6 +9,9 @@ from unittest.mock import patch
 
 import pytest
 
+from mtp.count_input import parse_ora_count
+from mtp.ora_inputs import read_ora_background
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -46,6 +49,115 @@ def run_case(module: ModuleType, root: Path, extra: list[str]) -> tuple[bytes, s
         ]
     )
     return b"\0".join(path.read_bytes() for path in outputs), outputs[2].read_text()
+
+
+@pytest.mark.parametrize("tail", ["upper", "lower"])
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "blank",
+        "short",
+        "long",
+        "repeated",
+        "header",
+        "unpaired",
+        "bad direction",
+        "blank identifier",
+        "rounded count",
+        "rounded draw",
+    ],
+)
+def test_invalid_profile_rejected_before_test_selection(
+    tmp_path: Path, tail: str, defect: str
+) -> None:
+    header = "study_id\texperiment_id\tinc_dec\ttaxa_count\tA\tB"
+    row = "s\te\tinc\t1\t1\t0"
+    bad = {
+        "blank": row[:-1],
+        "short": row[:-2],
+        "long": row + "\t0",
+        "repeated": row + "\n" + row,
+        "header": row,
+        "unpaired": row + "\ns\tother\tinc\t1\t\t0",
+        "bad direction": row + "\ns\te\tother\t1\t1\t0",
+        "blank identifier": row + "\n\te\tinc\t1\t1\t0",
+        "rounded count": "s\te\tinc\t1\t1.00000000000000001\t0",
+        "rounded draw": "s\te\tinc\t1.00000000000000001\t1\t0",
+    }[defect]
+    if defect == "header":
+        header = header.replace("\tB", "\tA")
+    profiles = tmp_path / "profiles.tsv"
+    profiles.write_text(f"{header}\n{bad}\ns\te\tdec\t1\t0\t1\n")
+    matrix = tmp_path / "matrix.tsv"
+    matrix.write_text("taxon_id\tA\tB\nt1\t1\t0\nt2\t0\t1\n")
+    output = tmp_path / "report.txt"
+    with pytest.raises(ValueError, match=r"profiles\.tsv"):
+        load_script().main(
+            [
+                "--input",
+                str(profiles),
+                "--taxa-matrix",
+                str(matrix),
+                "--output",
+                str(output),
+                "--tail",
+                tail,
+            ]
+        )
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "taxon_id\tA\nt1\t1\nt1\t0",
+        "taxon_id\tA\tA\nt1\t1\t0",
+        "taxon_id\tA\nt1\t1\textra",
+        "taxon_id\tA\nt1",
+        "taxon_id\tA\nt1\t",
+        "taxon_id\tA\nt1\t1\nt2\t",
+        "taxon_id\tA\nt1\t1\n\t0",
+    ],
+)
+def test_background_is_validated_before_filtering(tmp_path: Path, content: str) -> None:
+    matrix = tmp_path / "matrix.tsv"
+    matrix.write_text(content + "\n")
+    with pytest.raises(ValueError, match=r"matrix\.tsv"):
+        read_ora_background(matrix, ["A"], {"t1"})
+
+
+@pytest.mark.parametrize("scope", [None, {"t1"}])
+def test_missing_candidate_is_not_a_zero_carrier_count(
+    tmp_path: Path, scope: set[str] | None
+) -> None:
+    matrix = tmp_path / "matrix.tsv"
+    matrix.write_text("taxon_id\tA\nt1\t1\n")
+    with pytest.raises(ValueError, match=r"matrix\.tsv.*line 1.*'B'"):
+        read_ora_background(matrix, ["A", "B"], scope)
+    matrix.write_text("taxon_id\tA\tB\nt1\t1\t0\n")
+    assert read_ora_background(matrix, ["A", "B"], scope) == (1, {"A": 1, "B": 0})
+
+
+def test_background_metadata_and_exact_counts(tmp_path: Path) -> None:
+    matrix = tmp_path / "matrix.tsv"
+    matrix.write_text("taxon_id\ttaxon_name\ttaxonomic_rank\tA\nt1\tExample\tspecies\t1.0\n")
+    assert read_ora_background(matrix, ["A"], None) == (1, {"A": 1})
+    assert parse_ora_count("9007199254740993") == 9007199254740993
+    assert parse_ora_count("0.00") == 0
+    for invalid in (None, "", " ", "1.00000000000000001", "NaN", "inf", "-1"):
+        with pytest.raises(ValueError, match="TraitA"):
+            parse_ora_count(invalid, "TraitA")
+
+
+def test_ora_count_range_is_independent_of_spelling(tmp_path: Path) -> None:
+    matrix = tmp_path / "matrix.tsv"
+    for token in ("1" + "0" * 309, "1e309", "9" * 5000):
+        matrix.write_text(f"taxon_id\tA\nt1\t{token}\n")
+        with pytest.raises(ValueError, match=r"matrix\.tsv.*line 2.*'A'.*range"):
+            read_ora_background(matrix, ["A"], None)
+        with pytest.raises(ValueError, match="range"):
+            parse_ora_count(token)
+    assert parse_ora_count("1" + "0" * 308) == parse_ora_count("1e308")
 
 
 def test_default_background_bytes(tmp_path: Path) -> None:

@@ -847,7 +847,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--profile-input", type=Path)
     parser.add_argument("--column-labels", "--columns", dest="column_labels", type=Path)
     parser.add_argument("--experiments-input", type=Path)
-    parser.add_argument("--full-dump-input", type=Path)
+    parser.add_argument(
+        "--full-dump-input",
+        type=Path,
+        help="Declare the BugSigDB dump for these tables. Only --core-run verifies the binding.",
+    )
     parser.add_argument("--output-dir", type=Path, default=DERIVED_DATA_DIR / "table1_traits")
     parser.add_argument("--max-conditions", type=int, default=60)
     parser.add_argument(
@@ -992,12 +996,21 @@ def main() -> int:
         preflight_consumer_outputs(bundle, ora_record, output_directory=args.output_dir)
         if args.enrichment_results is not None:
             ora_bundle = open_core_bundle(bundle.manifest, "ora_profiles")
+    # Decide before filling in defaults. A local dump cannot date custom tables.
+    if bundle is not None:
+        vintage_source = "verified core"
+    elif args.full_dump_input is not None:
+        vintage_source = "user-declared dump"
+    elif args.profile_input is None and args.experiments_input is None:
+        args.full_dump_input = DEFAULT_FULL_DUMP_PATH
+        vintage_source = "repository default"
+    else:
+        vintage_source = "unknown"
     args.profile_input = args.profile_input or DEFAULT_PROFILE_PATH
     if args.column_labels is None:
         sibling_columns = args.profile_input.with_name("taxa_trait_matrix_columns.tsv")
         args.column_labels = sibling_columns if sibling_columns.exists() else None
     args.experiments_input = args.experiments_input or DEFAULT_EXPERIMENTS_PATH
-    args.full_dump_input = args.full_dump_input or DEFAULT_FULL_DUMP_PATH
     human_only = not args.include_non_human
     profiles, stats = load_profiles(
         args.profile_input,
@@ -1005,8 +1018,11 @@ def main() -> int:
         TABLE1_TRAITS,
         human_only=human_only,
     )
-    vintage = read_bugsigdb_vintage(args.full_dump_input)
-    write_stats_report(stats, vintage)
+    vintage = read_bugsigdb_vintage(args.full_dump_input) if args.full_dump_input else None
+    vintage_label = vintage or "vintage unknown"
+    if vintage_source != "unknown":
+        vintage_label += f" ({vintage_source})"
+    write_stats_report(stats, vintage_label)
     identity = (
         core_corpus_identity(bundle, bugsigdb_vintage=vintage)
         if bundle is not None
@@ -1142,6 +1158,7 @@ def main() -> int:
             provenance={
                 "code_commit": args.code_commit,
                 "bugsigdb_vintage": vintage,
+                "bugsigdb_vintage_source": vintage_source,
                 "human_only": human_only,
                 "host_filter": "human_only" if human_only else "all_hosts",
                 "input_sha256": input_sha256,
@@ -1161,7 +1178,7 @@ def main() -> int:
         write_figure(
             matrix,
             args.output_dir / f"{OUTPUT_PREFIX}_condition_body_site_heatmap.png",
-            vintage,
+            vintage_label,
             guild_order=TRAIT_ORDER,
             colorscales={trait: trait_colorscale(trait) for trait in TRAIT_ORDER},
             title=f"{ANALYSIS_LABEL}: condition and body site",
@@ -1285,7 +1302,7 @@ def main() -> int:
             write_body_site_panels(
                 cut,
                 focus_png,
-                vintage,
+                vintage_label,
                 sites=cut.body_sites,
                 guild_order=TRAIT_ORDER,
                 colorscales={trait: trait_colorscale(trait) for trait in TRAIT_ORDER},
@@ -1306,7 +1323,7 @@ def main() -> int:
         write_shift_figure(
             result,
             args.output_dir / f"{OUTPUT_PREFIX}_direction_shift.png",
-            vintage,
+            vintage_label,
             TRAIT_ORDER,
             column_metadata_path=args.column_labels,
             human_only=human_only,
@@ -1324,7 +1341,14 @@ def main() -> int:
             )
         )
     with consumer_publication(receipt, owner):
-        written.append(write_identity(identity, args.output_dir, code_commit=args.code_commit))
+        written.append(
+            write_identity(
+                identity,
+                args.output_dir,
+                code_commit=args.code_commit,
+                bugsigdb_vintage_source=vintage_source,
+            )
+        )
         if ora_bundle is not None:
             written.append(
                 write_consumer_record(
