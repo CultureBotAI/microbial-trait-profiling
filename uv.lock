@@ -1164,7 +1164,7 @@ wheels = [
 
 [[package]]
 name = "gdown"
-version = "6.5.2"
+version = "7.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -1174,9 +1174,9 @@ dependencies = [
     { name = "typing-extensions", marker = "python_full_version < '3.12'" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/f4/230085dfb665cb944c73848de4bddc5dbc99c1573e18fb897863adedacaa/gdown-6.5.2.tar.gz", hash = "sha256:d372ee7e19fb521eccdc3fa9c77b38ce0591d86b83edb7b151835417afeb162f", size = 359679, upload-time = "2026-11-18T12:39:44.762Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/87/46ced65dc7867d4ee00f7be46eb6b2b9f96174f5e4301694d4ddb6d2fd9f/gdown-7.0.0.tar.gz", hash = "sha256:6e6d45ae0258049735a3d18c25cb1de4add9bf672e0c4bb11c53cd0cc9a270c4", size = 367655, upload-time = "2026-12-17T06:08:11.664Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/34/a433d8029a0a48b940446fe16fba93c1119886063baaa95c231e18d611f1/gdown-6.5.2-py3-none-any.whl", hash = "sha256:b93aaedf901e8f1b776db9dcda5fe3e9945e0966fdc9cc321789b5ac3ff93822", size = 51266, upload-time = "2026-11-18T12:39:43.266Z" },
+    { url = "https://files.pythonhosted.org/packages/72/91/d3185f6f27df41c1a71b6485e425a71dce543dc0afc5647aefcdf798fbb0/gdown-7.0.0-py3-none-any.whl", hash = "sha256:6559a0a326f4903183d00469ce1eebf14d4880e28200f6ddb1ff4f6f1a2ec04a", size = 53103, upload-time = "2026-12-17T06:08:10.536Z" },
 ]
 
 [[package]]
@@ -2535,7 +2535,7 @@ qa = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", marker = "extra == 'viz'", specifier = ">=0.7.1" },
-    { name = "gdown", marker = "extra == 'kg'", specifier = ">=6.5.2" },
+    { name = "gdown", marker = "extra == 'kg'", specifier = ">=7.0.0" },
     { name = "gitpython", specifier = ">=3.2.1" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "kaleido", marker = "extra == 'viz'", specifier = ">=1.5.2" },
