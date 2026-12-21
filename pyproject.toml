@@ -42,7 +42,7 @@ dev = [
   "mypy>=2.4.1",
   "pre-commit>=4.6.2",
   "pytest>=9.2.0",
-  "ruff>=0.17.7",
+  "ruff>=0.17.8",
   "types-PyYAML>=6.0.12.20260408",
 ]
 kg = [
@@ -83,7 +83,7 @@ dev = [
   "pre-commit>=4.6.2",
   "pytest>=9.2.0",
   "pytest-cov>=6.0.0",
-  "ruff>=0.17.7",
+  "ruff>=0.17.8",
   "types-PyYAML>=6.0.12.20260408",
 ]
 qa = [
