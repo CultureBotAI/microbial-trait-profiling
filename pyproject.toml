@@ -71,7 +71,7 @@ viz = [
 mongo = [
   "linkml-store[llm,mongodb]>=0.3.2",
   "pymongo>=4.20.3",
-  "python-dotenv>=1.2.2",
+  "python-dotenv>=1.2.4",
 ]
 
 [dependency-groups]
