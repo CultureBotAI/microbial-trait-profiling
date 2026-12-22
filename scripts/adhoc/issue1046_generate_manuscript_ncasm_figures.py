@@ -7,9 +7,10 @@ and comparison-weighted delta_z sensitivity in Fig. S4A/B/C).
 
 Panel A of Figure 5 takes the conditions with at least 17 stool comparisons by
 default. ``--panel-a-rule min-studies:10`` selects by unique stool study count
-instead, and ``--panel-a-labels harmonized`` applies the condition strata of
-methods/condition_harmonization.md. Both change panel A and its
-comparison-weighted counterpart in Fig. S4B only.
+instead. Every rule other than the default applies the condition strata of
+methods/condition_harmonization.md, unless ``--panel-a-labels recorded`` asks
+for the recorded names. Both options change panel A and its comparison-weighted
+counterpart in Fig. S4B only.
 
 All values come directly from verified BugSigDB + KG-Microbe repository tables.
 Wording follows methods/biological_interpretation.md (#179).
@@ -156,10 +157,12 @@ class PanelASelection:
         return f"_min{self.minimum}{self.unit}{harmonized}"
 
     def note(self, conditions: Sequence[str]) -> str:
-        """What a panel with harmonized strata says about its HIV row, if it has one."""
-        if self.labels == "harmonized" and HIV_STRATUM in conditions:
+        """What the panel says about the comparisons of its HIV row, if it has one."""
+        if HIV_STRATUM not in conditions:
+            return ""
+        if self.labels == "harmonized":
             return f"\n{HIV_STRATUM}: HIV-versus-control comparisons only"
-        return ""
+        return f"\n{HIV_STRATUM}: every comparison under this label, not only HIV versus control"
 
     def panel_title(self, conditions: Sequence[str]) -> str:
         depth = "high-depth " if self.is_archived else ""
@@ -204,6 +207,18 @@ def parse_panel_a_rule(text: str) -> PanelASelection:
             f"{text!r} is not min-comparisons:N or min-studies:N with N of at least 1"
         )
     return PanelASelection(unit=match[1], minimum=int(match[2]))
+
+
+def panel_a_selection(rule: PanelASelection, labels: str | None) -> PanelASelection:
+    """The rule with the labels asked for.
+
+    Without a choice the archived rule keeps the recorded names, and every other
+    rule uses the harmonized strata, so that an HIV row it brings in follows
+    methods/condition_harmonization.md.
+    """
+    if labels is None:
+        labels = "recorded" if rule.is_archived else "harmonized"
+    return replace(rule, labels=labels)
 
 
 def panel_a_groups(
@@ -1186,10 +1201,10 @@ def main() -> None:
     parser.add_argument(
         "--panel-a-labels",
         choices=("recorded", "harmonized"),
-        default="recorded",
         help=(
-            "Condition names in Figure 5A and S4B: as recorded by BugSigDB (default), or the "
-            "paired strata of methods/condition_harmonization.md."
+            "Condition names in Figure 5A and S4B: as recorded by BugSigDB, or the paired strata "
+            "of methods/condition_harmonization.md (default: recorded for min-comparisons:17, "
+            "harmonized for every other rule)."
         ),
     )
     args = parser.parse_args()
@@ -1197,7 +1212,7 @@ def main() -> None:
         args.core_run,
         args.landscape_summary,
         args.output_dir,
-        replace(args.panel_a_rule, labels=args.panel_a_labels),
+        panel_a_selection(args.panel_a_rule, args.panel_a_labels),
     )
     print("Generated P2 (M=342, study-mean primary, 9-trait) figures:")
     for p in paths:

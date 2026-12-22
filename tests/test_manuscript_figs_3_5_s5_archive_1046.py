@@ -9,6 +9,7 @@ import importlib
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -263,13 +264,63 @@ def test_panel_a_outputs_name_the_rule() -> None:
         ):
             assert "2 " in title
             assert "\u226510 studies" in title
-            assert ("HIV-versus-control" in title) == (labels == "harmonized")
+            assert ("HIV-versus-control comparisons only" in title) == (labels == "harmonized")
+            assert ("not only HIV versus control" in title) == (labels == "recorded")
     assert len(names | {ncasm_figs.ARCHIVED_PANEL_A.table_name}) == 3
 
 
-def test_panel_a_mentions_hiv_only_when_it_has_an_hiv_row() -> None:
-    selection = ncasm_figs.PanelASelection(unit="studies", minimum=20, labels="harmonized")
+@pytest.mark.parametrize("labels", ["recorded", "harmonized"])
+def test_panel_a_mentions_hiv_only_when_it_has_an_hiv_row(labels: str) -> None:
+    selection = ncasm_figs.PanelASelection(unit="studies", minimum=20, labels=labels)
     assert "HIV" not in selection.panel_title(["Obesity", "Colorectal cancer"])
+
+
+def test_the_selection_reaches_the_written_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 935 comparisons in 548 studies, as the producer requires. Obesity has more
+    # comparisons, colorectal cancer more studies; the rest is not stool.
+    traits = [*ncasm_figs.PINNED_9_TRAITS, *(f"made-up:{i}" for i in range(333))]
+    rows = [(f"o{i % 9}", f"o{i}", "Obesity", "Feces") for i in range(40)]
+    rows += [(f"c{i}", f"c{i}", "Colorectal cancer", "Feces") for i in range(12)]
+    rows += [(f"s{i % 527}", f"s{i}", "Asthma", "Sputum") for i in range(883)]
+    experiments = pd.DataFrame(
+        rows, columns=["study_id", "experiment_id", "condition", "body_site"]
+    ).assign(group_0_name="", group_1_name="")
+    pairs = pd.DataFrame(
+        np.random.default_rng(0).normal(size=(len(rows), len(traits))),
+        columns=traits,
+        index=pd.MultiIndex.from_frame(experiments[["study_id", "experiment_id"]]),
+    )
+    files = {
+        "run.json": pd.DataFrame(),
+        "study_trait_profiles_wide.tsv": pd.DataFrame(columns=traits),
+        "taxa_trait_matrix_columns.tsv": pd.DataFrame({"column_id": traits, "object_name": traits}),
+        "experiments.tsv": experiments,
+    }
+    monkeypatch.setattr(
+        ncasm_figs,
+        "verified_bytes",
+        lambda path, _digest: files[path.name].to_csv(sep="\t", index=False).encode(),
+    )
+    monkeypatch.setattr(
+        ncasm_figs,
+        "compute_composition_contrasts",
+        lambda _counts, columns: SimpleNamespace(pair_contrasts=pairs[columns]),
+    )
+    for rule, condition in (
+        ("min-comparisons:17", "Obesity"),
+        ("min-studies:10", "Colorectal cancer"),
+    ):
+        selection = ncasm_figs.panel_a_selection(ncasm_figs.parse_panel_a_rule(rule), None)
+        diseases, _ = ncasm_figs.compute_stool_tables(tmp_path, tmp_path, selection)
+        written = pd.read_csv(tmp_path / selection.table_name, sep="\t")
+        for table in (diseases, written):
+            assert list(table["condition"].unique()) == [condition]
+            assert list(table["trait"]) == ncasm_figs.PINNED_9_TRAITS
+        kept = experiments[experiments["condition"] == condition]
+        assert set(written["n_comparisons"]) == {len(kept)}
+        assert set(written["n_studies"]) == {kept["study_id"].nunique()}
 
 
 @pytest.mark.parametrize(
@@ -292,11 +343,15 @@ def test_panel_a_refuses_an_empty_selection_and_unknown_labels() -> None:
     ("options", "expected"),
     [
         ([], {}),
-        (["--panel-a-rule", "min-studies:10"], {"unit": "studies", "minimum": 10}),
         (
-            ["--panel-a-rule", "min-studies:10", "--panel-a-labels", "harmonized"],
+            ["--panel-a-rule", "min-studies:10"],
             {"unit": "studies", "minimum": 10, "labels": "harmonized"},
         ),
+        (
+            ["--panel-a-rule", "min-studies:10", "--panel-a-labels", "recorded"],
+            {"unit": "studies", "minimum": 10, "labels": "recorded"},
+        ),
+        (["--panel-a-labels", "harmonized"], {"labels": "harmonized"}),
     ],
 )
 def test_command_line_passes_the_panel_a_selection(
