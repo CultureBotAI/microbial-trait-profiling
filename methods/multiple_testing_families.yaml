@@ -6367,7 +6367,7 @@
         "R6",
         "R7"
       ],
-      "deliberate_difference": "BH is primary because #2953 declares it for a short, pre-specified trait list (R4); BY is written beside it. Related hypotheses with other populations, z scores or tests are in mt-script-pd-trait-wilcoxon and mt-sensitivity-runs-study-t; q values are not compared with theirs.",
+      "deliberate_difference": "BH is primary because #2953 asks for it across the condition-by-trait cells of a short declared trait list, not a screen of a catalog (R4); BY is written beside it. The traits are among the strongest shifts of the same corpus, so they are not independent of the values tested here, and the correction does not repair that choice (R6). Related hypotheses with other populations, z scores or tests are in mt-script-pd-trait-wilcoxon and mt-sensitivity-runs-study-t; q values are not compared with theirs.",
       "open_issue": [],
       "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
       "anchors": [
@@ -6418,7 +6418,7 @@
         "R6",
         "R7"
       ],
-      "deliberate_difference": "BH is primary because #2953 declares it for a short, pre-specified trait list (R4); BY is written beside it. A contrast between two sets of studies is a different hypothesis from the one-sample tests on the same Delta-z values in mt-sensitivity-runs-condition-mean. The contrasts share reference studies.",
+      "deliberate_difference": "#2953 names no correction for this test. BH is primary to match mt-sensitivity-runs-condition-mean, which reads the same short declared trait list and is not a screen of a catalog (R4); BY is written beside it. The traits are among the strongest shifts of the same corpus, so they are not independent of the values tested here, and the correction does not repair that choice (R6). A contrast between two sets of studies is a different hypothesis from the one-sample tests on the same Delta-z values in mt-sensitivity-runs-condition-mean. The contrasts share reference studies.",
       "open_issue": [],
       "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
       "anchors": [
@@ -6467,7 +6467,7 @@
         "R5",
         "R7"
       ],
-      "deliberate_difference": "BH is primary because #2953 declares it for a short, pre-specified trait list (R4); BY is written beside it. The test asks whether conditions differ, a different hypothesis from the tests against zero on the same study means.",
+      "deliberate_difference": "#2953 names no correction for this test. BH is primary to match mt-sensitivity-runs-condition-mean, which reads the same short declared trait list and is not a screen of a catalog (R4); BY is written beside it. The traits are among the strongest shifts of the same corpus, so they are not independent of the values tested here, and the correction does not repair that choice (R6). The test asks whether conditions differ, a different hypothesis from the tests against zero on the same study means.",
       "open_issue": [],
       "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
       "anchors": [

@@ -34,6 +34,7 @@ from mtp.sensitivity_runs.conditions import (
     TRAIT_LIST,
     ConditionSet,
     Declarations,
+    _direction_counts,
     build_condition_left_out,
     build_stool_conditions,
     condition_runs,
@@ -414,6 +415,20 @@ def test_direction_counts_use_the_declared_floors(baseline: Baseline) -> None:
         assert row["conditions_matching"] == int(
             (np.sign(kept.study_mean_delta_z) == released[row["trait"]]).sum()
         )
+        assert row["conditions_without_direction"] == 0
+
+
+def test_a_condition_without_a_direction_is_counted_as_such() -> None:
+    cells = [
+        {"trait": TRAITS[0], "studies": studies, "study_mean_delta_z": mean}
+        | {"matches_released_direction": mean > 0}
+        for studies, mean in ((3, 0.0), (4, 0.5), (5, -0.5), (12, 0.0))
+    ]
+    counted = _direction_counts(cells, TRAITS[:1], (3, 4))
+    assert [
+        (row["conditions"], row["conditions_matching"], row["conditions_without_direction"])
+        for row in counted
+    ] == [(4, 1, 2), (3, 1, 1)]
 
 
 def test_large_conditions_are_tested_against_stool_studies_that_never_report_them(
@@ -467,6 +482,13 @@ def test_variance_components_of_equal_groups_follow_the_textbook_estimate() -> N
     assert (between, within) == pytest.approx((15.0, 2.0))
     same = [np.array([0.0, 2.0]), np.array([0.0, 2.0])]
     assert variance_components(same) == (0.0, 2.0)
+
+
+def test_variance_components_of_unequal_groups_use_the_balance_term() -> None:
+    groups = [np.array([1.0, 3.0]), np.array([5.0, 7.0, 9.0]), np.array([10.0])]
+    # Mean squares are 305/12 between and 10/3 within. The balance term for sizes
+    # 2, 3 and 1 is (6 - 14/6) / 2 = 11/6; the plain mean group size would be 2.
+    assert variance_components(groups) == pytest.approx((265 / 22, 10 / 3))
 
 
 def test_one_condition_leaves_the_spread_untestable_and_missing(rows: list[Comparison]) -> None:

@@ -120,6 +120,7 @@ CONDITION_COLUMNS = [
     "released_direction",
     "matches_released_direction",
     "conditions_matching",
+    "conditions_without_direction",
     "study_mean_delta_z",
     "ci95_low",
     "ci95_high",
@@ -151,6 +152,7 @@ _COUNTS = (
     "minimum_studies",
     "conditions",
     "conditions_matching",
+    "conditions_without_direction",
     "studies_up",
     "studies_down",
     "studies_tied",
@@ -608,6 +610,9 @@ def _direction_counts(
                     "conditions_matching": sum(
                         bool(cell["matches_released_direction"]) for cell in kept
                     ),
+                    "conditions_without_direction": sum(
+                        direction(cell["study_mean_delta_z"]) == 0 for cell in kept
+                    ),
                 }
             )
     return records
@@ -685,8 +690,9 @@ def condition_runs(declared: Declarations) -> dict[str, DeclaredRun]:
                 "weightings": list(WEIGHTINGS),
                 "weighting_rule": "the condition and its reference use the same weights",
                 "left_out": (
-                    "every comparison recorded under the condition or an alias of it, at any "
-                    "body site and with any contrast scope"
+                    "every comparison whose recorded label is the condition or an alias of it, at "
+                    "any body site and with any contrast scope; a label that lists several "
+                    "conditions is a condition of its own and stays"
                 ),
                 "reference_populations": ["all_sites", "feces"],
                 "correction_families": {},
@@ -703,7 +709,8 @@ def condition_runs(declared: Declarations) -> dict[str, DeclaredRun]:
                 "direction_count_minimum_studies": list(declared.count_floors),
                 "contrast_minimum_studies": declared.contrast_minimum,
                 "contrast_reference": (
-                    "stool studies without a stool comparison recorded under the condition"
+                    "stool studies without a stool comparison whose recorded label is the "
+                    "condition or an alias of it"
                 ),
                 "interval": f"two-sided {CONFIDENCE:.0%} t interval of the study means",
                 "votes": "study sign-test votes; comparisons with a zero-total list are left out",

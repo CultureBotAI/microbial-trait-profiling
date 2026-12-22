@@ -222,9 +222,12 @@ Conditions are ordered by the quantity the rule names, largest first, then by
 name. The defaults are `most-comparisons:7` and `min-studies:10`;
 `--condition-set` replaces them.
 
-For each condition the reference leaves out every comparison recorded under that
-condition or an alias of it, at any body site and with any contrast scope. The
-other comparisons of the same studies stay. Two references are reported:
+For each condition the reference leaves out every comparison whose recorded label
+is that condition or an alias of it, at any body site and with any contrast
+scope. The other comparisons of the same studies stay. A label that lists several
+conditions is a condition of its own, so a comparison recorded under
+"Schizophrenia,Metabolic syndrome" stays in the reference of schizophrenia. Two
+references are reported:
 `all_sites` holds the remaining comparisons of the whole population, and `feces`
 the remaining comparisons in stool.
 
@@ -234,7 +237,11 @@ a reference of the same weighting. The table gives the mean of the condition, th
 mean and direction of the reference, and whether the condition matches the
 released and the re-estimated direction. The run record counts, for each set,
 weighting and reference, the cells, both kinds of match, and the cells in which
-the match or the reference direction changed.
+the match or the reference direction changed. The released direction always comes
+from equal study weights over all body sites. With comparison weights, or with
+the stool reference, a change can therefore also come from the weighting or the
+site; only the rows with equal study weights and the `all_sites` reference show
+the effect of leaving the condition out alone.
 
 This run makes no test. A match is a statement about two signs; it carries no
 probability.
@@ -252,11 +259,16 @@ in its `test` column.
   and leave out comparisons with a zero-total list, so they can cover fewer
   studies than the mean.
 - `direction_count`, one row per trait and floor: the number of conditions with
-  at least 3, 5 and 10 studies, and how many of them match the released
-  direction.
+  at least 3, 5 and 10 studies, how many of them match the released direction,
+  and how many have no direction because their mean shift is zero. The last group
+  is part of `conditions` and does not match, so the share of matches among
+  conditions with a direction is `conditions_matching` divided by `conditions`
+  minus `conditions_without_direction`.
 - `welch_t`, one row per trait and condition with at least ten studies: the
   condition's study means against those of the stool studies that have no stool
-  comparison recorded under the condition or an alias of it. A study that reports
+  comparison whose recorded label is the condition or an alias of it. A study that
+  records the condition only in a label with several conditions is in the
+  reference. A study that reports
   the condition only in a contrast outside its declared scope is in neither set.
 - `kruskal_wallis`, one row per trait: the test of equal distributions of the
   study means across the conditions, and the variance between and within
@@ -270,8 +282,9 @@ run record states how many studies this concerns.
 
 Each test is one correction family over all of its rows in the table: every
 condition and trait for `study_t` and `welch_t`, every trait for
-`kruskal_wallis`. BH is the primary procedure, as #2953 declares, and BY is
-written beside it. The registry entries are `mt-sensitivity-runs-condition-mean`,
+`kruskal_wallis`. BH is the primary procedure and BY is written beside it. #2953
+asks for BH across the condition-by-trait cells; it names no correction for the
+other two tests, which use BH to match. The registry entries are `mt-sensitivity-runs-condition-mean`,
 `mt-sensitivity-runs-condition-welch` and `mt-sensitivity-runs-condition-spread`,
 and the `correction_family` column names the family of each row. The conditions
 are chosen by their number of studies; the run record also gives the number of
@@ -326,3 +339,8 @@ run: a study's lists appear in several populations.
 A condition with few studies gives wide intervals, and its sign can turn with one
 study. A count of matching conditions does not weigh conditions by their studies,
 and conditions can share studies.
+
+The declared traits are among the strongest shifts of the same corpus, and the
+stool comparisons tested here are part of it. Agreement of a condition with the
+released direction is therefore expected to some degree, and the q-values of
+`stool_conditions` do not correct for the choice of traits.
