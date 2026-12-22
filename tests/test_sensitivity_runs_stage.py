@@ -20,12 +20,32 @@ from mtp.multiple_testing import canonical_sha256
 from mtp.paths import file_sha256
 from mtp.sensitivity_runs import __main__ as cli
 from mtp.sensitivity_runs import stage
+from mtp.sensitivity_runs.conditions import (
+    CONDITION_COLUMNS,
+    LEFT_OUT,
+    LEFT_OUT_COLUMNS,
+    STOOL_CONDITIONS,
+    ConditionSet,
+    Declarations,
+    condition_runs,
+    default_declarations,
+)
 from mtp.sensitivity_runs.gate import GATE_PASSED, Baseline, GateMismatch
 from mtp.sensitivity_runs.runs import COLUMNS, RUNS, RunOutput
+from mtp.trait_lists import DeclaredTraitList
 from sensitivity_runs_fixture import TRAITS, SyntheticParent, synthetic_parent
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-RUN_NAMES = ["site_strata", "reported_rank", "complete_pairs"]
+FAMILY_RUN_NAMES = ["site_strata", "reported_rank", "complete_pairs"]
+RUN_NAMES = [*FAMILY_RUN_NAMES, LEFT_OUT, STOOL_CONDITIONS]
+DECLARED = Declarations(
+    DeclaredTraitList(TRAITS[:3], "made_up_list.txt", "0" * 64),
+    additional_traits=TRAITS[3:4],
+    condition_sets=(ConditionSet("most-comparisons", 1), ConditionSet("min-studies", 2)),
+    minimum_studies=2,
+    count_floors=(2, 3),
+    contrast_minimum=3,
+)
 CAPTURE_SOURCE = '''"""Capture the argv a Justfile recipe forwards to uv, for #2952 (2026-12-20).
 
 Inputs: intercepted uv arguments. Output: the test's JSON capture file; no
@@ -88,6 +108,7 @@ def run(parent: SyntheticParent, output: Path, **options: Any) -> dict[str, dict
     settings: dict[str, Any] = {
         "expected_sha256": parent.digest,
         "family_size": len(TRAITS),
+        "declarations": DECLARED,
         **options,
     }
     return stage.run_sensitivity(parent.manifest, parent.comparison, output, **settings)
@@ -101,10 +122,10 @@ def test_each_run_publishes_one_table_and_one_record(
     parent: SyntheticParent, tmp_path: Path
 ) -> None:
     output = tmp_path / "published" / "runs"
-    records = run(parent, output)
-    assert list(records) == RUN_NAMES
+    records = run(parent, output, runs=FAMILY_RUN_NAMES)
+    assert list(records) == FAMILY_RUN_NAMES
     assert leftovers(output) == sorted(
-        f"{name}.{suffix}" for name in RUN_NAMES for suffix in ("json", "tsv")
+        f"{name}.{suffix}" for name in FAMILY_RUN_NAMES for suffix in ("json", "tsv")
     )
     assert leftovers(output.parent) == ["runs"]
     invocations = {record["invocation_id"] for record in records.values()}
@@ -133,12 +154,43 @@ def test_each_run_publishes_one_table_and_one_record(
         assert record["version"] == "sensitivity-runs-v1"
         assert record["run"] == name
         assert record["run_id"].startswith(f"sensitivity-{name}-")
-        assert record["runs_in_invocation"] == RUN_NAMES
+        assert record["runs_in_invocation"] == FAMILY_RUN_NAMES
         assert record["policies"] == json.loads(json.dumps(dict(RUNS[name].policies)))
         assert record["populations"]
         assert all(
             entry["comparisons"] >= 0 and entry["studies"] >= 0 for entry in record["populations"]
         )
+
+
+def test_condition_runs_are_published_by_default_with_their_declarations(
+    parent: SyntheticParent, tmp_path: Path
+) -> None:
+    output = tmp_path / "runs"
+    records = run(parent, output)
+    assert list(records) == RUN_NAMES
+    columns = {LEFT_OUT: LEFT_OUT_COLUMNS, STOOL_CONDITIONS: CONDITION_COLUMNS}
+    for name, declared in condition_runs(DECLARED).items():
+        record = json.loads((output / f"{name}.json").read_text(encoding="utf-8"))
+        assert record["gate"]["status"] == GATE_PASSED
+        assert record["runs_in_invocation"] == RUN_NAMES
+        assert record["policies"] == json.loads(json.dumps(dict(declared.policies)))
+        assert record["policies"]["trait_list"]["trait_list_file"] == "made_up_list.txt"
+        table = pd.read_csv(output / f"{name}.tsv", sep="\t", keep_default_na=False)
+        assert list(table.columns) == columns[name] == record["table"]["columns"]
+        assert len(table) == record["table"]["rows"] > 0
+        assert {entry["population"] for entry in record["populations"]} == {
+            "condition alpha",
+            "condition beta",
+        }
+    # Alpha has three stool studies with four comparisons; its saliva comparison is left out.
+    left_out = pd.read_csv(output / f"{LEFT_OUT}.tsv", sep="\t")
+    alpha = left_out[left_out.condition == "condition alpha"]
+    assert set(alpha.condition_set) == {"most-comparisons:1", "min-studies:2"}
+    assert set(alpha.comparisons) == {4}
+    assert dict(zip(alpha.reference_population, alpha.comparisons_left_out, strict=True)) == {
+        "all_sites": 5,
+        "feces": 4,
+    }
 
 
 def test_record_binds_the_core_the_inputs_the_family_and_the_gate(
@@ -315,8 +367,15 @@ def test_output_must_be_durable_and_disjoint_from_the_sources(parent: SyntheticP
 def test_producer_inventory_binds_this_package_and_its_methods_page() -> None:
     record = stage._producer(None)
     inventory = record["code_inventory"]
-    for name in ("__main__", "contrasts", "gate", "inputs", "runs", "stage"):
+    for name in ("__main__", "conditions", "contrasts", "gate", "inputs", "runs", "stage"):
         path = f"src/mtp/sensitivity_runs/{name}.py"
+        assert inventory[path] == file_sha256(REPOSITORY / path)
+    for path in (
+        "src/mtp/condition_harmonization.py",
+        "methods/condition_aliases.tsv",
+        "methods/hiv_contrast_audit.tsv",
+        "methods/trait_lists/headline_ten_phenotype.txt",
+    ):
         assert inventory[path] == file_sha256(REPOSITORY / path)
     assert inventory["methods/sensitivity_runs.md"] == record["methods_sha256"]
     assert record["methods_sha256"] == file_sha256(REPOSITORY / "methods" / "sensitivity_runs.md")
@@ -365,6 +424,7 @@ def test_command_passes_the_declared_family_and_named_runs(
         expected_sha256="a" * 64,
         family_size=7,
         runs=["site_strata"],
+        declarations=default_declarations(),
         code_commit="b" * 40,
     )
     assert (
@@ -380,6 +440,18 @@ def test_command_runs_every_declared_run_by_default(monkeypatch: pytest.MonkeyPa
     assert runner.call_args.kwargs["code_commit"] is None
 
 
+def test_command_passes_the_declared_condition_sets(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = Mock(return_value={})
+    monkeypatch.setattr(cli, "run_sensitivity", runner)
+    sets = ["--condition-set", "min-studies:10", "--condition-set", "most-comparisons:7"]
+    cli.main([*arguments(), "--family-size", "5", "--run", LEFT_OUT, *sets])
+    declared = runner.call_args.kwargs["declarations"]
+    assert [chosen.name for chosen in declared.condition_sets] == [
+        "min-studies:10",
+        "most-comparisons:7",
+    ]
+
+
 @pytest.mark.parametrize(
     "extra",
     [
@@ -388,6 +460,8 @@ def test_command_runs_every_declared_run_by_default(monkeypatch: pytest.MonkeyPa
         ["--family-size", "-3"],
         ["--family-size", "many"],
         ["--family-size", "5", "--run", "leave_one_condition_out"],
+        ["--family-size", "5", "--condition-set", "min-studies:0"],
+        ["--family-size", "5", "--run", "site_strata", "--condition-set", "min-studies:10"],
     ],
 )
 def test_command_requires_a_valid_family_size_and_known_runs(
@@ -427,6 +501,7 @@ def test_real_module_help_names_the_inputs_and_the_declared_runs() -> None:
         "--three-test-sha256",
         "--comparison-run",
         "--family-size",
+        "--condition-set",
         "--output",
         *RUN_NAMES,
     ):

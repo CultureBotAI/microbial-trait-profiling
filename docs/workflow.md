@@ -836,13 +836,18 @@ they equal the release. It then writes one table and one run record for each
 declared run: the two tests within the stool site and within all other sites,
 the paired contrast after leaving out taxa reported above family or above genus
 rank, and the paired contrast on comparisons in which both lists carry
-annotations. Every population is corrected over the whole retained trait
-family, whose size the caller declares with `--family-size`.
+annotations. In these runs every population is corrected over the whole retained
+trait family, whose size the caller declares with `--family-size`. Two more runs
+read a declared trait list within single stool conditions: `condition_left_out`
+compares each condition with a direction re-estimated without it, for the
+condition sets named with `--condition-set`, and `stool_conditions` reports
+every harmonized stool condition with at least three studies.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See
 [the methods](../methods/sensitivity_runs.md) for the gate, its tolerance, the
-populations, the two z bases and the provenance each record carries.
+populations, the two z bases, the condition sets and the provenance each record
+carries.
 
 ## Checks and maintenance
 

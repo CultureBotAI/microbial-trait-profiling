@@ -1,11 +1,16 @@
 # Declared sensitivity runs of the paired contrast and the study sign test
 
 Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
-until now existed only outside this repository. This page covers the gate and
-the first three runs. Each run restricts or rebuilds the population of one
-completed `three-test-per-trait-v1` bundle and repeats the two study-level tests
-on it. The remaining runs of #2952 are separate named runs of the same module
-and are not implemented here.
+until now existed only outside this repository. Issue #2953 adds four more. This
+page covers the gate and the five runs that are implemented.
+
+- `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
+  restrict or rebuild the population of one completed `three-test-per-trait-v1`
+  bundle and repeat the study-level tests on it for the whole trait family.
+- `condition_left_out` (#2952 run 4) and `stool_conditions` (#2953 run 2) read a
+  declared trait list within single stool conditions.
+
+Run 5 of #2952 and runs 1, 3 and 4 of #2953 are not implemented here.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -25,7 +30,8 @@ Four file products of the verified core are then read: the count profiles, the
 experiments table, the reported taxa and the taxon trait matrix. Each is read
 once. The bytes consumed must carry the digest the core records and must be
 listed among the inputs of the pinned parent. A product that fails either check
-refuses the run.
+refuses the run. The body site, the recorded condition and the two group names
+of each comparison come from the experiments table.
 
 A list is one direction of one comparison: the taxa reported increased, or the
 taxa reported decreased. A comparison is one `(study_id, experiment_id)` pair
@@ -100,7 +106,9 @@ the studies that are not tied.
 study values. A trait is untestable when either set has fewer than two studies
 or when neither set varies.
 
-Every test is corrected over the whole declared family in every population.
+In `site_strata`, `reported_rank` and `complete_pairs` every test is corrected
+over the whole declared family in every population. The two condition runs read a
+short declared trait list; their corrections are described with them.
 An untestable trait keeps its slot at p = 1 inside the correction, and its
 probability and adjusted values are written missing. BY is the primary
 procedure and BH is written beside it. The family size never shrinks to the
@@ -125,7 +133,8 @@ Two bases are reported where both are defined.
 - `population_lists`: z scores refitted on exactly the lists of the comparisons
   kept. The standardization and the set of comparisons both change.
 
-The sign test uses raw shares and has no z basis (`not_used`).
+The sign test uses raw shares and has no z basis (`not_used`). The two condition
+runs use `all_lists` only.
 
 For one fixed set of comparisons the two bases give the same t statistic,
 p-value and adjusted values for every trait. Refitting divides all of a
@@ -180,6 +189,94 @@ The released paired contrast keeps those lists as zero shares, so this run
 shows how much that rule matters. The sign test already leaves those
 comparisons out and is not repeated.
 
+## Stool conditions
+
+`condition_left_out` and `stool_conditions` group comparisons by condition. The
+groups are the paired strata of
+[`condition_harmonization.md`](condition_harmonization.md): recorded names that
+mean the same condition are joined, and a condition whose comparisons were
+audited keeps only the comparisons of the scope that page declares. A
+comparison without a recorded condition belongs to no group but stays in every
+reference population. Within a group only the comparisons whose body site is
+exactly `Feces` are used.
+
+The traits are those of
+[`headline_ten_phenotype.txt`](trait_lists/headline_ten_phenotype.txt). Every
+declared trait must belong to the bound family. The *released direction* of a
+trait is the sign of its equal-study mean Delta-z over the whole population, the
+effect of the released paired contrast. A condition matches a direction when its
+own mean has the same sign. A mean of at most `1e-12` in absolute value has no
+direction and matches nothing.
+
+## Run `condition_left_out`
+
+A condition with many comparisons helps to set the direction it is then compared
+with. This run takes the condition out of the reference first.
+
+A *condition set* is a declared rule that picks the conditions:
+
+- `most-comparisons:N` takes the N stool conditions with the most comparisons.
+- `min-studies:N` takes every stool condition with at least N unique studies.
+
+Conditions are ordered by the quantity the rule names, largest first, then by
+name. The defaults are `most-comparisons:7` and `min-studies:10`;
+`--condition-set` replaces them.
+
+For each condition the reference leaves out every comparison recorded under that
+condition or an alias of it, at any body site and with any contrast scope. The
+other comparisons of the same studies stay. Two references are reported:
+`all_sites` holds the remaining comparisons of the whole population, and `feces`
+the remaining comparisons in stool.
+
+Each mean is computed with equal study weights (`equal_studies`) and with equal
+comparison weights (`equal_comparisons`), and a condition is always compared with
+a reference of the same weighting. The table gives the mean of the condition, the
+mean and direction of the reference, and whether the condition matches the
+released and the re-estimated direction. The run record counts, for each set,
+weighting and reference, the cells, both kinds of match, and the cells in which
+the match or the reference direction changed.
+
+This run makes no test. A match is a statement about two signs; it carries no
+probability.
+
+## Run `stool_conditions`
+
+The conditions are all stool conditions with at least three studies. The traits
+are the declared list with aerobic (`METPO:1000602`) and obligately anaerobic
+(`METPO:1000607`) added, as #2953 asks. The table holds four kinds of row, named
+in its `test` column.
+
+- `study_t`, one row per condition and trait: the equal-study mean, its 95%
+  interval from the t distribution, the one-sample t test, the comparison and
+  study counts, and the votes of the study sign test. The votes use raw shares
+  and leave out comparisons with a zero-total list, so they can cover fewer
+  studies than the mean.
+- `direction_count`, one row per trait and floor: the number of conditions with
+  at least 3, 5 and 10 studies, and how many of them match the released
+  direction.
+- `welch_t`, one row per trait and condition with at least ten studies: the
+  condition's study means against those of the stool studies that have no stool
+  comparison recorded under the condition or an alias of it. A study that reports
+  the condition only in a contrast outside its declared scope is in neither set.
+- `kruskal_wallis`, one row per trait: the test of equal distributions of the
+  study means across the conditions, and the variance between and within
+  conditions from a one-way random-effects decomposition (method of moments, a
+  negative between-condition variance set to zero). `share_between` is the
+  between-condition part of their sum.
+
+A study that compares two conditions gives one study mean to each. The
+Kruskal-Wallis test and the decomposition treat those means as independent; the
+run record states how many studies this concerns.
+
+Each test is one correction family over all of its rows in the table: every
+condition and trait for `study_t` and `welch_t`, every trait for
+`kruskal_wallis`. BH is the primary procedure, as #2953 declares, and BY is
+written beside it. The registry entries are `mt-sensitivity-runs-condition-mean`,
+`mt-sensitivity-runs-condition-welch` and `mt-sensitivity-runs-condition-spread`,
+and the `correction_family` column names the family of each row. The conditions
+are chosen by their number of studies; the run record also gives the number of
+stool conditions before that rule.
+
 ## Products
 
 Run:
@@ -190,10 +287,12 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 ```
 
 `--run <name>` restricts the invocation to one named run and can be repeated.
-Without it every declared run is published.
+Without it every declared run is published. `--condition-set <rule>` names a
+condition set of `condition_left_out` and can be repeated.
 
 Each run writes `<run>.tsv` and `<run>.json` into the output directory. The
-table is long: one row per population, z basis, test and trait, always with
+tables of the two condition runs are described above. The table of each other
+run is long: one row per population, z basis, test and trait, always with
 the whole family. Its columns are the run, population, z basis and test; the
 trait and its label; the family size; comparison and study counts, with the
 counts of the reference set for the Welch test; the status and the reason a
@@ -203,7 +302,8 @@ BY and BH values. Columns that do not apply to a test are empty.
 The record stores the producer commit and code inventory, the numerical
 environment, the parent run and manifest hash, the core and comparison run
 identifiers, the source commits, the family, the gate result with every check,
-the declared rules of the run, the population ledger with comparison and study
+the declared rules of the run, with the identifiers and SHA-256 of a declared
+trait list, the population ledger with comparison and study
 counts, the hashes and sizes of every input, and the hash of the table.
 
 Inputs and the producer are checked again after the tables are computed and
@@ -222,3 +322,7 @@ unchanged. Differences between the two z bases describe the effect of the
 standardization population. The tests share studies across traits, and the
 correction makes no claim about independence between populations of the same
 run: a study's lists appear in several populations.
+
+A condition with few studies gives wide intervals, and its sign can turn with one
+study. A count of matching conditions does not weigh conditions by their studies,
+and conditions can share studies.

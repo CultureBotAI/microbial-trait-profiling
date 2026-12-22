@@ -74,6 +74,12 @@ COMPARISONS: dict[tuple[str, str], tuple[str, str, tuple[str, ...], tuple[str, .
     ("S11", "E1"): ("Feces", "Mus musculus", ("t_sp1",), ("t_sp2",)),
     ("S12", "E1"): ("Feces", HUMAN, ("t_sp3", "t_gen1"), ()),
 }
+# Stool strata of the fixture: three studies of alpha and two of beta. S04 records alpha
+# outside stool, and S11 is not human.
+CONDITIONS = {
+    **dict.fromkeys(("S01", "S02", "S04", "S09", "S11"), "condition alpha"),
+    **dict.fromkeys(("S03", "S07"), "condition beta"),
+}
 FECES = frozenset(
     pair
     for pair, (site, host, _inc, dec) in COMPARISONS.items()
@@ -157,7 +163,7 @@ def write_experiments(path: Path, sites: dict[tuple[str, str], str] | None = Non
             [
                 study,
                 experiment,
-                f"condition of {study}",
+                CONDITIONS.get(study, f"condition of {study}"),
                 (sites or {}).get((study, experiment), site),
                 host,
             ]

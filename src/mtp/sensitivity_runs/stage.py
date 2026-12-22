@@ -18,6 +18,7 @@ from typing import Any
 
 from git import Repo
 
+from mtp.condition_harmonization import ALIASES_PATH, AUDIT_PATH
 from mtp.delta_z_derived.stage import (
     _cleanup_failed_output,
     _create_parents,
@@ -28,9 +29,16 @@ from mtp.delta_z_derived.stage import (
 )
 from mtp.multiple_testing import canonical_sha256
 from mtp.paths import file_sha256
+from mtp.sensitivity_runs.conditions import (
+    CONDITION_RUN_NAMES,
+    TRAIT_LIST,
+    Declarations,
+    condition_runs,
+    default_declarations,
+)
 from mtp.sensitivity_runs.gate import check_release
 from mtp.sensitivity_runs.inputs import load_inputs
-from mtp.sensitivity_runs.runs import COLUMNS, RUNS, RunOutput
+from mtp.sensitivity_runs.runs import RUNS, RunOutput
 from mtp.three_test_table.reader import (
     CompletedTable,
     load_completed_table,
@@ -48,6 +56,7 @@ from mtp.three_test_table.stage import _producer as _parent_producer
 
 VERSION = "sensitivity-runs-v1"
 METHODS = "methods/sensitivity_runs.md"
+RUN_NAMES = (*RUNS, *CONDITION_RUN_NAMES)
 PARENT_FIELDS = (
     "core_run_id",
     "comparison_run_id",
@@ -61,12 +70,13 @@ PARENT_FIELDS = (
 
 
 def _producer(requested_commit: str | None) -> dict[str, Any]:
-    """Extend the parent producer inventory with this package and its methods page."""
+    """Extend the parent producer inventory with this package and its declared files."""
     record = _parent_producer(requested_commit)
     package = Path(__file__).resolve().parent
     root = package.parents[2]
     inventory = dict(record["code_inventory"])
-    for path in [*package.glob("*.py"), root / METHODS]:
+    declared = [root / METHODS, ALIASES_PATH, AUDIT_PATH, TRAIT_LIST]
+    for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)
     with Repo(root) as repository:
         record["code_dirty"] = repository.is_dirty(untracked_files=True)
@@ -92,10 +102,10 @@ def _recheck(
 def selected_runs(names: Sequence[str] | None) -> list[str]:
     """Resolve the requested run names; no name means every declared run."""
     if names is None:
-        return list(RUNS)
+        return list(RUN_NAMES)
     if not names or len(set(names)) != len(names):
         raise ValueError("Name each sensitivity run once")
-    unknown = sorted(set(names) - set(RUNS))
+    unknown = sorted(set(names) - set(RUN_NAMES))
     if unknown:
         raise ValueError(f"Unknown sensitivity run: {', '.join(unknown)}")
     return list(names)
@@ -124,6 +134,7 @@ def run_sensitivity(
     expected_sha256: str,
     family_size: int,
     runs: Sequence[str] | None = None,
+    declarations: Declarations | None = None,
     code_commit: str | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Gate on the release, then publish one table and one record for each named run."""
@@ -136,6 +147,7 @@ def run_sensitivity(
     roots = _declared_roots(parent_path, comparison_path)
     _disjoint(output, roots)
     producer = _producer(code_commit)
+    declared = {**RUNS, **condition_runs(declarations or default_declarations())}
     bundle = load_completed_table(three_test, comparison, expected_sha256=expected_sha256)
     roots.extend(
         [bundle.root, *_source_roots(bundle.sources, multiplicity=None, label_support=None)]
@@ -150,7 +162,7 @@ def run_sensitivity(
     _disjoint(output, roots)
     _probe_publication(output, roots)
     baseline = check_release(bundle, inputs)
-    results: dict[str, RunOutput] = {name: RUNS[name].build(baseline) for name in names}
+    results: dict[str, RunOutput] = {name: declared[name].build(baseline) for name in names}
     _recheck(bundle, additional, producer, code_commit)
     invocation = uuid.uuid4().hex
     shared: dict[str, Any] = {
@@ -198,11 +210,11 @@ def run_sensitivity(
                 **shared,
                 "run": name,
                 "run_id": f"sensitivity-{name}-{invocation}",
-                "description": RUNS[name].description,
-                "policies": dict(RUNS[name].policies),
+                "description": declared[name].description,
+                "policies": dict(declared[name].policies),
                 "counts": result.counts,
                 "populations": result.populations,
-                "table": {"rows": len(result.table), "columns": COLUMNS},
+                "table": {"rows": len(result.table), "columns": list(result.table.columns)},
                 "outputs": {table.name: _inventory(table)},
             }
         _recheck(bundle, additional, producer, code_commit)
