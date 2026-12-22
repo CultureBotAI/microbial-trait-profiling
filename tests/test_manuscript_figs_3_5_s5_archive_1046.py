@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import html
 import importlib
 import re
 import sys
@@ -13,6 +15,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from PIL import Image
+
+from mtp.condition_harmonization import HIV_VS_CONTROL, NEITHER, read_audit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE_DIR = REPO_ROOT / "trait-visualization" / "archive" / "manuscript-figs-3-5-s5"
@@ -168,3 +172,148 @@ def test_journal_point_counts(name: str, marks: int) -> None:
             assert _sha256(ARCHIVE_DIR / filename) == digest
     finally:
         plt.close(fig)
+
+
+def _stool(sizes: dict[str, tuple[int, int]]) -> pd.DataFrame:
+    """Stool comparisons of made-up conditions, given their comparison and study counts."""
+    rows = [
+        (f"{name}-study-{number % studies}", f"{name}-comparison-{number}", name)
+        for name, (comparisons, studies) in sizes.items()
+        for number in range(comparisons)
+    ]
+    frame = pd.DataFrame(rows, columns=["study_id", "experiment_id", "condition"])
+    return frame.sample(frac=1, random_state=0).set_index(["study_id", "experiment_id"])
+
+
+def _panel_a(stool: pd.DataFrame, rule: str) -> list[str]:
+    selection = ncasm_figs.parse_panel_a_rule(rule)
+    return [name for name, _ in ncasm_figs.panel_a_groups(stool, selection)]
+
+
+def test_default_panel_a_rule_is_the_archived_selection() -> None:
+    selection = ncasm_figs.parse_panel_a_rule("min-comparisons:17")
+    assert selection == ncasm_figs.ARCHIVED_PANEL_A
+    table = pd.read_csv(ARCHIVE_DIR / selection.table_name, sep="\t")
+    archived = table.drop_duplicates("condition").set_index("condition")
+    sizes = {
+        str(name): (int(row["n_comparisons"]), int(row["n_studies"]))
+        for name, row in archived.iterrows()
+    }
+    # The last condition is one comparison short, whatever its number of studies.
+    stool = _stool({**sizes, "Many studies": (16, 16)})
+    groups = ncasm_figs.panel_a_groups(stool, selection)
+    assert [name for name, _ in groups] == list(archived.index)
+    for name, group in groups:
+        assert (len(group), group.index.get_level_values("study_id").nunique()) == sizes[name]
+    artwork = html.unescape(
+        (ARCHIVE_DIR / "fig5_slides43_44_stool_multiscale_heatmaps.svg").read_text(encoding="utf-8")
+    )
+    assert selection.panel_title([name for name, _ in groups]) in artwork
+    assert selection.suffix == ""
+
+
+def test_study_rule_counts_unique_studies_and_not_comparisons() -> None:
+    stool = _stool({"Few studies": (40, 9), "One each": (10, 10), "Most studies": (12, 11)})
+    assert _panel_a(stool, "min-studies:10") == ["Most studies", "One each"]
+    assert _panel_a(stool, "min-comparisons:12") == ["Few studies", "Most studies"]
+
+
+@pytest.mark.parametrize(
+    ("rule", "sizes"),
+    [
+        ("min-studies:10", {"C": (30, 10), "A": (11, 10), "B": (20, 10), "D": (50, 9)}),
+        ("min-comparisons:10", {"C": (10, 2), "A": (10, 9), "B": (10, 4), "D": (9, 9)}),
+    ],
+)
+def test_conditions_tied_at_the_minimum_are_all_kept_by_name(
+    rule: str, sizes: dict[str, tuple[int, int]]
+) -> None:
+    assert _panel_a(_stool(sizes), rule) == ["A", "B", "C"]
+
+
+def test_harmonized_labels_use_the_paired_condition_strata() -> None:
+    audit = read_audit().reset_index()
+    direct = audit[audit["scope"] == HIV_VS_CONTROL].groupby("condition").head(2)
+    other = audit[audit["scope"] == NEITHER].head(2)
+    rows = pd.concat([direct, other])
+    stool = rows.assign(study_id=[f"study-{i}" for i in range(len(rows))]).set_index(
+        ["study_id", "experiment_id"]
+    )[["condition"]]
+    recorded = ncasm_figs.PanelASelection(unit="studies", minimum=1)
+    names = [name for name, _ in ncasm_figs.panel_a_groups(stool, recorded)]
+    assert sorted(names) == sorted(set(rows["condition"]))
+    harmonized = ncasm_figs.PanelASelection(unit="studies", minimum=1, labels="harmonized")
+    [(name, group)] = ncasm_figs.panel_a_groups(stool, harmonized)
+    assert name == "HIV infection"
+    assert set(group.index.get_level_values("experiment_id")) == set(direct["experiment_id"])
+
+
+def test_panel_a_outputs_name_the_rule() -> None:
+    names = set()
+    conditions = ["Obesity", "HIV infection"]
+    for labels in ("recorded", "harmonized"):
+        selection = ncasm_figs.PanelASelection(unit="studies", minimum=10, labels=labels)
+        assert "min10studies" in selection.table_name
+        assert "min10studies" in selection.suffix
+        names.add(selection.table_name)
+        for title in (
+            selection.panel_title(conditions),
+            selection.standalone_title(conditions),
+            selection.sensitivity_title(conditions),
+        ):
+            assert "2 " in title
+            assert "\u226510 studies" in title
+            assert ("HIV-versus-control" in title) == (labels == "harmonized")
+    assert len(names | {ncasm_figs.ARCHIVED_PANEL_A.table_name}) == 3
+
+
+def test_panel_a_mentions_hiv_only_when_it_has_an_hiv_row() -> None:
+    selection = ncasm_figs.PanelASelection(unit="studies", minimum=20, labels="harmonized")
+    assert "HIV" not in selection.panel_title(["Obesity", "Colorectal cancer"])
+
+
+@pytest.mark.parametrize(
+    "text", ["min-studies", "min-studies:0", "min-studies:-1", "min-studies:x", "top:7", ""]
+)
+def test_malformed_panel_a_rules_are_refused(text: str) -> None:
+    with pytest.raises(argparse.ArgumentTypeError, match="min-comparisons:N or min-studies:N"):
+        ncasm_figs.parse_panel_a_rule(text)
+
+
+def test_panel_a_refuses_an_empty_selection_and_unknown_labels() -> None:
+    stool = _stool({"A": (3, 2)})
+    with pytest.raises(ValueError, match="No stool condition has \u22653 studies"):
+        _panel_a(stool, "min-studies:3")
+    with pytest.raises(ValueError, match="Unknown condition labels"):
+        ncasm_figs.panel_a_groups(stool, ncasm_figs.PanelASelection(labels="other"))
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ([], {}),
+        (["--panel-a-rule", "min-studies:10"], {"unit": "studies", "minimum": 10}),
+        (
+            ["--panel-a-rule", "min-studies:10", "--panel-a-labels", "harmonized"],
+            {"unit": "studies", "minimum": 10, "labels": "harmonized"},
+        ),
+    ],
+)
+def test_command_line_passes_the_panel_a_selection(
+    options: list[str],
+    expected: dict[str, object],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[object] = []
+
+    def record(*args: object) -> list[Path]:
+        seen.append(args[-1])
+        return []
+
+    monkeypatch.setattr(ncasm_figs, "build_all_figures", record)
+    monkeypatch.setattr(
+        sys, "argv", ["figures", "--core-run", "core", "--output-dir", str(tmp_path), *options]
+    )
+    ncasm_figs.main()
+    assert seen == [ncasm_figs.PanelASelection(**expected)]

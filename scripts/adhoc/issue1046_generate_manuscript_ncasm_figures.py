@@ -5,6 +5,12 @@ corpus (M = 342 facultative_union_v1 / Policy v1 catalog, pinned 9-trait
 headline list, equal-weight study_mean_delta_z primary in Fig. 3 and Fig. 5A/5B,
 and comparison-weighted delta_z sensitivity in Fig. S4A/B/C).
 
+Panel A of Figure 5 takes the conditions with at least 17 stool comparisons by
+default. ``--panel-a-rule min-studies:10`` selects by unique stool study count
+instead, and ``--panel-a-labels harmonized`` applies the condition strata of
+methods/condition_harmonization.md. Both change panel A and its
+comparison-weighted counterpart in Fig. S4B only.
+
 All values come directly from verified BugSigDB + KG-Microbe repository tables.
 Wording follows methods/biological_interpretation.md (#179).
 """
@@ -14,8 +20,11 @@ from __future__ import annotations
 import argparse
 import importlib
 import io
+import re
 import shutil
 import sys
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +40,7 @@ from matplotlib.lines import Line2D
 from matplotlib.typing import RcKeyType
 
 from mtp.composition_calibration.adapters.jed_composition import compute_composition_contrasts
+from mtp.condition_harmonization import condition_strata
 from mtp.delta_z_derived.tables import _wilcoxon, is_stool_body_site
 from mtp.trait_guilds import MEDIADIVE_MARKER
 
@@ -107,6 +117,124 @@ FOREST_TRAIT_NAMES = {
 }
 
 
+@dataclass(frozen=True)
+class PanelASelection:
+    """Which stool conditions panel A of Figure 5 shows, and how they are named.
+
+    A condition is kept when its count of ``unit`` is at least ``minimum``, so
+    conditions tied at the minimum are all kept. Rows are ordered by that count,
+    largest first, then by name. ``labels`` is ``recorded`` for the BugSigDB
+    condition as recorded, or ``harmonized`` for the paired condition strata of
+    methods/condition_harmonization.md.
+    """
+
+    unit: str = "comparisons"
+    minimum: int = 17
+    labels: str = "recorded"
+
+    @property
+    def is_archived(self) -> bool:
+        """Whether this is the selection behind the archived Figure 5."""
+        return self == PanelASelection()
+
+    @property
+    def phrase(self) -> str:
+        return f"\u2265{self.minimum} {self.unit}"
+
+    @property
+    def table_name(self) -> str:
+        if self.is_archived:
+            return "stool_7diseases_9traits_548.tsv"
+        return f"stool_diseases{self.suffix}_9traits_548.tsv"
+
+    @property
+    def suffix(self) -> str:
+        """Name tag of every output that depends on a selection other than the archived one."""
+        if self.is_archived:
+            return ""
+        harmonized = "_harmonized" if self.labels == "harmonized" else ""
+        return f"_min{self.minimum}{self.unit}{harmonized}"
+
+    def note(self, conditions: Sequence[str]) -> str:
+        """What a panel with harmonized strata says about its HIV row, if it has one."""
+        if self.labels == "harmonized" and HIV_STRATUM in conditions:
+            return f"\n{HIV_STRATUM}: HIV-versus-control comparisons only"
+        return ""
+
+    def panel_title(self, conditions: Sequence[str]) -> str:
+        depth = "high-depth " if self.is_archived else ""
+        return (
+            f"A  Individual {depth}stool diseases ({len(conditions)} conditions with "
+            f"{self.phrase}; equal-weight study means){self.note(conditions)}"
+        )
+
+    def standalone_title(self, conditions: Sequence[str]) -> str:
+        if self.is_archived:
+            return (
+                "High-Depth Stool Diseases Share the Nine-Trait Shift Pattern "
+                "(Equal-Weight Study Means, 548-Study Corpus)"
+            )
+        return (
+            f"Nine-trait shifts in {len(conditions)} stool diseases with {self.phrase} "
+            f"(equal-weight study means, 548-study corpus){self.note(conditions)}"
+        )
+
+    def sensitivity_title(self, conditions: Sequence[str]) -> str:
+        diseases = (
+            f"{len(conditions)} high-depth stool diseases"
+            if self.is_archived
+            else f"{len(conditions)} stool diseases with {self.phrase}"
+        )
+        return (
+            f"B  Comparison-weighted sensitivity for the {diseases} "
+            f"(1 vote per comparison){self.note(conditions)}"
+        )
+
+
+ARCHIVED_PANEL_A = PanelASelection()
+HIV_STRATUM = "HIV infection"
+PANEL_A_RULE = re.compile(r"min-(comparisons|studies):([1-9][0-9]*)")
+
+
+def parse_panel_a_rule(text: str) -> PanelASelection:
+    """Read ``min-comparisons:N`` or ``min-studies:N``."""
+    match = PANEL_A_RULE.fullmatch(text)
+    if match is None:
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not min-comparisons:N or min-studies:N with N of at least 1"
+        )
+    return PanelASelection(unit=match[1], minimum=int(match[2]))
+
+
+def panel_a_groups(
+    stool: pd.DataFrame, selection: PanelASelection
+) -> list[tuple[str, pd.DataFrame]]:
+    """The stool comparisons of each condition that meets the panel A rule, in panel order.
+
+    ``stool`` holds one row per comparison, indexed by study and experiment.
+    """
+    if selection.labels == "harmonized":
+        stool = condition_strata(stool.reset_index(), unit="paired").set_index(
+            ["study_id", "experiment_id"]
+        )
+    elif selection.labels != "recorded":
+        raise ValueError(f"Unknown condition labels: {selection.labels!r}")
+    groups = {str(name): group for name, group in stool.groupby("condition", sort=True)}
+    counts = {
+        name: len(group)
+        if selection.unit == "comparisons"
+        else int(group.index.get_level_values("study_id").nunique())
+        for name, group in groups.items()
+    }
+    kept = sorted(
+        (name for name in groups if counts[name] >= selection.minimum),
+        key=lambda name: (-counts[name], name),
+    )
+    if not kept:
+        raise ValueError(f"No stool condition has {selection.phrase}")
+    return [(name, groups[name]) for name in kept]
+
+
 def save_all_formats(fig: Figure, out_stem: Path) -> None:
     out_stem.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_stem.with_suffix(".png"), dpi=300, bbox_inches="tight")
@@ -115,8 +243,10 @@ def save_all_formats(fig: Figure, out_stem: Path) -> None:
     plt.close(fig)
 
 
-def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Compute M=342 exact-stool 7-disease and 6-broad-group tables across the 9 pinned traits."""
+def compute_stool_tables(
+    core_run: Path, tables_out: Path, selection: PanelASelection = ARCHIVED_PANEL_A
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compute M=342 exact-stool disease and 6-broad-group tables across the 9 pinned traits."""
     # The older phenotype core also has 548 studies. Pin the accepted union
     # manifest and parse the exact snapshots produced by its three steps.
     verified_bytes(
@@ -176,12 +306,9 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
         guild.v3_fully_grouped_condition_display_label(c)[0] for c in stool["condition"]
     ]
 
-    # 1. Top 7 individual exact-stool diseases ranked by comparison count desc, condition asc
-    d_groups = {str(c): g for c, g in stool.groupby("condition", sort=True)}
-    top7_diseases = sorted(d_groups, key=lambda c: (-len(d_groups[c]), c))[:7]
+    # 1. Individual exact-stool diseases that meet the panel A rule, in panel order
     rows_d = []
-    for rank, cond in enumerate(top7_diseases, start=1):
-        g = d_groups[cond]
+    for rank, (cond, g) in enumerate(panel_a_groups(stool, selection), start=1):
         nc = len(g)
         ns = int(g.index.get_level_values("study_id").nunique())
         for tid in PINNED_9_TRAITS:
@@ -205,7 +332,7 @@ def compute_stool_tables(core_run: Path, tables_out: Path) -> tuple[pd.DataFrame
             )
     df_d = pd.DataFrame(rows_d)
     tables_out.mkdir(parents=True, exist_ok=True)
-    df_d.to_csv(tables_out / "stool_7diseases_9traits_548.tsv", sep="\t", index=False)
+    df_d.to_csv(tables_out / selection.table_name, sep="\t", index=False)
 
     # 2. Top 6 broad clinical stool condition_groups ranked by unique stool-study count desc
     cg_groups = {str(cg): g for cg, g in stool.groupby("condition_group", sort=True)}
@@ -721,6 +848,7 @@ def build_all_figures(
     core_run: Path,
     landscape_summary: Path,
     out_root: Path,
+    selection: PanelASelection = ARCHIVED_PANEL_A,
 ) -> list[Path]:
     plt.switch_backend("Agg")
     tables_out = out_root / "tables"
@@ -731,7 +859,7 @@ def build_all_figures(
         "79c5ce5ebe40c533f219d77deff850fe78c13d9ff1f3b9414ad553ffda11f525",
     )
     s342 = pd.read_csv(io.BytesIO(summary), sep="\t")
-    df_d, df_g = compute_stool_tables(core_run, tables_out)
+    df_d, df_g = compute_stool_tables(core_run, tables_out, selection)
     figs_out.mkdir(parents=True, exist_ok=True)
     dst_summary = tables_out / "slide40_342_union_traits_summary.tsv"
     if landscape_summary.resolve() != dst_summary.resolve():
@@ -751,6 +879,7 @@ def build_all_figures(
         df_g, "condition_group", "comparison_mean_delta_z", "comparison_wilcoxon_p"
     )
 
+    diseases, n_cells = list(df_d["condition"].unique()), mat_d_stud.size
     written: list[Path] = []
 
     with matplotlib.rc_context(STYLE):
@@ -801,7 +930,7 @@ def build_all_figures(
         save_all_formats(fig, stem2)
         written.append(stem2.with_suffix(".png"))
 
-        # 3. Standalone Fig. 5A (7 diseases, study-mean primary)
+        # 3. Standalone Fig. 5A (individual diseases, study-mean primary)
         fig, ax = plt.subplots(figsize=(9.2, 4.3))
         fig.subplots_adjust(right=0.88)
         draw_heatmap_panel(
@@ -815,22 +944,25 @@ def build_all_figures(
             fmt="+.2f",
             cbar_label=(
                 "Equal-weight study-mean paired shift in stool, \u0394z "
-                "(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05 across 63 cells)"
+                f"(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05 across {n_cells} cells)"
             ),
             right_badges=badges_d_stud,
             right_header="Pattern\nmatch",
             split_col=4,
         )
         ax.set_title(
-            "High-Depth Stool Diseases Share the Nine-Trait Shift Pattern "
-            "(Equal-Weight Study Means, 548-Study Corpus)",
+            selection.standalone_title(diseases),
             loc="left",
             fontweight="bold",
             fontsize=9.6,
             color=INK,
-            pad=28,
+            pad=28 if selection.is_archived else 34,
         )
-        stem3 = figs_out / "fig_slide43_stool_7diseases_heatmap"
+        stem3 = figs_out / (
+            "fig_slide43_stool_7diseases_heatmap"
+            if selection.is_archived
+            else f"fig_slide43_stool_diseases_heatmap{selection.suffix}"
+        )
         save_all_formats(fig, stem3)
         written.append(stem3.with_suffix(".png"))
 
@@ -868,8 +1000,10 @@ def build_all_figures(
         written.append(stem4.with_suffix(".png"))
 
         # 5. Primary Figure 5: Combined Multi-Scale Stool Figure (5A + 5B)
-        fig = plt.figure(figsize=(9.8, 8.2))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=0.46)
+        # The archived layout leaves no gap between a color bar caption and the title below it.
+        height, gap = (8.2, 0.46) if selection.is_archived else (9.0, 0.60)
+        fig = plt.figure(figsize=(9.8, height))
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=gap)
         ax_top = fig.add_subplot(gs[0, 0])
         ax_bot = fig.add_subplot(gs[1, 0])
         fig.subplots_adjust(right=0.88)
@@ -885,15 +1019,14 @@ def build_all_figures(
             fmt="+.2f",
             cbar_label=(
                 "Equal-weight study-mean paired shift in stool, \u0394z "
-                "(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05, 63 cells)"
+                f"(inc \u2212 dec; * nominal study Wilcoxon p \u2264 0.05, {n_cells} cells)"
             ),
             right_badges=badges_d_stud,
             right_header="Pattern\nmatch",
             split_col=4,
         )
         ax_top.set_title(
-            "A  Individual high-depth stool diseases "
-            "(7 conditions with \u226517 comparisons; equal-weight study means)",
+            selection.panel_title(diseases),
             loc="left",
             fontweight="bold",
             fontsize=9.6,
@@ -927,16 +1060,17 @@ def build_all_figures(
             color=INK,
             pad=26,
         )
-        stem5 = figs_out / "fig_slides43_44_stool_multiscale_heatmaps"
+        stem5 = figs_out / f"fig_slides43_44_stool_multiscale_heatmaps{selection.suffix}"
         save_all_formats(fig, stem5)
-        fig5_stem = figs_out / "fig5_slides43_44_stool_multiscale_heatmaps"
+        fig5_stem = figs_out / f"fig5_slides43_44_stool_multiscale_heatmaps{selection.suffix}"
         for ext in (".png", ".pdf", ".svg"):
             shutil.copy2(stem5.with_suffix(ext), fig5_stem.with_suffix(ext))
         written.append(fig5_stem.with_suffix(".png"))
 
         # 6. Figure S4: Comparison-Weighted Sensitivity Supplement (3-panel stacked layout)
-        fig = plt.figure(figsize=(9.8, 13.8))
-        gs = fig.add_gridspec(3, 1, height_ratios=[1.32, 1.08, 0.98], hspace=0.50)
+        height, gap = (13.8, 0.50) if selection.is_archived else (15.0, 0.62)
+        fig = plt.figure(figsize=(9.8, height))
+        gs = fig.add_gridspec(3, 1, height_ratios=[1.32, 1.08, 0.98], hspace=gap)
         ax_s1 = fig.add_subplot(gs[0, 0])
         ax_s2 = fig.add_subplot(gs[1, 0])
         ax_s3 = fig.add_subplot(gs[2, 0])
@@ -964,15 +1098,14 @@ def build_all_figures(
             fmt="+.2f",
             cbar_label=(
                 "Comparison-weighted mean paired shift in stool, \u0394z "
-                "(* nominal comparison Wilcoxon p \u2264 0.05, 63 cells)"
+                f"(* nominal comparison Wilcoxon p \u2264 0.05, {n_cells} cells)"
             ),
             right_badges=badges_d_comp,
             right_header="Pattern\nmatch",
             split_col=4,
         )
         ax_s2.set_title(
-            "B  Comparison-weighted sensitivity for the 7 high-depth stool diseases "
-            "(1 vote per comparison)",
+            selection.sensitivity_title(diseases),
             loc="left",
             fontweight="bold",
             fontsize=9.6,
@@ -1006,14 +1139,16 @@ def build_all_figures(
             color=INK,
             pad=26,
         )
-        stem6 = figs_out / "fig_slides40_43_44_methodological_sensitivity"
+        stem6 = figs_out / f"fig_slides40_43_44_methodological_sensitivity{selection.suffix}"
         save_all_formats(fig, stem6)
         for ext in (".png", ".pdf", ".svg"):
             shutil.copy2(
                 stem6.with_suffix(ext),
-                (figs_out / "figS4_methodological_sensitivity").with_suffix(ext),
+                (figs_out / f"figS4_methodological_sensitivity{selection.suffix}").with_suffix(ext),
             )
-        written.append((figs_out / "figS4_methodological_sensitivity").with_suffix(".png"))
+        written.append(
+            (figs_out / f"figS4_methodological_sensitivity{selection.suffix}").with_suffix(".png")
+        )
 
     return written
 
@@ -1038,8 +1173,32 @@ def main() -> None:
         required=True,
         help="Output root directory (writes figures/ and tables/ subdirectories).",
     )
+    parser.add_argument(
+        "--panel-a-rule",
+        type=parse_panel_a_rule,
+        default="min-comparisons:17",
+        metavar="RULE",
+        help=(
+            "Conditions shown in Figure 5A and S4B: min-comparisons:N or min-studies:N stool "
+            "comparisons or unique stool studies (default: min-comparisons:17)."
+        ),
+    )
+    parser.add_argument(
+        "--panel-a-labels",
+        choices=("recorded", "harmonized"),
+        default="recorded",
+        help=(
+            "Condition names in Figure 5A and S4B: as recorded by BugSigDB (default), or the "
+            "paired strata of methods/condition_harmonization.md."
+        ),
+    )
     args = parser.parse_args()
-    paths = build_all_figures(args.core_run, args.landscape_summary, args.output_dir)
+    paths = build_all_figures(
+        args.core_run,
+        args.landscape_summary,
+        args.output_dir,
+        replace(args.panel_a_rule, labels=args.panel_a_labels),
+    )
     print("Generated P2 (M=342, study-mean primary, 9-trait) figures:")
     for p in paths:
         print(" ", p)
