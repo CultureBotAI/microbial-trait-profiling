@@ -6329,6 +6329,157 @@
           ]
         }
       ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-condition-mean",
+      "area": "Declared sensitivity runs: stool condition by trait (#2953)",
+      "hypotheses": "One declared trait in one harmonized stool condition: the mean of the equal-weight study means of paired Delta-z is zero (two-sided one-sample t).",
+      "family_definition": "Every declared trait in every harmonized stool condition with at least the declared number of studies, corrected once. A cell without variance is held at internal p=1 and exported blank.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "build_stool_conditions keeps the harmonized stool conditions with at least Declarations.minimum_studies studies and tests every declared trait in each. No cell is removed for its variance or its result.",
+        "count_rule": "Count the study_t rows of this execution, including held untestable slots. The size is written in the family_size column; no source constant is a current size.",
+        "unfiltered_count_rule": "Multiply counts.stool_conditions_before_the_study_minimum by counts.traits of the run record."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [
+        "BY"
+      ],
+      "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R6/R7. The run does not replace the released three-test families.",
+      "threshold": "BH q <= 0.05 (inclusive); q exported, no call column written",
+      "outputs": [
+        {
+          "file": "stool_conditions.tsv",
+          "column": "p_value,q_bh,q_by where test is study_t"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/conditions.py",
+          "function": "_condition_cells"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "BH is primary because #2953 asks for it across the condition-by-trait cells of a short declared trait list, not a screen of a catalog (R4); BY is written beside it. The traits are among the strongest shifts of the same corpus, so they are not independent of the values tested here, and the correction does not repair that choice (R6). Related hypotheses with other populations, z scores or tests are in mt-script-pd-trait-wilcoxon and mt-sensitivity-runs-study-t; q values are not compared with theirs.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-condition-welch",
+      "area": "Declared sensitivity runs: one stool condition against other stool studies (#2953)",
+      "hypotheses": "One declared trait and one harmonized stool condition: the mean study-level Delta-z is equal between the studies of the condition and the stool studies without a stool comparison recorded under it (two-sided Welch t).",
+      "family_definition": "Every declared trait in every harmonized stool condition with at least the declared number of studies for this contrast, corrected once. A row is held at internal p=1 and exported blank when either set has fewer than two studies or neither set varies.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "build_stool_conditions keeps the harmonized stool conditions with at least Declarations.contrast_minimum studies and tests every declared trait in each. No row is removed for its variance or its result.",
+        "count_rule": "Count the welch_t rows of this execution, including held untestable slots. The size is written in the family_size column; no source constant is a current size.",
+        "unfiltered_count_rule": "Multiply counts.stool_conditions_before_the_study_minimum by counts.traits of the run record."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [
+        "BY"
+      ],
+      "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R6/R7. The run does not replace the released three-test families.",
+      "threshold": "BH q <= 0.05 (inclusive); q exported, no call column written",
+      "outputs": [
+        {
+          "file": "stool_conditions.tsv",
+          "column": "p_value,q_bh,q_by where test is welch_t"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/conditions.py",
+          "function": "_condition_contrasts"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "#2953 names no correction for this test. BH is primary to match mt-sensitivity-runs-condition-mean, which reads the same short declared trait list and is not a screen of a catalog (R4); BY is written beside it. The traits are among the strongest shifts of the same corpus, so they are not independent of the values tested here, and the correction does not repair that choice (R6). A contrast between two sets of studies is a different hypothesis from the one-sample tests on the same Delta-z values in mt-sensitivity-runs-condition-mean. The contrasts share reference studies.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-condition-spread",
+      "area": "Declared sensitivity runs: spread of a trait across stool conditions (#2953)",
+      "hypotheses": "One declared trait: the study means of paired Delta-z have the same distribution in every reported stool condition (Kruskal-Wallis).",
+      "family_definition": "Every declared trait, corrected once. A trait is held at internal p=1 and exported blank when fewer than two conditions are reported or its study means do not vary.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "_condition_spread iterates the declared trait list and the additional declared traits. No trait is removed for support, variance or significance.",
+        "count_rule": "Count the kruskal_wallis rows of this execution, including held untestable slots. The size is written in the family_size column; no source constant is a current size."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [
+        "BY"
+      ],
+      "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R7. The run does not replace the released three-test families.",
+      "threshold": "BH q <= 0.05 (inclusive); q exported, no call column written",
+      "outputs": [
+        {
+          "file": "stool_conditions.tsv",
+          "column": "p_value,q_bh,q_by where test is kruskal_wallis"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/conditions.py",
+          "function": "_condition_spread"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R7"
+      ],
+      "deliberate_difference": "#2953 names no correction for this test. BH is primary to match mt-sensitivity-runs-condition-mean, which reads the same short declared trait list and is not a screen of a catalog (R4); BY is written beside it. The traits are among the strongest shifts of the same corpus, so they are not independent of the values tested here, and the correction does not repair that choice (R6). The test asks whether conditions differ, a different hypothesis from the tests against zero on the same study means.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
     }
   ],
   "infrastructure": [

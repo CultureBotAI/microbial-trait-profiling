@@ -1,5 +1,6 @@
-"""The declared sensitivity runs (#2952).
+"""The declared sensitivity runs of the whole trait family (#2952).
 
+The two stool-condition runs of a declared trait list are in ``conditions``.
 Each run names its populations of comparisons, the lists the z scores are
 fitted on, and the tests applied. A further run is one more entry in ``RUNS``
 whose builder returns one long table and its population ledger.

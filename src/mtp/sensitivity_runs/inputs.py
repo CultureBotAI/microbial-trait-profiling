@@ -1,4 +1,4 @@
-"""Hash-bound lists, reported taxa, ranks and body sites for the sensitivity runs (#2952).
+"""Hash-bound lists, reported taxa, ranks, sites and conditions for the sensitivity runs (#2952).
 
 Every table is a file product of the verified core. Its bytes must carry the
 digest the core records and must be listed among the inputs of the pinned
@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
+from mtp.condition_harmonization import GROUP_NAMES
 from mtp.count_input import TAXON_MATRIX_PREFIX, CountTableReader
 from mtp.multiplicity.families import rows
 from mtp.three_test_table.composition import PROFILE_KEYS
@@ -44,6 +45,7 @@ class BoundInputs:
     profiles: pd.DataFrame
     screen_profiles: tuple[Profile, ...]
     body_sites: dict[PairKey, str]
+    conditions: pd.DataFrame
     reported: dict[ListKey, dict[str, str]]
     matrix: dict[str, NDArray[np.int64]]
     identities: dict[Path, Identity]
@@ -73,14 +75,24 @@ def _bound_bytes(path: Path, bundle: CompletedTable) -> tuple[bytes, Identity]:
     return raw, identity
 
 
-def _body_sites(path: Path, digest: str) -> dict[PairKey, str]:
+def _experiments(path: Path, digest: str) -> tuple[dict[PairKey, str], pd.DataFrame]:
+    """The body site of each comparison, and its recorded condition and group names."""
     sites: dict[PairKey, str] = {}
+    recorded: list[dict[str, str]] = []
     for row in rows(path, digest):
         pair = row["study_id"], row["experiment_id"]
         if pair in sites or not all(value.strip() for value in pair):
             raise ValueError("Missing or duplicate experiment identity")
         sites[pair] = row["body_site"]
-    return sites
+        recorded.append(
+            {
+                "study_id": row["study_id"],
+                "experiment_id": row["experiment_id"],
+                "condition": row["condition"],
+                **{name: row[name] for name in GROUP_NAMES if name in row},
+            }
+        )
+    return sites, pd.DataFrame.from_records(recorded).set_index(["study_id", "experiment_id"])
 
 
 def _matrix(path: Path, raw: bytes, traits: Sequence[str]) -> dict[str, NDArray[np.int64]]:
@@ -156,6 +168,7 @@ def load_inputs(bundle: CompletedTable) -> BoundInputs:
     if len(set(lists)) != len(lists):
         raise ValueError("Duplicate list identity in the bound count profiles")
     reported, total, outside = _reported(paths["reported_taxa"], digests["reported_taxa"], lists)
+    body_sites, conditions = _experiments(paths["experiments"], digests["experiments"])
     return BoundInputs(
         traits=traits,
         labels={
@@ -164,7 +177,8 @@ def load_inputs(bundle: CompletedTable) -> BoundInputs:
         },
         profiles=profiles,
         screen_profiles=tuple(screen_profiles),
-        body_sites=_body_sites(paths["experiments"], digests["experiments"]),
+        body_sites=body_sites,
+        conditions=conditions,
         reported=reported,
         matrix=_matrix(paths["taxa_matrix"], raw["taxa_matrix"], traits),
         identities=identities,
