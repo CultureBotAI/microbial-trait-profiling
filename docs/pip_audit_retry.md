@@ -1,9 +1,29 @@
 # pip-audit retry wrapper
 
 `scripts/run_pip_audit.py` is the serial wrapper used by `just security`,
-`just security-linux` and the pip-audit pre-commit hook. These commands retain
-their audit scope and arguments; the wrapper does not ignore advisories or
-replace an incomplete audit with a successful result.
+`just security-linux` and the pip-audit pre-commit hook. An incomplete audit
+still fails. The temporary exception below applies to one advisory.
+
+## Temporary dependency controls for #2961
+
+Through January 31, 2027 (UTC), the CLI passes only Pillow advisory
+`CVE-2026-137940` to pip-audit's ignore list and logs the exception.
+On February 1 it automatically stops adding that argument. Pillow 13.0.0
+has no published fix as of December 23, 2026. MTP uses Pillow to render
+figures and does not use the affected ImageMath operators. A different
+advisory, including another Pillow finding, still fails the audit.
+Recheck when upgrading Pillow and remove the exception as soon as a
+patched release is locked. To inspect all findings without this exception,
+run `uv run --locked --group qa pip-audit` in the synced environment.
+
+The uv override pins docutils 0.23.1 for the fixes to CVE-2026-144963
+and CVE-2026-144966. Sphinx enters through LinkML and sphinx-click.
+The Sphinx versions for Python 3.11 and 3.12 declare a docutils upper
+bound below 0.23, so `uv pip check` reports that conflict. MTP runs
+LinkML generators and does not build Sphinx documentation. Review the
+override by January 31, 2027. When the supported Python versions can
+resolve fixed docutils without it, remove the override, refresh the lock,
+and run `uv pip check`, `just check` and `just security-linux`.
 
 ## Exit and retry policy
 
