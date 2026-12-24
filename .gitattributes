@@ -2,5 +2,6 @@
 trait-visualization/trait-profile-investigation/anatomical-15site-tier1-2-subject-controls/** -text
 # Preserve the source bytes checked by the manuscript archive replays.
 trait-visualization/archive/manuscript-figs-3-5-s5/** -text
+trait-visualization/archive/figure5-ten-study-v1/** -text
 trait-visualization/trait-profile-investigation/taxa-coverage-tier1-2-subject-controls/taxa_kgmicrobe_coverage_details.tsv -text
 trait-visualization/trait-profile-investigation/taxa-coverage-tier1-2-subject-controls/top_zero_trait_bugsigdb_taxa.tsv -text
