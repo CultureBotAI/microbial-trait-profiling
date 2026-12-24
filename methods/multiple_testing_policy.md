@@ -72,7 +72,8 @@ Quote them with that run, never as the current size.
   - selected native composition and influence families (R6);
   - the cellulose summary and the PD script families, which are exploratory;
   - sensitivity analyses that mirror a native BH family;
-  - the stool-condition families of a declared trait list (#2953).
+  - the stool-condition families of a declared trait list and the two
+    regional families of six oxygen and fibre traits (#2953).
 
   Moving these families to BY may change reported numbers. See
   [Choices not adopted](#choices-not-adopted).

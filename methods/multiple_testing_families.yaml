@@ -6171,7 +6171,7 @@
       "family_id": "mt-sensitivity-runs-study-t",
       "area": "Declared sensitivity runs of the paired composition contrast (#2952)",
       "hypotheses": "One retained trait in one population of comparisons: the mean of the equal-weight study means of paired Delta-z is zero (two-sided one-sample t).",
-      "family_definition": "All retained traits of the bound run, corrected once for each run, population and z basis. A trait with fewer than two studies or no variance in the population is held at internal p=1 and exported blank.",
+      "family_definition": "All retained traits of the bound run, corrected separately by run, population, z basis and any exclusion scenario or annotation rule. A trait with fewer than two studies or no variance in the population is held at internal p=1 and exported blank.",
       "size_source": {
         "kind": "executed_inventory",
         "selection_rule": "study_t_rows iterates the complete traits argument. run_sensitivity takes it from the retained trait catalog of the bound parent and checks it against the caller's --family-size. No trait is removed for support, variance or significance within a population.",
@@ -6182,7 +6182,7 @@
         "BH"
       ],
       "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R7. The runs do not replace the released three-test families.",
-      "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
+      "threshold": "BY q <= 0.05 (inclusive). Only oxygen_rules exports a call column.",
       "outputs": [
         {
           "file": "site_strata.tsv",
@@ -6195,6 +6195,14 @@
         {
           "file": "complete_pairs.tsv",
           "column": "p_value,q_by,q_bh where test is study_t"
+        },
+        {
+          "file": "lineage_exclusions.tsv",
+          "column": "p_value,q_by,q_bh per scenario and scope"
+        },
+        {
+          "file": "oxygen_rules.tsv",
+          "column": "p_value,q_by,q_bh,called where test is study_t per rule and scope"
         }
       ],
       "consumers": [
@@ -6209,6 +6217,14 @@
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_complete_pairs"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/lineage.py",
+          "function": "build_lineage"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/oxygen.py",
+          "function": "build_oxygen"
         }
       ],
       "policy_rule": [
@@ -6285,7 +6301,7 @@
       "family_id": "mt-sensitivity-runs-study-sign",
       "area": "Declared sensitivity runs of the study sign test (#2952)",
       "hypotheses": "One retained trait in one site stratum: the study mean increased-minus-decreased fraction has equally likely positive and negative non-tied signs.",
-      "family_definition": "All retained traits of the bound run, corrected once for each site stratum. All-tied and no-eligible members are held at internal p=1 and exported blank.",
+      "family_definition": "All retained traits of the bound run, corrected once per population and annotation rule. All-tied and no-eligible members are held at internal p=1 and exported blank.",
       "size_source": {
         "kind": "executed_inventory",
         "selection_rule": "study_sign_rows passes every retained trait of the bound run to run_screen with the lists of one stratum. Comparisons with a zero-total list are removed before voting, and no trait is filtered by support or significance.",
@@ -6296,17 +6312,25 @@
         "BH"
       ],
       "procedure_role": "Sensitivity analysis under methods/multiple_testing_policy.md R1/R2/R4/R5/R7. The runs do not replace the native full screen.",
-      "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
+      "threshold": "BY q <= 0.05 (inclusive). Only oxygen_rules exports a call column.",
       "outputs": [
         {
           "file": "site_strata.tsv",
           "column": "p_value,q_by,q_bh where test is study_sign"
+        },
+        {
+          "file": "oxygen_rules.tsv",
+          "column": "p_value,q_by,q_bh,called where test is study_sign per rule and scope"
         }
       ],
       "consumers": [
         {
           "path": "src/mtp/sensitivity_runs/contrasts.py",
           "function": "study_sign_rows"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/oxygen.py",
+          "function": "build_oxygen"
         }
       ],
       "policy_rule": [
@@ -6323,6 +6347,159 @@
         {
           "path": "src/mtp/trait_screen.py",
           "function": "run_screen",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-region-mean",
+      "area": "Regional sensitivity runs (#2953)",
+      "hypotheses": "One non-stool region and trait. The equal-study mean paired shift is zero.",
+      "family_definition": "One family of six designated traits in each of fourteen non-stool regions. Untestable members stay in the denominator at p=1 and are blank in the output.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use CORE_TRAITS and every non-stool region in REGION_TARGETS. No test result enters selection.",
+        "count_rule": "Count all rows for the named correction family in the run table including held cells. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Multiply the candidate trait count by the region count before excluding stool."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [
+        "BY"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BH q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "regional_traits.tsv",
+          "column": "p_value,q_bh,q_by where test is study_t"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/regional.py",
+          "function": "build_regional"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The regional rule in #2953 specifies BH across six oxygen and fibre traits in the non-stool regions. The remaining traits and the stool means have no adjusted values. Sites share studies, so BY is supplied for comparison. Selection on this corpus limits interpretation.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-region-welch",
+      "area": "Regional sensitivity runs (#2953)",
+      "hypotheses": "One region and trait. The equal-study means in that region and stool agree after removing overlapping studies from both groups.",
+      "family_definition": "One family of six designated traits in each of fourteen non-stool regions. Untestable members stay in the denominator at p=1 and are blank in the output.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use CORE_TRAITS and every non-stool region in REGION_TARGETS. No test result enters selection.",
+        "count_rule": "Count all rows for the named correction family in the run table including held cells. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Multiply the candidate trait count by the region count before excluding stool."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [
+        "BY"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BH q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "regional_traits.tsv",
+          "column": "p_value,q_bh,q_by where test is welch_t"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/regional.py",
+          "function": "_contrast"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "Issue #2953 specifies BH for the regional differences from stool after dropping shared studies. Welch contrasts use different comparison sets from the tests of each mean against zero. Contrasts can reuse stool studies across regions, so BY is supplied for comparison.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-joint",
+      "area": "Joint trait directions in stool (#2953)",
+      "hypotheses": "Two directional indicators are independent (Fisher), or the two study values have zero rank correlation (Spearman).",
+      "family_definition": "For each basis and test separately, all three pairs across pooled stool and qualifying stool conditions. Untestable pairs stay in the denominator at p=1 and are blank in the output.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use each pair among the declared three traits. Include pooled stool and every harmonized stool condition with at least ten studies before restricting to complete comparisons.",
+        "count_rule": "Count all rows for the named correction family in the run table including held cells. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Count pairs of declared traits times all harmonized stool conditions before the study minimum, plus one pooled set of pairs."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "joint_directions.tsv",
+          "column": "p_value,q_bh,q_by where test is fisher or spearman"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/joint.py",
+          "function": "build_joint"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The pairwise tests have different conditioning sets and statistical targets. Each metric and test has a separate BY family. The selected traits and overlapping studies limit generalization.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
           "procedures": [
             "BH",
             "BY"

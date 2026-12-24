@@ -36,8 +36,10 @@ from mtp.sensitivity_runs.conditions import (
     condition_runs,
     default_declarations,
 )
+from mtp.sensitivity_runs.extended import EXTRA_NAMES, extend
 from mtp.sensitivity_runs.gate import check_release
 from mtp.sensitivity_runs.inputs import load_inputs
+from mtp.sensitivity_runs.oxygen import GROUPS_PATH
 from mtp.sensitivity_runs.runs import RUNS, RunOutput
 from mtp.three_test_table.reader import (
     CompletedTable,
@@ -75,7 +77,7 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
     package = Path(__file__).resolve().parent
     root = package.parents[2]
     inventory = dict(record["code_inventory"])
-    declared = [root / METHODS, ALIASES_PATH, AUDIT_PATH, TRAIT_LIST]
+    declared = [root / METHODS, ALIASES_PATH, AUDIT_PATH, TRAIT_LIST, GROUPS_PATH]
     for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)
     with Repo(root) as repository:
@@ -100,12 +102,12 @@ def _recheck(
 
 
 def selected_runs(names: Sequence[str] | None) -> list[str]:
-    """Resolve the requested run names; no name means every declared run."""
+    """No name retains the standard five runs. Extended analyses are opt-in."""
     if names is None:
         return list(RUN_NAMES)
     if not names or len(set(names)) != len(names):
         raise ValueError("Name each sensitivity run once")
-    unknown = sorted(set(names) - set(RUN_NAMES))
+    unknown = sorted(set(names) - set(RUN_NAMES) - set(EXTRA_NAMES))
     if unknown:
         raise ValueError(f"Unknown sensitivity run: {', '.join(unknown)}")
     return list(names)
@@ -147,7 +149,8 @@ def run_sensitivity(
     roots = _declared_roots(parent_path, comparison_path)
     _disjoint(output, roots)
     producer = _producer(code_commit)
-    declared = {**RUNS, **condition_runs(declarations or default_declarations())}
+    selection = declarations or default_declarations()
+    declared = {**RUNS, **condition_runs(selection)}
     bundle = load_completed_table(three_test, comparison, expected_sha256=expected_sha256)
     roots.extend(
         [bundle.root, *_source_roots(bundle.sources, multiplicity=None, label_support=None)]
@@ -158,6 +161,7 @@ def run_sensitivity(
     inputs = load_inputs(bundle)
     _check_family(bundle, inputs.traits, family_size)
     additional = dict(inputs.identities)
+    declared.update(extend(names, bundle, additional, selection.trait_list))
     roots.extend(_manifest_roots(list(additional), multiplicity=None, label_support=None))
     _disjoint(output, roots)
     _probe_publication(output, roots)

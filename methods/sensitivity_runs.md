@@ -2,15 +2,18 @@
 
 Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
 until now existed only outside this repository. Issue #2953 adds four more. This
-page covers the gate and the five runs that are implemented.
+page covers the common verification step, five default runs and four opt-in
+analyses. The default selection is unchanged.
 
 - `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
   restrict or rebuild the population of one completed `three-test-per-trait-v1`
   bundle and repeat the study-level tests on it for the whole trait family.
 - `condition_left_out` (#2952 run 4) and `stool_conditions` (#2953 run 2) read a
   declared trait list within single stool conditions.
-
-Run 5 of #2952 and runs 1, 3 and 4 of #2953 are not implemented here.
+- `lineage_exclusions` (#2952 run 5) replays the taxon exclusions.
+- `regional_traits`, `joint_directions` and `oxygen_rules` (#2953 runs 1, 3
+  and 4) examine differences among regions, combinations of directions in
+  stool studies and sensitivity to the rules for counting annotations.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -290,6 +293,76 @@ and the `correction_family` column names the family of each row. The conditions
 are chosen by their number of studies; the run record also gives the number of
 stool conditions before that rule.
 
+## Additional runs for the manuscript
+
+Request each of these runs explicitly. They start from the same verified
+baseline as the default runs. The producer records additional input files
+for the selected runs and checks their hashes again before publication.
+
+### Run `lineage_exclusions`
+
+Read the archived taxon influence scenarios under the bound arm. Rebuild
+counts for the full trait family from the sparse removals. Check the saved
+profile subset and the archived comparison-weighted effects before
+interpreting any study means. The manuscript release contains a baseline
+and 25 exclusions across four scopes (pooled, stool, saliva and stool in
+Parkinson's disease). Report the study t test for each scenario and scope
+after refitting z scores within that scope. Also show study and comparison
+means using all lists for standardization. Compare each exclusion with
+the baseline on the same scale. Attenuation describes dependence on the
+reported taxa and their annotations.
+
+### Run `regional_traits`
+
+Partition comparisons among the 15 released regions. Check the 60 published
+cells against the reference table, including vote counts. For all 14
+traits report study and comparison means, study votes, the study t test
+and 95% intervals. For each non-stool region also report the difference
+from stool (region minus stool) and its Welch interval. Exclude studies
+shared by the two regions from both arms of that contrast only.
+
+For the six prespecified traits, adjust all 14 non-stool regions together.
+The tests against zero and the contrasts with stool form separate families
+of 84. Report BH as the primary exploratory adjustment and BY alongside it.
+Leave other adjusted cells blank. A difference from stool does not in
+itself establish a reversal in a region.
+
+### Run `joint_directions`
+
+Select the harmonized conditions with at least ten distinct stool studies
+before restricting to pairs with annotations on both sides. Report the
+before and after denominators, including the pooled stool population.
+Evaluate positive facultative and negative xylan and cellulose breakdown
+directions on two bases, study mean Δz and the study contrast in raw
+fractions. Values within 1e-12 of zero count as ties.
+
+Report all three matches, at least two, none, all opposite and any tie.
+Give the counts for all eligible studies and again for studies with three
+nonzero directions. Expectations under independence use the marginal
+match rates on the stated denominator. These expectations are descriptive.
+For each pair, use Fisher's exact test of matches among studies with two
+nonzero directions. Use Spearman correlation of the original continuous
+contrasts among all eligible studies. Each test and basis has its own BY
+family spanning the three pairs and all populations, with BH for comparison.
+
+### Run `oxygen_rules`
+
+First verify oxygen counts in the taxon matrix against the bound graph,
+including the union of facultative terms. Read the declared groups from
+`methods/sensitivity_oxygen_groups.json`. Keep the release rule as a
+reference. In the majority variant keep only the oxygen group with the
+largest positive count per taxon, retaining all ties. Presence replaces
+all positive trait counts by one, including non-oxygen traits. The combined
+rule applies the group restriction before converting counts to presence.
+
+Rebuild list profiles and repeat the study t and sign tests on the pooled,
+stool and other comparisons. Within each rule, population and test adjust
+the full trait family. A call means BY q ≤ 0.05. Compare retention against
+the matching release population and test. A higher total can coexist with
+fewer retained calls. Carrier rows describe the taxa contributing counts.
+The count variants change the weighting of annotations throughout the
+profile and do not measure oxygen exposure.
+
 ## Products
 
 Run:
@@ -300,11 +373,18 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 ```
 
 `--run <name>` restricts the invocation to one named run and can be repeated.
-Without it every declared run is published. `--condition-set <rule>` names a
-condition set of `condition_left_out` and can be repeated.
+Without it the five default runs are published. For all four additional runs,
+append the following flags to the command above, using a fresh output path.
+
+```sh
+--run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules
+```
+
+`--condition-set <rule>` names a condition set of `condition_left_out` and
+can be repeated.
 
 Each run writes `<run>.tsv` and `<run>.json` into the output directory. The
-tables of the two condition runs are described above. The table of each other
+tables of the condition and optional runs are described above. The table of each other default
 run is long: one row per population, z basis, test and trait, always with
 the whole family. Its columns are the run, population, z basis and test; the
 trait and its label; the family size; comparison and study counts, with the
