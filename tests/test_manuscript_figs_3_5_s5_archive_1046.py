@@ -135,6 +135,30 @@ def test_jitter_is_deterministic() -> None:
     np.testing.assert_array_equal(coords_a["y_strip"], coords_b["y_strip"])
 
 
+@pytest.mark.parametrize(
+    ("height", "ratios", "gap", "panel"),
+    [(4.3, [1.0], 0, 0), (9.0, [1.12, 1.0], 0.60, 0), (15.0, [1.32, 1.08, 0.98], 0.62, 1)],
+)
+def test_large_panel_a_keeps_rows_legible_and_other_panels_unchanged(
+    height: float, ratios: list[float], gap: float, panel: int
+) -> None:
+    def sizes(rows: int) -> np.ndarray:
+        h, weights, spacing = ncasm_figs._panel_a_layout(rows, height, ratios, gap, panel)
+        if rows == 7:
+            assert (h, weights, spacing) == (height, ratios, gap)
+        fig = plt.figure(figsize=(9.8, h))
+        try:
+            grid = fig.add_gridspec(len(weights), 1, height_ratios=weights, hspace=spacing)
+            return np.array([grid[i].get_position(fig).height * h for i in range(len(weights))])
+        finally:
+            plt.close(fig)
+
+    baseline, expanded = sizes(7), sizes(34)
+    np.testing.assert_allclose(np.delete(expanded, panel), np.delete(baseline, panel))
+    # Allow for the horizontal color bar and its padding.
+    assert expanded[panel] * (1 - 0.055 - 0.08) * 72 / 34 > 12
+
+
 def test_journal_heatmaps_keep_every_value_and_nominal_mark() -> None:
     sources: dict[str, str] = {}
     fig = print_figs.draw("5", sources)

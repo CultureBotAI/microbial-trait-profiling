@@ -1,6 +1,7 @@
 """Run pip-audit with typed, bounded transient-network retries (#1113, #1185).
 
-Only a completed successful audit exits zero. Findings and usage errors retain
+Only a completed successful audit exits zero. Findings outside the temporary
+Pillow exception (#2961) and usage errors retain
 pip-audit's nonzero codes; recognized network failures use 3, distinct from
 argparse's 2. Certificate/hostname verification, proxy, redirect and unclassified
 HTTP failures are not retried, even beneath a broader connection-error wrapper.
@@ -25,6 +26,7 @@ import ssl
 import sys
 import time
 from collections.abc import Callable, Iterator, Sequence
+from datetime import UTC, date, datetime
 from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, TextIO
@@ -34,6 +36,11 @@ DEFAULT_INITIAL_BACKOFF_SECONDS = 2.0
 DEFAULT_BACKOFF_FACTOR = 2.0
 NETWORK_FAILURE_EXIT_CODE = 3
 TRANSIENT_HTTP_STATUS_CODES = frozenset({408, 429})
+
+# #2961: Pillow 13.0.0 has no release fixing the ImageMath advisory yet.
+# MTP does not use ImageMath. Remove this exception when a fix is available.
+PILLOW_ADVISORY = "CVE-2026-137940"
+PILLOW_EXCEPTION_THROUGH = date(2027, 1, 31)
 
 
 class PipAuditCompatibilityError(RuntimeError):
@@ -368,16 +375,30 @@ def run_pip_audit(
     return NETWORK_FAILURE_EXIT_CODE
 
 
+def _utc_today() -> date:
+    return datetime.now(UTC).date()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    pillow_exception = _utc_today() <= PILLOW_EXCEPTION_THROUGH
+    if pillow_exception:
+        args.extend(["--ignore-vuln", PILLOW_ADVISORY])
     try:
-        return run_pip_audit(args)
+        result = run_pip_audit(args)
     except PipAuditNotInstalledError as error:
         print(f"[pip-audit] INSTALLATION ERROR: {error}", file=sys.stderr)
         return 1
     except PipAuditCompatibilityError as error:
         print(f"[pip-audit] COMPATIBILITY ERROR: {error}", file=sys.stderr)
         return 1
+    if pillow_exception:
+        print(
+            f"[pip-audit] MTP #2961 exempts only {PILLOW_ADVISORY} "
+            f"through {PILLOW_EXCEPTION_THROUGH} UTC.",
+            file=sys.stderr,
+        )
+    return result
 
 
 if __name__ == "__main__":

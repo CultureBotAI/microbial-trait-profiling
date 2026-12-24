@@ -100,6 +100,11 @@ qa = [
   "uv==0.13.4",
 ]
 
+[tool.uv]
+# Temporary for #2961. Sphinx 9.0/9.1 cap docutils below the security fixes.
+# Revisit by 2027-01-31 and remove when the Python 3.11 lock resolves safely.
+override-dependencies = ["docutils==0.23.1"]
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 

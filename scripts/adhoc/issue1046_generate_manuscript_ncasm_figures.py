@@ -859,6 +859,27 @@ def extract_heatmap_arrays(
     return mat, pv, rlabels, rbadges
 
 
+def _panel_a_layout(
+    rows: int, height: float, ratios: list[float], gap: float, panel: int
+) -> tuple[float, list[float], float]:
+    """Give additional conditions room without enlarging the other panels (#2968).
+
+    GridSpec measures hspace in average panel heights. Convert that fraction
+    to inches before growing the one panel, then restore the physical gaps.
+    """
+    if rows <= 7:
+        return height, ratios, gap
+    count = len(ratios)
+    usable = float(plt.rcParams["figure.subplot.top"]) - float(
+        plt.rcParams["figure.subplot.bottom"]
+    )
+    average = height * usable / (count + (count - 1) * gap)
+    inches = [weight * average * count / sum(ratios) for weight in ratios]
+    extra = (rows - 7) * 0.25  # 18 pt per row before the horizontal color bar
+    inches[panel] += extra
+    return height + extra / usable, inches, gap * average / (average + extra / count)
+
+
 def build_all_figures(
     core_run: Path,
     landscape_summary: Path,
@@ -946,7 +967,8 @@ def build_all_figures(
         written.append(stem2.with_suffix(".png"))
 
         # 3. Standalone Fig. 5A (individual diseases, study-mean primary)
-        fig, ax = plt.subplots(figsize=(9.2, 4.3))
+        height, _, _ = _panel_a_layout(len(diseases), 4.3, [1.0], 0, 0)
+        fig, ax = plt.subplots(figsize=(9.2, height))
         fig.subplots_adjust(right=0.88)
         draw_heatmap_panel(
             ax,
@@ -1017,8 +1039,9 @@ def build_all_figures(
         # 5. Primary Figure 5: Combined Multi-Scale Stool Figure (5A + 5B)
         # The archived layout leaves no gap between a color bar caption and the title below it.
         height, gap = (8.2, 0.46) if selection.is_archived else (9.0, 0.60)
+        height, ratios, gap = _panel_a_layout(len(diseases), height, [1.12, 1.0], gap, 0)
         fig = plt.figure(figsize=(9.8, height))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1.12, 1.0], hspace=gap)
+        gs = fig.add_gridspec(2, 1, height_ratios=ratios, hspace=gap)
         ax_top = fig.add_subplot(gs[0, 0])
         ax_bot = fig.add_subplot(gs[1, 0])
         fig.subplots_adjust(right=0.88)
@@ -1084,8 +1107,9 @@ def build_all_figures(
 
         # 6. Figure S4: Comparison-Weighted Sensitivity Supplement (3-panel stacked layout)
         height, gap = (13.8, 0.50) if selection.is_archived else (15.0, 0.62)
+        height, ratios, gap = _panel_a_layout(len(diseases), height, [1.32, 1.08, 0.98], gap, 1)
         fig = plt.figure(figsize=(9.8, height))
-        gs = fig.add_gridspec(3, 1, height_ratios=[1.32, 1.08, 0.98], hspace=gap)
+        gs = fig.add_gridspec(3, 1, height_ratios=ratios, hspace=gap)
         ax_s1 = fig.add_subplot(gs[0, 0])
         ax_s2 = fig.add_subplot(gs[1, 0])
         ax_s3 = fig.add_subplot(gs[2, 0])
