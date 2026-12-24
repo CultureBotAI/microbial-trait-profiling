@@ -6,6 +6,7 @@ import importlib
 import importlib.util
 import io
 import sys
+from datetime import date
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -212,6 +213,45 @@ def test_fails_immediately_on_vulnerability_finding_without_retry(
     assert "VULNERABILITY FINDING" in err_text
     assert "NETWORK FAILURE" not in err_text
     assert "NETWORK ERROR" not in err_text
+
+
+@pytest.mark.parametrize(
+    ("today", "other", "expected"),
+    [
+        (date(2027, 1, 31), False, 0),
+        (date(2027, 1, 31), True, 1),
+        (date(2027, 2, 1), False, 1),
+    ],
+)
+def test_pillow_exception_is_narrow_and_expires(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    today: date,
+    other: bool,
+    expected: int,
+) -> None:
+    wrapper = _load_script("run_pip_audit")
+    _, service, _, _, result = _pip_audit_types()
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("pillow==13.0.0\n", encoding="utf-8")
+    advisory = "CVE-2026-137940"
+    unrelated = "PYSEC-2026-9999"
+
+    def query(_self: Any, spec: Any) -> tuple[Any, list[Any]]:
+        return spec, [
+            result.create(ids=[item], description="Test finding", fix_versions=[], published=None)
+            for item in ([advisory, unrelated] if other else [advisory])
+        ]
+
+    monkeypatch.setattr(service, "query", query)
+    monkeypatch.setattr(wrapper, "_utc_today", lambda: today)
+    args = ["-r", str(requirements), "--disable-pip", "--no-deps", "--progress-spinner", "off"]
+    assert wrapper.main(args) == expected
+    output = capsys.readouterr()
+    assert (advisory in output.out) == (today >= date(2027, 2, 1))
+    assert (unrelated in output.out) == other
+    assert ("2027-01-31" in output.err) == (today < date(2027, 2, 1))
 
 
 def test_reports_persistent_network_failure_distinctly_from_vulnerability_finding(
