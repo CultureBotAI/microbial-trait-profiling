@@ -6459,7 +6459,7 @@
     {
       "family_id": "mt-sensitivity-runs-joint",
       "area": "Joint trait directions in stool (#2953)",
-      "hypotheses": "Two directional indicators are independent (Fisher), or the two study values have zero rank correlation (Spearman).",
+      "hypotheses": "Two directional match indicators are independent (Fisher), or two observed study means or discrete sign-test votes have zero rank correlation (Spearman).",
       "family_definition": "For each basis and test separately, all three pairs across pooled stool and qualifying stool conditions. Untestable pairs stay in the denominator at p=1 and are blank in the output.",
       "size_source": {
         "kind": "selected_rows",

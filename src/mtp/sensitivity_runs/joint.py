@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from mtp.guild_maps import SIGN_TOLERANCE
 from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR, ConditionSet, stool_conditions
 from mtp.sensitivity_runs.contrasts import family_q_values, study_means
 from mtp.sensitivity_runs.gate import Baseline, GateMismatch
@@ -77,16 +78,18 @@ def _associations(values: pd.DataFrame, aligned: pd.DataFrame) -> list[dict[str,
     return rows
 
 
-def _summarize(values: pd.DataFrame) -> list[dict[str, Any]]:
+def _summarize(values: pd.DataFrame, *, vote_basis: bool = False) -> list[dict[str, Any]]:
     if values.empty or not np.isfinite(values.to_numpy()).all():
         raise GateMismatch("Joint directions require finite study values")
-    signs = values.gt(DIRECTION_FLOOR).astype(int) - values.lt(-DIRECTION_FLOOR).astype(int)
+    floor = SIGN_TOLERANCE if vote_basis else DIRECTION_FLOOR
+    signs = values.gt(floor).astype(int) - values.lt(-floor).astype(int)
     aligned = signs.mul(pd.Series(DIRECTIONS), axis=1)
     signed = aligned.loc[(aligned != 0).all(axis=1)]
     return [
         {"test": "counts", "denominator": "eligible", **joint_counts(aligned)},
         {"test": "counts", "denominator": "all_signed", **joint_counts(signed)},
-        *_associations(values, aligned),
+        # Correlate signed votes in the observed orientation, keeping zero as a tie.
+        *_associations(signs if vote_basis else values, aligned),
     ]
 
 
@@ -118,7 +121,7 @@ def build_joint(base: Baseline) -> RunOutput:
             }
         )
         for basis, values in (("study_mean_delta_z", shifts), ("study_vote", votes[traits])):
-            for row in _summarize(values):
+            for row in _summarize(values, vote_basis=basis == "study_vote"):
                 records.append(
                     {
                         "run": NAME,

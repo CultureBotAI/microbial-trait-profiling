@@ -7,6 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
+from mtp.guild_maps import SIGN_TOLERANCE
 from mtp.sensitivity_runs import joint, lineage, oxygen, regional
 from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
@@ -69,6 +70,11 @@ def extend(
                 **common,
                 "directions": joint.DIRECTIONS,
                 "direction_floor": DIRECTION_FLOOR,
+                "vote_tolerance": SIGN_TOLERANCE,
+                "spearman_inputs": {
+                    "study_mean_delta_z": "continuous study means",
+                    "study_vote": "observed fraction signs (-1, 0, +1), including ties",
+                },
                 "condition_minimum_studies": 10,
                 "z_basis": "all_lists",
                 "correction_families": {"association": joint.JOINT_FAMILY},

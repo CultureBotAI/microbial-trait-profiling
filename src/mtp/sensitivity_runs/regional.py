@@ -84,8 +84,10 @@ def verify_cells(means: pd.DataFrame, reference: pd.DataFrame) -> None:
         how="left",
         suffixes=("_saved", ""),
     )
+    # Match the release writer's round(float, 4), including at rounding boundaries.
+    published = cells.comparison_mean_delta_z.map(lambda value: round(float(value), 4))
     if not (
-        np.allclose(cells.arm_a_mean_dz, cells.comparison_mean_delta_z, atol=5.1e-5, rtol=0)
+        cells.arm_a_mean_dz.eq(published).all()
         and (cells.arm_c_n_up == cells.studies_up).all()
         and (cells.arm_c_n_scored == cells.studies_up + cells.studies_down).all()
         and (cells.comparisons_saved == cells.comparisons).all()

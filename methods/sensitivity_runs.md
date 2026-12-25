@@ -315,7 +315,8 @@ reported taxa and their annotations.
 ### Run `regional_traits`
 
 Partition comparisons among the 15 released regions. Check the 60 published
-cells against the reference table, including vote counts. For all 14
+cells against the reference table, including vote counts and comparison
+means rounded to four decimal places as in the release. For all 14
 traits report study and comparison means, study votes, the study t test
 and 95% intervals. For each non-stool region also report the difference
 from stool (region minus stool) and its Welch interval. Exclude studies
@@ -341,8 +342,10 @@ Give the counts for all eligible studies and again for studies with three
 nonzero directions. Expectations under independence use the marginal
 match rates on the stated denominator. These expectations are descriptive.
 For each pair, use Fisher's exact test of matches among studies with two
-nonzero directions. Use Spearman correlation of the original continuous
-contrasts among all eligible studies. Each test and basis has its own BY
+nonzero directions. For Spearman correlation use the original continuous
+study means for Δz and the observed signs (−1, 0, +1) for votes. Keep all
+eligible studies, including zero votes, and retain the observed orientation
+of each trait before aligning signs to the reference. Each test and basis has its own BY
 family spanning the three pairs and all populations, with BH for comparison.
 
 ### Run `oxygen_rules`

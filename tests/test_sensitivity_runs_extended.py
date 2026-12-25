@@ -63,6 +63,25 @@ def test_joint_pairwise_support_excludes_only_the_ties_in_that_pair() -> None:
     assert rows[0]["all_opposite"] == 0
 
 
+def test_joint_rank_correlation_uses_votes_only_on_the_vote_basis() -> None:
+    values = pd.DataFrame(
+        [[0.1, 0.2, 1], [0.2, 0.1, 1], [-0.1, -0.2, 1], [-0.2, -0.1, 1]],
+        columns=list(joint.DIRECTIONS),
+    )
+    continuous = joint._summarize(values)
+    votes = joint._summarize(values, vote_basis=True)
+    assert next(r["rho"] for r in continuous if r["test"] == "spearman") == pytest.approx(0.6)
+    assert next(r["rho"] for r in votes if r["test"] == "spearman") == pytest.approx(1)
+    # Retain the zero votes as the middle rank, including at the sign-test tolerance.
+    values.loc[4] = [1e-12, -1e-12, 1]
+    ties = joint._summarize(values, vote_basis=True)
+    first = next(r for r in ties if r["test"] == "spearman")
+    assert first["studies"] == 5
+    assert first["rho"] == pytest.approx(1)
+    assert next(r["studies"] for r in ties if r["test"] == "fisher") == 4
+    assert ties[0]["any_tie"] == 1
+
+
 def test_oxygen_reconstruction_unions_strains_and_multiple_paths(tmp_path: Path) -> None:
     path = tmp_path / "graph.tsv"
     text = (
@@ -187,6 +206,16 @@ def test_region_gate_checks_votes_and_declared_family(
     assert set(table.family_size.dropna()) == {6}
     assert table.q_bh.notna().sum() == 12
     assert table[table.population == regional.STOOL].q_bh.isna().all()
+    # The published ocular lignin value rounds to -0.6138, not the adjacent -0.6139.
+    means = table.loc[table.test == "study_t"].copy()
+    first = (means.population == regional.STOOL) & (means.trait == reference.loc[0, "trait_id"])
+    means.loc[first, "comparison_mean_delta_z"] = -0.6138494810980337
+    boundary = reference.copy()
+    boundary.loc[0, "arm_a_mean_dz"] = -0.6138
+    regional.verify_cells(means, boundary)
+    boundary.loc[0, "arm_a_mean_dz"] = -0.6139
+    with pytest.raises(GateMismatch, match="Regional comparisons"):
+        regional.verify_cells(means, boundary)
     reference.loc[0, "arm_c_n_up"] = 1
     reference.to_csv(path, sep="\t", index=False)
     with pytest.raises(GateMismatch, match="votes"):
