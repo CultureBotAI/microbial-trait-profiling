@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -11,10 +12,38 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+from git import Actor, Repo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/adhoc"))
 renderer = importlib.import_module("issue1046_print")
+
+
+@pytest.mark.parametrize("dirty", [False, True])
+def test_receipt_uses_state_before_writing_inside_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dirty: bool
+) -> None:
+    output = tmp_path / "proof"
+    who = Actor("Test", "")
+    with Repo.init(tmp_path) as repo:
+        (tmp_path / "source").write_text("original", encoding="utf-8")
+        repo.index.add(["source"])
+        head = repo.index.commit("fixture", author=who, committer=who).hexsha
+        if dirty:
+            (tmp_path / "prior-change").write_text("untracked", encoding="utf-8")
+        monkeypatch.setattr(renderer.panels, "REPO_ROOT", tmp_path)
+        monkeypatch.setattr(renderer.panels, "DEFAULT_ARCHIVE_DIR", tmp_path / "archive")
+        monkeypatch.setattr(renderer, "draw", lambda *_a, **_kw: plt.figure(figsize=(1, 1)))
+        monkeypatch.setattr(sys, "argv", ["issue1046_print.py", "5", str(output)])
+        renderer.main()
+        receipt = json.loads((output / "receipt.json").read_text(encoding="utf-8"))
+        assert receipt["producer_dirty"] is dirty
+        assert receipt["producer_commit"] == head
+        assert repo.is_dirty(untracked_files=True)
+        for name in ("Figure_5.pdf", "Figure_5.png"):
+            raw = (output / name).read_bytes()
+            assert raw
+            assert hashlib.sha256(raw).hexdigest() == receipt["outputs_sha256"][name]
 
 
 def test_harmonized_panel_uses_unique_studies_and_preserves_broad_groups() -> None:

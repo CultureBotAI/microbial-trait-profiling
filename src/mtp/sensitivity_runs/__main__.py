@@ -10,6 +10,7 @@ import argparse
 from pathlib import Path
 
 from mtp.sensitivity_runs.conditions import LEFT_OUT, ConditionSet, default_declarations
+from mtp.sensitivity_runs.extended import EXTRA_NAMES
 from mtp.sensitivity_runs.stage import RUN_NAMES, run_sensitivity
 
 
@@ -36,8 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--run",
         action="append",
-        choices=sorted(RUN_NAMES),
-        help="a declared run to publish; repeat to name several (default: every declared run)",
+        choices=sorted((*RUN_NAMES, *EXTRA_NAMES)),
+        help="repeat to publish several runs. Default: " + ", ".join(RUN_NAMES),
     )
     parser.add_argument(
         "--condition-set",

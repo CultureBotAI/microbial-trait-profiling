@@ -236,6 +236,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.ten_studies and args.figure not in ("5", "S4"):
         parser.error("--ten-studies applies only to Figure 5 and Figure S4")
+    # A fresh output directory inside the checkout would itself make the repo dirty.
+    with Repo(panels.REPO_ROOT) as repository:
+        producer_commit = repository.head.commit.hexsha
+        dirty = repository.is_dirty(untracked_files=True)
     sources: dict[str, str] = {}
     outputs = {}
     with mpl.rc_context(recurrence.STYLE if args.figure == "S5" else panels.STYLE):
@@ -253,9 +257,6 @@ def main() -> None:
             )
             outputs[target.name] = hashlib.sha256(target.read_bytes()).hexdigest()
         plt.close(fig)
-    with Repo(panels.REPO_ROOT) as repository:
-        producer_commit = repository.head.commit.hexsha
-        dirty = repository.is_dirty(untracked_files=True)
     receipt = {
         "producer_commit": producer_commit,
         "producer_dirty": dirty,
