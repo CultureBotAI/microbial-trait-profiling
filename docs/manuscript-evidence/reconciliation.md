@@ -84,10 +84,19 @@ a 600 dpi PNG and a receipt with source, producer and output checksums.
 The original masters remain in the archive.
 
 ```sh
-uv run python scripts/adhoc/issue1046_print.py 5 "$PRINT/fig5"
+uv run --extra viz python scripts/adhoc/issue1046_print.py 5 "$PRINT/fig5"
 design-check run --target journal-double-column --pdf "$PRINT/fig5/Figure_5.pdf" \
   --png "$PRINT/fig5/Figure_5.png" --out "$PRINT/fig5/design-check.yaml"
 design-check validate "$PRINT/fig5/design-check.yaml"
+```
+
+For the manuscript selection of at least ten unique studies per disease,
+use a different directory and the pinned [harmonized source table](../../trait-visualization/archive/figure5-ten-study-v1/).
+Panel B retains its original groups and weights.
+
+```sh
+uv run --extra viz python scripts/adhoc/issue1046_print.py 5 "$PRINT/fig5-ten" --ten-studies
+uv run --extra viz python scripts/adhoc/issue1046_print.py S4 "$PRINT/figS4-ten" --ten-studies
 ```
 
 Use `3` and `S5` for the other panels. Inspect each exported page at the
