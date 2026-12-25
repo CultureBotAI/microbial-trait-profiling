@@ -1,0 +1,6 @@
+{
+  "aerobic": ["METPO:1000602", "METPO:1000606"],
+  "anaerobic": ["METPO:1000603", "METPO:1000607", "METPO:1000611", "METPO:1000609"],
+  "facultative": ["METPO:1000608"],
+  "microaerophilic": ["METPO:1000604", "METPO:1000610"]
+}

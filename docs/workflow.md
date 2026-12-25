@@ -843,6 +843,12 @@ compares each condition with a direction re-estimated without it, for the
 condition sets named with `--condition-set`, and `stool_conditions` reports
 every harmonized stool condition with at least three studies.
 
+The five runs above remain the default. Pass `--run lineage_exclusions`,
+`--run regional_traits`, `--run joint_directions` or `--run oxygen_rules`
+for the additional manuscript analyses. The first needs the archived lineage
+scenarios from the bound arm. The last streams the bound knowledge graph and
+checks all nine oxygen columns before applying alternative counting rules.
+
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See
 [the methods](../methods/sensitivity_runs.md) for the gate, its tolerance, the
