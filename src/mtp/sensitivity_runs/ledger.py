@@ -5,11 +5,18 @@ depend on which rule was applied: all sites or the stool site, every comparison
 recorded under a condition or only those its harmonized stratum keeps. This run
 writes each of those counts once, from the gate-checked paired population and
 with the grouping functions the other runs use. It runs no test.
+
+Every row counts the comparisons of its cell that lie in its population, and a
+cell has a row only in a population where it has a comparison. Comparisons add
+across the cells of a level; studies do not, so a label or a body site that is
+split into cells also has a row that joins them (``all_scopes``, ``all_regions``).
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -18,6 +25,7 @@ from mtp.condition_harmonization import (
     ALIASES_PATH,
     CONTRAST_SCOPE,
     HARMONIZED_CONDITION,
+    HIV_VS_CONTROL,
     condition_strata,
     read_aliases,
     with_contrast_scope,
@@ -44,8 +52,15 @@ LEVELS = (LEVEL_WHOLE, LEVEL_CONDITION, LEVEL_RECORDED, LEVEL_BODY_SITE, LEVEL_R
 
 RECORDED = "recorded"
 STRATUM = "stratum"
+# The contrast scopes a paired condition stratum keeps: not audited, or HIV against control.
+STRATUM_SCOPES = ("", HIV_VS_CONTROL)
+
+CANONICAL = "canonical"
+RELATIONS = (CANONICAL, "synonym", "subtype")
 UNALIASED = "unaliased"
 NOT_RECORDED = "not_recorded"
+ALL_SCOPES = "all_scopes"
+ALL_REGIONS = "all_regions"
 
 LISTS_PER_COMPARISON = 2
 
@@ -64,16 +79,19 @@ COLUMNS = [
     "comparisons",
     "lists",
 ]
+COUNTS = ("studies", "comparisons", "lists")
 
 
-def read_relations() -> dict[str, str]:
-    """The declared relation of every aliased label to its harmonized condition."""
-    table = pd.read_csv(ALIASES_PATH, sep="\t", dtype=str, keep_default_na=False)
+def read_relations(path: Path = ALIASES_PATH) -> dict[str, str]:
+    """The declared relation of every aliased label, read from the table that names the labels."""
+    aliases = read_aliases(path)
+    table = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False)
     relations = dict(zip(table["condition"], table["relation"], strict=True))
-    if set(relations) != set(read_aliases()) or any(
-        not value.strip() for value in relations.values()
-    ):
-        raise GateMismatch("Condition aliases lack a declared relation")
+    for label, relation in relations.items():
+        if relation not in RELATIONS:
+            raise GateMismatch(f"Condition alias {label!r} has no declared relation: {relation!r}")
+        if (relation == CANONICAL) != (label == aliases[label]):
+            raise GateMismatch(f"Only the harmonized name is canonical: {label!r}")
     return relations
 
 
@@ -90,6 +108,20 @@ def _row(level: str, population: str, pairs: Iterable[PairKey], **labels: str) -
     }
 
 
+def _rows(
+    level: str,
+    populations: Mapping[str, frozenset[PairKey]],
+    pairs: frozenset[PairKey],
+    **labels: str,
+) -> list[dict[str, Any]]:
+    """One row for every population in which the cell has a comparison."""
+    return [
+        _row(level, name, pairs & scope, **labels)
+        for name, scope in populations.items()
+        if pairs & scope
+    ]
+
+
 def _groups(frame: pd.DataFrame, columns: list[str]) -> dict[tuple[str, ...], frozenset[PairKey]]:
     """Comparisons of every observed combination of the named columns, in sorted order."""
     return {
@@ -98,6 +130,16 @@ def _groups(frame: pd.DataFrame, columns: list[str]) -> dict[tuple[str, ...], fr
         )
         for key, rows in frame.groupby(columns, sort=True)
     }
+
+
+def _joined(
+    cells: Mapping[tuple[str, ...], frozenset[PairKey]],
+) -> dict[str, frozenset[PairKey]]:
+    """The comparisons of each first label, over every cell that carries it."""
+    joined: dict[str, frozenset[PairKey]] = {}
+    for key, pairs in cells.items():
+        joined[key[0]] = joined.get(key[0], frozenset()) | pairs
+    return joined
 
 
 def _check_cover(
@@ -113,19 +155,99 @@ def _check_conditions(
     base: Baseline,
     recorded: Mapping[str, frozenset[PairKey]],
     stratum: Mapping[str, frozenset[PairKey]],
+    audited: Mapping[str, frozenset[PairKey]],
     feces: frozenset[PairKey],
 ) -> None:
-    """The ledger's condition groups must be those the stool-condition runs use."""
+    """The condition groups must follow the audited scopes and be those the stool runs use.
+
+    ``stratum`` comes from the harmonization's own paired strata and ``audited`` from the
+    contrast scope of each comparison. They must agree at every body site. The stool
+    part must then be what ``stool_conditions`` hands to the stool-condition runs.
+    """
+    if dict(stratum) != dict(audited):
+        raise GateMismatch("Ledger condition strata differ from the audited contrast scopes")
     used = stool_conditions(base)
     if used.feces != feces or dict(used.named) != dict(recorded):
         raise GateMismatch("Ledger conditions differ from the recorded condition groups")
     stool = {name: pairs & feces for name, pairs in stratum.items() if pairs & feces}
     if dict(used.strata) != stool:
         raise GateMismatch("Ledger conditions differ from the stool condition strata")
-    if any(not stratum.get(name, frozenset()) <= pairs for name, pairs in recorded.items()):
-        raise GateMismatch("A condition stratum holds a comparison recorded elsewhere")
-    if set(stratum) - set(recorded):
-        raise GateMismatch("A condition stratum has no recorded comparison")
+
+
+def _sums(rows: pd.DataFrame, column: str) -> dict[str, int]:
+    return {
+        str(key): int(value) for key, value in rows.groupby(column)["comparisons"].sum().items()
+    }
+
+
+def check_table(table: pd.DataFrame, populations: Mapping[str, frozenset[PairKey]]) -> None:
+    """Refuse a table whose rows disagree with one another or with a population.
+
+    Comparisons add across the cells of a level, so every level must add up to its
+    population, and the levels must add up to one another. Studies do not add; they
+    are checked on the whole rows here and on the comparison sets before this.
+    """
+    keys = [column for column in COLUMNS if column not in COUNTS]
+    if (
+        list(table.columns) != COLUMNS
+        or table.duplicated(keys).any()
+        or table["lists"].ne(LISTS_PER_COMPARISON * table["comparisons"]).any()
+        or table["studies"].gt(table["comparisons"]).any()
+        or table["studies"].eq(0).ne(table["comparisons"].eq(0)).any()
+        or not set(table["population"]) <= set(populations)
+    ):
+        raise GateMismatch("Ledger rows repeat a key or carry inconsistent counts")
+    for name, pairs in populations.items():
+        rows = table[table["population"] == name]
+        whole = rows[rows["level"] == LEVEL_WHOLE]
+        if len(whole) != 1 or (
+            int(whole["comparisons"].iloc[0]),
+            int(whole["studies"].iloc[0]),
+        ) != (
+            len(pairs),
+            len(_studies(pairs)),
+        ):
+            raise GateMismatch(f"Ledger has no whole row that equals the population {name}")
+        labels = rows[rows["level"] == LEVEL_RECORDED]
+        scopes = labels[labels["contrast_scope"] != ALL_SCOPES]
+        labels = labels[labels["contrast_scope"] == ALL_SCOPES]
+        sites = rows[rows["level"] == LEVEL_BODY_SITE]
+        cells = sites[sites["region"] != ALL_REGIONS]
+        sites = sites[sites["region"] == ALL_REGIONS]
+        regions = rows[rows["level"] == LEVEL_REGION]
+        for what, part in (
+            ("recorded labels", labels),
+            ("recorded labels by contrast scope", scopes),
+            ("body sites", sites),
+            ("body sites by region", cells),
+            ("regions", regions),
+        ):
+            if int(part["comparisons"].sum()) != len(pairs):
+                raise GateMismatch(f"Ledger rows of {what} do not add up to the population {name}")
+        if (
+            _sums(scopes, "recorded_condition") != _sums(labels, "recorded_condition")
+            or _sums(cells, "body_site") != _sums(sites, "body_site")
+            or _sums(cells, "region") != _sums(regions, "region")
+        ):
+            raise GateMismatch(f"Ledger levels disagree in the population {name}")
+        named = labels[labels["relation"] != NOT_RECORDED]
+        expected = {RECORDED: _sums(named, "harmonized_condition")}
+        kept = scopes[
+            scopes["relation"].ne(NOT_RECORDED) & scopes["contrast_scope"].isin(STRATUM_SCOPES)
+        ]
+        expected[STRATUM] = {
+            condition: _sums(kept, "harmonized_condition").get(condition, 0)
+            for condition in expected[RECORDED]
+        }
+        conditions = rows[rows["level"] == LEVEL_CONDITION]
+        for counting, counts in expected.items():
+            if _sums(conditions[conditions["counting"] == counting], "harmonized_condition") != (
+                counts
+            ):
+                raise GateMismatch(
+                    f"Ledger {counting} condition rows disagree with the recorded labels "
+                    f"in the population {name}"
+                )
 
 
 def build_ledger(base: Baseline) -> RunOutput:
@@ -136,13 +258,18 @@ def build_ledger(base: Baseline) -> RunOutput:
     populations = {ALL_SITES: everything, FECES: sites["feces"], OTHER: sites["other"]}
     frame = base.inputs.conditions.loc[whole].reset_index()
     scoped = with_contrast_scope(frame)
-    scoped["recorded_condition"] = frame["condition"].astype(str)
-    named = scoped[scoped["recorded_condition"].str.strip().ne("")]
+    # Every label without a visible character is the one group "no recorded condition".
+    blank = frame["condition"].astype(str).str.strip().eq("")
+    scoped["recorded_condition"] = frame["condition"].astype(str).mask(blank, "")
+    scoped[HARMONIZED_CONDITION] = scoped[HARMONIZED_CONDITION].astype(str).mask(blank, "")
+    named = scoped[~blank]
     recorded = {key[0]: pairs for key, pairs in _groups(named, [HARMONIZED_CONDITION]).items()}
     kept = condition_strata(frame, unit="paired")
     kept = kept[kept["condition"].str.strip().ne("")]
     stratum = {key[0]: pairs for key, pairs in _groups(kept, ["condition"]).items()}
-    _check_conditions(base, recorded, stratum, populations[FECES])
+    in_scope = named[named[CONTRAST_SCOPE].isin(STRATUM_SCOPES)]
+    audited = {key[0]: pairs for key, pairs in _groups(in_scope, [HARMONIZED_CONDITION]).items()}
+    _check_conditions(base, recorded, stratum, audited, populations[FECES])
 
     records = [_row(LEVEL_WHOLE, name, pairs) for name, pairs in populations.items()]
     for condition, pairs in recorded.items():
@@ -166,23 +293,29 @@ def build_ledger(base: Baseline) -> RunOutput:
     relations = read_relations()
     labels = _groups(scoped, ["recorded_condition", HARMONIZED_CONDITION, CONTRAST_SCOPE])
     _check_cover(LEVEL_RECORDED, labels.values(), everything)
-    for (label, condition, scope_name), pairs in labels.items():
-        blank = not label.strip()
-        for population, scope in populations.items():
-            if pairs & scope:
-                records.append(
-                    _row(
-                        LEVEL_RECORDED,
-                        population,
-                        pairs & scope,
-                        harmonized_condition="" if blank else condition,
-                        recorded_condition=label,
-                        relation=NOT_RECORDED if blank else relations.get(label, UNALIASED),
-                        contrast_scope=scope_name,
-                    )
-                )
+    harmonized = {label: condition for label, condition, _ in labels}
+    if len(harmonized) != len({(label, condition) for label, condition, _ in labels}):
+        raise GateMismatch("A recorded label has more than one harmonized condition")
+    described = {
+        label: {
+            "harmonized_condition": condition,
+            "recorded_condition": label,
+            "relation": relations.get(label, UNALIASED) if label else NOT_RECORDED,
+        }
+        for label, condition in harmonized.items()
+    }
+    for label, pairs in _joined(labels).items():
+        records += _rows(
+            LEVEL_RECORDED, populations, pairs, **described[label], contrast_scope=ALL_SCOPES
+        )
+    for (label, _condition, scope_name), pairs in labels.items():
+        records += _rows(
+            LEVEL_RECORDED, populations, pairs, **described[label], contrast_scope=scope_name
+        )
 
     regions = regional.regions(base)
+    if regions.get(regional.STOOL) != populations[FECES]:
+        raise GateMismatch("The stool region differs from the comparisons of the stool site")
     region_of = {pair: name for name, pairs in regions.items() for pair in pairs}
     located = pd.DataFrame.from_records(
         [
@@ -194,18 +327,19 @@ def build_ledger(base: Baseline) -> RunOutput:
     located["region"] = [region_of[pair] for pair in whole]
     cells = _groups(located, ["body_site", "region"])
     _check_cover(LEVEL_BODY_SITE, cells.values(), everything)
+    for site, pairs in _joined(cells).items():
+        records += _rows(LEVEL_BODY_SITE, populations, pairs, body_site=site, region=ALL_REGIONS)
     for (site, region), pairs in cells.items():
-        population = FECES if pairs <= populations[FECES] else OTHER
-        if not pairs <= populations[population]:
-            raise GateMismatch(f"Body site spans the stool and other strata: {site}")
-        records.append(_row(LEVEL_BODY_SITE, population, pairs, body_site=site, region=region))
+        records += _rows(LEVEL_BODY_SITE, populations, pairs, body_site=site, region=region)
     for region in sorted(regions):
-        records.append(_row(LEVEL_REGION, ALL_SITES, regions[region], region=region))
+        records += _rows(LEVEL_REGION, populations, regions[region], region=region)
 
     table = pd.DataFrame.from_records(records).reindex(columns=COLUMNS)
-    text = [column for column in COLUMNS if column not in ("studies", "comparisons", "lists")]
+    text = [column for column in COLUMNS if column not in COUNTS]
     table[text] = table[text].fillna("")
+    check_table(table, populations)
     outside = everything - frozenset(pair for pairs in stratum.values() for pair in pairs)
+    regions_of_site = Counter(site for site, _region in cells)
     return RunOutput(
         table,
         [
@@ -218,14 +352,16 @@ def build_ledger(base: Baseline) -> RunOutput:
         ],
         {
             "harmonized_conditions": len(recorded),
-            "recorded_conditions": len({label for label, _, _ in labels if label.strip()}),
+            "recorded_conditions": len([label for label in harmonized if label]),
             "aliased_recorded_conditions": len(
-                {label for label, _, _ in labels if label in relations}
+                [label for label in harmonized if label in relations]
             ),
-            "comparisons_without_recorded_condition": len(everything) - len(named),
+            "comparisons_without_recorded_condition": int(blank.sum()),
             "comparisons_outside_condition_strata": len(outside),
-            "body_sites": len({site for site, _ in cells}),
-            "body_sites_in_several_regions": len(cells) - len({site for site, _ in cells}),
+            "body_sites": len(regions_of_site),
+            "body_sites_in_several_regions": sum(
+                1 for count in regions_of_site.values() if count > 1
+            ),
             "regions": len(regions),
         },
     )

@@ -372,46 +372,75 @@ profile and do not measure oxygen exposure.
 ### Run `corpus_ledger`
 
 Count the paired population of the bound run at each level that a table or a
-display quotes. Every row gives studies, comparisons and lists for one
-population: `all_sites`, `feces` (body site exactly `Feces`) or `other`. A
-paired comparison contributes two lists, so the lists of a row are twice its
-comparisons. A study with comparisons in several rows is counted in each of
-them, so study counts do not add across rows. The run performs no test and
-needs no correction family.
+display quotes. Every row gives studies, comparisons and lists for one cell in
+one population: `all_sites`, `feces` (body site exactly `Feces`) or `other`.
+A cell has a row in each population where it has a comparison, so a body site
+has a row under `all_sites` and under the one site stratum it belongs to. The
+run performs no test and needs no correction family.
+
+A list here is one direction of a paired comparison. A paired comparison
+contributes two lists, so the lists of a row are twice its comparisons. A list
+with no retained annotation still counts, as in the composition contrast. Lists of
+comparisons that lack a direction are outside the paired population and are
+not counted.
 
 | Level | One row for | Labels it fills |
 |---|---|---|
 | `whole` | each population | none |
-| `condition` | each harmonized condition, population and counting | `harmonized_condition`, `counting` |
-| `recorded_condition` | each recorded label, contrast scope and population | `recorded_condition`, `harmonized_condition`, `relation`, `contrast_scope` |
-| `body_site` | each recorded body site and the region it is assigned to | `body_site`, `region` |
-| `region` | each of the 15 regions, over all sites | `region` |
+| `condition` | each harmonized condition and counting | `harmonized_condition`, `counting` |
+| `recorded_condition` | each recorded label, joined and by contrast scope | `recorded_condition`, `harmonized_condition`, `relation`, `contrast_scope` |
+| `body_site` | each recorded body site, joined and by region | `body_site`, `region` |
+| `region` | each of the 15 regions | `region` |
+
+Comparisons add across the cells of a level. Studies do not: a study with
+comparisons in several cells is counted in each of them. The label and body
+site levels therefore carry a joined row beside their cells. The row with
+`contrast_scope` `all_scopes` counts a recorded label over all its scopes, and
+the row with `region` `all_regions` counts a body site over all its regions.
+Every label and every body site has a joined row, so one filter gives one row
+for each. The other rows of the two levels are the cells.
 
 A condition has two countings. `recorded` holds every comparison recorded under
 a label of that condition. `stratum` holds the comparisons its paired stratum
-keeps under [`condition_harmonization.md`](condition_harmonization.md), which is
-what `condition_left_out` and `stool_conditions` analyze. The two differ only
-for a condition whose comparisons were audited. A condition is listed in a
-population only when it is recorded there, and its `stratum` row can then be
-zero.
+keeps under [`condition_harmonization.md`](condition_harmonization.md): those of
+a label outside the alias table, and audited comparisons with the scope
+`hiv_vs_control`. `condition_left_out` and `stool_conditions` analyze the
+`stratum` rows of the `feces` population. The `stratum` rows of the other two
+populations apply the same rule to the other body sites, and no released
+analysis uses them. The two countings differ only for a condition whose
+comparisons were audited. A condition is listed in a population only when it is
+recorded there, and its `stratum` row can then be zero. A comparison without a
+recorded condition has no `condition` row.
 
 The `recorded_condition` level is the crosswalk from recorded label to
 harmonized condition. `relation` is the relation declared in
 [`condition_aliases.tsv`](condition_aliases.tsv) (`canonical`, `synonym` or
-`subtype`), `unaliased` for a label that keeps its own name, or `not_recorded`
-for comparisons without a label. `contrast_scope` is the audited scope of an
-aliased comparison and empty otherwise. Labels that are not aliased are never
-joined, however similar their names.
+`subtype`), `unaliased` for a label that table does not list, or `not_recorded`
+for comparisons without a label. A label made only of whitespace counts as no
+label. `contrast_scope` is the audited scope of an aliased comparison and empty
+otherwise. Labels that are not aliased are never joined, however similar their
+names. The ledger does not say which studies two conditions share.
 
 The `body_site` level is the crosswalk from recorded body site to region. A
-body site appears once for each region its comparisons are assigned to, because
-a few comparisons are assigned by a declared override. The `population` of
-these rows is the site stratum the body site falls in.
+body site has one cell for each region its comparisons are assigned to, because
+a few comparisons are assigned by a declared override. The ledger does not give
+the number of distinct studies over several body sites or regions.
 
-The run refuses to write when the recorded labels, the body sites or the
-regions do not each cover the population exactly once, when its condition
-groups differ from those of the stool-condition runs, or when a region differs
-from its released counts.
+The run refuses to write in each of these cases.
+
+- The recorded labels, the body sites or the regions do not each cover the
+  population exactly once.
+- The paired strata differ, at any body site, from the comparisons that the
+  audited scopes keep.
+- The condition groups differ from those of the stool-condition runs.
+- A region differs from its released counts, or the stool region is not the
+  set of comparisons at the stool site.
+- A relation in the alias table is not one of the three declared ones, or a
+  label other than the harmonized name is marked `canonical`.
+- The rows to be written repeat a key, do not add up to their population at a
+  level, or disagree between levels.
+
+The alias and audit tables are bound through the code inventory of the record.
 
 ## Products
 

@@ -16,10 +16,11 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 
+from mtp.anatomical_15site_cooccurrence import REGION_MAP
 from mtp.multiple_testing import canonical_sha256
 from mtp.paths import file_sha256
 from mtp.sensitivity_runs import __main__ as cli
-from mtp.sensitivity_runs import stage
+from mtp.sensitivity_runs import ledger, regional, stage
 from mtp.sensitivity_runs.conditions import (
     CONDITION_COLUMNS,
     LEFT_OUT,
@@ -33,7 +34,7 @@ from mtp.sensitivity_runs.conditions import (
 from mtp.sensitivity_runs.gate import GATE_PASSED, Baseline, GateMismatch
 from mtp.sensitivity_runs.runs import COLUMNS, RUNS, RunOutput
 from mtp.trait_lists import DeclaredTraitList
-from sensitivity_runs_fixture import TRAITS, SyntheticParent, synthetic_parent
+from sensitivity_runs_fixture import FECES, PAIRED, TRAITS, SyntheticParent, synthetic_parent
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 FAMILY_RUN_NAMES = ["site_strata", "reported_rank", "complete_pairs"]
@@ -46,6 +47,13 @@ DECLARED = Declarations(
     count_floors=(2, 3),
     contrast_minimum=3,
 )
+LEDGER_REGIONS = {
+    regional.STOOL: (12, 5, 2),
+    "Saliva": (6, 3, 3),
+    "Blood, neonatal & multi-site": (2, 1, 1),
+    "Skin": (2, 1, 1),
+    "Vagina & reproductive tract": (2, 1, 1),
+}
 CAPTURE_SOURCE = '''"""Capture the argv a Justfile recipe forwards to uv, for #2952 (2026-12-20).
 
 Inputs: intercepted uv arguments. Output: the test's JSON capture file; no
@@ -191,6 +199,63 @@ def test_condition_runs_are_published_by_default_with_their_declarations(
         "all_sites": 5,
         "feces": 4,
     }
+
+
+def test_the_corpus_ledger_is_published_with_its_declared_rules(
+    parent: SyntheticParent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # (lists, studies, recorded conditions) of the fixture's paired comparisons by region.
+    monkeypatch.setattr(regional, "REGION_TARGETS", LEDGER_REGIONS)
+    monkeypatch.setitem(REGION_MAP, "Skin", "Skin")
+    output = tmp_path / "runs"
+    record = run(parent, output, runs=[ledger.NAME])[ledger.NAME]
+    assert leftovers(output) == [f"{ledger.NAME}.json", f"{ledger.NAME}.tsv"]
+    assert record == json.loads((output / f"{ledger.NAME}.json").read_text(encoding="utf-8"))
+    assert record["gate"]["status"] == GATE_PASSED
+    policies = record["policies"]
+    assert policies["populations"] == list(ledger.POPULATIONS)
+    assert policies["levels"] == list(ledger.LEVELS)
+    assert set(policies["joined_rows"]) == {ledger.ALL_SCOPES, ledger.ALL_REGIONS}
+    assert set(policies["condition_countings"]) == {ledger.RECORDED, ledger.STRATUM}
+    assert policies["stratum_contrast_scopes"]["audited"] == ["hiv_vs_control"]
+    assert policies["relations"]["declared"] == list(ledger.RELATIONS)
+    assert policies["tests"] == "none"
+    assert [
+        (entry["population"], entry["comparisons"], entry["studies"])
+        for entry in record["populations"]
+    ] == [(ledger.ALL_SITES, 12, 10), (ledger.FECES, 6, 5), (ledger.OTHER, 6, 6)]
+    table = pd.read_csv(output / f"{ledger.NAME}.tsv", sep="\t", keep_default_na=False)
+    assert list(table.columns) == ledger.COLUMNS == record["table"]["columns"]
+    assert len(table) == record["table"]["rows"]
+    assert record["outputs"][f"{ledger.NAME}.tsv"]["sha256"] == file_sha256(
+        output / f"{ledger.NAME}.tsv"
+    )
+    assert set(table.level) == set(ledger.LEVELS)
+    whole = table[table.level == ledger.LEVEL_WHOLE]
+    assert dict(zip(whole.population, whole.comparisons, strict=True)) == {
+        ledger.ALL_SITES: 12,
+        ledger.FECES: 6,
+        ledger.OTHER: 6,
+    }
+    regions = table[(table.level == ledger.LEVEL_REGION) & (table.population == ledger.ALL_SITES)]
+    assert {
+        name: (lists, studies)
+        for name, lists, studies in zip(regions.region, regions.lists, regions.studies, strict=True)
+    } == {name: target[:2] for name, target in LEDGER_REGIONS.items()}
+    # The fixture's alpha is recorded in four stool comparisons and one of saliva.
+    alpha = table[
+        (table.level == ledger.LEVEL_CONDITION)
+        & (table.harmonized_condition == "condition alpha")
+        & (table.counting == ledger.RECORDED)
+    ]
+    assert dict(zip(alpha.population, alpha.comparisons, strict=True)) == {
+        ledger.ALL_SITES: 5,
+        ledger.FECES: 4,
+        ledger.OTHER: 1,
+    }
+    # The file that was written satisfies the rules its rows were checked against.
+    populations = {ledger.ALL_SITES: PAIRED, ledger.FECES: FECES, ledger.OTHER: PAIRED - FECES}
+    ledger.check_table(table, populations)
 
 
 def test_record_binds_the_core_the_inputs_the_family_and_the_gate(
