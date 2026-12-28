@@ -7,8 +7,9 @@ from functools import partial
 from pathlib import Path
 
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
+from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
-from mtp.sensitivity_runs import joint, lineage, oxygen, regional
+from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional
 from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
@@ -17,7 +18,7 @@ from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
 
-EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME)
+EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME, ledger.NAME)
 
 
 def extend(
@@ -113,5 +114,28 @@ def extend(
                 "z_basis": "all lists refitted per rule",
             },
             partial(oxygen.build_oxygen, edges=path, groups=groups, headline=trait_list.trait_ids),
+        )
+    if ledger.NAME in names:
+        declared[ledger.NAME] = DeclaredRun(
+            ledger.NAME,
+            "Study, comparison and list counts by condition, body site and region",
+            {
+                "population": "paired comparisons of the bound composition contrast",
+                "lists": "two lists for each paired comparison",
+                "populations": list(ledger.POPULATIONS),
+                "levels": list(ledger.LEVELS),
+                "site_field": "experiments.body_site",
+                "site_value": STOOL_BODY_SITE,
+                "site_rule": "exact literal; case or whitespace variants refuse the run",
+                "condition_rule": "methods/condition_harmonization.md",
+                "condition_countings": {
+                    ledger.RECORDED: "every comparison recorded under a label of the condition",
+                    ledger.STRATUM: "the comparisons its paired stratum keeps",
+                },
+                "relations": "methods/condition_aliases.tsv; other labels are unaliased",
+                "regions": "the 15 released regions, refused unless their released counts hold",
+                "tests": "none",
+            },
+            ledger.build_ledger,
         )
     return declared

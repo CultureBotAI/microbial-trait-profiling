@@ -3,7 +3,8 @@
 Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
 until now existed only outside this repository. Issue #2953 adds four more. This
 page covers the common verification step, five default runs and four opt-in
-analyses. The default selection is unchanged.
+analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on.
+The default selection is unchanged.
 
 - `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
   restrict or rebuild the population of one completed `three-test-per-trait-v1`
@@ -14,6 +15,8 @@ analyses. The default selection is unchanged.
 - `regional_traits`, `joint_directions` and `oxygen_rules` (#2953 runs 1, 3
   and 4) examine differences among regions, combinations of directions in
   stool studies and sensitivity to the rules for counting annotations.
+- `corpus_ledger` (#2979) counts the studies, comparisons and lists of the
+  population by condition, body site and region. It runs no test.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -366,6 +369,50 @@ fewer retained calls. Carrier rows describe the taxa contributing counts.
 The count variants change the weighting of annotations throughout the
 profile and do not measure oxygen exposure.
 
+### Run `corpus_ledger`
+
+Count the paired population of the bound run at each level that a table or a
+display quotes. Every row gives studies, comparisons and lists for one
+population: `all_sites`, `feces` (body site exactly `Feces`) or `other`. A
+paired comparison contributes two lists, so the lists of a row are twice its
+comparisons. A study with comparisons in several rows is counted in each of
+them, so study counts do not add across rows. The run performs no test and
+needs no correction family.
+
+| Level | One row for | Labels it fills |
+|---|---|---|
+| `whole` | each population | none |
+| `condition` | each harmonized condition, population and counting | `harmonized_condition`, `counting` |
+| `recorded_condition` | each recorded label, contrast scope and population | `recorded_condition`, `harmonized_condition`, `relation`, `contrast_scope` |
+| `body_site` | each recorded body site and the region it is assigned to | `body_site`, `region` |
+| `region` | each of the 15 regions, over all sites | `region` |
+
+A condition has two countings. `recorded` holds every comparison recorded under
+a label of that condition. `stratum` holds the comparisons its paired stratum
+keeps under [`condition_harmonization.md`](condition_harmonization.md), which is
+what `condition_left_out` and `stool_conditions` analyze. The two differ only
+for a condition whose comparisons were audited. A condition is listed in a
+population only when it is recorded there, and its `stratum` row can then be
+zero.
+
+The `recorded_condition` level is the crosswalk from recorded label to
+harmonized condition. `relation` is the relation declared in
+[`condition_aliases.tsv`](condition_aliases.tsv) (`canonical`, `synonym` or
+`subtype`), `unaliased` for a label that keeps its own name, or `not_recorded`
+for comparisons without a label. `contrast_scope` is the audited scope of an
+aliased comparison and empty otherwise. Labels that are not aliased are never
+joined, however similar their names.
+
+The `body_site` level is the crosswalk from recorded body site to region. A
+body site appears once for each region its comparisons are assigned to, because
+a few comparisons are assigned by a declared override. The `population` of
+these rows is the site stratum the body site falls in.
+
+The run refuses to write when the recorded labels, the body sites or the
+regions do not each cover the population exactly once, when its condition
+groups differ from those of the stool-condition runs, or when a region differs
+from its released counts.
+
 ## Products
 
 Run:
@@ -376,8 +423,9 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 ```
 
 `--run <name>` restricts the invocation to one named run and can be repeated.
-Without it the five default runs are published. For all four additional runs,
-append the following flags to the command above, using a fresh output path.
+Without it the five default runs are published. For the four additional
+analyses, append the following flags to the command above, using a fresh output
+path. `--run corpus_ledger` adds the ledger.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules

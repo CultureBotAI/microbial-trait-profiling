@@ -848,6 +848,8 @@ The five runs above remain the default. Pass `--run lineage_exclusions`,
 for the additional manuscript analyses. The first needs the archived lineage
 scenarios from the bound arm. The last streams the bound knowledge graph and
 checks all nine oxygen columns before applying alternative counting rules.
+`--run corpus_ledger` writes the study, comparison and list counts of the
+population by condition, body site and region, and runs no test.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See
