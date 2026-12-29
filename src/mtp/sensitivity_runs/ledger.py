@@ -80,6 +80,18 @@ COLUMNS = [
     "lists",
 ]
 COUNTS = ("studies", "comparisons", "lists")
+LABEL_COLUMNS = [column for column in COLUMNS[3:] if column not in COUNTS]
+# The labels a level fills: those that name its cell, then those that describe the cell.
+LEVEL_LABELS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    LEVEL_WHOLE: ((), ()),
+    LEVEL_CONDITION: (("harmonized_condition", "counting"), ()),
+    LEVEL_RECORDED: (
+        ("recorded_condition", "contrast_scope"),
+        ("harmonized_condition", "relation"),
+    ),
+    LEVEL_BODY_SITE: (("body_site", "region"), ()),
+    LEVEL_REGION: (("region",), ()),
+}
 
 
 def read_relations(path: Path = ALIASES_PATH) -> dict[str, str]:
@@ -180,33 +192,58 @@ def _sums(rows: pd.DataFrame, column: str) -> dict[str, int]:
     }
 
 
+def _check_rows(table: pd.DataFrame) -> None:
+    """Each row must be a well-formed row of its level."""
+    level, comparisons, studies = table["level"], table["comparisons"], table["studies"]
+    if (
+        list(table.columns) != COLUMNS
+        or table["run"].ne(NAME).any()
+        or not set(level) <= set(LEVELS)
+        or not set(table["population"]) <= set(POPULATIONS)
+        or table[list(COUNTS)].lt(0).any().any()
+        or table["lists"].ne(LISTS_PER_COMPARISON * comparisons).any()
+        or studies.gt(comparisons).any()
+        or studies.eq(0).ne(comparisons.eq(0)).any()
+    ):
+        raise GateMismatch("Ledger rows carry an unknown label or inconsistent counts")
+    for name, (key, described) in LEVEL_LABELS.items():
+        rows = table[level == name]
+        unused = [column for column in LABEL_COLUMNS if column not in (*key, *described)]
+        if (
+            any(rows[column].ne("").any() for column in unused)
+            or rows.duplicated(["population", *key]).any()
+        ):
+            raise GateMismatch(f"Ledger rows of level {name} repeat a key or fill another label")
+    stratum = (level == LEVEL_CONDITION) & (table["counting"] == STRATUM)
+    if not set(table.loc[level == LEVEL_CONDITION, "counting"]) <= {RECORDED, STRATUM}:
+        raise GateMismatch("Ledger condition rows carry an unknown counting")
+    # Only a whole population or a stratum can be empty; any other cell has a row where it occurs.
+    if (comparisons.eq(0) & (level != LEVEL_WHOLE) & ~stratum).any():
+        raise GateMismatch("Ledger has a row without a comparison")
+    labels = table[level == LEVEL_RECORDED]
+    attributes = labels.groupby("recorded_condition")[["harmonized_condition", "relation"]]
+    if attributes.nunique().gt(1).any().any():
+        raise GateMismatch("A recorded label has more than one harmonized condition or relation")
+
+
 def check_table(table: pd.DataFrame, populations: Mapping[str, frozenset[PairKey]]) -> None:
     """Refuse a table whose rows disagree with one another or with a population.
 
     Comparisons add across the cells of a level, so every level must add up to its
-    population, and the levels must add up to one another. Studies do not add; they
-    are checked on the whole rows here and on the comparison sets before this.
+    population, the levels must add up to one another, and each cell over all sites
+    must be the sum of its stool and other rows. Studies do not add; they are
+    checked on the whole rows here and on the comparison sets before this.
     """
-    keys = [column for column in COLUMNS if column not in COUNTS]
-    if (
-        list(table.columns) != COLUMNS
-        or table.duplicated(keys).any()
-        or table["lists"].ne(LISTS_PER_COMPARISON * table["comparisons"]).any()
-        or table["studies"].gt(table["comparisons"]).any()
-        or table["studies"].eq(0).ne(table["comparisons"].eq(0)).any()
-        or not set(table["population"]) <= set(populations)
-    ):
-        raise GateMismatch("Ledger rows repeat a key or carry inconsistent counts")
+    if list(populations) != list(POPULATIONS):
+        raise GateMismatch("Ledger populations are not the declared ones")
+    _check_rows(table)
     for name, pairs in populations.items():
         rows = table[table["population"] == name]
         whole = rows[rows["level"] == LEVEL_WHOLE]
         if len(whole) != 1 or (
             int(whole["comparisons"].iloc[0]),
             int(whole["studies"].iloc[0]),
-        ) != (
-            len(pairs),
-            len(_studies(pairs)),
-        ):
+        ) != (len(pairs), len(_studies(pairs))):
             raise GateMismatch(f"Ledger has no whole row that equals the population {name}")
         labels = rows[rows["level"] == LEVEL_RECORDED]
         scopes = labels[labels["contrast_scope"] != ALL_SCOPES]
@@ -231,13 +268,16 @@ def check_table(table: pd.DataFrame, populations: Mapping[str, frozenset[PairKey
         ):
             raise GateMismatch(f"Ledger levels disagree in the population {name}")
         named = labels[labels["relation"] != NOT_RECORDED]
-        expected = {RECORDED: _sums(named, "harmonized_condition")}
-        kept = scopes[
-            scopes["relation"].ne(NOT_RECORDED) & scopes["contrast_scope"].isin(STRATUM_SCOPES)
-        ]
-        expected[STRATUM] = {
-            condition: _sums(kept, "harmonized_condition").get(condition, 0)
-            for condition in expected[RECORDED]
+        recorded = _sums(named, "harmonized_condition")
+        kept = _sums(
+            scopes[
+                scopes["relation"].ne(NOT_RECORDED) & scopes["contrast_scope"].isin(STRATUM_SCOPES)
+            ],
+            "harmonized_condition",
+        )
+        expected = {
+            RECORDED: recorded,
+            STRATUM: {condition: kept.get(condition, 0) for condition in {*recorded, *kept}},
         }
         conditions = rows[rows["level"] == LEVEL_CONDITION]
         for counting, counts in expected.items():
@@ -248,6 +288,14 @@ def check_table(table: pd.DataFrame, populations: Mapping[str, frozenset[PairKey
                     f"Ledger {counting} condition rows disagree with the recorded labels "
                     f"in the population {name}"
                 )
+    by_population = (
+        table.groupby(["level", *LABEL_COLUMNS, "population"])["comparisons"]
+        .sum()
+        .unstack("population", fill_value=0)
+        .reindex(columns=list(POPULATIONS), fill_value=0)
+    )
+    if by_population[ALL_SITES].ne(by_population[FECES] + by_population[OTHER]).any():
+        raise GateMismatch("Ledger rows of all sites are not the sum of the stool and other sites")
 
 
 def build_ledger(base: Baseline) -> RunOutput:
@@ -314,7 +362,7 @@ def build_ledger(base: Baseline) -> RunOutput:
         )
 
     regions = regional.regions(base)
-    if regions.get(regional.STOOL) != populations[FECES]:
+    if regions.get(regional.STOOL, frozenset()) != populations[FECES]:
         raise GateMismatch("The stool region differs from the comparisons of the stool site")
     region_of = {pair: name for name, pairs in regions.items() for pair in pairs}
     located = pd.DataFrame.from_records(

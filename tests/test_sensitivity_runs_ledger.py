@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +27,7 @@ from mtp.sensitivity_runs.runs import RunOutput
 
 HIV = "HIV infection"
 VIRUS = "Human immunodeficiency virus"
+SUBTYPE = "HIV-1 infection"
 MUCOSA = "Intestinal & colorectal mucosa"
 TONGUE = "Oral mucosa & tongue"
 Comparisons = dict[tuple[str, str], tuple[str, str]]
@@ -62,6 +62,14 @@ EDGES: Comparisons = {
     ("s2", "e1"): (" ", "Saliva"),
     ("s2", "e2"): ("", "Feces"),
 }
+# A condition whose only comparison is out of scope at every site, and a population
+# without stool (#2995, #2997).
+OUT_OF_SCOPE: Comparisons = {
+    ("bsdb:39044127", "bsdb:39044127-1"): (SUBTYPE, "Saliva"),
+    ("s1", "e1"): ("condition alpha", "Feces"),
+}
+OUT_OF_SCOPE_TARGETS = {regional.STOOL: (2, 1, 1), "Saliva": (2, 1, 1)}
+NO_STOOL: Comparisons = {("s1", "e1"): ("condition alpha", "Saliva")}
 EDGE_OVERRIDES = {("s1", "e2"): ("Saliva", MUCOSA), ("s2", "e1"): ("Saliva", TONGUE)}
 EDGE_TARGETS = {
     regional.STOOL: (4, 2, 2),
@@ -130,7 +138,7 @@ def _counts(table: pd.DataFrame, level: str, **labels: str) -> dict[str, tuple[i
 
 def test_the_populations_rely_on_the_audited_scopes() -> None:
     audit = read_audit()
-    recorded = {**COMPARISONS, **EDGES}
+    recorded = {**COMPARISONS, **EDGES, **OUT_OF_SCOPE}
     scopes = {
         experiment: audit.loc[experiment, "scope"]
         for _study, experiment in recorded
@@ -142,6 +150,7 @@ def test_the_populations_rely_on_the_audited_scopes() -> None:
         "bsdb:26962942-1": HIV_VS_CONTROL,
         "bsdb:26962942-3": WITHIN_HIV,
         "bsdb:31078141-1": MIXED_SUPPORT,
+        "bsdb:39044127-1": WITHIN_HIV,
     }
     for (_study, experiment), (condition, _site) in recorded.items():
         if experiment in audit.index:
@@ -388,6 +397,42 @@ def test_a_body_site_in_several_regions_is_one_body_site(edges: RunOutput) -> No
     assert edges.counts["comparisons_outside_condition_strata"] == 4
 
 
+def test_a_condition_with_every_comparison_out_of_scope_has_an_empty_stratum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(regional, "REGION_TARGETS", OUT_OF_SCOPE_TARGETS)
+    result = ledger.build_ledger(_population(OUT_OF_SCOPE))
+    table = result.table
+    counts = {
+        counting: _counts(
+            table, ledger.LEVEL_CONDITION, harmonized_condition=HIV, counting=counting
+        )
+        for counting in (ledger.RECORDED, ledger.STRATUM)
+    }
+    assert counts == {
+        ledger.RECORDED: {ledger.ALL_SITES: (1, 1, 2), ledger.OTHER: (1, 1, 2)},
+        ledger.STRATUM: {ledger.ALL_SITES: (0, 0, 0), ledger.OTHER: (0, 0, 0)},
+    }
+    label = table[(table.level == ledger.LEVEL_RECORDED) & (table.recorded_condition == SUBTYPE)]
+    assert set(label.relation) == {"subtype"}
+    assert set(label.harmonized_condition) == {HIV}
+    assert set(label.contrast_scope) == {WITHIN_HIV, ledger.ALL_SCOPES}
+    assert result.counts["comparisons_outside_condition_strata"] == 1
+    assert result.counts["harmonized_conditions"] == 2
+
+
+def test_a_population_without_stool_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(regional, "REGION_TARGETS", {"Saliva": (2, 1, 1)})
+    table = ledger.build_ledger(_population(NO_STOOL)).table
+    assert _counts(table, ledger.LEVEL_WHOLE) == {
+        ledger.ALL_SITES: (1, 1, 2),
+        ledger.FECES: (0, 0, 0),
+        ledger.OTHER: (1, 1, 2),
+    }
+    # The empty stool population has its whole row and no other.
+    assert set(table[table.population == ledger.FECES].level) == {ledger.LEVEL_WHOLE}
+
+
 def test_refuses_a_population_whose_regions_differ_from_the_release(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -439,7 +484,7 @@ def test_refuses_a_stratum_that_keeps_another_contrast_outside_stool(
         ledger.build_ledger(_population(EDGES))
 
 
-def _changed(table: pd.DataFrame, rows: pd.Series, **values: int) -> pd.DataFrame:
+def _changed(table: pd.DataFrame, rows: pd.Series, **values: Any) -> pd.DataFrame:
     result = table.copy()
     assert rows.any()
     for column, value in values.items():
@@ -447,46 +492,172 @@ def _changed(table: pd.DataFrame, rows: pd.Series, **values: int) -> pd.DataFram
     return result
 
 
-def _table_refusals(table: pd.DataFrame) -> Mapping[str, pd.DataFrame]:
-    """Tables that each break one rule of the written rows, by the refusal expected."""
+def _with(table: pd.DataFrame, like: pd.Series, **values: Any) -> pd.DataFrame:
+    """The table with one more row: a copy of the selected row with the given values."""
+    assert like.sum() == 1
+    return pd.concat([table, table[like].assign(**values)], ignore_index=True)
+
+
+def _table_refusals(table: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
+    """Tables that each break one rule of the written rows, with the refusal expected."""
     level, population = table.level, table.population
     label, scope = table.recorded_condition, table.contrast_scope
-    alpha = (level == ledger.LEVEL_RECORDED) & (label == "condition alpha") & (scope == "")
-    beta = (level == ledger.LEVEL_RECORDED) & (label == "condition beta") & (scope == "")
-    moved = _changed(table, alpha & (population == ledger.ALL_SITES), comparisons=1, lists=2)
-    moved = _changed(moved, beta & (population == ledger.ALL_SITES), comparisons=2, lists=4)
-    stratum = (
-        (level == ledger.LEVEL_CONDITION)
-        & (table.harmonized_condition == HIV)
-        & (table.counting == ledger.STRATUM)
-        & (population == ledger.FECES)
+    everywhere, feces, other = (
+        population == name for name in (ledger.ALL_SITES, ledger.FECES, ledger.OTHER)
     )
-    return {
-        "repeat a key": pd.concat([table, table.head(1)], ignore_index=True),
-        "inconsistent counts": _changed(table, level == ledger.LEVEL_REGION, lists=3),
-        "no whole row": table[~((level == ledger.LEVEL_WHOLE) & (population == ledger.FECES))],
-        "body sites do not add up to the population other": table[
-            ~((level == ledger.LEVEL_BODY_SITE) & (population == ledger.OTHER))
-        ],
-        "recorded labels by contrast scope do not add up": table[
-            ~((level == ledger.LEVEL_RECORDED) & (scope == WITHIN_HIV))
-        ],
-        "regions do not add up to the population feces": table[
-            ~((level == ledger.LEVEL_REGION) & (population == ledger.FECES))
-        ],
-        "levels disagree in the population all_sites": moved,
-        "stratum condition rows disagree": _changed(table, stratum, comparisons=3, lists=6),
-    }
+    whole = level == ledger.LEVEL_WHOLE
+    recorded = level == ledger.LEVEL_RECORDED
+    site = level == ledger.LEVEL_BODY_SITE
+    region = level == ledger.LEVEL_REGION
+    condition = level == ledger.LEVEL_CONDITION
+    cell = site & (table.region != ledger.ALL_REGIONS)
+    alpha = recorded & (label == "condition alpha")
+    beta = recorded & (label == "condition beta")
+    saliva, mucosa = table.body_site == "Saliva", table.body_site == "Colonic mucosa"
+    hiv_stratum = condition & (table.harmonized_condition == HIV) & (table.counting == "stratum")
+    beta_recorded = (
+        condition
+        & (table.harmonized_condition == "condition beta")
+        & (table.counting == "recorded")
+    )
+
+    def moved(first: pd.Series, second: pd.Series) -> pd.DataFrame:
+        """Two comparisons of the first row and one of the second become one and two."""
+        result = _changed(table, first, studies=1, comparisons=1, lists=2)
+        return _changed(result, second, studies=1, comparisons=2, lists=4)
+
+    counts = "unknown label or inconsistent counts"
+    key = "repeat a key or fill another label"
+    return [
+        (counts, _changed(table, region, lists=3)),
+        (counts, _changed(table, alpha & everywhere & (scope == ""), studies=3)),
+        (counts, _changed(table, alpha & everywhere & (scope == ""), studies=0)),
+        (counts, _changed(table, alpha & everywhere & (scope == ""), studies=-1)),
+        (counts, _with(table, whole & feces, level="bogus")),
+        (counts, _with(table, whole & feces, population="bogus")),
+        (counts, _with(table, whole & feces, run="bogus")),
+        (key, pd.concat([table, table.head(1)], ignore_index=True)),
+        (key, _with(table, alpha & everywhere & (scope == ""), relation="synonym")),
+        (key, _changed(table, region & feces, counting=ledger.RECORDED)),
+        ("unknown counting", _changed(table, hiv_stratum & feces, counting="bogus")),
+        (
+            "row without a comparison",
+            _with(table, cell & other & saliva, region=MUCOSA, studies=0, comparisons=0, lists=0),
+        ),
+        (
+            "more than one harmonized condition or relation",
+            _changed(table, alpha & (scope == ""), relation="synonym"),
+        ),
+        ("no whole row that equals the population feces", table[~(whole & feces)]),
+        (
+            "no whole row that equals the population other",
+            _changed(table, whole & other, comparisons=2, lists=4, studies=2),
+        ),
+        (
+            "no whole row that equals the population other",
+            _changed(table, whole & other, studies=2),
+        ),
+        (
+            "of recorded labels do not add up to the population all_sites",
+            table[~(beta & everywhere & (scope == ledger.ALL_SCOPES))],
+        ),
+        (
+            "recorded labels by contrast scope do not add up",
+            table[~(recorded & (scope == WITHIN_HIV))],
+        ),
+        ("of body sites do not add up to the population other", table[~(site & other & ~cell)]),
+        ("body sites by region do not add up to the population other", table[~(cell & other)]),
+        ("regions do not add up to the population feces", table[~(region & feces)]),
+        (
+            "levels disagree in the population all_sites",
+            moved(alpha & everywhere & (scope == ""), beta & everywhere & (scope == "")),
+        ),
+        (
+            "levels disagree in the population all_sites",
+            moved(cell & everywhere & saliva, cell & everywhere & mucosa),
+        ),
+        (
+            "levels disagree in the population all_sites",
+            moved(
+                region & everywhere & (table.region == "Saliva"),
+                region & everywhere & (table.region == MUCOSA),
+            ),
+        ),
+        (
+            "recorded condition rows disagree",
+            _changed(table, beta_recorded & everywhere, comparisons=2, lists=4),
+        ),
+        (
+            "stratum condition rows disagree",
+            _changed(table, hiv_stratum & feces, comparisons=3, lists=6),
+        ),
+        # Each population adds up, and the two site strata no longer add up to all sites.
+        (
+            "not the sum of the stool and other sites",
+            moved(
+                (site | region) & other & saliva_rows(table),
+                (site | region) & other & ~saliva_rows(table),
+            ),
+        ),
+    ]
+
+
+def saliva_rows(table: pd.DataFrame) -> pd.Series:
+    """Rows of the saliva body site and of the saliva region."""
+    return (table.body_site == "Saliva") | (
+        (table.level == ledger.LEVEL_REGION) & (table.region == "Saliva")
+    )
 
 
 def test_refuses_written_rows_that_disagree(table: pd.DataFrame) -> None:
     populations = _site_populations(COMPARISONS)
     ledger.check_table(table, populations)
     refusals = _table_refusals(table)
-    assert len(refusals) == 8
-    for message, changed in refusals.items():
+    assert len(refusals) == 27
+    for message, changed in refusals:
         with pytest.raises(GateMismatch, match=message):
             ledger.check_table(changed, populations)
+    with pytest.raises(GateMismatch, match="not the declared ones"):
+        ledger.check_table(table, {ledger.ALL_SITES: populations[ledger.ALL_SITES]})
+
+
+def test_the_ledger_checks_the_rows_it_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(regional, "REGION_TARGETS", TARGETS)
+    row = ledger._row
+
+    def one_more(level: str, population: str, pairs: Any, **labels: str) -> dict[str, Any]:
+        result = row(level, population, pairs, **labels)
+        if level == ledger.LEVEL_REGION and labels["region"] == "Saliva":
+            result.update(comparisons=result["comparisons"] + 1, lists=result["lists"] + 2)
+        return result
+
+    monkeypatch.setattr(ledger, "_row", one_more)
+    with pytest.raises(GateMismatch, match="regions do not add up to the population all_sites"):
+        ledger.build_ledger(_population())
+
+
+@pytest.mark.parametrize(
+    ("level", "cell"),
+    [
+        (ledger.LEVEL_RECORDED, ("condition beta", "condition beta", "")),
+        (ledger.LEVEL_BODY_SITE, ("Saliva", "Saliva")),
+    ],
+)
+def test_the_ledger_checks_that_each_level_covers_the_population(
+    monkeypatch: pytest.MonkeyPatch, level: str, cell: tuple[str, ...]
+) -> None:
+    monkeypatch.setattr(regional, "REGION_TARGETS", TARGETS)
+    groups = ledger._groups
+
+    def without_the_cell(frame: pd.DataFrame, columns: list[str]) -> dict[tuple[str, ...], Any]:
+        cells = groups(frame, columns)
+        cells.pop(cell, None)
+        return cells
+
+    ledger.build_ledger(_population())
+    monkeypatch.setattr(ledger, "_groups", without_the_cell)
+    with pytest.raises(GateMismatch, match=f"level {level} does not cover"):
+        ledger.build_ledger(_population())
 
 
 def test_refuses_a_level_that_misses_or_repeats_a_comparison() -> None:

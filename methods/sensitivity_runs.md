@@ -405,9 +405,9 @@ a label of that condition. `stratum` holds the comparisons its paired stratum
 keeps under [`condition_harmonization.md`](condition_harmonization.md): those of
 a label outside the alias table, and audited comparisons with the scope
 `hiv_vs_control`. `condition_left_out` and `stool_conditions` analyze the
-`stratum` rows of the `feces` population. The `stratum` rows of the other two
-populations apply the same rule to the other body sites, and no released
-analysis uses them. The two countings differ only for a condition whose
+`stratum` rows of the `feces` population. The `stratum` rows of `all_sites` and
+`other` apply the same rule at every body site and at the sites other than
+stool. No sensitivity run analyzes them. The two countings differ only for a condition whose
 comparisons were audited. A condition is listed in a population only when it is
 recorded there, and its `stratum` row can then be zero. A comparison without a
 recorded condition has no `condition` row.
@@ -417,9 +417,10 @@ harmonized condition. `relation` is the relation declared in
 [`condition_aliases.tsv`](condition_aliases.tsv) (`canonical`, `synonym` or
 `subtype`), `unaliased` for a label that table does not list, or `not_recorded`
 for comparisons without a label. A label made only of whitespace counts as no
-label. `contrast_scope` is the audited scope of an aliased comparison and empty
-otherwise. Labels that are not aliased are never joined, however similar their
-names. The ledger does not say which studies two conditions share.
+label. On a scope row, `contrast_scope` is the audited scope of an aliased
+comparison and empty for any other comparison. On a joined row it is
+`all_scopes`. Labels that are not aliased are never joined, however similar
+their names. The ledger does not say which studies two conditions share.
 
 The `body_site` level is the crosswalk from recorded body site to region. A
 body site has one cell for each region its comparisons are assigned to, because
@@ -437,8 +438,10 @@ The run refuses to write in each of these cases.
   set of comparisons at the stool site.
 - A relation in the alias table is not one of the three declared ones, or a
   label other than the harmonized name is marked `canonical`.
-- The rows to be written repeat a key, do not add up to their population at a
-  level, or disagree between levels.
+- The rows to be written repeat a key at a level, carry an unknown label, lack
+  a comparison where only a whole population or a stratum may be empty, do not
+  add up to their population at a level, disagree between levels, or give a
+  cell over all sites that is not the sum of its stool and other rows.
 
 The alias and audit tables are bound through the code inventory of the record.
 
