@@ -93,6 +93,20 @@ PINNED_9_TRAITS = [
 ]
 EXPECTED_SIGNS_9 = [1, 1, 1, 1, -1, -1, -1, -1, -1]
 
+# Traits with study-mean BY q <= 0.05 in the archived table, four higher and then
+# five lower in disease. The journal scatters mark these nine (#2999).
+POOLED_9_TRAITS = [
+    "METPO:1000608",
+    "METPO:2000103|pathways:arsenate_reduction",
+    "METPO:2000103|GO:0046274",
+    "METPO:1000602",
+    "METPO:1000447",
+    "METPO:1000845",
+    "METPO:1000474",
+    "METPO:2000103|GO:0030245",
+    "METPO:2000103|GO:0045493",
+]
+
 SHORT_TRAIT_NAMES = {
     "METPO:1000608": "Facultative\n(aerobe/anaer.)",
     "METPO:2000103|pathways:arsenate_reduction": "Arsenate\nreduction",
@@ -384,6 +398,16 @@ def compute_stool_tables(
     return df_d, df_g
 
 
+def check_pooled_traits(s342: pd.DataFrame) -> None:
+    """Refuse a table whose BY q <= 0.05 traits or shift signs differ from the declared nine."""
+    passing = s342[s342["study_t_q_by"] <= 0.05].set_index("trait")
+    if len(passing) != 9 or set(passing.index) != set(POOLED_9_TRAITS):
+        raise ValueError("Traits with study-mean BY q <= 0.05 differ from POOLED_9_TRAITS")
+    signs = np.sign(passing.loc[POOLED_9_TRAITS, "study_mean_delta_z"]).tolist()
+    if signs != [1] * 4 + [-1] * 5:
+        raise ValueError("Shift directions differ from the order of POOLED_9_TRAITS")
+
+
 def draw_slide40_scatter(
     ax: Axes,
     s342: pd.DataFrame,
@@ -391,13 +415,17 @@ def draw_slide40_scatter(
     x_col: str = "study_mean_delta_z",
     journal: bool = False,
 ) -> None:
+    """Draw the trait scatter. Journal copies mark the pooled nine, others the pinned nine."""
     vote = "noel" if x_col == "experiment_mean_delta_z" else "sdz"
     y_col = f"{vote}_pct_up"
     active = s342[s342[f"{vote}_active"] >= 50].copy()
     r_val = float(np.corrcoef(active[x_col], active[y_col])[0, 1])
 
-    inc_ids = PINNED_9_TRAITS[:4]
-    dec_ids = PINNED_9_TRAITS[4:]
+    if journal:
+        check_pooled_traits(s342)
+    marked = POOLED_9_TRAITS if journal else PINNED_9_TRAITS
+    inc_ids = marked[:4]
+    dec_ids = marked[4:]
     notable_ids = [
         "METPO:1000602",
         "METPO:1000474",
@@ -405,6 +433,8 @@ def draw_slide40_scatter(
         "METPO:1000668",
         "METPO:1002005",
     ]
+    if journal:
+        notable_ids = [t for t in notable_ids + PINNED_9_TRAITS if t not in marked]
 
     highlight_set = set(inc_ids) | set(dec_ids) | set(notable_ids)
     bg = active[~active["trait"].isin(highlight_set)]
@@ -519,7 +549,14 @@ def draw_slide40_scatter(
         if journal and txt == "Fermentation":
             tx, ty = -0.255, 53.0
         if journal and txt == "Coccus shaped":
-            tx = 0.279
+            ty = 49.0
+        if journal and txt == "Aerobic":
+            tx, ty = 0.279, 52.2
+        if journal and txt in ("Thiosulfate oxidation (9 taxa)", "Moderately halophilic"):
+            tx -= 0.017
+        if journal:
+            col = RED_DARK if tid in inc_ids else BLUE_DARK if tid in dec_ids else SUBINK
+            weight = "bold" if tid in marked else "normal"
         x0 = float(str(indexed.at[tid, x_col]))
         y0 = float(str(indexed.at[tid, y_col]))
         ax.annotate(
@@ -596,7 +633,9 @@ def draw_slide40_scatter(
             markersize=6.5,
             markerfacecolor=RED_MAIN,
             markeredgecolor=RED_DARK,
-            label="Headline increases (4 pinned traits)",
+            label="Pooled traits, higher in disease (4)"
+            if journal
+            else "Headline increases (4 pinned traits)",
         ),
         Line2D(
             [0],
@@ -606,7 +645,9 @@ def draw_slide40_scatter(
             markersize=6.5,
             markerfacecolor=decrease_color,
             markeredgecolor=BLUE_DARK,
-            label="Headline decreases (5 pinned traits)",
+            label="Pooled traits, lower in disease (5)"
+            if journal
+            else "Headline decreases (5 pinned traits)",
         ),
         Line2D(
             [0],
@@ -616,7 +657,7 @@ def draw_slide40_scatter(
             markersize=5.5,
             markerfacecolor="#6C757D",
             markeredgecolor="#495057",
-            label="Selected reference traits",
+            label="Other labeled traits" if journal else "Selected reference traits",
         ),
         Line2D(
             [0],

@@ -91,7 +91,7 @@ def stool_panels(
             "condition_group",
             6,
             0.159,
-            "B   Six largest clinical groups by stool study count",
+            "B   Six largest clinical categories by stool study count",
         ),
     )
     for slug, column, rows, bottom, title in specifications:

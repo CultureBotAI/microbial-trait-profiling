@@ -123,3 +123,54 @@ def test_new_copy_refuses_wrong_figure_or_source(
     (tmp_path / renderer.TEN_TABLE).write_bytes(b"substituted\n")
     with pytest.raises(ValueError, match="SHA-256 differs"):
         renderer.read_table(renderer.TEN_TABLE, {})
+
+
+@pytest.mark.parametrize("name", ["3", "S4"])
+def test_journal_scatter_marks_the_pooled_nine(name: str) -> None:
+    source = renderer.read_table("slide40_342_union_traits_summary.tsv", {})
+    x_col, vote = (
+        ("experiment_mean_delta_z", "noel") if name == "S4" else ("study_mean_delta_z", "sdz")
+    )
+    fig = renderer.draw(name, {}, ten_studies=name == "S4")
+    try:
+        ax = fig.axes[-1]
+        by_size: dict[float, set[tuple[float, float]]] = {}
+        for layer in ax.collections:
+            points = {(float(x), float(y)) for x, y in layer.get_offsets()}
+            by_size.setdefault(float(layer.get_sizes()[0]), set()).update(points)
+        passing = source[source.study_t_q_by <= 0.05]
+        assert len(passing) == 9
+        assert by_size[54.0] == set(zip(passing[x_col], passing[f"{vote}_pct_up"], strict=True))
+        labels = {t.get_text(): t for t in ax.texts}
+        gray = {
+            "Anaerobic",
+            "Thiosulfate oxidation (9 taxa)",
+            "Moderately halophilic",
+            "Coccus shaped",
+            "Fermentation",
+        }
+        assert len(by_size[34.0]) == len(gray)
+        assert {k for k, t in labels.items() if t.get_color() == renderer.panels.SUBINK} == gray
+        assert labels["Aerobic"].get_color() == renderer.panels.RED_DARK
+        assert labels["Low pH delta"].get_color() == renderer.panels.BLUE_DARK
+        assert [t.get_text() for t in ax.get_legend().get_texts()] == [
+            "Pooled traits, higher in disease (4)",
+            "Pooled traits, lower in disease (5)",
+            "Other labeled traits",
+            "\u226410 reported carrier taxa",
+        ]
+    finally:
+        plt.close(fig)
+
+
+def test_journal_scatter_refuses_a_table_with_another_pooled_set() -> None:
+    source = renderer.read_table("slide40_342_union_traits_summary.tsv", {})
+    aerobic = source.trait == "METPO:1000602"
+    changed = source.copy()
+    changed.loc[aerobic, "study_t_q_by"] = 0.2
+    with pytest.raises(ValueError, match="differ from POOLED_9_TRAITS"):
+        renderer.panels.check_pooled_traits(changed)
+    changed = source.copy()
+    changed.loc[aerobic, "study_mean_delta_z"] *= -1
+    with pytest.raises(ValueError, match="Shift directions"):
+        renderer.panels.check_pooled_traits(changed)
