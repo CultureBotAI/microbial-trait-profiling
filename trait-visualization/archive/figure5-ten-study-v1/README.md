@@ -26,12 +26,16 @@ Figure 5 weights studies equally. Figure S4 weights comparisons equally
 and uses the archived 314-trait scatter in panel A (#2969).
 Check the table against the SHA-256 below
 before comparing renderings. Fonts and graphics libraries can affect
-figure bytes. These are the digests of the December 24 print proof.
+figure bytes. These are the digests of the December 29 print copies.
+Panel A of Figure S4 marks the nine traits with study-mean BY q ≤ 0.05 in the
+archived summary table (#2999), and the panel of six groups is titled "clinical
+categories" (#2977). The heatmaps still show the pinned nine. The December 24
+proofs, drawn at commit `fadac3bc`, differ in those marks, labels and titles only.
 
 | File | SHA-256 |
 | --- | --- |
 | `stool_diseases_min10studies_harmonized_9traits_548.tsv` | `ce51d534413908ec75244fc2f2b5425747dfe804fec4c5ca91c7d22203cc6847` |
-| `Figure_5.pdf` | `3d34c26896e6cb7db2705e4e5bc5b962ced596213cc56d30434c41325a820cab` |
-| `Figure_5.png` | `4eaa1b6a486c2112a8f0462d75870c3d73be62e7cdb9eb28c5d57cd749350059` |
-| `Figure_S4.pdf` | `a8cc6a7e0493d07669c85160ede0438641200bc2082a302fadf26dbffc0ede9c` |
-| `Figure_S4.png` | `c2240d336e41738f07f9ea90da465302823c1c73136505a60e64d0a55c88f75c` |
+| `Figure_5.pdf` | `fac5e4a7c65ef22bd628208fec5e5d711b7b8ad5e8c27dc257955dbd22502967` |
+| `Figure_5.png` | `33f39886dca00a8f49a8fc65df35b9f2255fa25594d70e29ff70769234cc40fb` |
+| `Figure_S4.pdf` | `9c4948929bd3f8f35dae2ceac7ffe37f5c6ebc4e8711aeca8034aea440dad78a` |
+| `Figure_S4.png` | `699e5f796b155306aacdca5e8c535d73795f24b04400bbf0dbc3f185c6c59c2b` |
