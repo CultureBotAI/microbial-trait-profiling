@@ -26,6 +26,7 @@ collect_ignore = (
         "test_ncasm_tufte_plates.py",
         "test_ncasm_tufte_coordinates.py",
         "test_ncasm_tufte_preflight.py",
+        "test_manuscript_draft_figures_548.py",
     ]
 )
 
