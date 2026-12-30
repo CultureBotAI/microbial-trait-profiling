@@ -19,7 +19,9 @@ uv run --locked --extra viz python scripts/adhoc/issue1046_print.py 5 "$PRINT" -
 uv run --locked --extra viz python scripts/adhoc/issue1046_print.py S4 "$SUPPLEMENT" --ten-studies
 ```
 
-The first command regenerates the table and the matching Figure S4.
+The first command regenerates the table and an unedited Figure S4. Its panel A
+plots the same values as the print copy but marks the pinned nine traits. The
+print copy marks the pooled nine and is the version for the paper (#3001).
 The print commands read this copy of the table and each write a PDF, a PNG
 and a receipt identifying each input. Use separate fresh directories.
 Figure 5 weights studies equally. Figure S4 weights comparisons equally
