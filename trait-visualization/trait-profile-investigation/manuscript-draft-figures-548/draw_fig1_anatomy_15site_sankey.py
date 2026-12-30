@@ -5,6 +5,15 @@ Reads the two committed 15-site summary tables in ``tables/`` (verified by SHA-2
 and writes ``fig_anatomy_15site_fig1_sankey.{png,pdf,svg}`` at 7.0 in width so that
 when placed at 6.5 in page width in print, every text element is >= 6.0 pt and every
 stroke is >= 0.50 pt, with no in-artwork title or bottom footnote.
+
+Visual encoding notes (#3004, #3005):
+* Anatomical site circle areas increase with profile count on a compressed square-root
+  scale with a 9.5% minimum area floor (``area_frac = 0.095 + 0.905 * sqrt(count / max)``).
+* Condition-weighted Sankey ribbon widths increase on a square-root scale
+  (``thickness_in = 0.0080 * sqrt(n_conditions)``).
+* Regional top-2 directional link selection (``select_directional``) prefers candidate
+  traits with at least two non-tied studies (``MIN_SCORED_STUDIES_PRIMARY = 2``) before
+  sorting by ``|study_dz|``, matching ``mtp.anatomical_15site_synthesis``.
 """
 
 from __future__ import annotations
@@ -21,23 +30,28 @@ from typing import Any
 import matplotlib as mpl
 import numpy as np
 import pandas as pd
+from _figure_utils import (
+    FIG_W_IN,
+    LEADER_GID_PREFIX,
+    PLACED_WIDTH_IN,
+    PNG_DPI,
+    PlacedLegibilityReport,
+    save_figure,
+    verify_placed_legibility,
+)
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
-from matplotlib.lines import Line2D
 from matplotlib.patches import (
     Circle,
     Ellipse,
     FancyBboxPatch,
-    Patch,
     PathPatch,
     Polygon,
     Rectangle,
     Wedge,
 )
 from matplotlib.path import Path as MplPath
-from matplotlib.text import Text
 from matplotlib.typing import RcKeyType
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_TABLES_DIR = HERE / "tables"
@@ -57,11 +71,7 @@ TABLE_SHA256: dict[str, str] = {
     ),
 }
 
-FIG_W_IN = 7.0
 FIG_H_IN = 8.15
-PLACED_WIDTH_IN = 6.5
-PNG_DPI = 300
-MAX_PNG_BYTES = 480 * 1024
 MIN_SCORED_STUDIES_PRIMARY = 2
 
 CANDIDATE_14_IDS: tuple[str, ...] = (
@@ -136,7 +146,9 @@ SLIDE48_INNER_SHAPES: tuple[tuple[str, int, int, int, int], ...] = (
     ("pill", 4610100, 3086100, 266706, 1092204),
 )
 
-# Silhouette coordinates in normalized [0, 1.30] space, mapped into inch space via SX, SY
+# Silhouette coordinates in normalized [0, 1.30] space, mapped into inch space via map_sil_xy.
+# Site 15 sits in the lower half of the Systemic / multi-site inset so its leader line clears
+# the inset label above it (#3007).
 ORIG_HEAD_TO_TOE: tuple[
     tuple[str, str, tuple[float, float], tuple[tuple[float, float], ...]], ...
 ] = (
@@ -154,7 +166,7 @@ ORIG_HEAD_TO_TOE: tuple[
     ("Uterine cervix & uterus", "Urogenital & reproductive", (0.145, 0.424), ()),
     ("Urinary tract", "Urogenital & reproductive", (0.131, 0.398), ((0.167, 0.394),)),
     ("Vagina & reproductive tract", "Urogenital & reproductive", (0.145, 0.372), ()),
-    ("Blood, neonatal & multi-site", "Systemic & multi-site", (0.060, 0.184), ()),
+    ("Blood, neonatal & multi-site", "Systemic & multi-site", (0.060, 0.166), ()),
 )
 
 
@@ -180,20 +192,6 @@ class RegionData:
     top_dec: tuple[TraitRow, ...]
 
 
-@dataclass(frozen=True)
-class PlacedLegibilityReport:
-    drawn_width_in: float
-    drawn_height_in: float
-    placed_width_in: float
-    min_font_drawn_pt: float
-    min_font_placed_pt: float
-    min_stroke_drawn_pt: float
-    min_stroke_placed_pt: float
-    text_count: int
-    text_overlap_count: int
-    out_of_bounds_count: int
-
-
 def read_verified_tsv(tables_dir: Path, filename: str) -> pd.DataFrame:
     path = tables_dir / filename
     raw = path.read_bytes()
@@ -214,6 +212,11 @@ def classify_oxygen_symbol(fac_comp_dz: float, ana_comp_dz: float, obl_comp_dz: 
 
 
 def select_directional(t_map: dict[str, TraitRow], *, direction: str) -> tuple[TraitRow, ...]:
+    """Select up to two regional traits whose study vote does not contradict ``study_dz``.
+
+    Prefers traits with at least ``MIN_SCORED_STUDIES_PRIMARY`` (2) non-tied studies
+    before sorting by ``|study_dz|``, matching ``mtp.anatomical_15site_synthesis`` (#3005).
+    """
     sign = 1 if direction == "inc" else -1
     eligible = [
         t_map[tid]
@@ -430,6 +433,12 @@ def draw_oxygen_circle(
 
 
 def scaled_bubble_radius_in(count: int, max_count: int) -> float:
+    """Return site circle radius in inches using a square-root area scale (#3004).
+
+    Circle area relative to the largest region (``max_r = 0.112 in``) is
+    ``0.095 + 0.905 * sqrt(count / max_count)``, compressing the 12-to-1,190 profile
+    range so small anatomical strata remain legible while preserving rank order.
+    """
     max_r = 0.112
     min_area_frac = 0.095
     share = min(max(float(count) / float(max_count), 0.0), 1.0)
@@ -438,6 +447,11 @@ def scaled_bubble_radius_in(count: int, max_count: int) -> float:
 
 
 def condition_ribbon_thickness_in(n_conditions: int) -> float:
+    """Return Sankey ribbon thickness in inches on a square-root scale (#3004).
+
+    Thickness equals ``0.0080 * sqrt(n_conditions)`` inches across the 4-to-138
+    regional condition counts.
+    """
     return 0.0080 * math.sqrt(float(n_conditions))
 
 
@@ -489,101 +503,6 @@ def make_sankey_ribbon_patch(
     )
 
 
-def segments_properly_intersect(
-    p1: tuple[float, float],
-    p2: tuple[float, float],
-    q1: tuple[float, float],
-    q2: tuple[float, float],
-) -> bool:
-    def orient(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
-        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-    o1, o2 = orient(p1, p2, q1), orient(p1, p2, q2)
-    o3, o4 = orient(q1, q2, p1), orient(q1, q2, p2)
-    return (o1 * o2 < -1e-9) and (o3 * o4 < -1e-9)
-
-
-def verify_placed_legibility(
-    fig: Figure, *, placed_width_in: float = PLACED_WIDTH_IN
-) -> PlacedLegibilityReport:
-    canvas: Any = FigureCanvasAgg(fig)
-    canvas.draw()
-    renderer = canvas.get_renderer()
-    w_in, h_in = (float(v) for v in fig.get_size_inches())
-    scale = placed_width_in / w_in
-    dpi = float(fig.dpi)
-    max_x_px = w_in * dpi
-    max_y_px = h_in * dpi
-
-    texts: list[tuple[str, float, tuple[float, float, float, float]]] = []
-    out_of_bounds = 0
-    for artist in fig.findobj(Text):
-        if not artist.get_visible():
-            continue
-        txt = artist.get_text().strip()
-        if not txt:
-            continue
-        fs = float(artist.get_fontsize())
-        bb = artist.get_window_extent(renderer=renderer)
-        if bb.x0 < 2.0 or bb.y0 < 2.0 or bb.x1 > max_x_px - 2.0 or bb.y1 > max_y_px - 2.0:
-            out_of_bounds += 1
-        texts.append((txt, fs, (bb.x0 + 0.75, bb.y0 + 0.75, bb.x1 - 0.75, bb.y1 - 0.75)))
-
-    strokes: list[float] = []
-    for line in fig.findobj(Line2D):
-        if not line.get_visible():
-            continue
-        lw = float(line.get_linewidth())
-        if lw > 0.0 and line.get_linestyle() not in ("None", "none", ""):
-            strokes.append(lw)
-
-    for patch in fig.findobj(Patch):
-        if not patch.get_visible():
-            continue
-        lw = float(patch.get_linewidth())
-        ec = patch.get_edgecolor()
-        has_edge = lw > 0.0 and (
-            (isinstance(ec, tuple) and len(ec) == 4 and ec[3] > 0.0)
-            or (isinstance(ec, str) and ec.lower() != "none")
-        )
-        if has_edge:
-            strokes.append(lw)
-
-    overlaps = 0
-    for i in range(len(texts)):
-        t_i, _, (ax0, ay0, ax1, ay1) = texts[i]
-        for j in range(i + 1, len(texts)):
-            t_j, _, (bx0, by0, bx1, by1) = texts[j]
-            if ax0 < bx1 and ax1 > bx0 and ay0 < by1 and ay1 > by0:
-                raise ValueError(f"Overlapping text boxes: {t_i!r} and {t_j!r}")
-
-    min_f_drawn = min(fs for _, fs, _ in texts)
-    min_s_drawn = min(strokes)
-    report = PlacedLegibilityReport(
-        drawn_width_in=round(w_in, 4),
-        drawn_height_in=round(h_in, 4),
-        placed_width_in=placed_width_in,
-        min_font_drawn_pt=round(min_f_drawn, 3),
-        min_font_placed_pt=round(min_f_drawn * scale, 3),
-        min_stroke_drawn_pt=round(min_s_drawn, 3),
-        min_stroke_placed_pt=round(min_s_drawn * scale, 3),
-        text_count=len(texts),
-        text_overlap_count=overlaps,
-        out_of_bounds_count=out_of_bounds,
-    )
-    if report.min_font_placed_pt < 6.0:
-        raise ValueError(
-            f"Text below 6.0 pt at {placed_width_in} in: {report.min_font_placed_pt} pt"
-        )
-    if report.min_stroke_placed_pt < 0.50:
-        raise ValueError(
-            f"Stroke below 0.50 pt at {placed_width_in} in: {report.min_stroke_placed_pt} pt"
-        )
-    if report.out_of_bounds_count > 0:
-        raise ValueError(f"Figure has {report.out_of_bounds_count} out-of-bounds text elements")
-    return report
-
-
 def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, PlacedLegibilityReport]:
     regions = load_region_data(tables_dir)
     oxy_counts = {"white": 0, "black": 0, "half": 0}
@@ -598,7 +517,7 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
         "svg.fonttype": "none",
-        "svg.hashsalt": "mtp-fig1-anatomy-15site-v3",
+        "svg.hashsalt": "mtp-fig1-anatomy-15site-v4",
     }
 
     with mpl.rc_context(style):
@@ -800,12 +719,12 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
 
         # --- Human Silhouette + Systemic Multi-site Inset + Profile Size Key ---
         draw_human_silhouette(ax)
-        sys_ax, sys_ay = map_sil_xy(0.060, 0.184)
+        sys_ax, sys_ay = map_sil_xy(0.060, 0.166)
         ax.add_patch(
             FancyBboxPatch(
-                (sys_ax - 0.17, sys_ay - 0.28),
+                (sys_ax - 0.15, sys_ay - 0.12),
                 0.68,
-                0.48,
+                0.50,
                 boxstyle="round,pad=0.015,rounding_size=0.05",
                 facecolor="#f8fafc",
                 edgecolor="#64748b",
@@ -815,8 +734,8 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
             )
         )
         ax.text(
-            sys_ax + 0.17,
-            sys_ay - 0.16,
+            sys_ax + 0.19,
+            sys_ay + 0.22,
             "Systemic /\nmulti-site",
             ha="center",
             va="center",
@@ -1075,8 +994,6 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
                 e["y1_bot"] = cur - float(e["thick"])
                 cur -= float(e["thick"])
 
-        polylines: list[list[tuple[float, float]]] = []
-        bubble_specs: list[tuple[float, float, float, str]] = []
         site_colors_ordered: list[tuple[str, str]] = []
         oxy_sym_r = 0.056
 
@@ -1088,7 +1005,6 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
             ax0, ay0 = map_sil_xy(nx0, ny0)
             wps = tuple(map_sil_xy(wx, wy) for wx, wy in n_wps)
             rad_b = scaled_bubble_radius_in(reg_data.profiles, max_prof)
-            bubble_specs.append((ax0, ay0, rad_b, reg_data.region))
 
             if s_idx % 2 == 1:
                 ax.add_patch(
@@ -1129,8 +1045,14 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
             sx = ax0 + rad_b * (first_target[0] - ax0) / dist
             sy = ay0 + rad_b * (first_target[1] - ay0) / dist
             pts = [(sx, sy), *wps, (elbow_x, float(ry)), (end_x, float(ry))]
-            polylines.append(pts)
-            ax.plot([p[0] for p in pts], [p[1] for p in pts], color="#64748b", lw=0.68, zorder=3.9)
+            ax.plot(
+                [p[0] for p in pts],
+                [p[1] for p in pts],
+                color="#64748b",
+                lw=0.68,
+                zorder=3.9,
+                gid=f"{LEADER_GID_PREFIX}{reg_data.region}",
+            )
 
             badge_w, badge_h = 0.175, 0.148
             ax.add_patch(
@@ -1203,20 +1125,6 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
                     zorder=5.0,
                 )
             )
-
-        # Verify zero leader-line crossings
-        for i in range(len(polylines)):
-            segs_i = [(polylines[i][k], polylines[i][k + 1]) for k in range(len(polylines[i]) - 1)]
-            for j in range(i + 1, len(polylines)):
-                segs_j = [
-                    (polylines[j][k], polylines[j][k + 1]) for k in range(len(polylines[j]) - 1)
-                ]
-                for sa in segs_i:
-                    for sb in segs_j:
-                        if segments_properly_intersect(sa[0], sa[1], sb[0], sb[1]):
-                            b_i = bubble_specs[i][3]
-                            b_j = bubble_specs[j][3]
-                            raise ValueError(f"Leader line crossing between {b_i} and {b_j}")
 
         # Draw Sankey ribbons (all strokes >= 0.56 pt)
         x_port_left = sankey_x0 + site_bar_w
@@ -1320,54 +1228,10 @@ def build_figure_1(tables_dir: Path = DEFAULT_TABLES_DIR) -> tuple[Figure, Place
                         zorder=5.2,
                     )
 
-        report = verify_placed_legibility(fig, placed_width_in=PLACED_WIDTH_IN)
-        return fig, report
-
-
-def save_figure(fig: Figure, output_dir: Path, stem: str) -> dict[str, Path]:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    saved: dict[str, Path] = {}
-    style: dict[RcKeyType, Any] = {
-        "font.family": "sans-serif",
-        "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
-        "pdf.fonttype": 42,
-        "ps.fonttype": 42,
-        "svg.fonttype": "none",
-        "svg.hashsalt": f"mtp-{stem}-v3",
-    }
-
-    with mpl.rc_context(style):
-        png_path = output_dir / f"{stem}.png"
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=PNG_DPI, facecolor="white")
-        raw_png = buf.getvalue()
-        if len(raw_png) > MAX_PNG_BYTES:
-            with Image.open(io.BytesIO(raw_png)) as im:
-                quant = im.convert("RGB").quantize(
-                    colors=256,
-                    method=Image.Quantize.FASTOCTREE,
-                    dither=Image.Dither.NONE,
-                )
-                qbuf = io.BytesIO()
-                quant.save(qbuf, format="PNG", optimize=True, dpi=(PNG_DPI, PNG_DPI))
-                raw_png = qbuf.getvalue()
-        png_path.write_bytes(raw_png)
-        saved["png"] = png_path
-
-        pdf_path = output_dir / f"{stem}.pdf"
-        fig.savefig(
-            pdf_path,
-            facecolor="white",
-            metadata={"Creator": "MTP manuscript figures", "CreationDate": None, "ModDate": None},
+        report = verify_placed_legibility(
+            fig, placed_width_in=PLACED_WIDTH_IN, check_scatter_markers=False
         )
-        saved["pdf"] = pdf_path
-
-        svg_path = output_dir / f"{stem}.svg"
-        fig.savefig(svg_path, facecolor="white", metadata={"Date": None})
-        svg_path.write_bytes(svg_path.read_bytes().replace(b"\r\n", b"\n"))
-        saved["svg"] = svg_path
-
-    return saved
+        return fig, report
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -1390,7 +1254,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     fig, report = build_figure_1(Path(args.tables_dir))
-    saved = save_figure(fig, Path(args.output_dir), "fig_anatomy_15site_fig1_sankey")
+    saved = save_figure(
+        fig,
+        Path(args.output_dir),
+        "fig_anatomy_15site_fig1_sankey",
+        svg_salt="mtp-fig1-anatomy-15site-v4",
+    )
     print(f"Figure 1 legibility at {report.placed_width_in} in: {report}")
     for ext, path in saved.items():
         print(f"  {ext}: {path} ({path.stat().st_size / 1024:.1f} KB)")
