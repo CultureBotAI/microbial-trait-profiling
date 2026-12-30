@@ -310,9 +310,9 @@ def make_rounded_rect_polygon(
 
 def map_sil_xy(nx: float, ny: float) -> tuple[float, float]:
     """Map normalized silhouette coordinates into physical inches on the 7.0 x 8.15 canvas."""
-    ix = 0.05 + (nx - 0.020) * 4.64
-    iy = 1.05 + (ny - 0.148) * 7.755
-    return ix, iy
+    inch_x = 0.05 + (nx - 0.020) * 4.64
+    inch_y = 1.05 + (ny - 0.148) * 7.755
+    return inch_x, inch_y
 
 
 def draw_human_silhouette(ax: Any) -> None:
