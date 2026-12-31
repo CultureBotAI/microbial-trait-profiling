@@ -9,7 +9,7 @@ from pathlib import Path
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
 from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
-from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional
+from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional, selection
 from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
@@ -18,7 +18,7 @@ from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
 
-EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME, ledger.NAME)
+EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME, ledger.NAME, selection.NAME)
 
 
 def extend(
@@ -151,5 +151,26 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+        )
+    if selection.NAME in names:
+        declared[selection.NAME] = DeclaredRun(
+            selection.NAME,
+            "What each selection rule leaves of the BugSigDB export",
+            {
+                "inputs": list(selection.PRODUCTS),
+                "steps": [
+                    rule.step
+                    for rule in (
+                        selection.EXPORT,
+                        selection.READABLE,
+                        *selection.SELECTION.values(),
+                        selection.MERGED,
+                    )
+                ],
+                "order": "the order in which the ingest and the population selection apply them",
+                "condition_rule": "methods/condition_harmonization.md",
+                "tests": "none",
+            },
+            partial(selection.build_selection, paths=selection.bound_products(bundle, extra)),
         )
     return declared
