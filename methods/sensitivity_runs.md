@@ -482,10 +482,19 @@ largest absolute mean over standard deviation (`standardized_effect`).
 
 **Rows.** `kind` rows give the scores of the leading features, and `kind_difference`
 rows the paired difference between traits and each rank. `declared` rows score the
-traits of `sensitivity_trait_carriers.json` and their leading families and genera on
+traits of `sensitivity_trait_carriers.json` and their carrier families and genera on
 the same splits. `declared_difference` rows compare each trait with whichever of its
 carriers leads in the selection half. `feature` rows describe every feature over all
-studies. `share_of_splits_higher` counts an equal score as half.
+studies. `share_of_splits_higher` compares `mean_vote` under both criteria and counts
+an equal score as half.
+
+**Carriers.** A trait has up to five carriers of each rank. They are the lineages with
+the most annotations of that trait on taxa reported at or below them, in at least 20
+stool studies. No effect enters the choice. This is not the ranking of
+`trait_carriers`, which also counts annotations that reach a list through a phylum or
+class. The first version of this run used that ranking. A review found that some of
+its carriers were named in one or two studies (#3025), and the rule was changed after
+those results were known.
 
 **Taxa above family rank** belong to no family or genus and still carry annotations.
 The `mentions` row counts them. The basis `family_or_below` leaves them out of all
@@ -494,8 +503,9 @@ three kinds.
 **Reading the scores.** The ranges are the central 95% over splits of one set of
 studies. They are not confidence intervals. Traits are also built from many taxa, so
 they get a vote from more studies than a genus does. Read `mean_vote` beside
-`agreement` and `coverage`. The declared traits were called on all of these studies,
-so their own scores are descriptive. Several traits share taxa, and the five leading
+`agreement` and `coverage`. The declared traits were called on all of these studies
+and their carriers were not, so `declared` and `declared_difference` rows are
+descriptive and favor the trait. Several traits share taxa, and the five leading
 traits can repeat one signal.
 
 ### Run `oxygen_rules`

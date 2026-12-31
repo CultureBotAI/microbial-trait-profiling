@@ -216,6 +216,43 @@ def test_declared_traits_stand_beside_their_carriers() -> None:
     assert all(row["share_of_splits_higher"] > 0.95 for row in differences)
 
 
+def test_a_carrier_must_be_named_by_the_lists() -> None:
+    baseline, _base, graph = _setup("none")
+    reported = baseline.inputs.reported
+    ranks = {taxon(k): v for k, v in RANKS.items()}
+    # Family 40 stays in every list, but only through a mention of its phylum.
+    for names in reported.values():
+        for name in [n for n in names if n == taxon(40) or taxon(40) in graph.ancestors(n)]:
+            del names[name]
+            names[taxon(1)] = "phylum"
+    pairs = sorted({key[:2] for key in reported})
+    lineages = {
+        rank: {
+            name: graph.ranked(name, rank, ranks)[0]
+            for names in reported.values()
+            for name in names
+        }
+        for rank in ("family", "genus")
+    }
+
+    def top(minimum: int) -> dict[tuple[str, str], list[str]]:
+        limits = carriers.Declaration(TRAITS[:1], 9, minimum, 2, 3, {})
+        return recurrence.reported_carriers(baseline, pairs, lineages, limits)
+
+    held = Counter(
+        lineages["family"][name]
+        for names in reported.values()
+        for name in names
+        if name != taxon(1)
+        for _ in range(int(baseline.inputs.matrix[name][0]))
+    )
+    assert taxon(40) not in held
+    assert set(top(1)["t:a", "family"]) == {taxon(10), taxon(20), taxon(30)}
+    assert [held[name] for name in top(1)["t:a", "family"]] == sorted(held.values(), reverse=True)
+    assert not {taxon(41), taxon(42)} & set(top(1)["t:a", "genus"])
+    assert top(len(pairs) + 1) == {("t:a", "family"): [], ("t:a", "genus"): []}
+
+
 def test_the_run_is_opt_in_and_repeats() -> None:
     assert stage.selected_runs([recurrence.NAME]) == [recurrence.NAME]
     assert recurrence.NAME not in stage.selected_runs(None)

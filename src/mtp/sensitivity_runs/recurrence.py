@@ -8,7 +8,7 @@ therefore not raise the score by itself.
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,7 +24,6 @@ from mtp.sensitivity_runs.carriers import (
     Declaration,
     bound_graph,
     check_counts,
-    rank_carriers,
     source_counts,
 )
 from mtp.sensitivity_runs.conditions import CONFIDENCE, DIRECTION_FLOOR, _declared_traits
@@ -389,6 +388,45 @@ def _declared_rows(
     return rows
 
 
+def reported_carriers(
+    baseline: Baseline,
+    pairs: Sequence[PairKey],
+    lineages: Mapping[str, Mapping[str, str]],
+    declared: Declaration,
+) -> dict[tuple[str, str], list[str]]:
+    """The leading carriers of each trait among the lineages that the lists name.
+
+    A lineage counts the annotations of the taxa reported at or below it. Annotations
+    that reach a list through a phylum or class name no lineage and are left out, so
+    every carrier has reported taxa to be scored by.
+    """
+    inputs = baseline.inputs
+    column = {trait: number for number, trait in enumerate(inputs.traits)}
+    places = [column[trait] for trait in declared.traits]
+    top: dict[tuple[str, str], list[str]] = {}
+    for rank in RANKS:
+        counts: Counter[tuple[str, str]] = Counter()
+        support: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
+        for pair in pairs:
+            for taxon in (t for side in ("inc", "dec") for t in inputs.reported[(*pair, side)]):
+                name = lineages[rank][taxon]
+                if not name or taxon not in inputs.matrix:
+                    continue
+                for trait, count in zip(declared.traits, inputs.matrix[taxon][places], strict=True):
+                    if count:
+                        counts[trait, name] += int(count)
+                        support[trait, name].add(pair[0])
+        for trait in declared.traits:
+            names = [
+                name
+                for held, name in counts
+                if held == trait and len(support[held, name]) >= declared.minimum_studies
+            ]
+            ordered = sorted(names, key=lambda name: (-counts[trait, name], name))
+            top[trait, rank] = ordered[: declared.top]
+    return top
+
+
 def mention_row(
     baseline: Baseline, pairs: Sequence[PairKey], lineages: Mapping[str, Mapping[str, str]]
 ) -> dict[str, Any]:
@@ -432,7 +470,6 @@ def recurrence_output(
     stool = site_partition(baseline.pairs.index, inputs.body_sites)["feces"]
     built = source_counts({key: inputs.reported[key] for key in inputs.list_keys}, graph, traits)
     verified = check_counts(built, baseline)
-    top = rank_carriers(built, graph, base, stool, traits, declared).top
     taxa = sorted({taxon for lists in inputs.reported.values() for taxon in lists})
     lineages = {
         rank: {taxon: graph.ranked(taxon, rank, base.ranks)[0] for taxon in taxa} for rank in RANKS
@@ -466,6 +503,7 @@ def recurrence_output(
         if len({len(found.values) for found in kinds.values()}) != 1:
             raise ValueError("Traits and lineages cover different studies")
         found_rows = [row for found in kinds.values() for row in feature_rows(found, labels)]
+        top = reported_carriers(baseline, pairs, lineages, declared)
         found_rows += benchmark_rows(kinds, top, labels, splits=splits, seed=seed)
         if basis == EVERY:
             found_rows.append(mention_row(baseline, pairs, lineages))
