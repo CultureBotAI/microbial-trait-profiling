@@ -11,11 +11,14 @@ from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
 from mtp.sensitivity_runs import (
     carriers,
+    contrast_variants,
+    enrichment,
     heterogeneity,
     joint,
     joint_null,
     ledger,
     lineage,
+    list_sizes,
     oxygen,
     regional,
     site_variants,
@@ -38,6 +41,9 @@ EXTRA_NAMES = (
     carriers.NAME,
     site_variants.NAME,
     joint_null.NAME,
+    contrast_variants.NAME,
+    list_sizes.NAME,
+    enrichment.NAME,
 )
 
 
@@ -299,5 +305,62 @@ def extend(
                 "comparison_correction": "BH",
             },
             joint_null.build_joint_null,
+        )
+    if contrast_variants.NAME in names:
+        experiments = bundle.sources.product("experiments")
+        declared[contrast_variants.NAME] = DeclaredRun(
+            contrast_variants.NAME,
+            "Sequencing type, short lists, log ratios, sign flips and identical traits",
+            {
+                "sequencing_types": contrast_variants.SEQUENCING,
+                "minimum_taxa_per_list": contrast_variants.MINIMUM_TAXA,
+                "pseudocount": contrast_variants.PSEUDOCOUNT,
+                "common_total": contrast_variants.COMMON_TOTAL,
+                "z_basis": "all_lists; the log-ratio values are standardized over all lists too",
+                "flips": contrast_variants.FLIPS,
+                "seed": contrast_variants.SEED,
+                "identical_traits": "equal annotation counts for every matrix taxon",
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "correction_families": {
+                    **{name: FAMILY_IDS[name] for name in ("study_t", "welch_t")},
+                    "sign_flip": contrast_variants.FLIP_FAMILY,
+                },
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                contrast_variants.build_variants,
+                sequencing=contrast_variants.read_sequencing(
+                    experiments, bundle.sources.expected_digest(experiments)
+                ),
+            ),
+        )
+    if list_sizes.NAME in names:
+        declared[list_sizes.NAME] = DeclaredRun(
+            list_sizes.NAME,
+            "Reported taxa, annotated taxa and annotations of increased and decreased lists",
+            {
+                "measures": list(list_sizes.MEASURES),
+                "study_value": "mean log2((increased + 1) / (decreased + 1))",
+                "correction_families": {"study_t_and_sign": list_sizes.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            list_sizes.build_list_sizes,
+        )
+    if enrichment.NAME in names:
+        declared[enrichment.NAME] = DeclaredRun(
+            enrichment.NAME,
+            "The study vote on enriched stool lists against two backgrounds",
+            {
+                "call_rule": "upper tail, BH over all lists and traits of the population",
+                "q_threshold": enrichment.Q_THRESHOLD,
+                "minimum_fold": enrichment.MINIMUM_FOLD,
+                "backgrounds": [enrichment.MATRIX, enrichment.STOOL],
+                "correction_families": {"study_sign": enrichment.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(enrichment.build_enrichment, evidence=bundle.evidence),
         )
     return declared

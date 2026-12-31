@@ -28,6 +28,9 @@ The default selection is unchanged.
 - `site_variants` (#2982) puts all sites, stool and the other sites side by side
   under every analysis variant, for five traits.
 - `joint_null` (#3017) compares the joint directions with two nulls.
+- `contrast_variants`, `list_sizes` and `enrichment_background` (#3018) cover
+  sequencing type, short lists, a log-ratio transform, sign flips, identical traits,
+  the sizes of the lists and the background of the enrichment calls.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -389,6 +392,65 @@ functions are linked in the gut. The declared pattern was chosen after the three
 separate directions were known, so the direction null describes the joint pattern
 and is not a new test of the directions.
 
+### Run `contrast_variants`
+
+The paired contrast for the whole trait family, at all sites and in stool, under seven
+variants. The first four use the released z scores of the comparisons they keep.
+
+- `released` is the released contrast.
+- `sixteen_s_only` and `shotgun_only` keep the comparisons of one recorded sequencing
+  type. `sequencing_difference` rows compare the two with a Welch test on the studies
+  that have only one of them.
+- `three_or_more_taxa` keeps a comparison when both of its lists name at least three
+  taxa.
+- `centred_log_ratio` replaces the released values, log1p of 1000 times the
+  annotation share, by the logarithm of each count plus 0.5, minus the mean of these
+  logarithms over all retained traits of the list. The values are then standardized
+  over all lists as in the release. A list without annotations has the value zero for
+  every trait.
+- `centred_log_ratio_equal_total` first scales every list to 1,000 annotations.
+- `centred_log_ratio_total_only` is a control without any difference in composition.
+  Both lists of a comparison get their pooled shares, each with its own total.
+
+The last two were added after the first results of `centred_log_ratio` were known.
+Increased stool lists carry more annotations than decreased ones (`list_sizes`). With a
+constant of 0.5 added to every count, a larger total raises the log ratio of a trait
+that most lists have, relative to the many rare traits. The control shows how large
+that effect is. The share-based release does not depend on the total in this way.
+
+**Sign flips.** The sign of every study mean is reversed at random 10,000 times with a
+fixed seed. `flip_p_value` is the two-sided p-value of one trait, and
+`flip_family_p_value` compares its |t| with the largest |t| over the whole family in
+each flip. The second controls the family-wise error and allows for the dependence
+between traits. Both assume that the study means are symmetric around zero.
+
+**Identical traits.** Some traits have the same annotation count for every taxon of
+the matrix, so their results are copies. `identical_traits` rows name each such trait
+and the first trait of its group. The `one_per_group` columns repeat the correction
+with the first trait of each group and are blank for the copies. The released family
+is not replaced.
+
+### Run `list_sizes`
+
+For every list, the reported taxa, the reported taxa with at least one retained
+annotation and the sum of their annotation counts, at all sites, in stool and at the
+other sites. Medians and means are over lists. The study value is the mean of
+log2((increased + 1) / (decreased + 1)) over the comparisons of a study, with a t test,
+its 95% interval and a sign test. A difference in size does not bias a share by
+itself. It changes how variable the share is and how often a list reaches an
+enrichment threshold.
+
+### Run `enrichment_background`
+
+The released enrichment calls draw every list from all taxa of the taxon-by-trait
+matrix, which are the taxa reported at any site and for any host. This run repeats the
+released call rule and the study vote of [`three_test_table.md`](three_test_table.md)
+for three combinations: all lists against every matrix taxon, stool lists against
+every matrix taxon, and stool lists against the taxa that at least one stool list
+reports. The calls are corrected over the lists and traits of each combination. The
+first combination must return the released calls, backgrounds and votes, or the run
+stops. The released vote remains uncalibrated, and so are these.
+
 ### Run `oxygen_rules`
 
 First verify oxygen counts in the taxon matrix against the bound graph,
@@ -646,7 +708,8 @@ analyses, append the following flags to the command above, using a fresh output
 path. `--run corpus_ledger` adds the ledger, `--run stool_heterogeneity` the
 spread between stool conditions, `--run trait_carriers` the carrier lineages, and
 `--run site_variants` the comparison of sites. `--run joint_null` tests the joint
-pattern against its two nulls.
+pattern against its two nulls. `--run contrast_variants`, `--run list_sizes` and
+`--run enrichment_background` add the further checks of #3018.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules

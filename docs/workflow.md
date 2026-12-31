@@ -856,6 +856,9 @@ stool conditions and the shifts their tests could detect, also without a test.
 in stool and repeats the paired contrast without them. It reads the bound graph.
 `--run site_variants` compares stool with other sites under every variant above.
 `--run joint_null` compares the joint stool directions with two nulls.
+`--run contrast_variants`, `--run list_sizes` and `--run enrichment_background` repeat
+the contrast by sequencing type and as log ratios, measure the lists and change the
+background of the enrichment calls.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See
