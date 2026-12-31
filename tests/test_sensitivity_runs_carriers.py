@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -13,9 +14,11 @@ import pytest
 from mtp.contribution_inputs import Base, Graph
 from mtp.sensitivity_runs import carriers, stage
 from mtp.sensitivity_runs.gate import Baseline, GateMismatch
-from mtp.sensitivity_runs.inputs import PROFILE_KEYS, BoundInputs, ListKey
+from mtp.sensitivity_runs.inputs import BoundInputs, ListKey
+from mtp.sensitivity_runs.runs import RunOutput
 from mtp.taxon_contributions import reconcile
 from mtp.taxon_influence import removal
+from mtp.three_test_table.composition import PROFILE_KEYS
 
 TRAITS = ("t:a", "t:b", "t:c")
 
@@ -125,13 +128,22 @@ STOOL = frozenset(pair for pair, site in SITES.items() if site == "Feces")
 
 
 @pytest.fixture(name="output")
-def _output() -> carriers.RunOutput:
+def _output() -> RunOutput:
     return carriers.carrier_output(*_setup(), DECLARED, [])
 
 
-def _exclusion(table: pd.DataFrame, scenario: str, mapping: str = "released") -> pd.DataFrame:
-    rows = table[(table.scenario == scenario) & (table.mapping == mapping)]
-    return rows.set_index("trait").loc[list(TRAITS)]
+def _records(table: pd.DataFrame) -> list[dict[str, Any]]:
+    return [{str(k): v for k, v in row.items()} for row in table.to_dict("records")]
+
+
+def _exclusion(
+    table: pd.DataFrame, scenario: str, mapping: str = "released"
+) -> dict[str, dict[str, Any]]:
+    """The rows of one removal by trait."""
+    rows = table[(table["scenario"] == scenario) & (table["mapping"] == mapping)]
+    found = {str(row["trait"]): row for row in _records(rows)}
+    assert sorted(found) == sorted(TRAITS)
+    return found
 
 
 def test_the_run_is_opt_in_and_its_declaration_is_part_of_the_inventory() -> None:
@@ -170,7 +182,7 @@ def test_rebuilt_counts_must_equal_every_released_cell() -> None:
     baseline, _, graph = _setup()
     built = carriers.source_counts(baseline.inputs.reported, graph, TRAITS)
     assert carriers.check_counts(built, baseline) == len(REPORTED) * len(TRAITS)
-    baseline.inputs.profiles.loc[3, "t:b"] += 1
+    baseline.inputs.profiles["t:b"] += 1
     with pytest.raises(GateMismatch, match="Annotation counts"):
         carriers.check_counts(built, baseline)
     fewer = dict(list(baseline.inputs.reported.items())[1:])
@@ -198,23 +210,32 @@ def test_a_lineage_without_the_trait_leaves_its_counts_unchanged() -> None:
 
 
 def test_carriers_split_the_stool_count_and_keep_unresolved_annotations(
-    output: carriers.RunOutput,
+    output: RunOutput,
 ) -> None:
-    baseline, _, _ = _setup()
-    table = output.table
-    named = table[(table.row_kind == "carrier") & (table["rank"] == "family")]
-    released = baseline.inputs.profiles
-    stool = released[released.study_id != "s5"]
-    for (trait, side), rows in named.groupby(["trait", "direction"]):
-        # Two families and the unresolved group make up the whole count.
-        assert rows.carrier_count.sum() == stool.loc[stool.inc_dec == side, trait].sum()
-        assert rows.carrier_share.sum() == pytest.approx(1)
-        assert rows.carrier_count.is_monotonic_decreasing
-        assert rows.position.tolist() == list(range(1, len(rows) + 1))
-        assert "unresolved_rank" in set(rows.lineages)
-    a = named[(named.trait == "t:a") & (named.direction == "dec")].set_index("lineages")
+    released = {key: _counts(names, _graph()) for key, names in REPORTED.items()}
+    carried = [
+        row
+        for row in _records(output.table)
+        if row["row_kind"] == "carrier" and row["rank"] == "family"
+    ]
+    for trait in TRAITS:
+        for side in ("inc", "dec"):
+            rows = [r for r in carried if (r["trait"], r["direction"]) == (trait, side)]
+            # Two families and the unresolved group make up the whole count.
+            total = sum(v[trait] for k, v in released.items() if k[0] != "s5" and k[2] == side)
+            counts = [row["carrier_count"] for row in rows]
+            assert sum(counts) == total
+            assert counts == sorted(counts, reverse=True)
+            assert sum(row["carrier_share"] for row in rows) == pytest.approx(1)
+            assert [row["position"] for row in rows] == list(range(1, len(rows) + 1))
+            assert "unresolved_rank" in {row["lineages"] for row in rows}
+    [row] = [
+        r
+        for r in carried
+        if (r["trait"], r["direction"], r["lineages"]) == ("t:a", "dec", taxon("10"))
+    ]
     # Lists with 111 (s1), 12 (s1), 11 (s2) and 10 (s3) hold 1, 1, 2 and 3 carriers of t:a.
-    assert (a.loc[taxon("10"), "carrier_count"], a.loc[taxon("10"), "carrier_studies"]) == (7, 3)
+    assert (row["carrier_count"], row["carrier_studies"]) == (7, 3)
 
 
 def test_only_resolved_lineages_with_enough_studies_are_removed() -> None:
@@ -261,42 +282,36 @@ def _by_hand(lineage: str | None, trait: str) -> tuple[float, float, int, int]:
 
 
 @pytest.mark.parametrize("lineage", ["10", "20", "11", "21"])
-def test_before_and_after_use_the_same_comparisons(
-    lineage: str, output: carriers.RunOutput
-) -> None:
+def test_before_and_after_use_the_same_comparisons(lineage: str, output: RunOutput) -> None:
     rows = _exclusion(output.table, f"exclude_{taxon(lineage)}")
     whole = _exclusion(output.table, "baseline")
-    for trait in TRAITS:
-        row = rows.loc[trait]
+    for trait, row in rows.items():
         before, after, comparisons, studies = _by_hand(lineage, trait)
-        assert row.before_matched_share_difference == pytest.approx(before)
-        assert row.after_share_difference == pytest.approx(after)
-        assert (row.comparisons, row.studies) == (comparisons, studies)
-        assert row.matched_attenuation_percent == pytest.approx(100 * (1 - after / before))
-        assert row.before_share_difference == pytest.approx(_by_hand(None, trait)[0])
-        assert row.comparisons_eligible == whole.loc[trait].comparisons
-    # A removal that empties lists leaves fewer comparisons than were eligible.
-    if lineage == "20":
-        assert rows.comparisons.iloc[0] < rows.comparisons_eligible.iloc[0]
+        assert row["before_matched_share_difference"] == pytest.approx(before)
+        assert row["after_share_difference"] == pytest.approx(after)
+        assert (row["comparisons"], row["studies"]) == (comparisons, studies)
+        assert row["matched_attenuation_percent"] == pytest.approx(100 * (1 - after / before))
+        assert row["before_share_difference"] == pytest.approx(_by_hand(None, trait)[0])
+        assert row["comparisons_eligible"] == whole[trait]["comparisons"]
+        # A removal that empties lists leaves fewer comparisons than were eligible.
+        assert lineage != "20" or row["comparisons"] < row["comparisons_eligible"]
 
 
 def test_the_baseline_changes_nothing_and_every_scenario_corrects_the_whole_family(
-    output: carriers.RunOutput,
+    output: RunOutput,
 ) -> None:
-    whole = _exclusion(output.table, "baseline")
-    assert np.allclose(whole.attenuation_percent.astype(float), 0)
-    assert np.allclose(
-        whole.before_mean_delta_z.astype(float), whole.study_mean_delta_z.astype(float)
-    )
-    tests = output.table[output.table.row_kind == "exclusion"]
-    sizes = tests.groupby(["mapping", "scenario"]).trait.nunique()
-    assert set(sizes) == {len(TRAITS)} == set(tests.family_size)
-    assert set(tests.correction_family) == {carriers.FAMILY}
-    assert output.table.population.unique().tolist() == ["feces"]
+    for row in _exclusion(output.table, "baseline").values():
+        assert row["attenuation_percent"] == pytest.approx(0)
+        assert row["before_mean_delta_z"] == pytest.approx(row["study_mean_delta_z"])
+    tests = [row for row in _records(output.table) if row["row_kind"] == "exclusion"]
+    sizes = Counter((row["mapping"], row["scenario"]) for row in tests)
+    assert set(sizes.values()) == {len(TRAITS)} == {row["family_size"] for row in tests}
+    assert {row["correction_family"] for row in tests} == {carriers.FAMILY}
+    assert set(output.table["population"]) == {"feces"}
 
 
 def test_the_alternative_mapping_counts_a_remapped_taxon_once(
-    output: carriers.RunOutput,
+    output: RunOutput,
 ) -> None:
     baseline, _, graph = _setup()
     changed = carriers.source_counts(
@@ -314,7 +329,7 @@ def test_the_alternative_mapping_counts_a_remapped_taxon_once(
     [record] = output.counts["alternative_mapping"]
     assert record["annotated_in_the_graph"] is False
     assert (record["decreased_stool_lists"], record["increased_lists"]) == (1, 0)
-    repeated = output.table[output.table.mapping == "alternative"].scenario.unique()
+    repeated = set(output.table.loc[output.table["mapping"] == "alternative", "scenario"])
     assert "baseline" in repeated
     assert f"exclude_{taxon('20')}" in repeated
     assert f"exclude_{taxon('11')}" not in repeated
