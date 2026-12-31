@@ -3,8 +3,8 @@
 Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
 until now existed only outside this repository. Issue #2953 adds four more. This
 page covers the common verification step, five default runs and four opt-in
-analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on, and
-issue #2980 an opt-in trace of oxygen annotations to their sources. Issue #2981
+analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on and
+the flow of the study selection, and issue #2980 an opt-in trace of oxygen annotations to their sources. Issue #2981
 adds an opt-in summary of the spread between stool conditions. Issue #2983
 adds an opt-in run on the lineages that carry each trait, and issue #2982 an opt-in
 table of stool against other sites under every variant.
@@ -21,6 +21,8 @@ The default selection is unchanged.
   stool studies and sensitivity to the rules for counting annotations.
 - `corpus_ledger` (#2979) counts the studies, comparisons and lists of the
   population by condition, body site and region. It runs no test.
+- `selection_flow` (#2979) counts what each selection rule leaves of the
+  BugSigDB export. It runs no test.
 - `oxygen_sources` (#2980) traces oxygen annotations of selected taxa to their
   source records and compares stool with other sites under each counting rule.
 - `stool_heterogeneity` (#2981) summarizes how much a short declared trait list
@@ -605,6 +607,38 @@ The run refuses to write in each of these cases.
 
 The alias and audit tables are bound through the code inventory of the record.
 
+### Run `selection_flow`
+
+The core run archives the export it read, its ingest log and one selection
+decision for every experiment. This run joins them into one table and applies no
+rule of its own.
+
+**`step` rows.** The studies, experiments and signatures left after each rule, in
+the order in which the code applies the rules, with the rule in words, the code
+that applies it, and the experiments and signatures it removes. An experiment is
+removed by the first rule it fails, so the numbers removed depend on the order and
+the numbers left at the end do not. The last step joins the signatures of one
+experiment and direction into one list and adds the number of lists.
+
+**`decision` rows.** Studies and experiments for every combination of the archived
+reason, contrast class, contrast type and control tier. The rows with the reason
+`selected` split the population by control tier. A study can have experiments in
+several rows.
+
+**`shared_studies` rows.** Every two harmonized conditions that have a study in
+common, at all sites and at the stool site, with the number of studies.
+`corpus_ledger` counts each condition alone, so these rows say by how much the
+study counts of two conditions overlap. They count recorded comparisons, not only
+those a paired stratum keeps.
+
+The rules that assign a body site to a region are those of `corpus_ledger`. They do
+not select experiments.
+
+The run refuses to write when an archived file differs from the hash the core run
+recorded, when the export without the logged signatures is not the ingested corpus,
+when an experiment has no decision or an undeclared reason, or when the experiments
+left at the end are not the paired comparisons of the released contrast.
+
 ### Run `oxygen_sources`
 
 A reported genus or phylum counts every annotated taxon at or below it, so it can
@@ -811,7 +845,8 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 `--run <name>` restricts the invocation to one named run and can be repeated.
 Without it the five default runs are published. For the four additional
 analyses, append the following flags to the command above, using a fresh output
-path. `--run corpus_ledger` adds the ledger, `--run oxygen_sources` the
+path. `--run corpus_ledger` adds the ledger, `--run selection_flow` the
+study selection, `--run oxygen_sources` the
 sources of the oxygen annotations, `--run stool_heterogeneity` the
 spread between stool conditions, `--run trait_carriers` the carrier lineages, and
 `--run site_variants` the comparison of sites. `--run joint_null` tests the joint

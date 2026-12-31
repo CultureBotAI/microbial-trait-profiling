@@ -23,6 +23,7 @@ from mtp.sensitivity_runs import (
     oxygen_sources,
     recurrence,
     regional,
+    selection,
     site_variants,
 )
 from mtp.sensitivity_runs.conditions import CONFIDENCE, DIRECTION_FLOOR
@@ -39,6 +40,7 @@ EXTRA_NAMES = (
     joint.NAME,
     oxygen.NAME,
     ledger.NAME,
+    selection.NAME,
     oxygen_sources.NAME,
     heterogeneity.NAME,
     carriers.NAME,
@@ -187,6 +189,27 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+        )
+    if selection.NAME in names:
+        declared[selection.NAME] = DeclaredRun(
+            selection.NAME,
+            "What each selection rule leaves of the BugSigDB export",
+            {
+                "inputs": list(selection.PRODUCTS),
+                "steps": [
+                    rule.step
+                    for rule in (
+                        selection.EXPORT,
+                        selection.READABLE,
+                        *selection.SELECTION.values(),
+                        selection.MERGED,
+                    )
+                ],
+                "order": "the order in which the ingest and the population selection apply them",
+                "condition_rule": "methods/condition_harmonization.md",
+                "tests": "none",
+            },
+            partial(selection.build_selection, paths=selection.bound_products(bundle, extra)),
         )
     if oxygen_sources.NAME in names:
         path = bound_graph_file(bundle, extra, "kg_edges")
