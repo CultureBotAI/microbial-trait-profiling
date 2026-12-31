@@ -5,7 +5,8 @@ until now existed only outside this repository. Issue #2953 adds four more. This
 page covers the common verification step, five default runs and four opt-in
 analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on, and
 issue #2981 an opt-in summary of the spread between stool conditions. Issue #2983
-adds an opt-in run on the lineages that carry each trait.
+adds an opt-in run on the lineages that carry each trait, and issue #2982 an opt-in
+table of stool against other sites under every variant.
 The default selection is unchanged.
 
 - `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
@@ -24,6 +25,8 @@ The default selection is unchanged.
   runs no test.
 - `trait_carriers` (#2983) names the families and genera that carry each called
   trait in the stool lists and repeats the paired contrast without them.
+- `site_variants` (#2982) puts all sites, stool and the other sites side by side
+  under every analysis variant, for five traits.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -562,8 +565,43 @@ record gives the number of lists concerned. The released mapping is unchanged.
 
 **The 336 traits of an earlier table.** The composition table of the comparison
 stage tests only traits annotated in at least 6 and in at most 95% of its lists,
-which leaves out six of the 342 retained traits, among them the anaerobic trait. This run and the other
-sensitivity runs always test and correct the whole family.
+which leaves out six of the 342 retained traits, among them the anaerobic trait.
+This run and the other sensitivity runs always test and correct the whole family.
+
+### Run `site_variants`
+
+The other runs each report their variant for some populations only. This run gives
+every variant for all sites, stool and the other sites, for five traits. It adds no
+estimator. A cell that another run also reports is computed by the same functions
+from the same bound inputs, and the tests compare the two.
+
+**Variants.** `released`; `refitted_within_site`, with z scores fitted on the lists
+of one site; `family_or_below` and `genus_or_below` of `reported_rank`; `majority`,
+`presence` and `majority_presence` of `oxygen_rules`; and
+`without_two_leading_families`, which leaves out the two leading families of a trait
+at every site. Those are the joint removals of `trait_carriers`, chosen from stool
+lists, and [`sensitivity_site_variants.json`](sensitivity_site_variants.json) names
+them. Rank and lineage variants keep a comparison when both of its lists still have
+an annotation, and fit the z scores on the lists kept.
+
+**`site` rows.** Study mean, standard deviation, 95% t interval and study t test,
+then the study sign test on annotation shares. `share_in_released_direction` is the
+share of untied study votes in the direction of the released mean over all sites.
+`detectable_shift` is the mean shift the study t test finds with 80% power at
+p = 0.05, for the number of studies and the standard deviation of that row. Read a
+site without a detected shift against it. The number does not allow for the
+correction over the trait family, so a corrected test needs a larger shift.
+
+**`site_difference` rows.** The Welch contrast of `site_strata` under each variant,
+with its 95% interval. Studies with comparisons at both kinds of site are left out.
+A trait that passes in stool and not at other sites does not show a difference
+between them; this contrast tests the difference.
+
+**`study_in_both` rows.** The released means of the studies left out of the
+contrast, one row for each site.
+
+Every q value is corrected over all retained traits within one variant and
+population, although only five traits are written.
 
 ## Products
 
@@ -578,7 +616,8 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 Without it the five default runs are published. For the four additional
 analyses, append the following flags to the command above, using a fresh output
 path. `--run corpus_ledger` adds the ledger, `--run stool_heterogeneity` the
-spread between stool conditions, and `--run trait_carriers` the carrier lineages.
+spread between stool conditions, `--run trait_carriers` the carrier lineages, and
+`--run site_variants` the comparison of sites.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules

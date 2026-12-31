@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2981, #2983)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2981-#2983)."""
 
 from __future__ import annotations
 
@@ -17,11 +17,12 @@ from mtp.sensitivity_runs import (
     lineage,
     oxygen,
     regional,
+    site_variants,
 )
 from mtp.sensitivity_runs.conditions import CONFIDENCE, DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
-from mtp.sensitivity_runs.runs import DeclaredRun
+from mtp.sensitivity_runs.runs import FAMILY_IDS, RANK_FLOORS, DeclaredRun
 from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
@@ -34,6 +35,7 @@ EXTRA_NAMES = (
     ledger.NAME,
     heterogeneity.NAME,
     carriers.NAME,
+    site_variants.NAME,
 )
 
 
@@ -233,6 +235,44 @@ def extend(
             },
             partial(
                 carriers.build_carriers, bundle=bundle, edges=edges, nodes=nodes, declared=limits
+            ),
+        )
+    if site_variants.NAME in names:
+        for path in (site_variants.DECLARATION_PATH, oxygen.GROUPS_PATH):
+            extra[path] = _inventory(path)
+        left_out = site_variants.read_declaration()
+        groups = oxygen.read_groups()
+        declared[site_variants.NAME] = DeclaredRun(
+            site_variants.NAME,
+            "Five traits in stool and at other sites under every analysis variant",
+            {
+                "declaration": "methods/sensitivity_site_variants.json",
+                "traits": list(left_out),
+                "lineages_left_out": {trait: list(value) for trait, value in left_out.items()},
+                "groups": groups,
+                "variants": [
+                    site_variants.RELEASED,
+                    site_variants.REFITTED,
+                    *RANK_FLOORS,
+                    *site_variants.OXYGEN_RULES,
+                    site_variants.WITHOUT,
+                ],
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "contrast_population": "studies in one stratum only; studies in both are left out",
+                "confidence": CONFIDENCE,
+                "power": heterogeneity.POWER,
+                "alpha": heterogeneity.ALPHA,
+                "correction_families": FAMILY_IDS,
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                site_variants.build_site_variants,
+                bundle=bundle,
+                edges=bound_graph_file(bundle, extra, "kg_edges"),
+                nodes=bound_graph_file(bundle, extra, "kg_nodes"),
+                groups=groups,
+                declared=left_out,
             ),
         )
     return declared
