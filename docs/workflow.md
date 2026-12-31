@@ -859,6 +859,8 @@ in stool and repeats the paired contrast without them. It reads the bound graph.
 `--run contrast_variants`, `--run list_sizes` and `--run enrichment_background` repeat
 the contrast by sequencing type and as log ratios, measure the lists and change the
 background of the enrichment calls.
+`--run trait_lineage_recurrence` scores traits, families and genera on held-out stool
+studies. It reads the bound graph.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See

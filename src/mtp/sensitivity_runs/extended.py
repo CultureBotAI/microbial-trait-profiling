@@ -20,6 +20,7 @@ from mtp.sensitivity_runs import (
     lineage,
     list_sizes,
     oxygen,
+    recurrence,
     regional,
     site_variants,
 )
@@ -44,6 +45,7 @@ EXTRA_NAMES = (
     contrast_variants.NAME,
     list_sizes.NAME,
     enrichment.NAME,
+    recurrence.NAME,
 )
 
 
@@ -362,5 +364,38 @@ def extend(
                 "comparison_correction": "BH",
             },
             partial(enrichment.build_enrichment, evidence=bundle.evidence),
+        )
+    if recurrence.NAME in names:
+        extra[carriers.DECLARATION_PATH] = _inventory(carriers.DECLARATION_PATH)
+        limits = carriers.read_declaration()
+        declared[recurrence.NAME] = DeclaredRun(
+            recurrence.NAME,
+            "Traits, families and genera scored on stool studies held out of their selection",
+            {
+                "declaration": "methods/sensitivity_trait_carriers.json",
+                "traits": list(limits.traits),
+                "kinds": list(recurrence.KINDS),
+                "carrier_rule": "most annotations on taxa reported at or below the lineage",
+                "carriers_per_trait_and_rank": limits.top,
+                "carrier_minimum_studies": limits.minimum_studies,
+                "share_of_a_lineage": "reported taxa at or below it / reported taxa of the list",
+                "transform": f"log1p({recurrence.SHARE_SCALE} x share) for every kind",
+                "bases": [recurrence.EVERY, recurrence.FLOOR],
+                "splits": recurrence.SPLITS,
+                "seed": recurrence.SEED,
+                "split_rule": "half of the studies choose the features and their directions",
+                "criteria": list(recurrence.CRITERIA),
+                "leading_features": list(recurrence.LEADING),
+                "range": CONFIDENCE,
+                "range_meaning": "spread over splits of one set of studies, not a confidence range",
+                "tests": "none",
+            },
+            partial(
+                recurrence.build_recurrence,
+                bundle=bundle,
+                edges=bound_graph_file(bundle, extra, "kg_edges"),
+                nodes=bound_graph_file(bundle, extra, "kg_nodes"),
+                declared=limits,
+            ),
         )
     return declared

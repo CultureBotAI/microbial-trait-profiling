@@ -31,6 +31,8 @@ The default selection is unchanged.
 - `contrast_variants`, `list_sizes` and `enrichment_background` (#3018) cover
   sequencing type, short lists, a log-ratio transform, sign flips, identical traits,
   the sizes of the lists and the background of the enrichment calls.
+- `trait_lineage_recurrence` (#3016) compares how well traits, families and genera
+  repeat across stool studies.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -450,6 +452,61 @@ every matrix taxon, and stool lists against the taxa that at least one stool lis
 reports. The calls are corrected over the lists and traits of each combination. The
 first combination must return the released calls, backgrounds and votes, or the run
 stops. The released vote remains uncalibrated, and so are these.
+
+### Run `trait_lineage_recurrence`
+
+This run asks whether traits repeat across stool studies better than the families or
+genera of the same reported taxa. It uses the stool comparisons in which both lists
+have an annotation. No test is made.
+
+**Features.** The share of a trait is its released annotation share. The share of a
+family or genus is the fraction of a list's reported taxa at or below it, with ranks
+from the reported taxa and the bound taxonomy. Every share is transformed as
+log1p(1000 x share), and the difference between the two lists is averaged within each
+study. The sign of the study mean is the vote of the study.
+
+**Splits.** Each split puts half of the studies, chosen at random, in a selection
+half. That half gives every feature its direction and gives the leading feature, or
+the five leading features, of each kind. The other half scores them. The leading
+features are the ones with the largest absolute mean vote (`study_vote`) or with the
+largest absolute mean over standard deviation (`standardized_effect`).
+
+**Scores.** All four are taken on the held-out half.
+
+- `mean_vote`: studies in the selected direction minus studies against it, divided by
+  all held-out studies. A tie counts as zero, so a rare lineage scores low
+- `agreement`: the share of studies with a vote that are in the selected direction
+- `coverage`: the share of studies with a vote
+- `effect`: mean over standard deviation of the study means, in the selected direction,
+  and zero when the studies do not differ
+
+**Rows.** `kind` rows give the scores of the leading features, and `kind_difference`
+rows the paired difference between traits and each rank. `declared` rows score the
+traits of `sensitivity_trait_carriers.json` and their carrier families and genera on
+the same splits. `declared_difference` rows compare each trait with whichever of its
+carriers leads in the selection half. `feature` rows describe every feature over all
+studies. `share_of_splits_higher` compares `mean_vote` under both criteria and counts
+an equal score as half.
+
+**Carriers.** A trait has up to five carriers of each rank. They are the lineages with
+the most annotations of that trait on taxa reported at or below them, in at least 20
+stool studies. No effect enters the choice. This is not the ranking of
+`trait_carriers`, which also counts annotations that reach a list through a phylum or
+class. The first version of this run used that ranking. A review found that some of
+its carriers were named in one or two studies (#3025), and the rule was changed after
+those results were known.
+
+**Taxa above family rank** belong to no family or genus and still carry annotations.
+The `mentions` row counts them. The basis `family_or_below` leaves them out of all
+three kinds.
+
+**Reading the scores.** The ranges are the central 95% over splits of one set of
+studies. They are not confidence intervals. Traits are also built from many taxa, so
+they get a vote from more studies than a genus does. Read `mean_vote` beside
+`agreement` and `coverage`. The declared traits were called on all of these studies
+and their carriers were not, so `declared` and `declared_difference` rows are
+descriptive and favor the trait. Several traits share taxa, and the five leading
+traits can repeat one signal.
 
 ### Run `oxygen_rules`
 
