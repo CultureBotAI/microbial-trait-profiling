@@ -6185,6 +6185,10 @@
       "threshold": "BY q <= 0.05 (inclusive). Only oxygen_rules exports a call column.",
       "outputs": [
         {
+          "file": "contrast_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is test, per variant and population; the one_per_group columns repeat it without identical traits"
+        },
+        {
           "file": "site_strata.tsv",
           "column": "p_value,q_by,q_bh where test is study_t"
         },
@@ -6214,6 +6218,10 @@
         }
       ],
       "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "_tested"
+        },
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_site_strata"
@@ -6282,6 +6290,10 @@
       "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
       "outputs": [
         {
+          "file": "contrast_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is sequencing_difference, per population"
+        },
+        {
           "file": "site_strata.tsv",
           "column": "p_value,q_by,q_bh where test is welch_t"
         },
@@ -6291,6 +6303,10 @@
         }
       ],
       "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "_difference"
+        },
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_site_strata"
@@ -6573,6 +6589,159 @@
         "R7"
       ],
       "deliberate_difference": "The four tests ask about one pattern of the same studies and are not independent evidence. The pattern was chosen after the marginal directions were known.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-list-sizes",
+      "area": "Sizes of increased and decreased lists (#3018)",
+      "hypotheses": "The mean over studies of the log2 ratio of the sizes of the increased and decreased lists is zero (t test), or studies are equally often larger on either side (sign test).",
+      "family_definition": "Three size measures at all sites, in stool and at the other sites, for the t test and for the sign test separately. Nine tests each.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use the declared measures and the three populations.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Three measures times three populations."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "list_sizes.tsv",
+          "column": "p_value,q_by,q_bh,sign_p_value,sign_q_by,sign_q_bh"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/list_sizes.py",
+          "function": "build_list_sizes"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The all-sites population contains the other two, and the measures of one list are related. The tests describe list structure and no trait.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-enrichment-background",
+      "area": "Enrichment vote in stool against two backgrounds (#3018)",
+      "hypotheses": "Among studies with a non-zero paired difference in enriched lists, an excess of enriched increased lists is as frequent as an excess of enriched decreased lists.",
+      "family_definition": "All retained traits of the bound run, for each population and background separately. Untested traits stay in the denominator at p=1 and are blank in the output.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use every retained trait of the bound run.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "The retained trait catalog of the bound run."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "enrichment_background.tsv",
+          "column": "p_value,q_by,q_bh per population and background"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/enrichment.py",
+          "function": "vote_rows"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The enrichment calls behind the votes use a separate BH correction over all lists and traits of the population at q <= 0.001 with fold >= 1.5, as released.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-sign-flip",
+      "area": "Study-level sign flips of the paired contrast (#3018)",
+      "hypotheses": "Same study-mean hypotheses as mt-sensitivity-runs-study-t, under the assumption that study means are symmetric around zero.",
+      "family_definition": "All retained traits of the bound run, for each variant and population separately. The family-wise p-value compares each |t| with the largest |t| of each flip.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use every retained trait of the bound run.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "The retained trait catalog of the bound run."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Comparison with the BY-corrected t test. It controls the family-wise error, not the false discovery rate.",
+      "threshold": "family-wise p <= 0.05 (inclusive)",
+      "outputs": [
+        {
+          "file": "contrast_variants.tsv",
+          "column": "flip_p_value,flip_family_p_value"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "sign_flips"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "With 10,000 flips the smallest p-value is about 0.0001, which BY over the family could not call. The largest-statistic comparison needs no further correction.",
       "open_issue": [],
       "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
       "anchors": [
