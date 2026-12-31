@@ -315,6 +315,7 @@ def extend(
                 "sequencing_types": contrast_variants.SEQUENCING,
                 "minimum_taxa_per_list": contrast_variants.MINIMUM_TAXA,
                 "pseudocount": contrast_variants.PSEUDOCOUNT,
+                "common_total": contrast_variants.COMMON_TOTAL,
                 "z_basis": "all_lists; the log-ratio values are standardized over all lists too",
                 "flips": contrast_variants.FLIPS,
                 "seed": contrast_variants.SEED,

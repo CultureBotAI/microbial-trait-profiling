@@ -394,7 +394,7 @@ and is not a new test of the directions.
 
 ### Run `contrast_variants`
 
-The paired contrast for the whole trait family, at all sites and in stool, under five
+The paired contrast for the whole trait family, at all sites and in stool, under seven
 variants. The first four use the released z scores of the comparisons they keep.
 
 - `released` is the released contrast.
@@ -408,6 +408,15 @@ variants. The first four use the released z scores of the comparisons they keep.
   logarithms over all retained traits of the list. The values are then standardized
   over all lists as in the release. A list without annotations has the value zero for
   every trait.
+- `centred_log_ratio_equal_total` first scales every list to 1,000 annotations.
+- `centred_log_ratio_total_only` is a control without any difference in composition.
+  Both lists of a comparison get their pooled shares, each with its own total.
+
+The last two were added after the first results of `centred_log_ratio` were known.
+Increased stool lists carry more annotations than decreased ones (`list_sizes`). With a
+constant of 0.5 added to every count, a larger total raises the log ratio of a trait
+that most lists have, relative to the many rare traits. The control shows how large
+that effect is. The share-based release does not depend on the total in this way.
 
 **Sign flips.** The sign of every study mean is reversed at random 10,000 times with a
 fixed seed. `flip_p_value` is the two-sided p-value of one trait, and

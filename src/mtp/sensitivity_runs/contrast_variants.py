@@ -39,9 +39,14 @@ SIXTEEN_S = "sixteen_s_only"
 SHOTGUN = "shotgun_only"
 LONGER = "three_or_more_taxa"
 LOG_RATIO = "centred_log_ratio"
+EQUAL_TOTAL = "centred_log_ratio_equal_total"
+TOTAL_ONLY = "centred_log_ratio_total_only"
+LOG_RATIOS = (LOG_RATIO, EQUAL_TOTAL, TOTAL_ONLY)
 SEQUENCING = {SIXTEEN_S: "16S", SHOTGUN: "WMS"}
 MINIMUM_TAXA = 3
 PSEUDOCOUNT = 0.5
+# The scale of the released transform, log1p of 1000 times the share.
+COMMON_TOTAL = 1_000
 FLIPS = 10_000
 SEED = 3018
 WELCH_POPULATION = "sixteen_s_only_studies_against_shotgun_only_studies"
@@ -116,21 +121,36 @@ def identical_traits(
     return repeated
 
 
-def log_ratio_contrasts(baseline: Baseline) -> pd.DataFrame:
-    """Per-comparison differences of standardized centred log-ratio values."""
+def log_ratio_contrasts(baseline: Baseline, variant: str = LOG_RATIO) -> pd.DataFrame:
+    """Per-comparison differences of standardized centred log-ratio values.
+
+    With a constant added to every count, the value of a trait depends on the number of
+    annotations of its list as well as on its share. ``EQUAL_TOTAL`` removes that by
+    scaling every list to one total. ``TOTAL_ONLY`` keeps nothing else: both lists of a
+    comparison get their pooled shares, each with its own total.
+    """
     inputs = baseline.inputs
     keys = inputs.list_keys
-    counts = list_counts(inputs.reported, inputs.matrix, inputs.traits)
-    logs = np.log(np.vstack([counts[key] for key in keys]) + PSEUDOCOUNT)
+    place: dict[ListKey, int] = {key: number for number, key in enumerate(keys)}
+    pairs = list(baseline.pairs.index)
+    up = [place[study, experiment, "inc"] for study, experiment in pairs]
+    down = [place[study, experiment, "dec"] for study, experiment in pairs]
+    built = list_counts(inputs.reported, inputs.matrix, inputs.traits)
+    counts = np.vstack([built[key] for key in keys]).astype(float)
+    totals = counts.sum(axis=1, keepdims=True)
+    if variant == EQUAL_TOTAL:
+        counts = counts / totals.clip(min=1) * COMMON_TOTAL
+    elif variant == TOTAL_ONLY:
+        pooled = (counts[up] + counts[down]) / (totals[up] + totals[down]).clip(min=1)
+        counts[up], counts[down] = pooled * totals[up], pooled * totals[down]
+    elif variant != LOG_RATIO:
+        raise ValueError(f"Unknown log-ratio variant: {variant}")
+    logs = np.log(counts + PSEUDOCOUNT)
     ratios = logs - logs.mean(axis=1, keepdims=True)
     spread = ratios.std(axis=0)
     scores = np.divide(
         ratios - ratios.mean(axis=0), spread, out=np.zeros_like(ratios), where=spread > 0
     )
-    place: dict[ListKey, int] = {key: number for number, key in enumerate(keys)}
-    pairs = list(baseline.pairs.index)
-    up = [place[study, experiment, "inc"] for study, experiment in pairs]
-    down = [place[study, experiment, "dec"] for study, experiment in pairs]
     return pd.DataFrame(
         scores[up] - scores[down], index=baseline.pairs.index, columns=list(inputs.traits)
     )
@@ -244,7 +264,7 @@ def build_variants(
         RELEASED: (baseline.pairs, whole),
         **{name: (baseline.pairs, kept) for name, kept in groups.items()},
         LONGER: (baseline.pairs, longer_pairs(baseline)),
-        LOG_RATIO: (log_ratio_contrasts(baseline), whole),
+        **{name: (log_ratio_contrasts(baseline, name), whole) for name in LOG_RATIOS},
     }
     tables: list[pd.DataFrame] = []
     populations: list[dict[str, Any]] = []

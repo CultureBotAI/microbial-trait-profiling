@@ -114,6 +114,34 @@ def test_log_ratios_follow_their_definition() -> None:
         np.testing.assert_allclose(np.asarray(result.loc[[pair]])[0], expected, atol=1e-12)
 
 
+def test_log_ratios_without_and_with_only_the_total() -> None:
+    base, _sequencing = _baseline()
+    counts = list_counts(base.inputs.reported, base.inputs.matrix, TRAITS)
+
+    def centred(vector: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        logs = np.log(vector + 0.5)
+        return np.asarray(logs - logs.mean())
+
+    equal, own = {}, {}
+    for pair in base.pairs.index:
+        up, down = (counts[(*pair, side)].astype(float) for side in ("inc", "dec"))
+        pooled = (up + down) / max(up.sum() + down.sum(), 1)
+        for side, vector in (("inc", up), ("dec", down)):
+            equal[(*pair, side)] = centred(1000 * vector / max(vector.sum(), 1))
+            own[(*pair, side)] = centred(pooled * vector.sum())
+    for name, values in (
+        (contrast_variants.EQUAL_TOTAL, equal),
+        (contrast_variants.TOTAL_ONLY, own),
+    ):
+        spread = np.vstack([values[key] for key in base.inputs.list_keys]).std(axis=0)
+        result = contrast_variants.log_ratio_contrasts(base, name)
+        for pair in base.pairs.index:
+            expected = (values[(*pair, "inc")] - values[(*pair, "dec")]) / spread
+            np.testing.assert_allclose(np.asarray(result.loc[[pair]])[0], expected, atol=1e-12)
+    with pytest.raises(ValueError, match="Unknown log-ratio variant"):
+        contrast_variants.log_ratio_contrasts(base, "other")
+
+
 def test_every_sign_flip_of_a_small_sample_gives_the_exact_value() -> None:
     values = np.asarray([[1.0, 0.4], [2.0, -0.1], [0.5, 0.3], [1.5, -0.8], [0.7, 0.2]])
     signs = np.asarray(list(product((-1, 1), repeat=5)))
