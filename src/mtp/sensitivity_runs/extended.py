@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2981 on)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2980 on)."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from mtp.sensitivity_runs import (
     lineage,
     list_sizes,
     oxygen,
+    oxygen_sources,
     recurrence,
     regional,
     site_variants,
@@ -38,6 +39,7 @@ EXTRA_NAMES = (
     joint.NAME,
     oxygen.NAME,
     ledger.NAME,
+    oxygen_sources.NAME,
     heterogeneity.NAME,
     carriers.NAME,
     site_variants.NAME,
@@ -185,6 +187,44 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+        )
+    if oxygen_sources.NAME in names:
+        path = bound_graph_file(bundle, extra, "kg_edges")
+        for used in (oxygen.GROUPS_PATH, oxygen_sources.DECLARATION_PATH):
+            extra[used] = _inventory(used)
+        groups = oxygen.read_groups()
+        panel = oxygen_sources.read_declaration()
+        reported = bundle.sources.product("reported_taxa")
+        digest = bundle.sources.expected_digest(reported)
+        if digest is None:
+            raise GateMismatch("The reported taxa are not a product of the verified core")
+        declared[oxygen_sources.NAME] = DeclaredRun(
+            oxygen_sources.NAME,
+            "Source records of oxygen annotations, both carrier panels and the site difference",
+            {
+                "declaration": "methods/sensitivity_oxygen_sources.json",
+                "groups": groups,
+                "facultative_members": list(oxygen.FAC_MEMBERS),
+                "panel_genera": panel.genera,
+                "panel_traits": list(panel.traits),
+                "top_facultative_taxa_per_direction": panel.top,
+                "top_rule": "stool mentions in the direction times the released count",
+                "conflict": "annotations in more than one oxygen group",
+                "ties": "retain every oxygen group tied at the largest positive count",
+                "rules": list(oxygen.RULES),
+                "z_basis": "all lists refitted per rule",
+                "site_population": "studies in one stratum only; studies in both are left out",
+                "correction_families": {"welch_t": oxygen_sources.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                oxygen_sources.build_oxygen_sources,
+                edges=path,
+                names=oxygen_sources.reported_names(reported, digest),
+                groups=groups,
+                declared=panel,
+            ),
         )
     if heterogeneity.NAME in names:
         path = heterogeneity.DECLARATION_PATH

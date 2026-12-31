@@ -6298,6 +6298,10 @@
           "column": "p_value,q_by,q_bh where test is welch_t"
         },
         {
+          "file": "oxygen_sources.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is site_difference, per rule"
+        },
+        {
           "file": "site_variants.tsv",
           "column": "p_value,q_by,q_bh where row_kind is site_difference, per variant"
         }
@@ -6310,6 +6314,10 @@
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_site_strata"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/oxygen_sources.py",
+          "function": "build_oxygen_sources"
         },
         {
           "path": "src/mtp/sensitivity_runs/site_variants.py",

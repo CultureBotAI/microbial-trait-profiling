@@ -42,6 +42,7 @@ from mtp.sensitivity_runs.gate import check_release
 from mtp.sensitivity_runs.heterogeneity import DECLARATION_PATH
 from mtp.sensitivity_runs.inputs import load_inputs
 from mtp.sensitivity_runs.oxygen import GROUPS_PATH
+from mtp.sensitivity_runs.oxygen_sources import DECLARATION_PATH as PANEL_PATH
 from mtp.sensitivity_runs.runs import RUNS, RunOutput
 from mtp.sensitivity_runs.site_variants import DECLARATION_PATH as SITE_VARIANTS_PATH
 from mtp.three_test_table.reader import (
@@ -86,6 +87,7 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
         AUDIT_PATH,
         TRAIT_LIST,
         GROUPS_PATH,
+        PANEL_PATH,
         DECLARATION_PATH,
         CARRIERS_PATH,
         SITE_VARIANTS_PATH,
