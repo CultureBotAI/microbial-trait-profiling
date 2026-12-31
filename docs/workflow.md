@@ -850,6 +850,8 @@ scenarios from the bound arm. The last streams the bound knowledge graph and
 checks all nine oxygen columns before applying alternative counting rules.
 `--run corpus_ledger` writes the study, comparison and list counts of the
 population by condition, body site and region, and runs no test.
+`--run stool_heterogeneity` writes the spread of five declared traits between
+stool conditions and the shifts their tests could detect, also without a test.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See

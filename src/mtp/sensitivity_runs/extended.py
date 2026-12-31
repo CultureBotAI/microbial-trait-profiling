@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the supplemental evidence each one consumes (#2952, #2953)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2981)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
 from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
-from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional
-from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
+from mtp.sensitivity_runs import heterogeneity, joint, ledger, lineage, oxygen, regional
+from mtp.sensitivity_runs.conditions import CONFIDENCE, DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
 from mtp.sensitivity_runs.runs import DeclaredRun
@@ -18,7 +18,14 @@ from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
 
-EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME, ledger.NAME)
+EXTRA_NAMES = (
+    lineage.NAME,
+    regional.NAME,
+    joint.NAME,
+    oxygen.NAME,
+    ledger.NAME,
+    heterogeneity.NAME,
+)
 
 
 def extend(
@@ -151,5 +158,37 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+        )
+    if heterogeneity.NAME in names:
+        path = heterogeneity.DECLARATION_PATH
+        extra[path] = _inventory(path)
+        declaration = heterogeneity.read_declaration()
+        declared[heterogeneity.NAME] = DeclaredRun(
+            heterogeneity.NAME,
+            "Spread of the stool shifts between conditions and the shifts their tests can detect",
+            {
+                "declaration": "methods/sensitivity_stool_heterogeneity.json",
+                "traits": list(declaration.traits),
+                "groupings": {
+                    name: {new: list(labels) for new, labels in merged.items()}
+                    for name, merged in declaration.groupings.items()
+                },
+                "positive_control": declaration.positive_control,
+                "minimum_studies": heterogeneity.MINIMUM_STUDIES,
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "z_basis": "all_lists",
+                "estimator": "Paule-Mandel between-condition variance, Q-profile interval",
+                "variance_rules": {
+                    heterogeneity.POOLED_WITHIN: "one within-condition variance over studies",
+                    heterogeneity.OWN: "each condition's own variance over its studies",
+                },
+                "primary_variance_rule": heterogeneity.POOLED_WITHIN,
+                "confidence": CONFIDENCE,
+                "power": heterogeneity.POWER,
+                "alpha": heterogeneity.ALPHA,
+                "alpha_corrected": "alpha divided by the condition-by-trait cells of the grouping",
+                "tests": "none",
+            },
+            partial(heterogeneity.build_heterogeneity, declared=declaration),
         )
     return declared
