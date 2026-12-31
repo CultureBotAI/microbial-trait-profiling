@@ -339,6 +339,12 @@ def assign_anatomical_regions(
     return result
 
 
+def count_recorded_conditions(conditions: pd.Series) -> int:
+    """Count distinct recorded condition labels, ignoring missing or whitespace-only cells."""
+    present = conditions.dropna().astype(str)
+    return int(present[present.str.strip().ne("")].nunique())
+
+
 def paired_profiles(profiles: pd.DataFrame, experiments: pd.DataFrame) -> pd.DataFrame:
     """Select exactly one inc and one dec profile for each intended study/experiment key."""
     keys = ["study_id", "experiment_id"]
@@ -592,7 +598,11 @@ def compute_15site_summaries(
         )
     ].copy()
     t12 = assign_anatomical_regions(t12, exclude_within_patient=exclude_within_patient)
-    totals = (int(t12["study_id"].nunique()), len(t12), int(t12["condition"].nunique()))
+    totals = (
+        int(t12["study_id"].nunique()),
+        len(t12),
+        count_recorded_conditions(t12["condition"]),
+    )
     if totals != COHORT_TOTALS[exclude_within_patient]:
         raise ValueError(f"Unexpected study, contrast and condition totals: {totals}")
     targets = REGION_TARGETS.copy()
@@ -600,7 +610,11 @@ def compute_15site_summaries(
         targets["Intestinal & colorectal mucosa"] = (68, 17, 9)
     for reg, expected in targets.items():
         sub = t12[t12["region"] == reg]
-        actual = (len(sub) * 2, int(sub["study_id"].nunique()), int(sub["condition"].nunique()))
+        actual = (
+            len(sub) * 2,
+            int(sub["study_id"].nunique()),
+            count_recorded_conditions(sub["condition"]),
+        )
         if actual != expected:
             msg = f"Region count mismatch for {reg}: got {actual}, expected {expected}"
             raise ValueError(msg)
@@ -735,7 +749,7 @@ def compute_15site_summaries(
                 comparisons=len(sub_z),
                 profiles=len(sub_z) * 2,
                 studies=int(sub_z["study_id"].nunique()),
-                diseases=int(sub_z["condition"].nunique()),
+                diseases=count_recorded_conditions(sub_z["condition"]),
                 oxygen_symbol=classify_oxygen_axis(fac_mean, ana_mean),
                 fac_mean_dz=fac_mean,
                 ana_mean_dz=ana_mean,

@@ -12,6 +12,7 @@ from mtp.anatomical_15site_cooccurrence import (
     REGION_TARGETS,
     SHARED_14_TRAITS,
     assign_anatomical_regions,
+    count_recorded_conditions,
 )
 from mtp.paths import REPO_ROOT
 from mtp.sensitivity_runs.contrasts import (
@@ -57,7 +58,11 @@ def regions(base: Baseline) -> dict[str, frozenset[PairKey]]:
     result: dict[str, frozenset[PairKey]] = {}
     for name, rows in assigned.groupby("region", sort=False):
         key = str(name)
-        actual = (2 * len(rows), rows.study_id.nunique(), rows.condition.nunique())
+        actual = (
+            2 * len(rows),
+            rows.study_id.nunique(),
+            count_recorded_conditions(rows.condition),
+        )
         if actual != REGION_TARGETS.get(key):
             raise GateMismatch(f"Region population differs for {key}: {actual}")
         result[key] = frozenset(zip(rows.study_id, rows.experiment_id, strict=True))
