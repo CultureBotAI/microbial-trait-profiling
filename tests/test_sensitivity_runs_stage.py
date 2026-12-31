@@ -16,16 +16,19 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 
+from mtp import condition_harmonization
 from mtp.anatomical_15site_cooccurrence import REGION_MAP
+from mtp.condition_harmonization import ALIASES_PATH, AUDIT_PATH
 from mtp.multiple_testing import canonical_sha256
 from mtp.paths import file_sha256
 from mtp.sensitivity_runs import __main__ as cli
-from mtp.sensitivity_runs import ledger, regional, stage
+from mtp.sensitivity_runs import joint, ledger, oxygen, regional, stage
 from mtp.sensitivity_runs.conditions import (
     CONDITION_COLUMNS,
     LEFT_OUT,
     LEFT_OUT_COLUMNS,
     STOOL_CONDITIONS,
+    TRAIT_LIST,
     ConditionSet,
     Declarations,
     condition_runs,
@@ -256,6 +259,12 @@ def test_the_corpus_ledger_is_published_with_its_declared_rules(
     # The file that was written satisfies the rules its rows were checked against.
     populations = {ledger.ALL_SITES: PAIRED, ledger.FECES: FECES, ledger.OTHER: PAIRED - FECES}
     ledger.check_table(table, populations)
+    for declared_table in (ALIASES_PATH, AUDIT_PATH):
+        expected = {
+            "sha256": file_sha256(declared_table),
+            "size_bytes": declared_table.stat().st_size,
+        }
+        assert record["inputs"][f"{declared_table.name}@sha256:{expected['sha256']}"] == expected
 
 
 def test_record_binds_the_core_the_inputs_the_family_and_the_gate(
@@ -284,8 +293,77 @@ def test_record_binds_the_core_the_inputs_the_family_and_the_gate(
         record["inputs"][f"three_test_run.json@sha256:{parent.digest}"]["sha256"] == parent.digest
     )
     assert record["parent_input_inventory"] == parent.bundle.record["inputs"]
+    for table_path in (ALIASES_PATH, AUDIT_PATH, TRAIT_LIST, oxygen.GROUPS_PATH):
+        assert not any(key.startswith(f"{table_path.name}@") for key in record["inputs"])
     assert record["counts"] == {"comparisons": 12, "studies": 10}
     assert record["source_rows"]["reported_taxa_rows_outside_lists"] == 2
+
+
+def test_declared_tables_are_recorded_under_inputs_for_the_runs_that_consume_them(
+    parent: SyntheticParent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    trait_file = tmp_path / "declared" / "declared_traits.txt"
+    trait_file.parent.mkdir()
+    trait_file.write_text("\n".join(TRAITS[:3]) + "\n", encoding="utf-8")
+    trait_digest = file_sha256(trait_file)
+    declarations = dataclasses.replace(
+        DECLARED,
+        trait_list=DeclaredTraitList(TRAITS[:3], trait_file.name, trait_digest),
+        trait_list_path=trait_file,
+    )
+    records = run(
+        parent,
+        tmp_path / "runs",
+        runs=["site_strata", LEFT_OUT, STOOL_CONDITIONS],
+        declarations=declarations,
+    )
+    for table_path in (ALIASES_PATH, AUDIT_PATH, trait_file):
+        expected = {"sha256": file_sha256(table_path), "size_bytes": table_path.stat().st_size}
+        key = f"{table_path.name}@sha256:{expected['sha256']}"
+        assert key not in records["site_strata"]["inputs"]
+        assert records[LEFT_OUT]["inputs"][key] == expected
+        assert records[STOOL_CONDITIONS]["inputs"][key] == expected
+
+    # Extended condition-grouped runs bind the alias and audit tables under inputs as well.
+    monkeypatch.setattr(joint, "DIRECTIONS", dict.fromkeys(TRAITS[:3], 1))
+    extended_declarations = dataclasses.replace(declarations, contrast_minimum=2)
+    monkeypatch.setattr(
+        joint,
+        "ConditionSet",
+        lambda _rule, _number: ConditionSet("min-studies", 2),
+    )
+    joint_record = run(
+        parent,
+        tmp_path / "joint_runs",
+        runs=[joint.NAME],
+        declarations=extended_declarations,
+    )[joint.NAME]
+    for table_path in (ALIASES_PATH, AUDIT_PATH, trait_file):
+        expected = {"sha256": file_sha256(table_path), "size_bytes": table_path.stat().st_size}
+        assert joint_record["inputs"][f"{table_path.name}@sha256:{expected['sha256']}"] == expected
+
+
+def test_a_declared_table_changed_while_running_publishes_nothing(
+    parent: SyntheticParent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    aliases_copy = tmp_path / "declared" / ALIASES_PATH.name
+    aliases_copy.parent.mkdir()
+    aliases_copy.write_bytes(ALIASES_PATH.read_bytes())
+    monkeypatch.setattr(condition_harmonization, "ALIASES_PATH", aliases_copy)
+    original_build = ledger.build_ledger
+
+    def mutating_build(baseline: Baseline) -> RunOutput:
+        result = original_build(baseline)
+        aliases_copy.write_text(aliases_copy.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(ledger, "build_ledger", mutating_build)
+    monkeypatch.setattr(regional, "REGION_TARGETS", LEDGER_REGIONS)
+    monkeypatch.setitem(REGION_MAP, "Skin", "Skin")
+    output = tmp_path / "new parent" / "runs"
+    with pytest.raises(ValueError, match="Sensitivity-run input identity changed"):
+        run(parent, output, runs=[ledger.NAME])
+    assert not output.parent.exists()
 
 
 def test_named_runs_are_published_alone_and_in_the_order_given(
@@ -423,7 +501,11 @@ def test_output_must_be_durable_and_disjoint_from_the_sources(parent: SyntheticP
         pytest.raises(ValueError, match="durable output directory"),
     ):
         run(parent, Path(directory) / "runs")
-    for inside in (parent.manifest.parent / "runs", parent.paths["taxa_matrix"].parent / "runs"):
+    for inside in (
+        parent.manifest.parent / "runs",
+        parent.paths["taxa_matrix"].parent / "runs",
+        ALIASES_PATH.parent / "runs",
+    ):
         with pytest.raises(ValueError, match="disjoint from source bundles"):
             run(parent, inside)
         assert not inside.exists()
@@ -432,13 +514,29 @@ def test_output_must_be_durable_and_disjoint_from_the_sources(parent: SyntheticP
 def test_producer_inventory_binds_this_package_and_its_methods_page() -> None:
     record = stage._producer(None)
     inventory = record["code_inventory"]
-    for name in ("__main__", "conditions", "contrasts", "gate", "inputs", "runs", "stage"):
+    for name in (
+        "__main__",
+        "conditions",
+        "contrasts",
+        "extended",
+        "gate",
+        "inputs",
+        "joint",
+        "ledger",
+        "lineage",
+        "oxygen",
+        "regional",
+        "runs",
+        "stage",
+    ):
         path = f"src/mtp/sensitivity_runs/{name}.py"
         assert inventory[path] == file_sha256(REPOSITORY / path)
     for path in (
         "src/mtp/condition_harmonization.py",
+        "methods/condition_harmonization.md",
         "methods/condition_aliases.tsv",
         "methods/hiv_contrast_audit.tsv",
+        "methods/sensitivity_oxygen_groups.json",
         "methods/trait_lists/headline_ten_phenotype.txt",
     ):
         assert inventory[path] == file_sha256(REPOSITORY / path)
