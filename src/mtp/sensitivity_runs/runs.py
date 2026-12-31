@@ -14,7 +14,8 @@ the comparisons kept, so both the scale and the restriction change.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -33,7 +34,7 @@ from mtp.sensitivity_runs.contrasts import (
     welch_rows,
 )
 from mtp.sensitivity_runs.gate import Baseline
-from mtp.sensitivity_runs.inputs import ListKey, PairKey, list_counts, profile_frame
+from mtp.sensitivity_runs.inputs import Identity, ListKey, PairKey, list_counts, profile_frame
 
 Z_ALL_LISTS = "all_lists"
 Z_POPULATION_LISTS = "population_lists"
@@ -110,6 +111,7 @@ class DeclaredRun:
     description: str
     policies: Mapping[str, Any]
     build: Callable[[Baseline], RunOutput]
+    inputs: Mapping[Path, Identity] = field(default_factory=dict)
 
 
 def site_partition(

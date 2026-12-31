@@ -10,7 +10,11 @@ from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
 from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
 from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional
-from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
+from mtp.sensitivity_runs.conditions import (
+    DIRECTION_FLOOR,
+    harmonization_inputs,
+    trait_list_inputs,
+)
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
 from mtp.sensitivity_runs.runs import DeclaredRun
@@ -26,12 +30,20 @@ def extend(
     bundle: CompletedTable,
     extra: dict[Path, Identity],
     trait_list: DeclaredTraitList,
+    trait_list_path: Path | None = None,
 ) -> dict[str, DeclaredRun]:
     """Bind optional inputs only when requested. The normal release gate still runs first."""
     declared: dict[str, DeclaredRun] = {}
     common = {"trait_list": trait_list.provenance()}
+    trait_inputs = (
+        trait_list_inputs(trait_list, trait_list_path)
+        if set(names) & {lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME}
+        else {}
+    )
     if lineage.NAME in names:
-        root, scenarios = lineage.archived_inputs(bundle, extra)
+        lineage_inputs = dict(trait_inputs)
+        root, scenarios = lineage.archived_inputs(bundle, lineage_inputs)
+        extra.update(lineage_inputs)
         declared[lineage.NAME] = DeclaredRun(
             lineage.NAME,
             "Study-weighted contrasts after archived lineage exclusions",
@@ -44,9 +56,14 @@ def extend(
                 "z_basis": "scope refit for archived comparisons, all-list scale also shown",
             },
             partial(lineage.build_lineage, bundle=bundle, root=root, scenarios=scenarios),
+            inputs=lineage_inputs,
         )
     if regional.NAME in names:
-        extra[regional.REGIONAL_TABLE] = _inventory(regional.REGIONAL_TABLE)
+        regional_inputs = {
+            **trait_inputs,
+            regional.REGIONAL_TABLE: _inventory(regional.REGIONAL_TABLE),
+        }
+        extra.update(regional_inputs)
         declared[regional.NAME] = DeclaredRun(
             regional.NAME,
             "Regional means and differences from stool on disjoint study sets",
@@ -62,8 +79,11 @@ def extend(
                 "reference": "Feces (stool), dropping shared studies on both sides",
             },
             regional.build_regional,
+            inputs=regional_inputs,
         )
     if joint.NAME in names:
+        joint_inputs = {**trait_inputs, **harmonization_inputs()}
+        extra.update(joint_inputs)
         declared[joint.NAME] = DeclaredRun(
             joint.NAME,
             "Joint stool directions for complete comparisons",
@@ -84,16 +104,23 @@ def extend(
                 "expected": "independence given observed marginal match proportions",
             },
             joint.build_joint,
+            inputs=joint_inputs,
         )
     if oxygen.NAME in names:
         path = bundle.sources.product("kg_edges")
-        extra[path] = identity = _inventory(path)
+        identity = _inventory(path)
         digest = identity["sha256"]
         if (
             bundle.sources.expected_digest(path) != digest
             or bundle.record["inputs"].get(f"{path.name}@sha256:{digest}") != identity
         ):
             raise GateMismatch("Oxygen edge input differs from the core or the pinned parent")
+        oxygen_inputs = {
+            **trait_inputs,
+            path: identity,
+            oxygen.GROUPS_PATH: _inventory(oxygen.GROUPS_PATH),
+        }
+        extra.update(oxygen_inputs)
         groups = oxygen.read_groups()
         declared[oxygen.NAME] = DeclaredRun(
             oxygen.NAME,
@@ -114,8 +141,11 @@ def extend(
                 "z_basis": "all lists refitted per rule",
             },
             partial(oxygen.build_oxygen, edges=path, groups=groups, headline=trait_list.trait_ids),
+            inputs=oxygen_inputs,
         )
     if ledger.NAME in names:
+        ledger_inputs = harmonization_inputs()
+        extra.update(ledger_inputs)
         declared[ledger.NAME] = DeclaredRun(
             ledger.NAME,
             "Study, comparison and list counts by condition, body site and region",
@@ -151,5 +181,6 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+            inputs=ledger_inputs,
         )
     return declared

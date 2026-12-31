@@ -39,6 +39,14 @@ listed among the inputs of the pinned parent. A product that fails either check
 refuses the run. The body site, the recorded condition and the two group names
 of each comparison come from the experiments table.
 
+Runs that group comparisons by condition also read the committed
+[`condition_aliases.tsv`](condition_aliases.tsv) and
+[`hiv_contrast_audit.tsv`](hiv_contrast_audit.tsv) tables, runs that declare a
+file-backed trait list read that list, and optional runs read their own
+supplemental tables. Every file a run consumes is recorded with its SHA-256 and
+byte size under `inputs` of that run's record, beside the committed method
+pages and declared files hashed in `code_inventory`.
+
 A list is one direction of one comparison: the taxa reported increased, or the
 taxa reported decreased. A comparison is one `(study_id, experiment_id)` pair
 that has both lists. The population is the parent's: human comparisons with
@@ -443,7 +451,11 @@ The run refuses to write in each of these cases.
   add up to their population at a level, disagree between levels, or give a
   cell over all sites that is not the sum of its stool and other rows.
 
-The alias and audit tables are bound through the code inventory of the record.
+[`condition_aliases.tsv`](condition_aliases.tsv) and
+[`hiv_contrast_audit.tsv`](hiv_contrast_audit.tsv) are recorded with their
+hashes and byte sizes under `inputs` of the record, and
+[`condition_harmonization.md`](condition_harmonization.md) is hashed in
+`code_inventory` alongside them.
 
 ## Products
 

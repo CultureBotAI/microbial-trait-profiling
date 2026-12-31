@@ -19,6 +19,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
@@ -26,6 +27,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from scipy import stats
 
+from mtp import condition_harmonization
 from mtp.condition_harmonization import (
     HARMONIZED_CONDITION,
     condition_strata,
@@ -45,7 +47,7 @@ from mtp.sensitivity_runs.contrasts import (
     welch_rows,
 )
 from mtp.sensitivity_runs.gate import Baseline
-from mtp.sensitivity_runs.inputs import PairKey
+from mtp.sensitivity_runs.inputs import Identity, PairKey
 from mtp.sensitivity_runs.runs import (
     Z_ALL_LISTS,
     DeclaredRun,
@@ -54,6 +56,7 @@ from mtp.sensitivity_runs.runs import (
     _studies,
     site_partition,
 )
+from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList, load_trait_list
 from mtp.trait_screen import TESTED
 
@@ -218,16 +221,39 @@ class Declarations:
     minimum_studies: int = 3
     count_floors: tuple[int, ...] = (3, 5, 10)
     contrast_minimum: int = 10
+    trait_list_path: Path | None = None
 
 
 def default_declarations(condition_sets: Sequence[ConditionSet] | None = None) -> Declarations:
     """The committed trait list with the condition sets named by the caller, if any."""
-    declared = Declarations(load_trait_list(TRAIT_LIST))
+    declared = Declarations(load_trait_list(TRAIT_LIST), trait_list_path=TRAIT_LIST)
     if condition_sets is None:
         return declared
     if not condition_sets or len(set(condition_sets)) != len(condition_sets):
         raise ValueError("Name each condition set once")
-    return Declarations(declared.trait_list, condition_sets=tuple(condition_sets))
+    return Declarations(
+        declared.trait_list,
+        condition_sets=tuple(condition_sets),
+        trait_list_path=TRAIT_LIST,
+    )
+
+
+def trait_list_inputs(trait_list: DeclaredTraitList, path: Path | None) -> dict[Path, Identity]:
+    """Hash and size of a file-backed declared trait list, checked against what was parsed."""
+    if path is None:
+        return {}
+    identity = _inventory(path)
+    if identity["sha256"] != trait_list.sha256:
+        raise ValueError("Declared trait list identity changed while reading")
+    return {path: identity}
+
+
+def harmonization_inputs() -> dict[Path, Identity]:
+    """Hashes and sizes of the committed condition alias and HIV contrast audit tables."""
+    return {
+        condition_harmonization.ALIASES_PATH: _inventory(condition_harmonization.ALIASES_PATH),
+        condition_harmonization.AUDIT_PATH: _inventory(condition_harmonization.AUDIT_PATH),
+    }
 
 
 @dataclass(frozen=True)
@@ -666,6 +692,10 @@ def build_stool_conditions(baseline: Baseline, declared: Declarations) -> RunOut
 
 def condition_runs(declared: Declarations) -> dict[str, DeclaredRun]:
     """The condition runs with what the caller declared."""
+    inputs = {
+        **harmonization_inputs(),
+        **trait_list_inputs(declared.trait_list, declared.trait_list_path),
+    }
     common = {
         "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
         "condition_rule": (
@@ -698,6 +728,7 @@ def condition_runs(declared: Declarations) -> dict[str, DeclaredRun]:
                 "correction_families": {},
             },
             partial(build_condition_left_out, declared=declared),
+            inputs=inputs,
         ),
         STOOL_CONDITIONS: DeclaredRun(
             STOOL_CONDITIONS,
@@ -722,5 +753,6 @@ def condition_runs(declared: Declarations) -> dict[str, DeclaredRun]:
                 "correction_families": dict(CONDITION_FAMILY_IDS),
             },
             partial(build_stool_conditions, declared=declared),
+            inputs=inputs,
         ),
     }

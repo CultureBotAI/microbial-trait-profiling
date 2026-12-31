@@ -58,6 +58,7 @@ from mtp.three_test_table.stage import _producer as _parent_producer
 
 VERSION = "sensitivity-runs-v1"
 METHODS = "methods/sensitivity_runs.md"
+HARMONIZATION_METHODS = "methods/condition_harmonization.md"
 RUN_NAMES = (*RUNS, *CONDITION_RUN_NAMES)
 PARENT_FIELDS = (
     "core_run_id",
@@ -77,7 +78,14 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
     package = Path(__file__).resolve().parent
     root = package.parents[2]
     inventory = dict(record["code_inventory"])
-    declared = [root / METHODS, ALIASES_PATH, AUDIT_PATH, TRAIT_LIST, GROUPS_PATH]
+    declared = [
+        root / METHODS,
+        root / HARMONIZATION_METHODS,
+        ALIASES_PATH,
+        AUDIT_PATH,
+        TRAIT_LIST,
+        GROUPS_PATH,
+    ]
     for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)
     with Repo(root) as repository:
@@ -161,7 +169,11 @@ def run_sensitivity(
     inputs = load_inputs(bundle)
     _check_family(bundle, inputs.traits, family_size)
     additional = dict(inputs.identities)
-    declared.update(extend(names, bundle, additional, selection.trait_list))
+    declared.update(
+        extend(names, bundle, additional, selection.trait_list, selection.trait_list_path)
+    )
+    for name in names:
+        additional.update(declared[name].inputs)
     roots.extend(_manifest_roots(list(additional), multiplicity=None, label_support=None))
     _disjoint(output, roots)
     _probe_publication(output, roots)
@@ -192,7 +204,6 @@ def run_sensitivity(
             "taxa_in_matrix": len(inputs.matrix),
         },
         "parent_input_inventory": bundle.record["inputs"],
-        "inputs": _input_inventory({**bundle.snapshots, **additional}),
     }
     staging = output.parent / f".{output.name}-staging-{uuid.uuid4().hex}"
     _durable(staging)
@@ -212,6 +223,9 @@ def run_sensitivity(
             result.table.to_csv(table, sep="\t", index=False, lineterminator="\n")
             records[name] = {
                 **shared,
+                "inputs": _input_inventory(
+                    {**bundle.snapshots, **inputs.identities, **declared[name].inputs}
+                ),
                 "run": name,
                 "run_id": f"sensitivity-{name}-{invocation}",
                 "description": declared[name].description,
