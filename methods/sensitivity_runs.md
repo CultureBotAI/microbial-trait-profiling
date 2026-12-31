@@ -3,7 +3,8 @@
 Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
 until now existed only outside this repository. Issue #2953 adds four more. This
 page covers the common verification step, five default runs and four opt-in
-analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on.
+analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on, and
+issue #2981 an opt-in summary of the spread between stool conditions.
 The default selection is unchanged.
 
 - `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
@@ -17,6 +18,9 @@ The default selection is unchanged.
   stool studies and sensitivity to the rules for counting annotations.
 - `corpus_ledger` (#2979) counts the studies, comparisons and lists of the
   population by condition, body site and region. It runs no test.
+- `stool_heterogeneity` (#2981) summarizes how much a short declared trait list
+  varies between stool conditions and what the condition tests could detect. It
+  runs no test.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -445,6 +449,62 @@ The run refuses to write in each of these cases.
 
 The alias and audit tables are bound through the code inventory of the record.
 
+### Run `stool_heterogeneity`
+
+`stool_conditions` tests each condition. This run asks how far the condition
+means spread around a common mean, and how large a shift the test of each
+condition could have found. It makes no test and needs no correction family.
+[`sensitivity_stool_heterogeneity.json`](sensitivity_stool_heterogeneity.json)
+declares its traits, its label groupings and one positive control.
+
+**Population.** The harmonized stool conditions with at least three studies, as
+in `stool_conditions`, on the `all_lists` z basis. The value of a condition is
+the mean of its study means. A study that compares two conditions gives a mean
+to each; the record lists those pairs, and the model treats them as independent.
+
+**Groupings.** `separate` keeps the harmonized conditions. The other groupings
+join the labels the declaration names and leave the rest as they are. A joined
+condition averages all comparisons of a study under either label. A grouping
+shows how much a summary depends on a label. It does not declare the labels
+synonyms, which is the question of #2657.
+
+**Random-effects summary.** Each condition mean has a sampling variance and the
+true condition means have a common variance `tau2` around `mean_delta_z`.
+
+- The sampling variance under `pooled_within_condition`, the primary rule, is one
+  within-condition variance of study means divided by the studies of the
+  condition. Conditions have as few as three studies, so their own variances are
+  unstable. `own_condition` uses them instead and is the comparison.
+- `tau2` is the Paule-Mandel estimate: the value at which the weighted sum of
+  squares of the condition means equals the number of conditions minus one, or
+  zero when it is already smaller. Its 95% interval is the Q-profile interval.
+- The 95% interval of the mean uses t with the number of conditions minus one
+  degrees of freedom. Its variance is scaled by the weighted mean square when that
+  exceeds one, and is never reduced.
+- The 95% prediction interval is the range expected for the true mean of a
+  further condition of the same kind. It uses t with the number of conditions
+  minus two degrees of freedom.
+- `i2` is `tau2` divided by `tau2` plus the typical sampling variance. It is a
+  share of the variance of condition means, which depends on the number of
+  studies, and is not the size of the spread. Its interval follows from that of
+  `tau2`. `cochran_q` is the weighted sum of squares at `tau2` zero.
+
+**Detectable shift.** `detectable_shift` is the mean shift that the two-sided
+study t test of a condition finds with 80% power at p = 0.05, for its number of
+studies and the pooled within-condition standard deviation.
+`detectable_shift_corrected` replaces 0.05 by 0.05 divided by the
+condition-by-trait cells of the grouping, the level one cell has to reach when no
+other cell passes. Both describe the design. They are not computed from the
+observed shift of the condition.
+
+**Rows.** For each grouping and trait, the conditions come first, by number of
+studies and then name, each with its mean, t interval from its own standard
+deviation and signed study votes. The pooled mean and the prediction interval
+follow for each variance rule. `row_order` keeps this order for a plot.
+`positive_control` marks the ulcerative colitis row, because the oxygen pattern
+was first described for inflammatory bowel disease. No stool comparison of the
+bound corpus is recorded as inflammatory bowel disease itself.
+
 ## Products
 
 Run:
@@ -457,7 +517,8 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 `--run <name>` restricts the invocation to one named run and can be repeated.
 Without it the five default runs are published. For the four additional
 analyses, append the following flags to the command above, using a fresh output
-path. `--run corpus_ledger` adds the ledger.
+path. `--run corpus_ledger` adds the ledger, and `--run stool_heterogeneity` the
+spread between stool conditions.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules
