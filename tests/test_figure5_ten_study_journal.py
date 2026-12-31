@@ -154,8 +154,8 @@ def test_journal_scatter_marks_the_pooled_nine(name: str) -> None:
         assert labels["Aerobic"].get_color() == renderer.panels.RED_DARK
         assert labels["Low pH delta"].get_color() == renderer.panels.BLUE_DARK
         assert [t.get_text() for t in ax.get_legend().get_texts()] == [
-            "Pooled traits, higher in disease (4)",
-            "Pooled traits, lower in disease (5)",
+            "Passes Analysis A, higher in disease (4)",
+            "Passes Analysis A, lower in disease (5)",
             "Other labeled traits",
             "\u226410 reported carrier taxa",
         ]

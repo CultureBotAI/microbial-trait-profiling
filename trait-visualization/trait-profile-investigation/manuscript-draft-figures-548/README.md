@@ -71,12 +71,12 @@ that when placed at **6.5 in page width** in print (`scale = 6.5 / 7.0`):
        single-panel): equal-weight study-mean binary ORA call difference (`ΔORA`) vs. percentage
        of non-tied studies favoring increased signatures across 294 traits (`r = 0.72`; 0 BY and
        2 BH calls at `q ≤ 0.05`).
-   - **Unified highlight set (`#3003`):** All three panels mark the **pooled nine traits** passing
-     `study_t_q_by <= 0.05` on the equal-weight study-mean paired shift:
-     - *Pooled increases (4 traits, red upward triangles `▲`):* `Facultative (aerobe/anaer.)`
+   - **Unified highlight set (`#3003`):** All three panels mark the **nine traits that pass
+     Analysis A**, `study_t_q_by <= 0.05` on the equal-weight study-mean paired shift (`#3030`):
+     - *Passes Analysis A, higher in disease (4 traits, red upward triangles `▲`):* `Facultative (aerobe/anaer.)`
        (`METPO:1000608`), `Arsenate reduction` (`METPO:2000103|pathways:arsenate_reduction`),
        `Lignin breakdown` (`METPO:2000103|GO:0046274`), and `Aerobic` (`METPO:1000602`).
-     - *Pooled decreases (5 traits, blue downward triangles `▼`):* `High temp. optimum`
+     - *Passes Analysis A, lower in disease (5 traits, blue downward triangles `▼`):* `High temp. optimum`
        (`METPO:1000447`), `Acetogenesis` (`METPO:1000845`), `Low pH delta` (`METPO:1000474`),
        `Cellulose breakdown` (`METPO:2000103|GO:0030245`), and `Xylan breakdown`
        (`METPO:2000103|GO:0045493`).
