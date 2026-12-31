@@ -4,7 +4,8 @@ Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
 until now existed only outside this repository. Issue #2953 adds four more. This
 page covers the common verification step, five default runs and four opt-in
 analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on, and
-issue #2981 an opt-in summary of the spread between stool conditions.
+issue #2981 an opt-in summary of the spread between stool conditions. Issue #2983
+adds an opt-in run on the lineages that carry each trait.
 The default selection is unchanged.
 
 - `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
@@ -21,6 +22,8 @@ The default selection is unchanged.
 - `stool_heterogeneity` (#2981) summarizes how much a short declared trait list
   varies between stool conditions and what the condition tests could detect. It
   runs no test.
+- `trait_carriers` (#2983) names the families and genera that carry each called
+  trait in the stool lists and repeats the paired contrast without them.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -505,6 +508,63 @@ follow for each variance rule. `row_order` keeps this order for a plot.
 was first described for inflammatory bowel disease. No stool comparison of the
 bound corpus is recorded as inflammatory bowel disease itself.
 
+### Run `trait_carriers`
+
+`lineage_exclusions` replays archived scenarios. Their lineages were chosen for
+other traits, and the later stool scenarios for cellulose breakdown are not among
+them. This run starts from each called trait.
+[`sensitivity_trait_carriers.json`](sensitivity_trait_carriers.json) declares its
+traits, limits and alternative mapping. All rows are for the comparisons whose
+body site is exactly `Feces`.
+
+**Counts.** The count of a trait in a list is the number of annotated taxa at or
+below each reported taxon, added over the reported taxa. The run rebuilds every
+list from the bound graph and refuses to continue unless all cells equal the
+released profiles.
+
+**Carriers.** Each annotated taxon belongs to the family and the genus among its
+ancestors, when there is exactly one ancestor whose reported rank says so. A
+`carrier` row gives the share of the trait's count that a lineage supplies to the
+increased or the decreased lists, largest first. Counts without such an ancestor
+stay in the denominator and have a row of their own, `unresolved_rank` or
+`ambiguous_rank`, when they are large enough to be listed.
+
+**Removals.** For each trait the run removes the five families and five genera
+with the largest count over both directions, among lineages found in at least 20
+stool studies, and its two leading families together. No shift or p value enters
+that choice. The 14 single removals and the joint removal of the archived table
+[`figure7-whole-family.tsv`](../docs/manuscript-evidence/figure7-whole-family.tsv)
+are always included, and the run refuses to continue unless it reproduces their
+populations and share differences. A removal subtracts every annotated taxon of
+the lineage from all reported taxa above it, for all traits.
+
+**Same comparisons before and after.** A comparison is eligible when both lists
+have an annotation, and is kept when both still have one after the removal.
+`before_matched_share_difference` and `after_share_difference` are equal-study
+means of the increased minus decreased annotation share on the kept comparisons,
+and `matched_attenuation_percent` is the relative change between them. The
+columns without `matched` start from all eligible comparisons, as the archived
+table does. Shares have one scale, so they carry the attenuation. The Delta-z
+columns are refitted on the kept lists before and after, and the standard
+deviation can change with the removal. The study t test is that of Delta-z after
+the removal, corrected over the whole trait family in each scenario. A small
+remaining shift is not evidence that a trait is absent elsewhere. Percentages are
+not meaningful for a trait whose difference before the removal is near zero.
+
+**Alternative mapping.** Two reported identifiers have no annotated taxon in the
+graph, so their mentions count as empty under the release. NCBITaxon:541000 is an
+older identifier of the family that the graph holds as NCBITaxon:216572; both are
+named Oscillospiraceae in the reported taxa. NCBITaxon:1940338 is the combined
+label *Escherichia/Shigella*. Rows with `mapping` `alternative` replace the first
+by NCBITaxon:216572 and the second by the genera *Escherichia* and *Shigella*,
+once per list. They cover the baseline and the removals that touch those taxa. The
+record gives the number of lists concerned. The released mapping is unchanged.
+
+**The 336 traits of an earlier table.** The composition table of the comparison
+stage tests only traits annotated in at least 6 and in at most 95% of its lists,
+which leaves out six of the 342 retained traits, among them the anaerobic trait. This run and the other
+sensitivity runs always test and correct the whole family.
+
 ## Products
 
 Run:
@@ -517,8 +577,8 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 `--run <name>` restricts the invocation to one named run and can be repeated.
 Without it the five default runs are published. For the four additional
 analyses, append the following flags to the command above, using a fresh output
-path. `--run corpus_ledger` adds the ledger, and `--run stool_heterogeneity` the
-spread between stool conditions.
+path. `--run corpus_ledger` adds the ledger, `--run stool_heterogeneity` the
+spread between stool conditions, and `--run trait_carriers` the carrier lineages.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules

@@ -1,0 +1,25 @@
+{
+  "traits": [
+    "METPO:1000603",
+    "METPO:1000607",
+    "METPO:1000608",
+    "METPO:1000602",
+    "METPO:2000103|GO:0030245",
+    "METPO:2000103|GO:0045493",
+    "METPO:1000845",
+    "METPO:1000447",
+    "METPO:1000474",
+    "METPO:2000103|pathways:arsenate_reduction",
+    "METPO:2000103|GO:0046274",
+    "METPO:2000103|pathways:thiosulfate_oxidation",
+    "METPO:1000668"
+  ],
+  "top_per_trait_and_rank": 5,
+  "minimum_studies": 20,
+  "joint_top_families": 2,
+  "carrier_rows": 10,
+  "alternative_mapping": {
+    "NCBITaxon:541000": ["NCBITaxon:216572"],
+    "NCBITaxon:1940338": ["NCBITaxon:561", "NCBITaxon:620"]
+  }
+}

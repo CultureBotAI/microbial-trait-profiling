@@ -852,6 +852,8 @@ checks all nine oxygen columns before applying alternative counting rules.
 population by condition, body site and region, and runs no test.
 `--run stool_heterogeneity` writes the spread of five declared traits between
 stool conditions and the shifts their tests could detect, also without a test.
+`--run trait_carriers` names the families and genera that carry each called trait
+in stool and repeats the paired contrast without them. It reads the bound graph.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See
