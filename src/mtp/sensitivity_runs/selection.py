@@ -107,7 +107,8 @@ SELECTION: dict[str, Rule] = {
     "control_tier": Rule(
         "control_tier_1_or_2",
         "the controls are described as healthy or normal, or as without the condition; "
-        "hospital, symptomatic and patient controls and treated cases are left out",
+        "hospital, symptomatic, precursor-lesion and patient controls and treated cases are "
+        "left out",
         TIER_CODE,
     ),
     "sequencing_type": Rule(
