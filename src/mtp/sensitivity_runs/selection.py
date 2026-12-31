@@ -58,6 +58,7 @@ COLUMNS = [
     "experiments_left_out",
     "signatures_left_out",
 ]
+COUNT_COLUMNS = ("position", *COLUMNS[COLUMNS.index("studies") :])
 
 SignatureKey = tuple[str, str, str]
 
@@ -294,8 +295,11 @@ def build_selection(base: Baseline, *, paths: Mapping[str, Path]) -> RunOutput:
     shared = shared_rows(base)
     records = [{"run": NAME, **row} for row in (*steps, *decision_rows(decisions), *shared)]
     reasons = Counter(found["exclusion_reason"] for found in decisions.values())
+    flow = pd.DataFrame.from_records(records).reindex(columns=COLUMNS)
+    for column in COUNT_COLUMNS:
+        flow[column] = flow[column].astype("Int64")
     return RunOutput(
-        pd.DataFrame.from_records(records).reindex(columns=COLUMNS),
+        flow,
         [
             _population(
                 ALL_SITES, "every paired comparison of the bound run", released, len(released)
