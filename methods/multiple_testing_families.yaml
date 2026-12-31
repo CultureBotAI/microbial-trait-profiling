@@ -6705,6 +6705,51 @@
       ]
     },
     {
+      "family_id": "mt-sensitivity-runs-enrichment-calls",
+      "area": "Enrichment calls behind the vote with two backgrounds (#3018)",
+      "hypotheses": "The taxa of one list carry one trait no more often than taxa drawn at random from the background.",
+      "family_definition": "One upper-tail family for each population and background, over every list with a matrix taxon and every trait with a background carrier.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Cross the lists of the population that report at least one matrix taxon with the traits that at least one background taxon carries. Include zero-count cells.",
+        "count_rule": "Multiply the number of such lists by the number of such traits in this population and background."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [],
+      "procedure_role": "Repeats the released enrichment call, whose hits enter the study vote.",
+      "threshold": "Upper-tail BH q <= 0.001 and enrichment fold >= 1.5.",
+      "outputs": [
+        {
+          "file": "enrichment_background.tsv",
+          "column": "enriched_increased,enriched_decreased"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/enrichment.py",
+          "function": "vote_rows"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "BH is the procedure of the released enrichment calls, which the first combination must reproduce before the background is changed. A different procedure would confound the change of background.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/enrichment.py",
+          "function": "enriched",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
       "family_id": "mt-sensitivity-runs-sign-flip",
       "area": "Study-level sign flips of the paired contrast (#3018)",
       "hypotheses": "Same study-mean hypotheses as mt-sensitivity-runs-study-t, under the assumption that study means are symmetric around zero.",
@@ -7442,6 +7487,13 @@
       "path": "src/mtp/sensitivity_runs/contrasts.py",
       "function": "family_q_values",
       "counts": {}
+    },
+    {
+      "path": "src/mtp/sensitivity_runs/enrichment.py",
+      "function": "enriched",
+      "counts": {
+        "BH": 1
+      }
     },
     {
       "path": "src/mtp/taxon_influence.py",
