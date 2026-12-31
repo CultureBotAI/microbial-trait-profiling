@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the supplemental evidence each one consumes (#2952, #2953)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2983)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
 from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
-from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional
+from mtp.sensitivity_runs import carriers, joint, ledger, lineage, oxygen, regional
 from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
@@ -18,7 +18,27 @@ from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
 
-EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME, ledger.NAME)
+EXTRA_NAMES = (
+    lineage.NAME,
+    regional.NAME,
+    joint.NAME,
+    oxygen.NAME,
+    ledger.NAME,
+    carriers.NAME,
+)
+
+
+def bound_graph_file(bundle: CompletedTable, extra: dict[Path, Identity], product: str) -> Path:
+    """A graph file of the verified core that the pinned parent also lists as an input."""
+    path = bundle.sources.product(product)
+    extra[path] = identity = _inventory(path)
+    digest = identity["sha256"]
+    if (
+        bundle.sources.expected_digest(path) != digest
+        or bundle.record["inputs"].get(f"{path.name}@sha256:{digest}") != identity
+    ):
+        raise GateMismatch("Graph input differs from the core or the pinned parent")
+    return path
 
 
 def extend(
@@ -86,14 +106,7 @@ def extend(
             joint.build_joint,
         )
     if oxygen.NAME in names:
-        path = bundle.sources.product("kg_edges")
-        extra[path] = identity = _inventory(path)
-        digest = identity["sha256"]
-        if (
-            bundle.sources.expected_digest(path) != digest
-            or bundle.record["inputs"].get(f"{path.name}@sha256:{digest}") != identity
-        ):
-            raise GateMismatch("Oxygen edge input differs from the core or the pinned parent")
+        path = bound_graph_file(bundle, extra, "kg_edges")
         groups = oxygen.read_groups()
         declared[oxygen.NAME] = DeclaredRun(
             oxygen.NAME,
@@ -151,5 +164,34 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+        )
+    if carriers.NAME in names:
+        edges = bound_graph_file(bundle, extra, "kg_edges")
+        nodes = bound_graph_file(bundle, extra, "kg_nodes")
+        for path in (carriers.DECLARATION_PATH, carriers.ARCHIVED_PATH):
+            extra[path] = _inventory(path)
+        limits = carriers.read_declaration()
+        declared[carriers.NAME] = DeclaredRun(
+            carriers.NAME,
+            "Carrier families and genera of the called traits in stool, and shifts without them",
+            {
+                "declaration": "methods/sensitivity_trait_carriers.json",
+                "traits": list(limits.traits),
+                "carrier_rule": "largest annotation count over the lists of both directions",
+                "top_per_trait_and_rank": limits.top,
+                "minimum_studies": limits.minimum_studies,
+                "joint_removal": f"the {limits.joint} leading families of each trait",
+                "archived_scenarios": "docs/manuscript-evidence/figure7-whole-family.tsv",
+                "alternative_mapping": {k: list(v) for k, v in limits.alternative.items()},
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "pairs": "both lists annotated before and after the removal",
+                "z_basis": "refitted on the kept stool lists, before and after separately",
+                "correction_families": {"study_t": carriers.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                carriers.build_carriers, bundle=bundle, edges=edges, nodes=nodes, declared=limits
+            ),
         )
     return declared
