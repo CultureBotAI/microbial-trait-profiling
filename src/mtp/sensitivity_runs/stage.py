@@ -29,6 +29,7 @@ from mtp.delta_z_derived.stage import (
 )
 from mtp.multiple_testing import canonical_sha256
 from mtp.paths import file_sha256
+from mtp.sensitivity_runs.carriers import DECLARATION_PATH as CARRIERS_PATH
 from mtp.sensitivity_runs.conditions import (
     CONDITION_RUN_NAMES,
     TRAIT_LIST,
@@ -85,6 +86,7 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
         TRAIT_LIST,
         GROUPS_PATH,
         DECLARATION_PATH,
+        CARRIERS_PATH,
     ]
     for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)

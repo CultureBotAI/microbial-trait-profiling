@@ -6203,6 +6203,10 @@
         {
           "file": "oxygen_rules.tsv",
           "column": "p_value,q_by,q_bh,called where test is study_t per rule and scope"
+        },
+        {
+          "file": "trait_carriers.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is exclusion, per mapping and scenario"
         }
       ],
       "consumers": [
@@ -6225,6 +6229,10 @@
         {
           "path": "src/mtp/sensitivity_runs/oxygen.py",
           "function": "build_oxygen"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/carriers.py",
+          "function": "build_carriers"
         }
       ],
       "policy_rule": [
