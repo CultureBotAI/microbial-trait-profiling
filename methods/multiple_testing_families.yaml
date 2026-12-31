@@ -6761,9 +6761,7 @@
         "unfiltered_count_rule": "The retained trait catalog of the bound run."
       },
       "primary_procedure": "none",
-      "comparison_procedure": [
-        "BH"
-      ],
+      "comparison_procedure": [],
       "procedure_role": "Comparison with the BY-corrected t test. It controls the family-wise error, not the false discovery rate.",
       "threshold": "family-wise p <= 0.05 (inclusive)",
       "outputs": [
@@ -6791,14 +6789,14 @@
       "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
       "anchors": [
         {
-          "path": "src/mtp/sensitivity_runs/contrasts.py",
-          "function": "family_q_values",
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "sign_flips",
           "procedures": [
-            "BH",
-            "BY"
+            "none"
           ]
         }
-      ]
+      ],
+      "launcher": true
     },
     {
       "family_id": "mt-sensitivity-runs-condition-mean",

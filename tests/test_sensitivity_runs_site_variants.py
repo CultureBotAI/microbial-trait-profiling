@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from mtp.contribution_inputs import Graph
+from mtp.contribution_inputs import Base, Graph
 from mtp.sensitivity_runs import carriers, oxygen, runs, site_variants, stage
 from mtp.sensitivity_runs.contrasts import population_contrasts
 from mtp.sensitivity_runs.gate import Baseline, GateMismatch
@@ -313,3 +313,19 @@ def test_refuses_a_baseline_that_differs_from_the_release(baseline: Baseline) ->
     moved = Baseline(baseline.inputs, baseline.pairs + 0.01)
     with pytest.raises(GateMismatch, match="released variant"):
         site_variants.variant_output(moved, _graph(), GROUPS, DECLARED)
+
+
+def test_refuses_families_that_no_longer_lead(baseline: Baseline) -> None:
+    base = Base(list(TRAITS), {}, {}, {}, {}, {}, {}, {taxon(k): v for k, v in RANKS.items()}, [])
+    rule = carriers.Declaration((), 5, 1, 2, 10, {})
+    # Only two families hold each of these traits, so both lead whatever the lists are.
+    held = {
+        trait: {n // 10 * 10 if n < 100 else n // 100 * 10 for n in HELD if trait in HELD[n]}
+        for trait in SHOWN
+    }
+    leading = {trait: tuple(taxon(n) for n in sorted(held[trait])) for trait in SHOWN}
+    assert leading == DECLARED
+    site_variants.check_leading_families(baseline, base, _graph(), leading, rule)
+    stale = {**leading, CELLULOSE: (taxon(10), taxon(20))}
+    with pytest.raises(GateMismatch, match="leading families of t:cellulose"):
+        site_variants.check_leading_families(baseline, base, _graph(), stale, rule)
