@@ -6536,6 +6536,57 @@
       ]
     },
     {
+      "family_id": "mt-sensitivity-runs-joint-null",
+      "area": "Joint stool pattern against two nulls (#3017)",
+      "hypotheses": "The declared pattern of three study signs is no more frequent than with the signs of each trait permuted over the studies (independence), or than with whole studies reversed at random (direction).",
+      "family_definition": "One pattern under two nulls and two bases, study means and study votes. Four tests.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use the one declared pattern of the three declared traits in stool.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Two nulls times two bases."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "joint_null.tsv",
+          "column": "p_value,q_bh,q_by where pattern is declared"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/joint_null.py",
+          "function": "build_joint_null"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The four tests ask about one pattern of the same studies and are not independent evidence. The pattern was chosen after the marginal directions were known.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
       "family_id": "mt-sensitivity-runs-condition-mean",
       "area": "Declared sensitivity runs: stool condition by trait (#2953)",
       "hypotheses": "One declared trait in one harmonized stool condition: the mean of the equal-weight study means of paired Delta-z is zero (two-sided one-sample t).",

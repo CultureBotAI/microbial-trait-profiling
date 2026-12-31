@@ -27,6 +27,7 @@ The default selection is unchanged.
   trait in the stool lists and repeats the paired contrast without them.
 - `site_variants` (#2982) puts all sites, stool and the other sites side by side
   under every analysis variant, for five traits.
+- `joint_null` (#3017) compares the joint directions with two nulls.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -361,6 +362,33 @@ eligible studies, including zero votes, and retain the observed orientation
 of each trait before aligning signs to the reference. Each test and basis has its own BY
 family spanning the three pairs and all populations, with BH for comparison.
 
+### Run `joint_null`
+
+`joint_directions` counts the studies that show the three declared directions
+together. This run uses the same studies, bases and tie limits, and stops unless its
+counts are the same. It writes every pattern of the three signs, each as a match with
+the declared direction, a tie or the opposite, with the number of studies observed
+and the number expected under two nulls.
+
+- `independence` permutes the signs of each trait over the studies. The numbers of
+  matches, ties and opposites of each trait stay as observed. It asks whether the
+  three directions meet in the same studies more often than their frequencies imply.
+- `direction` reverses all three signs of a study with probability one half, as if
+  its increased and decreased lists had been exchanged. The link between the traits
+  stays. It asks whether the declared pattern is more frequent than its mirror image.
+
+`expected` is exact. `range_low` and `range_high` hold 95% of 100,000 draws with a
+fixed seed. The declared pattern has a one-sided p-value, the share of draws that
+reach the observed count, with one added to both numbers. Under the direction null
+`exact_p_value` gives the binomial probability of the same event. The four p-values
+of the two nulls and two bases form one family.
+
+Neither null removes shared taxa. Two traits carried by the same families move
+together for that reason alone, so an excess over independence does not show that the
+functions are linked in the gut. The declared pattern was chosen after the three
+separate directions were known, so the direction null describes the joint pattern
+and is not a new test of the directions.
+
 ### Run `oxygen_rules`
 
 First verify oxygen counts in the taxon matrix against the bound graph,
@@ -617,7 +645,8 @@ Without it the five default runs are published. For the four additional
 analyses, append the following flags to the command above, using a fresh output
 path. `--run corpus_ledger` adds the ledger, `--run stool_heterogeneity` the
 spread between stool conditions, `--run trait_carriers` the carrier lineages, and
-`--run site_variants` the comparison of sites.
+`--run site_variants` the comparison of sites. `--run joint_null` tests the joint
+pattern against its two nulls.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules

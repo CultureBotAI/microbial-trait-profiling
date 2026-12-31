@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2981-#2983)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2981 on)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from mtp.sensitivity_runs import (
     carriers,
     heterogeneity,
     joint,
+    joint_null,
     ledger,
     lineage,
     oxygen,
@@ -36,6 +37,7 @@ EXTRA_NAMES = (
     heterogeneity.NAME,
     carriers.NAME,
     site_variants.NAME,
+    joint_null.NAME,
 )
 
 
@@ -274,5 +276,28 @@ def extend(
                 groups=groups,
                 declared=left_out,
             ),
+        )
+    if joint_null.NAME in names:
+        declared[joint_null.NAME] = DeclaredRun(
+            joint_null.NAME,
+            "Every joint stool pattern of three directions against two nulls",
+            {
+                "directions": joint.DIRECTIONS,
+                "sign_columns": list(joint.DIRECTIONS),
+                "direction_floor": DIRECTION_FLOOR,
+                "vote_tolerance": SIGN_TOLERANCE,
+                "nulls": {
+                    joint_null.INDEPENDENCE: "the signs of each trait permuted over the studies",
+                    joint_null.DIRECTION: "all signs of a study reversed with probability 0.5",
+                },
+                "draws": joint_null.DRAWS,
+                "seed": joint_null.SEED,
+                "range": CONFIDENCE,
+                "p_value": "one-sided, (draws at or above the observed count + 1) / (draws + 1)",
+                "correction_families": {"declared_pattern": joint_null.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            joint_null.build_joint_null,
         )
     return declared
