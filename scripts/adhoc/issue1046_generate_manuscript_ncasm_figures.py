@@ -633,7 +633,7 @@ def draw_slide40_scatter(
             markersize=6.5,
             markerfacecolor=RED_MAIN,
             markeredgecolor=RED_DARK,
-            label="Pooled traits, higher in disease (4)"
+            label="Passes Analysis A, higher in disease (4)"
             if journal
             else "Headline increases (4 pinned traits)",
         ),
@@ -645,7 +645,7 @@ def draw_slide40_scatter(
             markersize=6.5,
             markerfacecolor=decrease_color,
             markeredgecolor=BLUE_DARK,
-            label="Pooled traits, lower in disease (5)"
+            label="Passes Analysis A, lower in disease (5)"
             if journal
             else "Headline decreases (5 pinned traits)",
         ),

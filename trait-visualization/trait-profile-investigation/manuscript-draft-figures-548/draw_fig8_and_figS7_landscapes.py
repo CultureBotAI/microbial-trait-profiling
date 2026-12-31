@@ -290,7 +290,7 @@ def _legend_handles(*, include_ora_bh: bool) -> list[Line2D]:
             markerfacecolor=RED_MAIN,
             markeredgecolor=RED_DARK,
             markeredgewidth=0.90,
-            label=f"Pooled increases ({n_inc} traits)",
+            label=f"Passes Analysis A, higher in disease ({n_inc})",
         ),
         Line2D(
             [0],
@@ -301,7 +301,7 @@ def _legend_handles(*, include_ora_bh: bool) -> list[Line2D]:
             markerfacecolor=BLUE_MAIN,
             markeredgecolor=BLUE_DARK,
             markeredgewidth=0.90,
-            label=f"Pooled decreases ({n_dec} traits)",
+            label=f"Passes Analysis A, lower in disease ({n_dec})",
         ),
         Line2D(
             [0],

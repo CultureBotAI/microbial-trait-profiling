@@ -111,8 +111,8 @@ def test_fig8a_fig8b_and_figs7_mark_pooled_nine_and_pass_legibility() -> None:
             "study_mean_delta_z",
             "sdz_pct_up",
             [
-                "Pooled increases (4 traits)",
-                "Pooled decreases (5 traits)",
+                "Passes Analysis A, higher in disease (4)",
+                "Passes Analysis A, lower in disease (5)",
                 "Other labeled traits",
                 "\u226410 reported carrier taxa",
             ],
@@ -130,8 +130,8 @@ def test_fig8a_fig8b_and_figs7_mark_pooled_nine_and_pass_legibility() -> None:
             "ora_study_mean_delta",
             "ora_study_pct_up",
             [
-                "Pooled increases (4 traits)",
-                "Pooled decreases (5 traits)",
+                "Passes Analysis A, higher in disease (4)",
+                "Passes Analysis A, lower in disease (5)",
                 "Other labeled traits",
                 "\u226410 reported carrier taxa",
                 "Additional ORA BH q \u2264 0.05 trait",

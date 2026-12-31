@@ -1098,15 +1098,15 @@ z
    </g>
    <g id="PathCollection_7">
     <defs>
-     <path id="m2e23b784d4" d="M 0 4.472136 
+     <path id="mf00abcd4d8" d="M -0 4.472136 
 L 4.472136 0 
 L 0 -4.472136 
-L -4.472136 0 
+L -4.472136 -0 
 z
 " style="stroke: #92400e; stroke-width: 0.95"/>
     </defs>
     <g clip-path="url(#p63065708f2)">
-     <use xlink:href="#m2e23b784d4" x="367.157245" y="117.575037" style="fill: #f59e0b; stroke: #92400e; stroke-width: 0.95"/>
+     <use xlink:href="#mf00abcd4d8" x="367.157245" y="117.575037" style="fill: #f59e0b; stroke: #92400e; stroke-width: 0.95"/>
     </g>
    </g>
    <g id="PathCollection_8">
@@ -1347,15 +1347,15 @@ z
   </g>
   <g id="legend_1">
    <g id="patch_21">
-    <path d="M 139.558672 326.6128 
-L 394.681328 326.6128 
-Q 396.081328 326.6128 396.081328 325.2128 
-L 396.081328 294.411159 
-Q 396.081328 293.011159 394.681328 293.011159 
-L 139.558672 293.011159 
-Q 138.158672 293.011159 138.158672 294.411159 
-L 138.158672 325.2128 
-Q 138.158672 326.6128 139.558672 326.6128 
+    <path d="M 117.367578 326.6128 
+L 416.872422 326.6128 
+Q 418.272422 326.6128 418.272422 325.2128 
+L 418.272422 294.411159 
+Q 418.272422 293.011159 416.872422 293.011159 
+L 117.367578 293.011159 
+Q 115.967578 293.011159 115.967578 294.411159 
+L 115.967578 325.2128 
+Q 115.967578 326.6128 117.367578 326.6128 
 z
 " style="fill: #f8f9fa; opacity: 0.8; stroke: #cbd5e1; stroke-width: 0.65; stroke-linejoin: miter"/>
    </g>
@@ -1368,11 +1368,11 @@ z
 " style="stroke: #8c3d2e; stroke-width: 0.9; stroke-linejoin: miter"/>
     </defs>
     <g>
-     <use xlink:href="#m4e73e21b00" x="147.958672" y="298.680066" style="fill: #b24d3c; stroke: #8c3d2e; stroke-width: 0.9; stroke-linejoin: miter"/>
+     <use xlink:href="#m4e73e21b00" x="125.767578" y="298.680066" style="fill: #b24d3c; stroke: #8c3d2e; stroke-width: 0.9; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="text_32">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="158.108672" y="301.130066" transform="rotate(-0 158.108672 301.130066)">Pooled increases (4 traits)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="135.917578" y="301.130066" transform="rotate(-0 135.917578 301.130066)">Passes Analysis A, higher in disease (4)</text>
    </g>
    <g id="line2d_28">
     <defs>
@@ -1383,11 +1383,11 @@ z
 " style="stroke: #183654; stroke-width: 0.9; stroke-linejoin: miter"/>
     </defs>
     <g>
-     <use xlink:href="#m40b3fa6d8f" x="147.958672" y="309.180612" style="fill: #244d75; stroke: #183654; stroke-width: 0.9; stroke-linejoin: miter"/>
+     <use xlink:href="#m40b3fa6d8f" x="125.767578" y="309.180612" style="fill: #244d75; stroke: #183654; stroke-width: 0.9; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="text_33">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="158.108672" y="311.630612" transform="rotate(-0 158.108672 311.630612)">Pooled decreases (5 traits)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="135.917578" y="311.630612" transform="rotate(-0 135.917578 311.630612)">Passes Analysis A, lower in disease (5)</text>
    </g>
    <g id="line2d_29">
     <defs>
@@ -1404,11 +1404,11 @@ z
 " style="stroke: #343a40; stroke-width: 0.95"/>
     </defs>
     <g>
-     <use xlink:href="#m3e1a9e4311" x="147.958672" y="319.681159" style="fill: #6c757d; stroke: #343a40; stroke-width: 0.95"/>
+     <use xlink:href="#m3e1a9e4311" x="125.767578" y="319.681159" style="fill: #6c757d; stroke: #343a40; stroke-width: 0.95"/>
     </g>
    </g>
    <g id="text_34">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="158.108672" y="322.131159" transform="rotate(-0 158.108672 322.131159)">Other labeled traits</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="135.917578" y="322.131159" transform="rotate(-0 135.917578 322.131159)">Other labeled traits</text>
    </g>
    <g id="line2d_30">
     <defs>
@@ -1425,27 +1425,27 @@ z
 " style="stroke: #212529; stroke-width: 1.05"/>
     </defs>
     <g>
-     <use xlink:href="#m46e65845ee" x="269.199766" y="298.680066" style="fill: #ffffff; stroke: #212529; stroke-width: 1.05"/>
+     <use xlink:href="#m46e65845ee" x="291.390859" y="298.680066" style="fill: #ffffff; stroke: #212529; stroke-width: 1.05"/>
     </g>
    </g>
    <g id="text_35">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="279.349766" y="301.130066" transform="rotate(-0 279.349766 301.130066)">≤10 reported carrier taxa</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="301.540859" y="301.130066" transform="rotate(-0 301.540859 301.130066)">≤10 reported carrier taxa</text>
    </g>
    <g id="line2d_31">
     <defs>
-     <path id="m20002abe7e" d="M 0 4.242641 
+     <path id="m508cbc53ab" d="M -0 4.242641 
 L 4.242641 0 
 L 0 -4.242641 
-L -4.242641 0 
+L -4.242641 -0 
 z
 " style="stroke: #92400e; stroke-width: 0.95; stroke-linejoin: miter"/>
     </defs>
     <g>
-     <use xlink:href="#m20002abe7e" x="269.199766" y="309.180612" style="fill: #f59e0b; stroke: #92400e; stroke-width: 0.95; stroke-linejoin: miter"/>
+     <use xlink:href="#m508cbc53ab" x="291.390859" y="309.180612" style="fill: #f59e0b; stroke: #92400e; stroke-width: 0.95; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="text_36">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="279.349766" y="311.630612" transform="rotate(-0 279.349766 311.630612)">Additional ORA BH q ≤ 0.05 trait</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="301.540859" y="311.630612" transform="rotate(-0 301.540859 311.630612)">Additional ORA BH q ≤ 0.05 trait</text>
    </g>
   </g>
  </g>

@@ -1299,15 +1299,15 @@ z
   </g>
   <g id="legend_1">
    <g id="patch_20">
-    <path d="M 151.201641 301.1464 
-L 383.038359 301.1464 
-Q 384.438359 301.1464 384.438359 299.7464 
-L 384.438359 279.445306 
-Q 384.438359 278.045306 383.038359 278.045306 
-L 151.201641 278.045306 
-Q 149.801641 278.045306 149.801641 279.445306 
-L 149.801641 299.7464 
-Q 149.801641 301.1464 151.201641 301.1464 
+    <path d="M 129.010547 301.1464 
+L 405.229453 301.1464 
+Q 406.629453 301.1464 406.629453 299.7464 
+L 406.629453 279.445306 
+Q 406.629453 278.045306 405.229453 278.045306 
+L 129.010547 278.045306 
+Q 127.610547 278.045306 127.610547 279.445306 
+L 127.610547 299.7464 
+Q 127.610547 301.1464 129.010547 301.1464 
 z
 " style="fill: #f8f9fa; opacity: 0.8; stroke: #cbd5e1; stroke-width: 0.65; stroke-linejoin: miter"/>
    </g>
@@ -1320,11 +1320,11 @@ z
 " style="stroke: #8c3d2e; stroke-width: 0.9; stroke-linejoin: miter"/>
     </defs>
     <g>
-     <use xlink:href="#m05c3da66bc" x="159.601641" y="283.714212" style="fill: #b24d3c; stroke: #8c3d2e; stroke-width: 0.9; stroke-linejoin: miter"/>
+     <use xlink:href="#m05c3da66bc" x="137.410547" y="283.714212" style="fill: #b24d3c; stroke: #8c3d2e; stroke-width: 0.9; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="text_29">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="169.751641" y="286.164212" transform="rotate(-0 169.751641 286.164212)">Pooled increases (4 traits)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="147.560547" y="286.164212" transform="rotate(-0 147.560547 286.164212)">Passes Analysis A, higher in disease (4)</text>
    </g>
    <g id="line2d_24">
     <defs>
@@ -1335,11 +1335,11 @@ z
 " style="stroke: #183654; stroke-width: 0.9; stroke-linejoin: miter"/>
     </defs>
     <g>
-     <use xlink:href="#m341212a3f1" x="159.601641" y="294.214759" style="fill: #244d75; stroke: #183654; stroke-width: 0.9; stroke-linejoin: miter"/>
+     <use xlink:href="#m341212a3f1" x="137.410547" y="294.214759" style="fill: #244d75; stroke: #183654; stroke-width: 0.9; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="text_30">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="169.751641" y="296.664759" transform="rotate(-0 169.751641 296.664759)">Pooled decreases (5 traits)</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="147.560547" y="296.664759" transform="rotate(-0 147.560547 296.664759)">Passes Analysis A, lower in disease (5)</text>
    </g>
    <g id="line2d_25">
     <defs>
@@ -1356,11 +1356,11 @@ z
 " style="stroke: #343a40; stroke-width: 0.95"/>
     </defs>
     <g>
-     <use xlink:href="#m4cf9cdf82d" x="281.542734" y="283.714212" style="fill: #6c757d; stroke: #343a40; stroke-width: 0.95"/>
+     <use xlink:href="#m4cf9cdf82d" x="303.733828" y="283.714212" style="fill: #6c757d; stroke: #343a40; stroke-width: 0.95"/>
     </g>
    </g>
    <g id="text_31">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="291.692734" y="286.164212" transform="rotate(-0 291.692734 286.164212)">Other labeled traits</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="313.883828" y="286.164212" transform="rotate(-0 313.883828 286.164212)">Other labeled traits</text>
    </g>
    <g id="line2d_26">
     <defs>
@@ -1377,11 +1377,11 @@ z
 " style="stroke: #212529; stroke-width: 1.05"/>
     </defs>
     <g>
-     <use xlink:href="#m70fbfe5150" x="281.542734" y="294.214759" style="fill: #ffffff; stroke: #212529; stroke-width: 1.05"/>
+     <use xlink:href="#m70fbfe5150" x="303.733828" y="294.214759" style="fill: #ffffff; stroke: #212529; stroke-width: 1.05"/>
     </g>
    </g>
    <g id="text_32">
-    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="291.692734" y="296.664759" transform="rotate(-0 291.692734 296.664759)">≤10 reported carrier taxa</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start" x="313.883828" y="296.664759" transform="rotate(-0 313.883828 296.664759)">≤10 reported carrier taxa</text>
    </g>
   </g>
  </g>
