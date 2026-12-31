@@ -1,0 +1,19 @@
+{
+  "traits": [
+    "METPO:1000603",
+    "METPO:1000607",
+    "METPO:1000608",
+    "METPO:2000103|GO:0030245",
+    "METPO:2000103|GO:0045493"
+  ],
+  "groupings": {
+    "separate": {},
+    "constipation_merged": {
+      "Chronic constipation or constipation": ["Chronic constipation", "Constipation"]
+    },
+    "inflammatory_bowel_disease_merged": {
+      "Ulcerative colitis or Crohn's disease": ["Crohn's disease", "Ulcerative colitis"]
+    }
+  },
+  "positive_control": "Ulcerative colitis"
+}
