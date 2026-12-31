@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2980)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2980 on)."""
 
 from __future__ import annotations
 
@@ -9,11 +9,26 @@ from pathlib import Path
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
 from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
-from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, oxygen_sources, regional
-from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
+from mtp.sensitivity_runs import (
+    carriers,
+    contrast_variants,
+    enrichment,
+    heterogeneity,
+    joint,
+    joint_null,
+    ledger,
+    lineage,
+    list_sizes,
+    oxygen,
+    oxygen_sources,
+    recurrence,
+    regional,
+    site_variants,
+)
+from mtp.sensitivity_runs.conditions import CONFIDENCE, DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
-from mtp.sensitivity_runs.runs import DeclaredRun
+from mtp.sensitivity_runs.runs import FAMILY_IDS, RANK_FLOORS, DeclaredRun
 from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
@@ -25,19 +40,27 @@ EXTRA_NAMES = (
     oxygen.NAME,
     ledger.NAME,
     oxygen_sources.NAME,
+    heterogeneity.NAME,
+    carriers.NAME,
+    site_variants.NAME,
+    joint_null.NAME,
+    contrast_variants.NAME,
+    list_sizes.NAME,
+    enrichment.NAME,
+    recurrence.NAME,
 )
 
 
-def bound_edges(bundle: CompletedTable, extra: dict[Path, Identity]) -> Path:
-    """The graph edges of the verified core, which the pinned parent also lists as an input."""
-    path = bundle.sources.product("kg_edges")
+def bound_graph_file(bundle: CompletedTable, extra: dict[Path, Identity], product: str) -> Path:
+    """A graph file of the verified core that the pinned parent also lists as an input."""
+    path = bundle.sources.product(product)
     extra[path] = identity = _inventory(path)
     digest = identity["sha256"]
     if (
         bundle.sources.expected_digest(path) != digest
         or bundle.record["inputs"].get(f"{path.name}@sha256:{digest}") != identity
     ):
-        raise GateMismatch("Oxygen edge input differs from the core or the pinned parent")
+        raise GateMismatch("Graph input differs from the core or the pinned parent")
     return path
 
 
@@ -106,7 +129,7 @@ def extend(
             joint.build_joint,
         )
     if oxygen.NAME in names:
-        path = bound_edges(bundle, extra)
+        path = bound_graph_file(bundle, extra, "kg_edges")
         groups = oxygen.read_groups()
         declared[oxygen.NAME] = DeclaredRun(
             oxygen.NAME,
@@ -166,7 +189,7 @@ def extend(
             ledger.build_ledger,
         )
     if oxygen_sources.NAME in names:
-        path = bound_edges(bundle, extra)
+        path = bound_graph_file(bundle, extra, "kg_edges")
         for used in (oxygen.GROUPS_PATH, oxygen_sources.DECLARATION_PATH):
             extra[used] = _inventory(used)
         groups = oxygen.read_groups()
@@ -201,6 +224,219 @@ def extend(
                 names=oxygen_sources.reported_names(reported, digest),
                 groups=groups,
                 declared=panel,
+            ),
+        )
+    if heterogeneity.NAME in names:
+        path = heterogeneity.DECLARATION_PATH
+        extra[path] = _inventory(path)
+        declaration = heterogeneity.read_declaration()
+        declared[heterogeneity.NAME] = DeclaredRun(
+            heterogeneity.NAME,
+            "Spread of the stool shifts between conditions and the shifts their tests can detect",
+            {
+                "declaration": "methods/sensitivity_stool_heterogeneity.json",
+                "traits": list(declaration.traits),
+                "groupings": {
+                    name: {new: list(labels) for new, labels in merged.items()}
+                    for name, merged in declaration.groupings.items()
+                },
+                "positive_control": declaration.positive_control,
+                "minimum_studies": heterogeneity.MINIMUM_STUDIES,
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "z_basis": "all_lists",
+                "estimator": "Paule-Mandel between-condition variance, Q-profile interval",
+                "variance_rules": {
+                    heterogeneity.POOLED_WITHIN: "one within-condition variance over studies",
+                    heterogeneity.OWN: "each condition's own variance over its studies",
+                },
+                "primary_variance_rule": heterogeneity.POOLED_WITHIN,
+                "confidence": CONFIDENCE,
+                "power": heterogeneity.POWER,
+                "alpha": heterogeneity.ALPHA,
+                "alpha_corrected": "alpha divided by the condition-by-trait cells of the grouping",
+                "tests": "none",
+            },
+            partial(heterogeneity.build_heterogeneity, declared=declaration),
+        )
+    if carriers.NAME in names:
+        edges = bound_graph_file(bundle, extra, "kg_edges")
+        nodes = bound_graph_file(bundle, extra, "kg_nodes")
+        for path in (carriers.DECLARATION_PATH, carriers.ARCHIVED_PATH):
+            extra[path] = _inventory(path)
+        limits = carriers.read_declaration()
+        declared[carriers.NAME] = DeclaredRun(
+            carriers.NAME,
+            "Carrier families and genera of the called traits in stool, and shifts without them",
+            {
+                "declaration": "methods/sensitivity_trait_carriers.json",
+                "traits": list(limits.traits),
+                "carrier_rule": "largest annotation count over the lists of both directions",
+                "top_per_trait_and_rank": limits.top,
+                "minimum_studies": limits.minimum_studies,
+                "joint_removal": f"the {limits.joint} leading families of each trait",
+                "archived_scenarios": "docs/manuscript-evidence/figure7-whole-family.tsv",
+                "alternative_mapping": {k: list(v) for k, v in limits.alternative.items()},
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "pairs": "both lists annotated before and after the removal",
+                "z_basis": "refitted on the kept stool lists, before and after separately",
+                "correction_families": {"study_t": carriers.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                carriers.build_carriers, bundle=bundle, edges=edges, nodes=nodes, declared=limits
+            ),
+        )
+    if site_variants.NAME in names:
+        for path in (site_variants.DECLARATION_PATH, oxygen.GROUPS_PATH):
+            extra[path] = _inventory(path)
+        extra[carriers.DECLARATION_PATH] = _inventory(carriers.DECLARATION_PATH)
+        left_out = site_variants.read_declaration()
+        groups = oxygen.read_groups()
+        declared[site_variants.NAME] = DeclaredRun(
+            site_variants.NAME,
+            "Five traits in stool and at other sites under every analysis variant",
+            {
+                "declaration": "methods/sensitivity_site_variants.json",
+                "traits": list(left_out),
+                "lineages_left_out": {trait: list(value) for trait, value in left_out.items()},
+                "groups": groups,
+                "variants": [
+                    site_variants.RELEASED,
+                    site_variants.REFITTED,
+                    *RANK_FLOORS,
+                    *site_variants.OXYGEN_RULES,
+                    site_variants.WITHOUT,
+                ],
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "contrast_population": "studies in one stratum only; studies in both are left out",
+                "confidence": CONFIDENCE,
+                "power": heterogeneity.POWER,
+                "alpha": heterogeneity.ALPHA,
+                "correction_families": FAMILY_IDS,
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                site_variants.build_site_variants,
+                bundle=bundle,
+                edges=bound_graph_file(bundle, extra, "kg_edges"),
+                nodes=bound_graph_file(bundle, extra, "kg_nodes"),
+                groups=groups,
+                declared=left_out,
+            ),
+        )
+    if joint_null.NAME in names:
+        declared[joint_null.NAME] = DeclaredRun(
+            joint_null.NAME,
+            "Every joint stool pattern of three directions against two nulls",
+            {
+                "directions": joint.DIRECTIONS,
+                "sign_columns": list(joint.DIRECTIONS),
+                "direction_floor": DIRECTION_FLOOR,
+                "vote_tolerance": SIGN_TOLERANCE,
+                "nulls": {
+                    joint_null.INDEPENDENCE: "the signs of each trait permuted over the studies",
+                    joint_null.DIRECTION: "all signs of a study reversed with probability 0.5",
+                },
+                "draws": joint_null.DRAWS,
+                "seed": joint_null.SEED,
+                "range": CONFIDENCE,
+                "p_value": "one-sided, (draws at or above the observed count + 1) / (draws + 1)",
+                "correction_families": {"declared_pattern": joint_null.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            joint_null.build_joint_null,
+        )
+    if contrast_variants.NAME in names:
+        experiments = bundle.sources.product("experiments")
+        declared[contrast_variants.NAME] = DeclaredRun(
+            contrast_variants.NAME,
+            "Sequencing type, short lists, log ratios, sign flips and identical traits",
+            {
+                "sequencing_types": contrast_variants.SEQUENCING,
+                "minimum_taxa_per_list": contrast_variants.MINIMUM_TAXA,
+                "pseudocount": contrast_variants.PSEUDOCOUNT,
+                "common_total": contrast_variants.COMMON_TOTAL,
+                "z_basis": "all_lists; the log-ratio values are standardized over all lists too",
+                "flips": contrast_variants.FLIPS,
+                "seed": contrast_variants.SEED,
+                "identical_traits": "equal annotation counts for every matrix taxon",
+                "site_rule": f"experiments.body_site is exactly {STOOL_BODY_SITE!r}",
+                "correction_families": {
+                    **{name: FAMILY_IDS[name] for name in ("study_t", "welch_t")},
+                    "sign_flip": contrast_variants.FLIP_FAMILY,
+                },
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                contrast_variants.build_variants,
+                sequencing=contrast_variants.read_sequencing(
+                    experiments, bundle.sources.expected_digest(experiments)
+                ),
+            ),
+        )
+    if list_sizes.NAME in names:
+        declared[list_sizes.NAME] = DeclaredRun(
+            list_sizes.NAME,
+            "Reported taxa, annotated taxa and annotations of increased and decreased lists",
+            {
+                "measures": list(list_sizes.MEASURES),
+                "study_value": "mean log2((increased + 1) / (decreased + 1))",
+                "correction_families": {"study_t_and_sign": list_sizes.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            list_sizes.build_list_sizes,
+        )
+    if enrichment.NAME in names:
+        declared[enrichment.NAME] = DeclaredRun(
+            enrichment.NAME,
+            "The study vote on enriched stool lists against two backgrounds",
+            {
+                "call_rule": "upper tail, BH over all lists and traits of the population",
+                "q_threshold": enrichment.Q_THRESHOLD,
+                "minimum_fold": enrichment.MINIMUM_FOLD,
+                "backgrounds": [enrichment.MATRIX, enrichment.STOOL],
+                "correction_families": {"study_sign": enrichment.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(enrichment.build_enrichment, evidence=bundle.evidence),
+        )
+    if recurrence.NAME in names:
+        extra[carriers.DECLARATION_PATH] = _inventory(carriers.DECLARATION_PATH)
+        limits = carriers.read_declaration()
+        declared[recurrence.NAME] = DeclaredRun(
+            recurrence.NAME,
+            "Traits, families and genera scored on stool studies held out of their selection",
+            {
+                "declaration": "methods/sensitivity_trait_carriers.json",
+                "traits": list(limits.traits),
+                "kinds": list(recurrence.KINDS),
+                "carrier_rule": "most annotations on taxa reported at or below the lineage",
+                "carriers_per_trait_and_rank": limits.top,
+                "carrier_minimum_studies": limits.minimum_studies,
+                "share_of_a_lineage": "reported taxa at or below it / reported taxa of the list",
+                "transform": f"log1p({recurrence.SHARE_SCALE} x share) for every kind",
+                "bases": [recurrence.EVERY, recurrence.FLOOR],
+                "splits": recurrence.SPLITS,
+                "seed": recurrence.SEED,
+                "split_rule": "half of the studies choose the features and their directions",
+                "criteria": list(recurrence.CRITERIA),
+                "leading_features": list(recurrence.LEADING),
+                "range": CONFIDENCE,
+                "range_meaning": "spread over splits of one set of studies, not a confidence range",
+                "tests": "none",
+            },
+            partial(
+                recurrence.build_recurrence,
+                bundle=bundle,
+                edges=bound_graph_file(bundle, extra, "kg_edges"),
+                nodes=bound_graph_file(bundle, extra, "kg_nodes"),
+                declared=limits,
             ),
         )
     return declared

@@ -852,6 +852,17 @@ checks all nine oxygen columns before applying alternative counting rules.
 population by condition, body site and region, and runs no test.
 `--run oxygen_sources` traces the oxygen annotations of the stool carrier genera
 to graph edges and compares stool with other sites under each counting rule.
+`--run stool_heterogeneity` writes the spread of five declared traits between
+stool conditions and the shifts their tests could detect, also without a test.
+`--run trait_carriers` names the families and genera that carry each called trait
+in stool and repeats the paired contrast without them. It reads the bound graph.
+`--run site_variants` compares stool with other sites under every variant above.
+`--run joint_null` compares the joint stool directions with two nulls.
+`--run contrast_variants`, `--run list_sizes` and `--run enrichment_background` repeat
+the contrast by sequencing type and as log ratios, measure the lists and change the
+background of the enrichment calls.
+`--run trait_lineage_recurrence` scores traits, families and genera on held-out stool
+studies. It reads the bound graph.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See

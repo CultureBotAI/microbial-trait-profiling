@@ -6185,6 +6185,10 @@
       "threshold": "BY q <= 0.05 (inclusive). Only oxygen_rules exports a call column.",
       "outputs": [
         {
+          "file": "contrast_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is test, per variant and population; the one_per_group columns repeat it without identical traits"
+        },
+        {
           "file": "site_strata.tsv",
           "column": "p_value,q_by,q_bh where test is study_t"
         },
@@ -6203,9 +6207,21 @@
         {
           "file": "oxygen_rules.tsv",
           "column": "p_value,q_by,q_bh,called where test is study_t per rule and scope"
+        },
+        {
+          "file": "trait_carriers.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is exclusion, per mapping and scenario"
+        },
+        {
+          "file": "site_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is site, per variant and site"
         }
       ],
       "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "_tested"
+        },
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_site_strata"
@@ -6225,6 +6241,14 @@
         {
           "path": "src/mtp/sensitivity_runs/oxygen.py",
           "function": "build_oxygen"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/carriers.py",
+          "function": "build_carriers"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/site_variants.py",
+          "function": "build_site_variants"
         }
       ],
       "policy_rule": [
@@ -6252,10 +6276,10 @@
       "family_id": "mt-sensitivity-runs-site-welch",
       "area": "Declared sensitivity runs: stool site against other sites (#2952)",
       "hypotheses": "One retained trait: the mean study-level Delta-z is equal between studies whose comparisons are all at the stool site and studies whose comparisons are all at other sites (two-sided Welch t).",
-      "family_definition": "All retained traits of the bound run in the site_strata run. A trait is held at internal p=1 and exported blank when either set has fewer than two studies or neither set varies.",
+      "family_definition": "All retained traits of the bound run in the site_strata run, and once per variant in site_variants. A trait is held at internal p=1 and exported blank when either set has fewer than two studies or neither set varies.",
       "size_source": {
         "kind": "executed_inventory",
-        "selection_rule": "welch_rows iterates the complete traits argument for the two disjoint study sets built by build_site_strata. Studies with comparisons in both strata are left out of both sets before testing, and no trait is filtered.",
+        "selection_rule": "welch_rows iterates the complete traits argument for the two disjoint study sets built by build_site_strata and contrast_rows. Studies with comparisons in both strata are left out of both sets before testing, and no trait is filtered.",
         "count_rule": "Count the retained traits of the bound run in this execution, including held untestable slots. The size is written in the family_size column and in the run record; no source constant is a current size."
       },
       "primary_procedure": "BY",
@@ -6266,15 +6290,27 @@
       "threshold": "BY q <= 0.05 (inclusive) by default; q exported, no call column written",
       "outputs": [
         {
+          "file": "contrast_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is sequencing_difference, per population"
+        },
+        {
           "file": "site_strata.tsv",
           "column": "p_value,q_by,q_bh where test is welch_t"
         },
         {
           "file": "oxygen_sources.tsv",
           "column": "p_value,q_by,q_bh where row_kind is site_difference, per rule"
+        },
+        {
+          "file": "site_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is site_difference, per variant"
         }
       ],
       "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "_difference"
+        },
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_site_strata"
@@ -6282,6 +6318,10 @@
         {
           "path": "src/mtp/sensitivity_runs/oxygen_sources.py",
           "function": "build_oxygen_sources"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/site_variants.py",
+          "function": "contrast_rows"
         }
       ],
       "policy_rule": [
@@ -6329,6 +6369,10 @@
         {
           "file": "oxygen_rules.tsv",
           "column": "p_value,q_by,q_bh,called where test is study_sign per rule and scope"
+        },
+        {
+          "file": "site_variants.tsv",
+          "column": "sign_p_value,sign_q_by,sign_q_bh where row_kind is site, per variant and site"
         }
       ],
       "consumers": [
@@ -6514,6 +6558,253 @@
           ]
         }
       ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-joint-null",
+      "area": "Joint stool pattern against two nulls (#3017)",
+      "hypotheses": "The declared pattern of three study signs is no more frequent than with the signs of each trait permuted over the studies (independence), or than with whole studies reversed at random (direction).",
+      "family_definition": "One pattern under two nulls and two bases, study means and study votes. Four tests.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use the one declared pattern of the three declared traits in stool.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Two nulls times two bases."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "joint_null.tsv",
+          "column": "p_value,q_bh,q_by where pattern is declared"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/joint_null.py",
+          "function": "build_joint_null"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The four tests ask about one pattern of the same studies and are not independent evidence. The pattern was chosen after the marginal directions were known.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-list-sizes",
+      "area": "Sizes of increased and decreased lists (#3018)",
+      "hypotheses": "The mean over studies of the log2 ratio of the sizes of the increased and decreased lists is zero (t test), or studies are equally often larger on either side (sign test).",
+      "family_definition": "Three size measures at all sites, in stool and at the other sites, for the t test and for the sign test separately. Nine tests each.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use the declared measures and the three populations.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "Three measures times three populations."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "list_sizes.tsv",
+          "column": "p_value,q_by,q_bh,sign_p_value,sign_q_by,sign_q_bh"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/list_sizes.py",
+          "function": "build_list_sizes"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The all-sites population contains the other two, and the measures of one list are related. The tests describe list structure and no trait.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-enrichment-background",
+      "area": "Enrichment vote in stool against two backgrounds (#3018)",
+      "hypotheses": "Among studies with a non-zero paired difference in enriched lists, an excess of enriched increased lists is as frequent as an excess of enriched decreased lists.",
+      "family_definition": "All retained traits of the bound run, for each population and background separately. Untested traits stay in the denominator at p=1 and are blank in the output.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use every retained trait of the bound run.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "The retained trait catalog of the bound run."
+      },
+      "primary_procedure": "BY",
+      "comparison_procedure": [
+        "BH"
+      ],
+      "procedure_role": "Exploratory sensitivity analysis under R1/R2/R4/R5/R6/R7. Each family is distinct from the released full catalog.",
+      "threshold": "BY q <= 0.05 (inclusive), adjusted values only",
+      "outputs": [
+        {
+          "file": "enrichment_background.tsv",
+          "column": "p_value,q_by,q_bh per population and background"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/enrichment.py",
+          "function": "vote_rows"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "The enrichment calls behind the votes use a separate BH correction over all lists and traits of the population at q <= 0.001 with fold >= 1.5, as released.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrasts.py",
+          "function": "family_q_values",
+          "procedures": [
+            "BH",
+            "BY"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-enrichment-calls",
+      "area": "Enrichment calls behind the vote with two backgrounds (#3018)",
+      "hypotheses": "The taxa of one list carry one trait no more often than taxa drawn at random from the background.",
+      "family_definition": "One upper-tail family for each population and background, over every list with a matrix taxon and every trait with a background carrier.",
+      "size_source": {
+        "kind": "executed_inventory",
+        "selection_rule": "Cross the lists of the population that report at least one matrix taxon with the traits that at least one background taxon carries. Include zero-count cells.",
+        "count_rule": "Multiply the number of such lists by the number of such traits in this population and background."
+      },
+      "primary_procedure": "BH",
+      "comparison_procedure": [],
+      "procedure_role": "Repeats the released enrichment call, whose hits enter the study vote.",
+      "threshold": "Upper-tail BH q <= 0.001 and enrichment fold >= 1.5.",
+      "outputs": [
+        {
+          "file": "enrichment_background.tsv",
+          "column": "enriched_increased,enriched_decreased"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/enrichment.py",
+          "function": "vote_rows"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R7"
+      ],
+      "deliberate_difference": "BH is the procedure of the released enrichment calls, which the first combination must reproduce before the background is changed. A different procedure would confound the change of background.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/enrichment.py",
+          "function": "enriched",
+          "procedures": [
+            "BH"
+          ]
+        }
+      ]
+    },
+    {
+      "family_id": "mt-sensitivity-runs-sign-flip",
+      "area": "Study-level sign flips of the paired contrast (#3018)",
+      "hypotheses": "Same study-mean hypotheses as mt-sensitivity-runs-study-t, under the assumption that study means are symmetric around zero.",
+      "family_definition": "All retained traits of the bound run, for each variant and population separately. The family-wise p-value compares each |t| with the largest |t| of each flip.",
+      "size_source": {
+        "kind": "selected_rows",
+        "selection_rule": "Use every retained trait of the bound run.",
+        "count_rule": "Count all rows for the named correction family in the run table. Read family_size for the executed count.",
+        "unfiltered_count_rule": "The retained trait catalog of the bound run."
+      },
+      "primary_procedure": "none",
+      "comparison_procedure": [],
+      "procedure_role": "Comparison with the BY-corrected t test. It controls the family-wise error, not the false discovery rate.",
+      "threshold": "family-wise p <= 0.05 (inclusive)",
+      "outputs": [
+        {
+          "file": "contrast_variants.tsv",
+          "column": "flip_p_value,flip_family_p_value"
+        }
+      ],
+      "consumers": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "sign_flips"
+        }
+      ],
+      "policy_rule": [
+        "R1",
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "deliberate_difference": "With 10,000 flips the smallest p-value is about 0.0001, which BY over the family could not call. The largest-statistic comparison needs no further correction.",
+      "open_issue": [],
+      "conformance_status": "See linked issues and declared differences; this registry does not certify all output consumers.",
+      "anchors": [
+        {
+          "path": "src/mtp/sensitivity_runs/contrast_variants.py",
+          "function": "sign_flips",
+          "procedures": [
+            "none"
+          ]
+        }
+      ],
+      "launcher": true
     },
     {
       "family_id": "mt-sensitivity-runs-condition-mean",
@@ -7202,6 +7493,13 @@
       "path": "src/mtp/sensitivity_runs/contrasts.py",
       "function": "family_q_values",
       "counts": {}
+    },
+    {
+      "path": "src/mtp/sensitivity_runs/enrichment.py",
+      "function": "enriched",
+      "counts": {
+        "BH": 1
+      }
     },
     {
       "path": "src/mtp/taxon_influence.py",

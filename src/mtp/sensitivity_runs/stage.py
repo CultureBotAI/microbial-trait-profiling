@@ -29,6 +29,7 @@ from mtp.delta_z_derived.stage import (
 )
 from mtp.multiple_testing import canonical_sha256
 from mtp.paths import file_sha256
+from mtp.sensitivity_runs.carriers import DECLARATION_PATH as CARRIERS_PATH
 from mtp.sensitivity_runs.conditions import (
     CONDITION_RUN_NAMES,
     TRAIT_LIST,
@@ -38,10 +39,12 @@ from mtp.sensitivity_runs.conditions import (
 )
 from mtp.sensitivity_runs.extended import EXTRA_NAMES, extend
 from mtp.sensitivity_runs.gate import check_release
+from mtp.sensitivity_runs.heterogeneity import DECLARATION_PATH
 from mtp.sensitivity_runs.inputs import load_inputs
 from mtp.sensitivity_runs.oxygen import GROUPS_PATH
 from mtp.sensitivity_runs.oxygen_sources import DECLARATION_PATH as PANEL_PATH
 from mtp.sensitivity_runs.runs import RUNS, RunOutput
+from mtp.sensitivity_runs.site_variants import DECLARATION_PATH as SITE_VARIANTS_PATH
 from mtp.three_test_table.reader import (
     CompletedTable,
     load_completed_table,
@@ -85,6 +88,9 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
         TRAIT_LIST,
         GROUPS_PATH,
         PANEL_PATH,
+        DECLARATION_PATH,
+        CARRIERS_PATH,
+        SITE_VARIANTS_PATH,
     ]
     for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)
