@@ -3,7 +3,8 @@
 Issue #2952 asks for one declared, run-bound recipe for sensitivity runs that
 until now existed only outside this repository. Issue #2953 adds four more. This
 page covers the common verification step, five default runs and four opt-in
-analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on.
+analyses. Issue #2979 adds an opt-in ledger of the counts those runs rest on, and
+issue #2980 an opt-in trace of oxygen annotations to their sources.
 The default selection is unchanged.
 
 - `site_strata`, `reported_rank` and `complete_pairs` (#2952 runs 1 to 3)
@@ -17,6 +18,8 @@ The default selection is unchanged.
   stool studies and sensitivity to the rules for counting annotations.
 - `corpus_ledger` (#2979) counts the studies, comparisons and lists of the
   population by condition, body site and region. It runs no test.
+- `oxygen_sources` (#2980) traces oxygen annotations of selected taxa to their
+  source records and compares stool with other sites under each counting rule.
 
 Delta-z compares the shares of trait annotations among taxa reported increased
 and among taxa reported decreased. It is a standardized annotation contrast.
@@ -445,6 +448,44 @@ The run refuses to write in each of these cases.
 
 The alias and audit tables are bound through the code inventory of the record.
 
+### Run `oxygen_sources`
+
+A reported genus or phylum counts every annotated taxon at or below it, so it can
+carry several oxygen classes. This run shows which records are behind the
+released counts. [`sensitivity_oxygen_sources.json`](sensitivity_oxygen_sources.json)
+declares the genera and traits of the stool carrier panel and the number of taxa
+traced. The oxygen groups and rules are those of `oxygen_rules`.
+
+**Verification.** The run reads the oxygen edges of the bound graph with their
+sources. The annotated taxa it finds must add up to the released count of every
+matrix taxon and oxygen class.
+
+**Taxa.** The panel genera, and for each direction the 20 reported taxa that
+supply most of the stool facultative count, which is the number of stool lists
+naming the taxon times its released count.
+
+**`oxygen_class` rows.** One row for each traced taxon and oxygen class.
+`annotated_taxa` equals `released_count`. `taxon_records` and `strain_records`
+are the graph edges behind it, from a taxon or from a strain linked to one, and
+`sources` counts those edges by primary knowledge source. Several edges can
+support one annotated taxon. `group_share` is the share of the taxon's oxygen
+annotations in the group of the class. `conflict` marks a taxon with annotations in
+more than one oxygen group. Groups can differ because member species differ, so a
+conflict is not by itself an error of the graph.
+
+**`evidence` rows.** For the panel genera, one row for each edge and annotated
+taxon, with the edge identifier, the strain or taxon it describes, the object it
+names and its source.
+
+**`panel` rows.** The count behind each cell of the carrier panel as released, and
+with only the leading oxygen group of each taxon kept (`majority_count`). Traits
+outside the oxygen groups do not change. The released panel is not replaced.
+
+**`site_difference` rows.** The Welch contrast of `site_strata`, studies of stool
+only against studies of other sites only, repeated under each rule with z scores
+refitted on all lists. Each rule is one correction family over all retained traits.
+The `released` rule has to return the released contrasts.
+
 ## Products
 
 Run:
@@ -457,7 +498,8 @@ just sensitivity-runs --three-test-run <manifest> --three-test-sha256 <sha256> \
 `--run <name>` restricts the invocation to one named run and can be repeated.
 Without it the five default runs are published. For the four additional
 analyses, append the following flags to the command above, using a fresh output
-path. `--run corpus_ledger` adds the ledger.
+path. `--run corpus_ledger` adds the ledger, and `--run oxygen_sources` the
+sources of the oxygen annotations.
 
 ```sh
 --run lineage_exclusions --run regional_traits --run joint_directions --run oxygen_rules

@@ -40,6 +40,7 @@ from mtp.sensitivity_runs.extended import EXTRA_NAMES, extend
 from mtp.sensitivity_runs.gate import check_release
 from mtp.sensitivity_runs.inputs import load_inputs
 from mtp.sensitivity_runs.oxygen import GROUPS_PATH
+from mtp.sensitivity_runs.oxygen_sources import DECLARATION_PATH as PANEL_PATH
 from mtp.sensitivity_runs.runs import RUNS, RunOutput
 from mtp.three_test_table.reader import (
     CompletedTable,
@@ -77,7 +78,14 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
     package = Path(__file__).resolve().parent
     root = package.parents[2]
     inventory = dict(record["code_inventory"])
-    declared = [root / METHODS, ALIASES_PATH, AUDIT_PATH, TRAIT_LIST, GROUPS_PATH]
+    declared = [
+        root / METHODS,
+        ALIASES_PATH,
+        AUDIT_PATH,
+        TRAIT_LIST,
+        GROUPS_PATH,
+        PANEL_PATH,
+    ]
     for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)
     with Repo(root) as repository:

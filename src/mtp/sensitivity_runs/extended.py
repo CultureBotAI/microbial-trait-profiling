@@ -1,4 +1,4 @@
-"""Optional manuscript reruns and the supplemental evidence each one consumes (#2952, #2953)."""
+"""Optional manuscript reruns and the evidence each one consumes (#2952, #2953, #2980)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
 from mtp.delta_z_derived.tables import STOOL_BODY_SITE
 from mtp.guild_maps import SIGN_TOLERANCE
-from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, regional
+from mtp.sensitivity_runs import joint, ledger, lineage, oxygen, oxygen_sources, regional
 from mtp.sensitivity_runs.conditions import DIRECTION_FLOOR
 from mtp.sensitivity_runs.gate import GateMismatch
 from mtp.sensitivity_runs.inputs import Identity
@@ -18,7 +18,27 @@ from mtp.three_test_table.reader import CompletedTable
 from mtp.three_test_table.stage import _inventory
 from mtp.trait_lists import DeclaredTraitList
 
-EXTRA_NAMES = (lineage.NAME, regional.NAME, joint.NAME, oxygen.NAME, ledger.NAME)
+EXTRA_NAMES = (
+    lineage.NAME,
+    regional.NAME,
+    joint.NAME,
+    oxygen.NAME,
+    ledger.NAME,
+    oxygen_sources.NAME,
+)
+
+
+def bound_edges(bundle: CompletedTable, extra: dict[Path, Identity]) -> Path:
+    """The graph edges of the verified core, which the pinned parent also lists as an input."""
+    path = bundle.sources.product("kg_edges")
+    extra[path] = identity = _inventory(path)
+    digest = identity["sha256"]
+    if (
+        bundle.sources.expected_digest(path) != digest
+        or bundle.record["inputs"].get(f"{path.name}@sha256:{digest}") != identity
+    ):
+        raise GateMismatch("Oxygen edge input differs from the core or the pinned parent")
+    return path
 
 
 def extend(
@@ -86,14 +106,7 @@ def extend(
             joint.build_joint,
         )
     if oxygen.NAME in names:
-        path = bundle.sources.product("kg_edges")
-        extra[path] = identity = _inventory(path)
-        digest = identity["sha256"]
-        if (
-            bundle.sources.expected_digest(path) != digest
-            or bundle.record["inputs"].get(f"{path.name}@sha256:{digest}") != identity
-        ):
-            raise GateMismatch("Oxygen edge input differs from the core or the pinned parent")
+        path = bound_edges(bundle, extra)
         groups = oxygen.read_groups()
         declared[oxygen.NAME] = DeclaredRun(
             oxygen.NAME,
@@ -151,5 +164,43 @@ def extend(
                 "tests": "none",
             },
             ledger.build_ledger,
+        )
+    if oxygen_sources.NAME in names:
+        path = bound_edges(bundle, extra)
+        for used in (oxygen.GROUPS_PATH, oxygen_sources.DECLARATION_PATH):
+            extra[used] = _inventory(used)
+        groups = oxygen.read_groups()
+        panel = oxygen_sources.read_declaration()
+        reported = bundle.sources.product("reported_taxa")
+        digest = bundle.sources.expected_digest(reported)
+        if digest is None:
+            raise GateMismatch("The reported taxa are not a product of the verified core")
+        declared[oxygen_sources.NAME] = DeclaredRun(
+            oxygen_sources.NAME,
+            "Source records of oxygen annotations, both carrier panels and the site difference",
+            {
+                "declaration": "methods/sensitivity_oxygen_sources.json",
+                "groups": groups,
+                "facultative_members": list(oxygen.FAC_MEMBERS),
+                "panel_genera": panel.genera,
+                "panel_traits": list(panel.traits),
+                "top_facultative_taxa_per_direction": panel.top,
+                "top_rule": "stool mentions in the direction times the released count",
+                "conflict": "annotations in more than one oxygen group",
+                "ties": "retain every oxygen group tied at the largest positive count",
+                "rules": list(oxygen.RULES),
+                "z_basis": "all lists refitted per rule",
+                "site_population": "studies in one stratum only; studies in both are left out",
+                "correction_families": {"welch_t": oxygen_sources.FAMILY},
+                "primary_correction": "BY",
+                "comparison_correction": "BH",
+            },
+            partial(
+                oxygen_sources.build_oxygen_sources,
+                edges=path,
+                names=oxygen_sources.reported_names(reported, digest),
+                groups=groups,
+                declared=panel,
+            ),
         )
     return declared

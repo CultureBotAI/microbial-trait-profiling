@@ -1,0 +1,24 @@
+{
+  "panel_genera": {
+    "NCBITaxon:841": "Roseburia",
+    "NCBITaxon:1301": "Streptococcus",
+    "NCBITaxon:572511": "Blautia",
+    "NCBITaxon:1578": "Lactobacillus",
+    "NCBITaxon:816": "Bacteroides",
+    "NCBITaxon:216851": "Faecalibacterium",
+    "NCBITaxon:1678": "Bifidobacterium",
+    "NCBITaxon:1263": "Ruminococcus",
+    "NCBITaxon:1485": "Clostridium",
+    "NCBITaxon:1350": "Enterococcus",
+    "NCBITaxon:561": "Escherichia"
+  },
+  "panel_traits": [
+    "METPO:1000623",
+    "METPO:1000608",
+    "METPO:2000103|pathways:arsenate_reduction",
+    "METPO:1000668",
+    "METPO:1000683",
+    "METPO:2000103|GO:0030245"
+  ],
+  "top_facultative_taxa_per_direction": 20
+}
