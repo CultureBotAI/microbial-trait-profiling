@@ -250,6 +250,7 @@ def extend(
     if site_variants.NAME in names:
         for path in (site_variants.DECLARATION_PATH, oxygen.GROUPS_PATH):
             extra[path] = _inventory(path)
+        extra[carriers.DECLARATION_PATH] = _inventory(carriers.DECLARATION_PATH)
         left_out = site_variants.read_declaration()
         groups = oxygen.read_groups()
         declared[site_variants.NAME] = DeclaredRun(

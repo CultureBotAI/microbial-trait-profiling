@@ -19,7 +19,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from scipy import stats
 
-from mtp.contribution_inputs import Graph
+from mtp.contribution_inputs import Base, Graph, load_base
 from mtp.paths import REPO_ROOT
 from mtp.sensitivity_runs import carriers
 from mtp.sensitivity_runs.conditions import CONFIDENCE
@@ -335,7 +335,39 @@ def build_site_variants(
 ) -> RunOutput:
     """Bind the graph, then compare the sites under every variant."""
     graph = carriers.bound_graph(baseline, bundle, edges, nodes)
+    product = bundle.sources.product
+    base = load_base(
+        product("count_profiles"),
+        product("experiments"),
+        product("reported_taxa"),
+        product("taxa_matrix"),
+    )
+    check_leading_families(baseline, base, graph, declared, carriers.read_declaration())
     return variant_output(baseline, graph, groups, declared)
+
+
+def check_leading_families(
+    baseline: Baseline,
+    base: Base,
+    graph: Graph,
+    declared: Mapping[str, tuple[str, ...]],
+    rule: carriers.Declaration,
+) -> None:
+    """The families left out must be the two leading ones of ``trait_carriers`` in stool."""
+    inputs = baseline.inputs
+    traits = list(inputs.traits)
+    built = carriers.source_counts(
+        {key: inputs.reported[key] for key in inputs.list_keys}, graph, traits
+    )
+    stool = site_partition(baseline.pairs.index, inputs.body_sites)["feces"]
+    limits = replace(rule, traits=tuple(declared))
+    top = carriers.rank_carriers(built, graph, base, stool, traits, limits).top
+    for trait, lineages in declared.items():
+        leading = top[trait, "family"][: rule.joint]
+        if set(leading) != set(lineages):
+            raise GateMismatch(
+                f"The leading families of {trait} are {leading}, not {list(lineages)}"
+            )
 
 
 def variant_output(

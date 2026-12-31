@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from itertools import product
 from typing import Any
 
@@ -267,6 +268,21 @@ def test_enrichment_returns_the_released_votes_and_restricts_the_background() ->
     }
     rows = _records(table, population=FECES, background=enrichment.STOOL)
     assert {row["background_taxa"] for row in rows} == {len(stool)}
+    # Only stool lists, drawn from only the taxa they report, computed the slow way.
+    kept = {
+        k: v for k, v in base.inputs.reported.items() if base.inputs.body_sites[k[:2]] == "Feces"
+    }
+    inputs = replace(
+        base.inputs,
+        reported=kept,
+        matrix={taxon: base.inputs.matrix[taxon] for taxon in stool},
+    )
+    pairs = base.pairs.loc[[pair for pair in base.pairs.index if (*pair, "inc") in kept]]
+    slow = {row["trait"]: row for row in _records(_evidence(Baseline(inputs, pairs)))}
+    for row in rows:
+        for mine, theirs in enrichment.RELEASED_COLUMNS.items():
+            assert row[mine] == slow[row["trait"]][theirs]
+    assert len(stool) < len(base.inputs.matrix)
     changed = evidence.assign(ora_enriched_inc=evidence["ora_enriched_inc"] + 1)
     with pytest.raises(GateMismatch, match="ora_enriched_inc"):
         enrichment.build_enrichment(base, evidence=changed)

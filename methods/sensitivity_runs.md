@@ -652,8 +652,11 @@ observed shift of the condition.
 
 **Rows.** For each grouping and trait, the conditions come first, by number of
 studies and then name, each with its mean, t interval from its own standard
-deviation and signed study votes. The pooled mean and the prediction interval
-follow for each variance rule. `row_order` keeps this order for a plot.
+deviation and signed study votes. The means and `studies` include comparisons in
+which one list has no annotation, whose shares are zero for every trait. The votes
+leave those comparisons out, so a row can have fewer votes than studies, and in a
+small condition the mean and the votes can disagree. The pooled mean and the
+prediction interval follow for each variance rule. `row_order` keeps this order for a plot.
 `positive_control` marks the ulcerative colitis row, because the oxygen pattern
 was first described for inflammatory bowel disease. No stool comparison of the
 bound corpus is recorded as inflammatory bowel disease itself.
@@ -677,7 +680,9 @@ ancestors, when there is exactly one ancestor whose reported rank says so. A
 `carrier` row gives the share of the trait's count that a lineage supplies to the
 increased or the decreased lists, largest first. Counts without such an ancestor
 stay in the denominator and have a row of their own, `unresolved_rank` or
-`ambiguous_rank`, when they are large enough to be listed.
+`ambiguous_rank`, when they are large enough to be listed. Ranks are recorded only for
+reported taxa and taxa of the matrix. Most unresolved counts have a family or genus in
+the graph whose rank is not recorded.
 
 **Removals.** For each trait the run removes the five families and five genera
 with the largest count over both directions, among lineages found in at least 20
@@ -728,19 +733,22 @@ of one site; `family_or_below` and `genus_or_below` of `reported_rank`; `majorit
 `without_two_leading_families`, which leaves out the two leading families of a trait
 at every site. Those are the joint removals of `trait_carriers`, chosen from stool
 lists, and [`sensitivity_site_variants.json`](sensitivity_site_variants.json) names
-them. Rank and lineage variants keep a comparison when both of its lists still have
+them. The run stops when they are no longer the two leading families. Rank and lineage variants keep a comparison when both of its lists still have
 an annotation, and fit the z scores on the lists kept.
 
 **`site` rows.** Study mean, standard deviation, 95% t interval and study t test,
-then the study sign test on annotation shares. `share_in_released_direction` is the
+then the study sign test on annotation shares. As in `stool_heterogeneity`, the means
+include comparisons with one unannotated list and the votes do not.
+`share_in_released_direction` is the
 share of untied study votes in the direction of the released mean over all sites.
 `detectable_shift` is the mean shift the study t test finds with 80% power at
 p = 0.05, for the number of studies and the standard deviation of that row. Read a
 site without a detected shift against it. The number does not allow for the
 correction over the trait family, so a corrected test needs a larger shift.
 
-**`site_difference` rows.** The Welch contrast of `site_strata` under each variant,
-with its 95% interval. Studies with comparisons at both kinds of site are left out.
+**`site_difference` rows.** The Welch contrast of `site_strata` under each variant
+except `refitted_within_site`, whose two sites have separate z scales, with its 95%
+interval. Studies with comparisons at both kinds of site are left out.
 A trait that passes in stool and not at other sites does not show a difference
 between them; this contrast tests the difference.
 
