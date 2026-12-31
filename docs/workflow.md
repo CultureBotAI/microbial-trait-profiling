@@ -855,6 +855,7 @@ stool conditions and the shifts their tests could detect, also without a test.
 `--run trait_carriers` names the families and genera that carry each called trait
 in stool and repeats the paired contrast without them. It reads the bound graph.
 `--run site_variants` compares stool with other sites under every variant above.
+`--run joint_null` compares the joint stool directions with two nulls.
 
 Use a new durable output directory, disjoint from the source bundles. `--run
 NAME` restricts the invocation to one declared run and can be repeated. See
