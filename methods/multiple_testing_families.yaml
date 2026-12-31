@@ -6207,6 +6207,10 @@
         {
           "file": "trait_carriers.tsv",
           "column": "p_value,q_by,q_bh where row_kind is exclusion, per mapping and scenario"
+        },
+        {
+          "file": "site_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is site, per variant and site"
         }
       ],
       "consumers": [
@@ -6233,6 +6237,10 @@
         {
           "path": "src/mtp/sensitivity_runs/carriers.py",
           "function": "build_carriers"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/site_variants.py",
+          "function": "build_site_variants"
         }
       ],
       "policy_rule": [
@@ -6260,10 +6268,10 @@
       "family_id": "mt-sensitivity-runs-site-welch",
       "area": "Declared sensitivity runs: stool site against other sites (#2952)",
       "hypotheses": "One retained trait: the mean study-level Delta-z is equal between studies whose comparisons are all at the stool site and studies whose comparisons are all at other sites (two-sided Welch t).",
-      "family_definition": "All retained traits of the bound run in the site_strata run. A trait is held at internal p=1 and exported blank when either set has fewer than two studies or neither set varies.",
+      "family_definition": "All retained traits of the bound run in the site_strata run, and once per variant in site_variants. A trait is held at internal p=1 and exported blank when either set has fewer than two studies or neither set varies.",
       "size_source": {
         "kind": "executed_inventory",
-        "selection_rule": "welch_rows iterates the complete traits argument for the two disjoint study sets built by build_site_strata. Studies with comparisons in both strata are left out of both sets before testing, and no trait is filtered.",
+        "selection_rule": "welch_rows iterates the complete traits argument for the two disjoint study sets built by build_site_strata and contrast_rows. Studies with comparisons in both strata are left out of both sets before testing, and no trait is filtered.",
         "count_rule": "Count the retained traits of the bound run in this execution, including held untestable slots. The size is written in the family_size column and in the run record; no source constant is a current size."
       },
       "primary_procedure": "BY",
@@ -6276,12 +6284,20 @@
         {
           "file": "site_strata.tsv",
           "column": "p_value,q_by,q_bh where test is welch_t"
+        },
+        {
+          "file": "site_variants.tsv",
+          "column": "p_value,q_by,q_bh where row_kind is site_difference, per variant"
         }
       ],
       "consumers": [
         {
           "path": "src/mtp/sensitivity_runs/runs.py",
           "function": "build_site_strata"
+        },
+        {
+          "path": "src/mtp/sensitivity_runs/site_variants.py",
+          "function": "contrast_rows"
         }
       ],
       "policy_rule": [
@@ -6329,6 +6345,10 @@
         {
           "file": "oxygen_rules.tsv",
           "column": "p_value,q_by,q_bh,called where test is study_sign per rule and scope"
+        },
+        {
+          "file": "site_variants.tsv",
+          "column": "sign_p_value,sign_q_by,sign_q_bh where row_kind is site, per variant and site"
         }
       ],
       "consumers": [

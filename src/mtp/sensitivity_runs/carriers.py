@@ -376,6 +376,18 @@ def check_archived(record: Mapping[str, str], rows: pd.DataFrame) -> None:
         raise GateMismatch(f"Exclusion differs from the archived result: {record['scenario']}")
 
 
+def bound_graph(baseline: Baseline, bundle: CompletedTable, edges: Path, nodes: Path) -> Graph:
+    """The taxonomy and retained traits of the bound graph under the core's own policies."""
+    return load_graph(
+        edges,
+        nodes,
+        set(baseline.inputs.traits),
+        set(),
+        strain_rollup=run_strain_rollup(bundle.sources.core),
+        trait_key_policy=resolve_trait_policy(bundle.sources.core).policy,
+    )
+
+
 def build_carriers(
     baseline: Baseline,
     *,
@@ -392,14 +404,7 @@ def build_carriers(
         product("reported_taxa"),
         product("taxa_matrix"),
     )
-    graph = load_graph(
-        edges,
-        nodes,
-        set(baseline.inputs.traits),
-        set(),
-        strain_rollup=run_strain_rollup(bundle.sources.core),
-        trait_key_policy=resolve_trait_policy(bundle.sources.core).policy,
-    )
+    graph = bound_graph(baseline, bundle, edges, nodes)
     return carrier_output(baseline, base, graph, declared, read_archived())
 
 

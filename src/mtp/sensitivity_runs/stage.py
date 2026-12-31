@@ -43,6 +43,7 @@ from mtp.sensitivity_runs.heterogeneity import DECLARATION_PATH
 from mtp.sensitivity_runs.inputs import load_inputs
 from mtp.sensitivity_runs.oxygen import GROUPS_PATH
 from mtp.sensitivity_runs.runs import RUNS, RunOutput
+from mtp.sensitivity_runs.site_variants import DECLARATION_PATH as SITE_VARIANTS_PATH
 from mtp.three_test_table.reader import (
     CompletedTable,
     load_completed_table,
@@ -87,6 +88,7 @@ def _producer(requested_commit: str | None) -> dict[str, Any]:
         GROUPS_PATH,
         DECLARATION_PATH,
         CARRIERS_PATH,
+        SITE_VARIANTS_PATH,
     ]
     for path in [*package.glob("*.py"), *declared]:
         inventory[path.relative_to(root).as_posix()] = file_sha256(path)

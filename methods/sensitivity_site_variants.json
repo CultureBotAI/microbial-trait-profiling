@@ -1,0 +1,9 @@
+{
+  "lineages_left_out": {
+    "METPO:1000603": ["NCBITaxon:31979", "NCBITaxon:90964"],
+    "METPO:1000607": ["NCBITaxon:31979", "NCBITaxon:815"],
+    "METPO:1000608": ["NCBITaxon:1300", "NCBITaxon:543"],
+    "METPO:2000103|GO:0030245": ["NCBITaxon:186803", "NCBITaxon:216572"],
+    "METPO:2000103|GO:0045493": ["NCBITaxon:186803", "NCBITaxon:815"]
+  }
+}
