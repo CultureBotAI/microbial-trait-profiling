@@ -403,6 +403,18 @@ test:
 observed-taxon-bootstrap *ARGS:
     uv run python scripts/adhoc/bootstrap263.py "$@"
 
+# Draw the trait-call, shift-count, disease-test and Parkinson's disease figures of the
+# 548-study paper from their archived tables into a fresh directory (#2978). Name one or
+# more figures after the directory to draw only those.
+[positional-arguments]
+paper-figures-548 fresh_output *FIGURES:
+	uv run --extra viz python scripts/adhoc/issue2978_paper_figures.py draw "$@"
+
+# Rebuild the two marked-shift tables of that archive from the paired-shift matrix (#2978).
+[positional-arguments]
+paper-figures-548-shift-counts pair_matrix fresh_output:
+	uv run --extra viz python scripts/adhoc/issue2978_paper_figures.py count-shifts "$1" "$2"
+
 # Reproduce the approved 548-study manuscript enrichment sensitivity (#2773).
 [positional-arguments]
 manuscript-taxon-bootstrap *ARGS:
