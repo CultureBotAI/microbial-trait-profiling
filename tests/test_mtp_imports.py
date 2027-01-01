@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import importlib.metadata
 import pkgutil
 import runpy
 import subprocess
@@ -46,7 +47,7 @@ def _get_submodule_names(package_name: str) -> list[str]:
 def test_mtp_version_matches_bsdbng() -> None:
     """The version exposed by bsdbng shim must match mtp."""
     assert mtp.__version__ == bsdbng.__version__
-    assert mtp.__version__ == "0.1.0"
+    assert mtp.__version__ == importlib.metadata.version("mtp")
 
 
 def test_mtp_modules_can_be_imported_directly() -> None:

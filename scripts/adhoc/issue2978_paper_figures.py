@@ -28,7 +28,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from git import Repo
+from git import InvalidGitRepositoryError, Repo
 from issue1047_cohort_enrichment_ledger import verified_bytes
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
@@ -323,6 +323,15 @@ def drawing_style(style: dict[str, object]) -> Iterator[None]:
         yield
 
 
+def repository_state() -> dict[str, object]:
+    """Commit and state of the checkout; unknown in an unpacked release archive."""
+    try:
+        repo = Repo(REPO_ROOT)
+    except InvalidGitRepositoryError:
+        return {"commit": None, "tracked_files_modified": None}
+    return {"commit": repo.head.commit.hexsha, "tracked_files_modified": repo.is_dirty()}
+
+
 def render(names: list[str], output: Path) -> None:
     output.mkdir(parents=True)
     used: set[str] = set()
@@ -336,10 +345,8 @@ def render(names: list[str], output: Path) -> None:
             plt.close(fig)
         used.update(stems)
         print(f"wrote {output / name}.pdf and .png")
-    repo = Repo(REPO_ROOT)
     receipt = {
-        "commit": repo.head.commit.hexsha,
-        "tracked_files_modified": repo.is_dirty(),
+        **repository_state(),
         "versions": {p: version(p) for p in ("matplotlib", "numpy", "pandas", "pillow")},
         "input_sha256": {stem: TABLES[stem] for stem in sorted(used)},
         "output_sha256": {path.name: sha256(path) for path in sorted(output.iterdir())},

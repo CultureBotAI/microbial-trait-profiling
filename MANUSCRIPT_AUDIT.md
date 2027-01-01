@@ -1,5 +1,8 @@
 # Manuscript audit
 
+> **Dated record.** This page describes a draft of September 2026. Its corpus, commit pins, and figure
+> and table numbers are not those of the current manuscript (#3033).
+
 **Audited:** 2026-09-04 · **Last updated:** 2026-09-08 (204→261 correction family applied to the manuscript)
 **Manuscript:** *Microbiome trait profiles across health and disease* (working title), targeting mSystems.
 

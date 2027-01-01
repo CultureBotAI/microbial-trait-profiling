@@ -1,5 +1,8 @@
 # Manuscript evidence for the 548-study analysis
 
+> **Dated record.** These files were checked against drafts of December 2026. Figure and table numbers
+> changed afterwards (#3033).
+
 The primary phenotype analysis includes 548 studies, 935 paired comparisons, 1,870 directional taxon lists and 342 retained traits. It includes the within-patient colorectal comparison. Removing that comparison leaves 547 studies and 934 pairs. Table S-4 has three-arm agreement in 34 of its 60 regional trait selections in each cohort. The primary anatomical analysis uses the corrected site assignments and nine empirical clusters. The original eight groups are a fixed-membership sensitivity. [Release record](../reviews/2026-11-27-final-rerun-record.md) · [Anatomical methods](../../methods/anatomical_cluster_enrichment.md)
 
 | File | What it establishes |

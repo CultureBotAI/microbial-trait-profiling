@@ -4,8 +4,13 @@ message: >-
   If you use this software, please cite it using the
   metadata from this file.
 type: software
+# Keep in step with pyproject.toml. Add date-released on the day of the release (#453).
+version: 1.0.0
 abstract: >-
-  Integration and comparative analysis of microbial trait annotations.
+  Code that joins curated microbial signatures from BugSigDB with trait annotations
+  from KG-Microbe and compares the traits of taxa reported increased and decreased
+  across published studies. Results describe annotations of reported taxa, not
+  measured physiology or metabolism.
 authors:
   - given-names: Jed Dongjin
     family-names: Kim-Ozaeta
