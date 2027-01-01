@@ -1,4 +1,4 @@
-"""Regression checks for figure voting, corrected scopes and snapshot identity (#2878 to #2884)."""
+"""Regression checks for figure voting and snapshot identity (#2878 to #2884)."""
 
 import importlib
 from pathlib import Path
