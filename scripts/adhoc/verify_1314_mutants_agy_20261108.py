@@ -42,7 +42,6 @@ TEST_REL = Path("tests/test_biological_interpretation.py")
 SCRATCH_FILES: tuple[Path, ...] = (
     Path("AGENTS.md"),
     Path("CONTRIBUTING.md"),
-    Path("MANUSCRIPT_AUDIT.md"),
     Path("README.md"),
     Path(".github/PULL_REQUEST_TEMPLATE.md"),
     Path("docs/table1_trait_semantics_audit.md"),

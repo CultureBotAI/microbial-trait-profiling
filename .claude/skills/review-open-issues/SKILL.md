@@ -113,7 +113,7 @@ into the review:
 
 | Evidence | Repository locations and interpretation |
 | --- | --- |
-| Authoritative index | `methods/README.md` lists the figures, recipes and methods notes on main; read it first and treat this table as orientation, not a complete inventory. `MANUSCRIPT_AUDIT.md` records audited manuscript claims. |
+| Authoritative index | `methods/README.md` lists the figures, recipes and methods notes on main; read it first and treat this table as orientation, not a complete inventory. |
 | Source contract and vintage | `README.md`, `src/mtp/download.py`, `src/mtp/ingest.py`, `data/raw/download_provenance.json`; distinguish the pinned dump from live auxiliary exports and inspect which files ingest actually consumes. |
 | Ingest fidelity | `schema/bsdbng.yaml`, `src/mtp/ingest.py`, `data/studies/`, `data/derived/ingest_log.json` (gitignored, local only); generated Pydantic models implement the schema, not a separate source contract. |
 | Trait counts and joins | `src/mtp/study_tsv.py`, `src/mtp/taxa_trait_matrix.py`, `src/mtp/study_trait_profiles.py`, `data/kg-microbe/`, `data/derived/`; verify IDs, directions, taxonomic roll-up, annotation coverage and join losses. |

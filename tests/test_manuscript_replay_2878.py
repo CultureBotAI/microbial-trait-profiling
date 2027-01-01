@@ -1,6 +1,5 @@
 """Regression checks for figure voting, corrected scopes and snapshot identity (#2878 to #2884)."""
 
-import csv
 import importlib
 from pathlib import Path
 
@@ -33,28 +32,6 @@ def test_figure3_checks_coordinates_before_rounding(monkeypatch: pytest.MonkeyPa
     art.loc[0, "sdz_pct_up"] = 50.0
     with pytest.raises(AssertionError):
         verify(summary, art)
-
-
-def test_release_denominators_and_specimen_sensitivity() -> None:
-    with (ROOT / "docs/manuscript-evidence/claims.tsv").open(newline="") as f:
-        rows = {r["claim_id"]: r for r in csv.DictReader(f, delimiter="\t")}
-    for key, expected in {
-        "composition.pairs": "935",
-        "composition.studies": "548",
-        "direction.eligible_pairs": "920",
-        "direction.eligible_studies": "541",
-        "cervicovaginal-studies": "36",
-        "cervicovaginal-nonfecal-studies": "35",
-    }.items():
-        assert rows[key]["value"] == expected
-    assert (
-        rows["cohort.background_taxa"]["population"] == "all-host BugSigDB reference taxon universe"
-    )
-    assert (
-        rows["cohort.unannotated_taxa"]["population"]
-        == rows["cohort.background_taxa"]["population"]
-    )
-    assert rows["coverage-taxa"]["population"] != rows["cohort.background_taxa"]["population"]
 
 
 def test_historical_docx_rejects_different_export(

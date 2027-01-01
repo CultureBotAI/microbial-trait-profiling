@@ -117,17 +117,8 @@ def test_guide_credits_jed_and_links_to_pinned_interpretation_notes() -> None:
     assert "../../trait-visualization/" not in content
 
 
-def test_manuscript_statistical_audit_has_biological_companion() -> None:
-    """C10 links the biological limits without implying statistics validate mechanism."""
-    content = (REPO_ROOT / "MANUSCRIPT_AUDIT.md").read_text()
-    assert "## Biological interpretation companion" in content
-    companion = " ".join(content.split("## Biological interpretation companion", 1)[1].split())
-    assert "(methods/biological_interpretation.md)" in companion
-    assert "(methods/biological_interpretation_audit.md)" in companion
-    assert (
-        "does not provide patient-level biological measurements or validate a mechanism"
-        in companion
-    )
+def test_claim_audit_keeps_the_statistical_audit_row() -> None:
+    """C10 records the correction to the statistical audit, now kept outside (#3033)."""
     audit = BIOLOGICAL_INTERPRETATION_AUDIT_MD.read_text()
     c10 = next(line for line in audit.splitlines() if line.startswith("| C10 "))
     assert "**Corrected here:**" in c10
