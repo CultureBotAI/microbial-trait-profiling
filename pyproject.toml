@@ -39,7 +39,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "mypy>=2.4.1",
+  "mypy>=2.5.0",
   "pre-commit>=4.6.2",
   "pytest>=9.2.0",
   "ruff>=0.17.7",
@@ -78,7 +78,7 @@ mongo = [
 dev = [
   # tests/test_sync_agent_docs.py checks the link rewriter against CommonMark (#1434).
   "markdown-it-py>=4.3.0",
-  "mypy>=2.4.1",
+  "mypy>=2.5.0",
   "pandas-stubs>=3.1.0.261029",
   "pre-commit>=4.6.2",
   "pytest>=9.2.0",
