@@ -1,7 +1,7 @@
 """Check the source DOCX for the December 11 figure and table inventories (#2882, 2026-12-13).
 
 Input is a private export path. A different source raises an error before its tables or figures
-are interpreted. The audit's published README records this exact artifact digest.
+are interpreted. The expected digest is pinned below.
 """
 
 import hashlib

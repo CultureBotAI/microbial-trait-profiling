@@ -137,13 +137,14 @@ def main():
         p.add_argument(key, type=Path)
     p.add_argument(
         "--equivalent-export",
-        action="store_true",
-        help="Verify the figure and table inventories before auditing a re-exported DOCX.",
+        type=Path,
+        metavar="INVENTORY",
+        help="First verify a re-exported DOCX against figures.tsv and tables.tsv in this folder.",
     )
     args = p.parse_args()
     if args.equivalent_export:
         document = args.docx.read_bytes()
-        verify_contents(document)
+        verify_contents(document, args.equivalent_export)
     else:
         document = verify_historical_docx(args.docx)
     data, captions = tables(io.BytesIO(document))

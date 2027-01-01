@@ -42,7 +42,6 @@ STAGED_RELS: tuple[Path, ...] = (
     Path("AGENTS.md"),
     Path("CONTRIBUTING.md"),
     Path("README.md"),
-    Path("MANUSCRIPT_AUDIT.md"),
     Path("docs/table1_trait_semantics_audit.md"),
     Path(".github/PULL_REQUEST_TEMPLATE.md"),
     Path(".github/copilot-instructions.md"),

@@ -43,3 +43,11 @@ just compare-manuscript-grouped-sites "$output/original" "$output/main" "$output
 ```
 
 The comparison checks the original replay against the archived Figure 2A displayed edges and pair ranks and every grouped contrast inferential field and clustering leaf in the replay. The archive mixes grouped and individual views, so the comparison selects the grouped view used in the manuscript. Numeric comparisons allow for the archive's 12-significant-digit serialization. For each scenario the comparator verifies the required plot-input columns and checks every reported panel count against the four replay tables. It checks the Boolean support, display, selection and clustering flags written by the pinned producers. Every BH-selected cell must be displayed. It requires exactly one leaf for each condition/site row with a colored cell, so the reported cell count corresponds to the rows drawn. The comparison records the scenario output hashes and the four original source table hashes. [Comparison receipt](comparison/comparison.json)
+
+The corrected tables in this folder can be checked without the archived inputs. The checker rebuilds the Fisher tests from the cell counts, applies BH over the whole grouped family, and prints the support, coloring and selection counts and the stool shares of the displayed lists and links.
+
+```sh
+uv run python scripts/adhoc/check_manuscript_grouped_panels_2860.py \
+    methods/manuscript-grouped-sites/corrected/fig2a_display_edges.tsv \
+    methods/manuscript-grouped-sites/corrected/figS3_cells.tsv
+```

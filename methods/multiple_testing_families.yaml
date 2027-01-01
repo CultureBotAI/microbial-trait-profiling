@@ -6136,7 +6136,7 @@
       "threshold": "Count tested trait-triple cells with BH q <= 0.05.",
       "outputs": [
         {
-          "file": "docs/manuscript-evidence/claims.tsv",
+          "file": "standard output of scripts/adhoc/issue1047_manuscript_claims.py",
           "column": "value for scan-test-family and scan-bh-discoveries"
         }
       ],
