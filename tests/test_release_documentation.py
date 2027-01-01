@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+
+import mtp
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README_MD = REPO_ROOT / "README.md"
@@ -253,3 +256,25 @@ def test_validate_release_documentation_rejects_missing_assets_and_negations() -
     )
     with pytest.raises(AssertionError, match="without user approval"):
         validate_release_documentation(negated_approval, workflow)
+
+
+def test_version_citation_and_release_notes_agree() -> None:
+    """One version in the package, the citation file and the notes that the release uses (#453)."""
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    citation = yaml.safe_load((REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    version = project["version"]
+    assert mtp.__version__ == citation["version"] == version
+    authors = [f"{a['given-names']} {a['family-names']}" for a in citation["authors"]]
+    assert authors == [author["name"] for author in project["authors"]]
+    notes = (REPO_ROOT / "docs" / "releases" / f"v{version}.md").read_text(encoding="utf-8")
+    assert notes.startswith(f"# microbial-trait-profiling {version}\n")
+
+
+def test_release_text_is_written_and_mentions_nobody() -> None:
+    """Generated notes name every contributor with an @, which notifies them (#453)."""
+    steps = _load_release_workflow(RELEASE_WORKFLOW_YAML)["jobs"]["build-and-release"]["steps"]
+    publish = next(s for s in steps if str(s.get("uses", "")).startswith("softprops/"))["with"]
+    assert publish["body_path"] == "docs/releases/${{ github.ref_name }}.md"
+    assert not publish.get("generate_release_notes")
+    for notes in (REPO_ROOT / "docs" / "releases").glob("v*.md"):
+        assert "@" not in notes.read_text(encoding="utf-8"), notes.name

@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check the version and the release notes of this tag
+        run: |
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+          test -s "docs/releases/${GITHUB_REF_NAME}.md"
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
@@ -60,7 +65,8 @@ jobs:
       - name: Create release with data assets
         uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
+          # Written notes only: generated ones name every contributor with an @ and notify them.
+          body_path: docs/releases/${{ github.ref_name }}.md
           files: |
             bsdbng-raw-data-*.tar.gz
             bsdbng-studies-*.tar.gz

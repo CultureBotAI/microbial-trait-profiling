@@ -281,8 +281,9 @@ downloading large release assets.
 2. Click **"Draft a new release"** (or **"Create a new release"**)
 3. Click **"Choose a tag"**, type the version (`vX.Y.Z`, matching `v*`, e.g. `v0.4.0`), and click **"Create new tag on publish"**
 4. Confirm the target branch is `main`
-5. Click **"Generate release notes"** to populate the changelog from merged PRs
-6. Add a brief summary of major changes at the top if needed
+5. Paste the text of `docs/releases/vX.Y.Z.md` into the description. Do not click
+   **"Generate release notes"**: it names every contributor with an `@` and notifies them
+6. Check that `version` in `pyproject.toml` and `CITATION.cff` is `X.Y.Z`
 7. Click **"Publish release"** once explicit human approval is granted
 
 Publishing creates and pushes the `v*` tag on `main`, which starts
@@ -302,9 +303,10 @@ git push origin vX.Y.Z
 
 ### Release pipeline and attached assets
 
-When a `v*` tag is pushed, `.github/workflows/release.yaml` runs `just check`,
+When a `v*` tag is pushed, `.github/workflows/release.yaml` stops unless `pyproject.toml`
+has that version and `docs/releases/<tag>.md` exists. It then runs `just check`,
 `just download`, `just ingest`, `just validate-studies`, and `just stats`, then
-attaches five release assets to the GitHub Release:
+attaches five release assets to the GitHub Release, with that file as its text:
 
 | Asset | Contents |
 |-------|----------|
