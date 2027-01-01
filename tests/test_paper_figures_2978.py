@@ -155,3 +155,12 @@ def test_draw_command_writes_figures_and_receipt_once(
     assert receipt["input_sha256"] == {figures.CALLS: figures.TABLES[figures.CALLS]}
     with pytest.raises(SystemExit):
         figures.main()
+
+
+def test_figures_draw_without_git_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A release archive has no Git data; the receipt then says that the commit is unknown."""
+    monkeypatch.setattr(figures, "REPO_ROOT", tmp_path)
+    figures.render(["shift-counts"], tmp_path / "out")
+    receipt = json.loads((tmp_path / "out" / "receipt.json").read_text(encoding="utf-8"))
+    assert receipt["commit"] is None
+    assert sorted(receipt["output_sha256"]) == ["shift-counts.pdf", "shift-counts.png"]
