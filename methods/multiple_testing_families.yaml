@@ -7118,6 +7118,14 @@
         "BY"
       ],
       "reason": "Recompute-and-compare BY-six from the verified Noel shared_fraction baseline p-values for mt-supp-influence-extension-baseline-loso (#1029); verification only, not a new reported scientific family. Noel stores BH-six, not BY-six."
+    },
+    {
+      "path": "scripts/adhoc/issue2978_paper_figures.py",
+      "function": "called_traits",
+      "procedures": [
+        "BH"
+      ],
+      "reason": "Recomputes the BH comparison of mt-core-noel-sign-nominal over the archived sign-test p-values of all 342 traits, to draw the calls at BH. The producer defines the family; no new family."
     }
   ],
   "literal_procedure_counts": [
@@ -7174,6 +7182,13 @@
       "path": "scripts/adhoc/issue976_producer_parity.py",
       "function": "main",
       "counts": {}
+    },
+    {
+      "path": "scripts/adhoc/issue2978_paper_figures.py",
+      "function": "called_traits",
+      "counts": {
+        "BH": 1
+      }
     },
     {
       "path": "scripts/audit_trait_density_correlation.py",
