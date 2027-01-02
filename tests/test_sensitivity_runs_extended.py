@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS
+from mtp.anatomical_15site_cooccurrence import SHARED_14_TRAITS, count_recorded_conditions
 from mtp.sensitivity_runs import joint, lineage, oxygen, regional, stage
 from mtp.sensitivity_runs.gate import Baseline, GateMismatch
 from mtp.sensitivity_runs.inputs import BoundInputs
@@ -173,6 +173,51 @@ def test_region_population_disjoint_and_welch_drops_overlap(
     np.testing.assert_allclose(difference.mean_difference, 4.0)
     targets["Saliva"] = (8, 5, 1)
     with pytest.raises(GateMismatch, match="population"):
+        regional.regions(base)
+
+
+def test_region_gate_ignores_blank_and_whitespace_conditions_like_released_targets(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    base = _population()
+    base.inputs.conditions["condition"] = [
+        "",
+        " ",
+        "",
+        "\t",
+        "alpha",
+        "",
+        "alpha",
+        "   ",
+    ]
+    tsv_path = tmp_path / "paired_metadata.tsv"
+    frame = base.inputs.conditions.reset_index()
+    frame["body_site"] = [base.inputs.body_sites[pair] for pair in base.pairs.index]
+    frame.to_csv(tsv_path, sep="\t", index=False)
+
+    # Released targets in anatomical_15site_cooccurrence come from default pd.read_csv,
+    # where empty cells parse as NaN and are excluded from condition counts.
+    parsed_na = pd.read_csv(tsv_path, sep="\t")
+    stool_na = parsed_na[parsed_na["body_site"] == "Feces"]["condition"]
+    saliva_na = parsed_na[parsed_na["body_site"] == "Saliva"]["condition"]
+    assert count_recorded_conditions(stool_na) == 0
+    assert count_recorded_conditions(saliva_na) == 1
+
+    monkeypatch.setattr(
+        regional,
+        "REGION_TARGETS",
+        {regional.STOOL: (8, 4, 0), "Saliva": (8, 4, 1)},
+    )
+    assigned = regional.regions(base)
+    assert len(assigned[regional.STOOL]) == 4
+    assert len(assigned["Saliva"]) == 4
+
+    monkeypatch.setattr(
+        regional,
+        "REGION_TARGETS",
+        {regional.STOOL: (8, 4, 0), "Saliva": (8, 4, 2)},
+    )
+    with pytest.raises(GateMismatch, match="Region population differs for Saliva"):
         regional.regions(base)
 
 

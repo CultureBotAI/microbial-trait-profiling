@@ -48,7 +48,7 @@ COMPARISONS: Comparisons = {
     ("s3", "e1"): ("", "Saliva"),
 }
 # (lists, studies, recorded conditions) of each region, as the region gate counts them.
-TARGETS = {regional.STOOL: (10, 4, 4), "Saliva": (4, 2, 2), MUCOSA: (2, 1, 1)}
+TARGETS = {regional.STOOL: (10, 4, 4), "Saliva": (4, 2, 1), MUCOSA: (2, 1, 1)}
 
 # The cases of #2985-#2994. Outside stool: a contrast its stratum leaves out, a
 # partly supported experiment, and a condition recorded nowhere else. One body site
@@ -72,10 +72,10 @@ OUT_OF_SCOPE_TARGETS = {regional.STOOL: (2, 1, 1), "Saliva": (2, 1, 1)}
 NO_STOOL: Comparisons = {("s1", "e1"): ("condition alpha", "Saliva")}
 EDGE_OVERRIDES = {("s1", "e2"): ("Saliva", MUCOSA), ("s2", "e1"): ("Saliva", TONGUE)}
 EDGE_TARGETS = {
-    regional.STOOL: (4, 2, 2),
+    regional.STOOL: (4, 2, 1),
     "Saliva": (6, 3, 3),
     MUCOSA: (2, 1, 1),
-    TONGUE: (2, 1, 1),
+    TONGUE: (2, 1, 0),
 }
 
 
@@ -436,7 +436,7 @@ def test_a_population_without_stool_is_counted(monkeypatch: pytest.MonkeyPatch) 
 def test_refuses_a_population_whose_regions_differ_from_the_release(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(regional, "REGION_TARGETS", {**TARGETS, "Saliva": (4, 3, 2)})
+    monkeypatch.setattr(regional, "REGION_TARGETS", {**TARGETS, "Saliva": (4, 3, 1)})
     with pytest.raises(GateMismatch, match="Region population differs"):
         ledger.build_ledger(_population())
 

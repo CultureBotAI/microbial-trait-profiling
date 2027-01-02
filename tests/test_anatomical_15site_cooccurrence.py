@@ -23,6 +23,7 @@ from mtp.anatomical_15site_cooccurrence import (
     classify_oxygen_axis,
     composition_counts,
     compute_tier12_ora_upper_global,
+    count_recorded_conditions,
     export_supp_table_tsv,
     paired_profiles,
     release_ora_traits,
@@ -34,6 +35,21 @@ def test_region_order_matches_targets_and_map() -> None:
     assert len(ordered_names) == 15
     assert set(ordered_names) == set(REGION_TARGETS)
     assert set(REGION_MAP.values()) == set(ordered_names)
+
+
+def test_count_recorded_conditions_agrees_between_missing_and_string_readers(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "conditions.tsv"
+    path.write_text(
+        "study_id\tcondition\ns1\talpha\ns2\t\ns3\t   \ns4\talpha\ns5\tbeta\n",
+        encoding="utf-8",
+    )
+    with_missing = pd.read_csv(path, sep="\t")
+    as_strings = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False)
+    assert count_recorded_conditions(with_missing["condition"]) == 2
+    assert count_recorded_conditions(as_strings["condition"]) == 2
+    assert count_recorded_conditions(pd.Series([None, np.nan, "", " \t "])) == 0
 
 
 def test_classify_oxygen_axis_boundaries() -> None:
